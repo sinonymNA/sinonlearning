@@ -82,6 +82,12 @@ for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) { const q = ITEM.get(DIAGNOSTIC[
 await d.screenshot({ path: `${SHOTS}/diag-mobile.png` }); ok("first ten diagnostic questions fit a phone with no sideways scrolling");
 // figure questions render
 const figQ = DIAGNOSTIC.findIndex((q) => q.fig && q.fig.type !== "table"); if (figQ >= 0) { await d.getByRole("button", { name: "All questions" }).click(); await d.getByRole("button", { name: new RegExp(`^Question ${figQ + 1},`) }).click(); await d.locator("figure svg, figure table").first().waitFor(); await noOverflow(d, "figure mobile"); await d.screenshot({ path: `${SHOTS}/figure-mobile.png` }); ok("figure question renders (" + DIAGNOSTIC[figQ].fig.type + ")"); }
+// ---------- teacher view ----------
+const tok = "e2e" + randomUUID().replace(/-/g, ""); await pool.query(`INSERT INTO margins_sessions (token, user_id, expires_at) VALUES ($1,$2, now() + interval '1 day')`, [tok, uid]);
+const tctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); await tctx.addCookies([{ name: "margins_session", value: tok, url: BASE }]); const tp = await tctx.newPage();
+await tp.goto(`${BASE}/margins/teacher/classes/${cid}/final-review`); await tp.getByRole("tab", { name: "Class needs by skill" }).waitFor({ timeout: 20000 }); assert.ok(await tp.locator("table tbody tr").count() > 20); await tp.screenshot({ path: `${SHOTS}/teacher-skills.png` }); ok("teacher sees class needs by skill");
+await tp.getByRole("tab", { name: "Students" }).click(); await tp.getByText(code).waitFor(); assert.ok((await tp.locator("table tbody tr").first().innerText()).includes(code) || (await tp.locator("body").innerText()).includes(code)); await noOverflow(tp, "teacher"); await tp.screenshot({ path: `${SHOTS}/teacher-students.png` }); ok("teacher sees students with code and progress");
+const other = await browser.newContext(); const op = await other.newPage(); await op.goto(`${BASE}/margins/teacher/classes/${cid}/final-review`); assert.ok(/login/.test(op.url()), "signed-out visitor is sent to login"); ok("signed-out visitor cannot open the teacher page"); await other.close(); await tctx.close();
 await ctx2.close(); await ctx3.close();
 assert.deepEqual(errors, [], "console errors: " + errors.join(" | ")); ok("no console errors");
 await browser.close(); await pool.query(`DELETE FROM margins_users WHERE id = $1`, [uid]); await pool.end();

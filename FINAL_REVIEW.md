@@ -1,0 +1,50 @@
+# Economics & Personal Finance Final Exam Review
+
+A diagnostic and personal review for the district "2026-2027 District Assessment, 1st Semester Final, Economics and Personal Finance" blueprint (7 domains, 38 standards, 78 exam points).
+
+## What students do
+1. Open the class link `/final-review/<slug>` (teacher creates it).
+2. Take the 50-question diagnostic, one question at a time, with flag / "I guessed" markers, a navigator, a submission review and autosave.
+3. Immediately get: score, domain and skill results, **three priority lessons**, more recommended lessons, the full 38-lesson library by course unit, a **four-digit code**, Copy Code, a printable plan and optional quick checks.
+4. Study: each lesson has 10 parts (goal, key words, step-by-step idea, story, worked example, common mix-up, "You can...", guided practice with hints, fresh questions, mixed check), plus an optional AI tutor and "Ask my teacher".
+5. Return on any device with the code (or by signing in if they took it while signed in to their class account).
+
+## Content (`lib/finalreview/`)
+- `taxonomy.mjs`: blueprint as data: domains, 7 course units, 17 review groups, 38 standards, 111 component skills, 38 lessons, prerequisites.
+- `bank-*.mjs` + `bank.mjs`: 488 original items (mc / select-all / match / numeric). Roles: `diag` (50; 14/29/7 items at DOK 1/2/3 = 28/58/14%, allocation 8/6/8/5/8/6/9), `follow`, `indep`, `guided`, `mixed`. Every skill has a diagnostic or first-evidence item and at least two independent items; every lesson at least two guided items; every group at least three mixed items. Numeric keys are computed in code and re-derived in tests. `coverageMatrix()` lists standard -> skill -> item counts -> lesson.
+- `lessons-*.mjs`: lesson text. Georgia figures are simplified and labelled not to scale; Georgia numbers are made-up practice data.
+- `engine.mjs`: grading (partial credit for select-all and match), diagnostic scoring, deterministic plan, skill/lesson statuses.
+- `code.mjs`: code allocation and throttle rules. `tutor.mjs`: tutor policy, prompt, reply checks.
+
+### Plan rules (`PLAN` in `engine.mjs`)
+Per skill need: missed or skipped 3, partial 2, correct-but-unsure 1.5, not tested 0.8, one confident correct answer 0.2 (limited evidence, never mastery). Lesson score = sum of need x exam weight x repeat multiplier (x1.5 for two or more missed skills in the lesson, x1.3 for two or more misses in the group). Weak prerequisites of missed lessons get a boost and are ordered first. Top three always shown; "recommended" needs need >= 2.0 and at least 1.5 from real gaps (not just untested skills). A correct answer marked unsure triggers an optional quick check. All-correct or blank diagnostics still get a usable plan and an honest note.
+
+### Progress statuses (kept apart from the diagnostic score)
+Recommended, In progress, Needs more practice, Demonstrated with support, Demonstrated independently. Independent = two different fresh questions answered correctly, confidently, first try, no hints, latest one correct. Guided success or one independent success = with support. A missed recent independent item = needs more practice. A lesson shows its weakest tracked skill.
+
+## Backend
+Postgres tables (created idempotently by `ensureFinalReviewSchema()`): `fr_links` (per class, slug, enabled, AI flag, archive and delete dates), `fr_attempts` (answers JSONB with per-answer timestamps, rev, result, plan, code CHAR(4)), unique partial index `(link_id, code) WHERE code IS NOT NULL AND NOT archived`, `fr_sessions` (hashed tokens), `fr_events` (practice evidence, unique per request key; one scored try per fresh item), `fr_progress`, `fr_help`, `fr_tutor`, `fr_throttle`.
+
+Routes: `POST /api/final-review/<slug>` (actions: start, form, save, early_code, submit, review, diag_item, lesson, hint, practice, mixed, followups, help, resume, sign_out, tutor) and `POST /api/final-review/teacher` (classes, links, create, update, report, reset_code, archive_attempt, label, resolve_help). Teacher actions check `getClassById(...).teacher_id`.
+
+### Return codes and security
+- Codes are 4 digits with leading zeros, random, unique per class link among active attempts, reserved atomically; 25 random tries, then a sweep over free codes; full space gives an explicit message (the plan is still delivered). The internal id is a separate UUID.
+- Lookup is throttled per source (hashed IP + link; 5 misses = 15 min lock, second lock = 1 hour) and per link (120 misses per window), counted atomically before checking so parallel guessing cannot dodge it. Every failure returns the same generic text.
+- A code opens only its own class link. Codes never appear in URLs or server logs. After entry a random session token (httpOnly cookie, stored hashed) is used. An attempt taken while signed in to a Margins class account is linked to it and opens only for that signed-in account, not by code.
+- Honest limit: 10,000 codes is weak by itself, so the plan contains no personal data. A lost code on an anonymous attempt may be unrecoverable; teachers can reset a code only for an attempt they can identify (a label or a linked account).
+- Access ends at the link's archive date; attempts are deleted after its deletion date (default archive + 30 days; purge runs opportunistically).
+- Retries are safe: autosave merges per question by timestamp, submit is idempotent, practice requests carry a key.
+
+## AI tutor (optional)
+Teacher turns it on per link; needs `ANTHROPIC_API_KEY`. The app chooses the stage (reflect, hint, worked example, explain) and what may be revealed; the model only writes words. Student text is quoted as untrusted; no names or account data are sent. Replies must pass `checkTutorReply` (no answer leakage, no shame/ability labels/secrecy promises, no contact details, one question). If AI is off, slow or rejected, the student gets the prewritten hint. The whole review works without AI.
+
+## Configuration
+- `DATABASE_URL` (required; tables are created on first use).
+- `ANTHROPIC_API_KEY` (optional, tutor only). `FINAL_REVIEW_SECRET` (optional; salt for hashing request sources, defaults to a value derived from `DATABASE_URL`).
+- Runs on the Node runtime; no extra services. Deployment must keep `x-forwarded-for` accurate for the throttle.
+
+## Verification
+`npm run arcade:test` (content, grading, plan, codes, tutor guards), `node scripts/final-review-api.mjs --url http://localhost:3210` (HTTP + Postgres: scoring cases, autosave merge, double submit, code collisions with 40 parallel submits, exhaustion at 9,999 used, throttling incl. parallel, cross-class, reset, idempotent practice, no-AI tutor, teacher ownership), `node scripts/final-review-e2e.mjs` (Chromium: full diagnostic, refresh, submit, plan, lesson practice, return from a fresh phone-sized browser, no horizontal overflow, teacher page).
+
+## Not verified here
+Real Claude tutor replies (no key in the build environment), real Chromebook / iPad / phone hardware (Chromium emulation only), screen-reader testing (semantic markup, labels and text alternatives are in place, but no assistive tech was run), load beyond tens of simultaneous students, and an academic review of the questions by a content expert. Review the bank against the district's own items before relying on it as exam prediction.

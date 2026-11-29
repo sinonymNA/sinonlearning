@@ -59,6 +59,14 @@ export default async function TeacherClassDetailPage({
         </div>
 
         <section className="mt-8">
+          <h2 className="text-[11px] font-bold uppercase tracking-widest text-stone-400 mb-3">Final exam review</h2>
+          <Link href={`/margins/teacher/classes/${cls.id}/final-review`} className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 bg-white px-4 py-3.5 hover:border-violet-200 hover:shadow-sm transition-all">
+            <span><span className="block font-medium text-stone-800">Economics and Personal Finance final review</span><span className="block text-xs text-stone-400">Diagnostic, personal review plans and what your class needs</span></span>
+            <span className="text-xs font-semibold text-violet-600">Open</span>
+          </Link>
+        </section>
+
+        <section className="mt-8">
           <h2 className="text-[11px] font-bold uppercase tracking-widest text-stone-400 mb-3">Assignments</h2>
           {assignments.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-200 bg-white p-10 text-center">

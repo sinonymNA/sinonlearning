@@ -28,6 +28,7 @@ const columns = [
     links: [
       { label: "Explore Student Resources", href: "/students" },
       { label: "Join a Classroom Arcade game", href: "/arcade/join" },
+      { label: "Econ & Personal Finance Final Review", href: "/final-review" },
       { label: "Pacer — Speed Reader", href: "/pacer" },
       { label: "Pacer Walk — Interval Walking", href: "/pacer/walk" },
       { label: "Simulations & Games", href: "/simulations" },

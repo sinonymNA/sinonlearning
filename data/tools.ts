@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText } from "lucide-react";
+import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText, ClipboardCheck } from "lucide-react";
 
 export type ToolStatus = "Live" | "Prototype" | "Planned" | "Coming Later";
 
@@ -12,6 +12,14 @@ export interface Tool {
 }
 
 export const tools: Tool[] = [
+  {
+    name: "Final Exam Review: Economics & Personal Finance",
+    status: "Live",
+    description:
+      "A 50-question diagnostic matched to the district final blueprint, then a personal review plan with stories, worked examples, guided practice and fresh questions. Students return with a four-digit code; teachers see what the class needs.",
+    icon: ClipboardCheck,
+    href: "/final-review",
+  },
   {
     name: "Pacer",
     status: "Live",
