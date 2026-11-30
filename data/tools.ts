@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText, ClipboardCheck } from "lucide-react";
+import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText, ClipboardCheck, Trophy } from "lucide-react";
 
 export type ToolStatus = "Live" | "Prototype" | "Planned" | "Coming Later";
 
@@ -12,6 +12,14 @@ export interface Tool {
 }
 
 export const tools: Tool[] = [
+  {
+    name: "Bracketology",
+    status: "Live",
+    description:
+      "A big-screen pixel bracket game for class warm-ups. Pick between two big choices round after round (cartoons, anime, foods, candy and more) until one champion is left.",
+    icon: Trophy,
+    href: "/bracket",
+  },
   {
     name: "Final Exam Review: Economics & Personal Finance",
     status: "Live",
