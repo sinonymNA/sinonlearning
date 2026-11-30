@@ -9,7 +9,8 @@ const MAX = scoreDiagnostic({}).max;
 const ui = process.argv.indexOf("--url"); const BASE = ui > 0 ? process.argv[ui + 1] : "http://localhost:3210";
 let passed = 0; const log = (n) => { passed++; console.log("  ok -", n); };
 class Jar { constructor() { this.c = {}; } hdr() { return Object.entries(this.c).map(([k, v]) => `${k}=${v}`).join("; "); } eat(res) { for (const s of res.headers.getSetCookie?.() || []) { const [kv] = s.split(";"); const i = kv.indexOf("="); if (/Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(s)) delete this.c[kv.slice(0, i)]; else this.c[kv.slice(0, i)] = kv.slice(i + 1); } } }
-async function call(jar, path, body, ip) { const res = await fetch(BASE + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", cookie: jar.hdr(), "x-forwarded-for": ip || "10.0.0.1" }, body: body ? JSON.stringify(body) : undefined }); jar.eat(res); let j = null; try { j = await res.json(); } catch {} return { s: res.status, j }; }
+async function call(jar, path, body, ip) {
+  if (body && path.startsWith("/api/final-review/") && !path.endsWith("/teacher")) { if (body.action === "start" && !body.name) body = { ...body, name: "Test Kid" }; if (body.action === "resume" && !("name" in body)) body = { ...body, name: "test  kid" }; } const res = await fetch(BASE + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", cookie: jar.hdr(), "x-forwarded-for": ip || "10.0.0.1" }, body: body ? JSON.stringify(body) : undefined }); jar.eat(res); let j = null; try { j = await res.json(); } catch {} return { s: res.status, j }; }
 const fr = (slug, jar, body, ip) => call(jar, `/api/final-review/${slug}`, body, ip);
 const answerKey = (q) => q.kind === "mc" ? { choice: q.key } : q.kind === "ms" ? { choices: q.key } : q.kind === "match" ? { rows: q.key } : { value: String(q.key) };
 const wrongKey = (q) => q.kind === "mc" ? { choice: q.choices.find((c) => c.id !== q.key).id } : q.kind === "ms" ? { choices: [q.choices.find((c) => !q.key.includes(c.id)).id] } : q.kind === "match" ? { rows: q.key.map(() => 0).map((_, i) => (q.key[i] === 0 ? 1 : 0)) } : { value: String(q.key + 7777) };
@@ -54,10 +55,10 @@ for (const bad of ["123", "12345", "abcd", "", null]) assert.equal((await fr(L1.
 
 // --- throttling ---
 const ipT = "10.0.0.77", wrong = code === "9999" ? "9998" : "9999"; let last;
-for (let i = 0; i < 6; i++) last = await fr(L1.slug, new Jar(), { action: "resume", code: wrong }, ipT);
+for (let i = 0; i < 16; i++) last = await fr(L1.slug, new Jar(), { action: "resume", code: wrong }, ipT);
 assert.equal(last.s, 429); assert.ok(last.j.retryAfterSec > 600);
-const locked = await fr(L1.slug, new Jar(), { action: "resume", code }, ipT); assert.equal(locked.s, 429); log("5 wrong tries lock that source, even for the right code");
-const par = await Promise.all(Array.from({ length: 12 }, () => fr(L1.slug, new Jar(), { action: "resume", code: wrong }, "10.0.0.88"))); assert.ok(par.filter((p) => p.s === 429).length >= 6, "parallel guessing is counted"); log("parallel guesses cannot dodge the limit");
+const locked = await fr(L1.slug, new Jar(), { action: "resume", code }, ipT); assert.equal(locked.s, 429); log("15 wrong tries lock that source, even for the right code");
+const par = await Promise.all(Array.from({ length: 30 }, () => fr(L1.slug, new Jar(), { action: "resume", code: wrong }, "10.0.0.88"))); assert.ok(par.filter((p) => p.s === 429).length >= 12, "parallel guessing is counted"); log("parallel guesses cannot dodge the limit");
 const ok2 = await fr(L1.slug, new Jar(), { action: "resume", code }, "10.0.0.99"); assert.equal(ok2.s, 200); log("other sources are unaffected");
 assert.ok(!JSON.stringify((await fr(L1.slug, new Jar(), { action: "resume", code: wrong }, "10.0.0.120")).j).match(/expired|locked|exist/i)); log("generic error text");
 
@@ -108,6 +109,29 @@ if (process.env.DATABASE_URL) {
   const H = new Jar(); await fr(L3.slug, H, { action: "start" }, "10.3.0.2"); const full = await fr(L3.slug, H, { action: "submit" }, "10.3.0.2"); assert.equal(full.s, 200); assert.equal(full.j.code, null); assert.ok(full.j.codeProblem); assert.equal(full.j.plan.top.length, 3);
   assert.equal((await fr(L3.slug, H, { action: "early_code" }, "10.3.0.2")).s, 503); log("exhausted code space is reported clearly; the plan is still delivered");
   await pool.end();
+}
+
+
+// --- the open route: no class, no login; name + code; teacher code mode ---
+const TCODE = process.env.FINAL_REVIEW_TEACHER_CODE; const MAIN = "econfinal";
+{
+  const S = new Jar(); assert.equal((await fr(MAIN, S)).j.open, true);
+  assert.equal((await fr(MAIN, S, { action: "start", name: " " }, "10.5.0.1")).s, 400); assert.equal((await fr(MAIN, S, { action: "start", name: "<b>" }, "10.5.0.1")).s, 400);
+  assert.equal((await fr(MAIN, S, { action: "start", name: "Sam K", period: "3rd" }, "10.5.0.1")).s, 200); log("open route: a name is required, no account needed");
+  await fr(MAIN, S, { action: "save", answers: Object.fromEntries(DIAGNOSTIC.slice(0, 20).map((q, k) => [q.id, { resp: answerKey(q), t: k + 1 }])) }, "10.5.0.1"); const sub = (await fr(MAIN, S, { action: "submit" }, "10.5.0.1")).j; assert.match(sub.code, /^\d{4}$/);
+  assert.equal((await fr(MAIN, new Jar(), { action: "resume", code: sub.code, name: "" }, "10.5.0.2")).s, 404); assert.equal((await fr(MAIN, new Jar(), { action: "resume", code: sub.code, name: "Someone Else" }, "10.5.0.2")).s, 404);
+  const back = new Jar(); assert.equal((await fr(MAIN, back, { action: "resume", code: sub.code, name: "  SAM   k " }, "10.5.0.3")).s, 200); assert.deepEqual((await fr(MAIN, back, { action: "review" }, "10.5.0.3")).j.plan, sub.plan); log("code alone does not open a plan; code + the same name does, from another browser");
+  const open = (await fr(MAIN, new Jar(), { action: "start", name: "Kid Two", period: "4th" }, "10.5.0.4")); assert.equal(open.s, 200);
+  if (TCODE) {
+    const TC = new Jar(); assert.equal((await teacher(TC, { action: "teacher_status" })).j.authed, false); assert.equal((await teacher(TC, { action: "report", linkId: sub.linkId || "x" })).s, 401);
+    assert.equal((await teacher(TC, { action: "teacher_login", code: "nope-nope" })).s, 401); const li = await teacher(TC, { action: "teacher_login", code: TCODE }); assert.equal(li.s, 200); assert.equal((await teacher(TC, { action: "teacher_status" })).j.authed, true);
+    const main = (await teacher(TC, { action: "main" })).j.link; assert.equal(main.slug, MAIN); const rep = (await teacher(TC, { action: "report", linkId: main.id })).j.report;
+    const sam = rep.students.find((x) => x.code === sub.code); assert.ok(sam && sam.name === "Sam K" && sam.period === "3rd"); assert.ok(rep.students.some((x) => x.name === "Kid Two" && x.period === "4th")); log("teacher code mode sees everyone on the open route with names and periods");
+    const nc = (await teacher(TC, { action: "reset_code", linkId: main.id, attemptId: sam.id })).j.code; assert.match(nc, /^\d{4}$/); assert.equal((await fr(MAIN, new Jar(), { action: "resume", code: nc, name: "Sam K" }, "10.5.0.5")).s, 200); log("teacher resets a lost code; the student returns with the new one");
+    assert.equal((await teacher(TC, { action: "report", linkId: L1.id })).s, 404); assert.equal((await teacher(T, { action: "report", linkId: main.id })).s, 404); log("teacher code cannot read class links; a Margins teacher cannot read the open route");
+    let lk; for (let i = 0; i < 6; i++) lk = await call(new Jar(), "/api/final-review/teacher", { action: "teacher_login", code: "wrong-code-" + i }, "10.5.9.9"); assert.equal(lk.s, 429); assert.equal((await call(new Jar(), "/api/final-review/teacher", { action: "teacher_login", code: TCODE }, "10.5.9.9")).s, 429); log("teacher code guessing is throttled");
+    await teacher(TC, { action: "teacher_logout" }); assert.equal((await teacher(TC, { action: "main" })).s, 401); log("teacher logout");
+  } else console.log("  (skipped teacher-code checks: set FINAL_REVIEW_TEACHER_CODE)");
 }
 
 // --- closed link ---

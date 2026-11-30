@@ -6,9 +6,9 @@ import { query, transaction } from "./db";
 import { ensureMarginsSchema } from "./marginsDb";
 import { reserveCode, formatCode, CODE_SPACE, throttleCheck, throttleFail } from "./finalreview/code.mjs";
 
-export type Link = { id: string; class_id: string; slug: string; title: string; enabled: boolean; ai_enabled: boolean; archive_at: Date; delete_after: Date | null; created_at: Date };
+export type Link = { id: string; class_id: string | null; slug: string; title: string; enabled: boolean; ai_enabled: boolean; archive_at: Date; delete_after: Date | null; created_at: Date };
 export type AnswerRec = { resp: unknown; unsure?: boolean; flagged?: boolean; t?: number };
-export type Attempt = { id: string; link_id: string; code: string | null; student_id: string | null; label: string; bank_version: string; status: "in_progress" | "submitted"; answers: Record<string, AnswerRec>; rev: number; current_index: number; result: any; plan: any; started_at: Date; submitted_at: Date | null; updated_at: Date; last_seen_at: Date; archived: boolean };
+export type Attempt = { id: string; link_id: string; code: string | null; student_id: string | null; label: string; nickname: string; period: string; name_key: string; bank_version: string; status: "in_progress" | "submitted"; answers: Record<string, AnswerRec>; rev: number; current_index: number; result: any; plan: any; started_at: Date; submitted_at: Date | null; updated_at: Date; last_seen_at: Date; archived: boolean };
 export type EventRow = { item: string; role: string; correct: boolean; ratio: number; hints: number; tries: number; unsure: boolean; t: number; response: unknown };
 
 class AlreadyHasCode extends Error { constructor(public code: string) { super("already has a code"); } }
@@ -18,7 +18,7 @@ export function ensureFinalReviewSchema(): Promise<void> {
     ready = (async () => {
       await ensureMarginsSchema();
       await query(`CREATE TABLE IF NOT EXISTS fr_links (
-        id UUID PRIMARY KEY, class_id UUID NOT NULL REFERENCES margins_classes(id) ON DELETE CASCADE, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT 'Final exam review',
+        id UUID PRIMARY KEY, class_id UUID REFERENCES margins_classes(id) ON DELETE CASCADE, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL DEFAULT 'Final exam review',
         enabled BOOLEAN NOT NULL DEFAULT true, ai_enabled BOOLEAN NOT NULL DEFAULT false, archive_at TIMESTAMPTZ NOT NULL, delete_after TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
       await query(`CREATE TABLE IF NOT EXISTS fr_attempts (
         id UUID PRIMARY KEY, link_id UUID NOT NULL REFERENCES fr_links(id) ON DELETE CASCADE, code CHAR(4), student_id UUID REFERENCES margins_users(id) ON DELETE SET NULL,
@@ -38,6 +38,11 @@ export function ensureFinalReviewSchema(): Promise<void> {
       await query(`CREATE TABLE IF NOT EXISTS fr_progress (attempt_id UUID NOT NULL REFERENCES fr_attempts(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL, opened_at TIMESTAMPTZ NOT NULL DEFAULT now(), hints JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (attempt_id, lesson_id))`);
       await query(`CREATE TABLE IF NOT EXISTS fr_help (id UUID PRIMARY KEY, attempt_id UUID NOT NULL REFERENCES fr_attempts(id) ON DELETE CASCADE, lesson_id TEXT, item_id TEXT, message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), resolved_at TIMESTAMPTZ)`);
       await query(`CREATE TABLE IF NOT EXISTS fr_tutor (id BIGSERIAL PRIMARY KEY, attempt_id UUID NOT NULL REFERENCES fr_attempts(id) ON DELETE CASCADE, lesson_id TEXT, item_id TEXT, role TEXT NOT NULL, text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      await query(`ALTER TABLE fr_links ALTER COLUMN class_id DROP NOT NULL`);
+      await query(`ALTER TABLE fr_attempts ADD COLUMN IF NOT EXISTS nickname TEXT NOT NULL DEFAULT ''`);
+      await query(`ALTER TABLE fr_attempts ADD COLUMN IF NOT EXISTS period TEXT NOT NULL DEFAULT ''`);
+      await query(`ALTER TABLE fr_attempts ADD COLUMN IF NOT EXISTS name_key TEXT NOT NULL DEFAULT ''`);
+      await query(`CREATE TABLE IF NOT EXISTS fr_teacher_sessions (token_hash TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ NOT NULL)`);
       await query(`CREATE TABLE IF NOT EXISTS fr_throttle (key TEXT PRIMARY KEY, rec JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     })().catch((e) => { ready = null; throw e; });
   }
@@ -71,8 +76,8 @@ export const linkOpen = (l: Link, now = Date.now()) => l.enabled && l.archive_at
 export async function purgeExpired(): Promise<number> { await ensureFinalReviewSchema(); const r = await query(`DELETE FROM fr_attempts WHERE link_id IN (SELECT id FROM fr_links WHERE delete_after IS NOT NULL AND delete_after < now())`); return r.rowCount ?? 0; }
 
 // ---------- attempts and sessions ----------
-export async function createAttempt(linkId: string, bankVersion: string, studentId: string | null): Promise<Attempt> {
-  await ensureFinalReviewSchema(); return (await query<Attempt>(`INSERT INTO fr_attempts (id, link_id, bank_version, student_id) VALUES ($1,$2,$3,$4) RETURNING *`, [randomUUID(), linkId, bankVersion, studentId])).rows[0];
+export async function createAttempt(linkId: string, bankVersion: string, studentId: string | null, who: { nickname: string; period: string; nameKey: string }): Promise<Attempt> {
+  await ensureFinalReviewSchema(); return (await query<Attempt>(`INSERT INTO fr_attempts (id, link_id, bank_version, student_id, nickname, period, name_key) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [randomUUID(), linkId, bankVersion, studentId, who.nickname, who.period, who.nameKey])).rows[0];
 }
 export async function getAttempt(id: string): Promise<Attempt | undefined> { await ensureFinalReviewSchema(); return (await query<Attempt>(`SELECT * FROM fr_attempts WHERE id = $1 AND NOT archived`, [id])).rows[0]; }
 export async function latestAttemptForStudent(linkId: string, studentId: string): Promise<Attempt | undefined> { await ensureFinalReviewSchema(); return (await query<Attempt>(`SELECT * FROM fr_attempts WHERE link_id = $1 AND student_id = $2 AND NOT archived ORDER BY started_at DESC LIMIT 1`, [linkId, studentId])).rows[0]; }
@@ -195,3 +200,17 @@ export async function eventsForLink(linkId: string): Promise<(EventRow & { attem
 }
 export async function openedForLink(linkId: string): Promise<{ attempt: string; lesson: string }[]> { await ensureFinalReviewSchema(); return (await query<any>(`SELECT p.attempt_id, p.lesson_id FROM fr_progress p JOIN fr_attempts a ON a.id = p.attempt_id WHERE a.link_id = $1 AND NOT a.archived`, [linkId])).rows.map((r) => ({ attempt: r.attempt_id, lesson: r.lesson_id })); }
 export async function resolveHelp(attemptId: string) { await query(`UPDATE fr_help SET status = 'resolved', resolved_at = now() WHERE attempt_id = $1 AND status = 'open'`, [attemptId]); }
+
+// ---------- the one shared route (no class, no student login) ----------
+export const MAIN_SLUG = "econfinal";
+const MAIN_ID = "00000000-0000-4000-8000-0000000000f1";
+/** The open route /final-review is one link that belongs to no class; it is created on first use and the teacher code manages it. */
+export async function ensureMainLink(): Promise<Link> {
+  await ensureFinalReviewSchema();
+  await query(`INSERT INTO fr_links (id, class_id, slug, title, archive_at, delete_after) VALUES ($1, NULL, $2, 'Economics and Personal Finance final review', now() + interval '365 days', now() + interval '395 days') ON CONFLICT DO NOTHING`, [MAIN_ID, MAIN_SLUG]);
+  return (await query<Link>(`SELECT * FROM fr_links WHERE slug = $1`, [MAIN_SLUG])).rows[0];
+}
+// ---------- teacher code sessions ----------
+export async function createTeacherSession(expiresAt: Date): Promise<string> { await ensureFinalReviewSchema(); const token = randomBytes(32).toString("base64url"); await query(`INSERT INTO fr_teacher_sessions (token_hash, expires_at) VALUES ($1,$2)`, [sha(token), expiresAt]); await query(`DELETE FROM fr_teacher_sessions WHERE expires_at < now()`); return token; }
+export async function teacherSessionValid(token: string): Promise<boolean> { await ensureFinalReviewSchema(); if (!token || token.length < 30 || token.length > 100) return false; return ((await query(`SELECT 1 FROM fr_teacher_sessions WHERE token_hash = $1 AND expires_at > now()`, [sha(token)])).rowCount ?? 0) > 0; }
+export async function deleteTeacherSession(token: string) { if (token) await query(`DELETE FROM fr_teacher_sessions WHERE token_hash = $1`, [sha(token)]); }

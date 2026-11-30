@@ -70,3 +70,10 @@ test("tutor context: the answer key is not sent before the question is answered,
   // the public question carries no key either
   const pub = JSON.stringify(publicItem(mcq)); assert.ok(!pub.includes('"key"'));
 });
+
+import { cleanName, nameKey, cleanPeriod } from "../../lib/finalreview/code.mjs";
+test("names: cleaned for storage, matched ignoring case, spacing and punctuation", () => {
+  assert.equal(cleanName("  Sam   K. "), "Sam K."); assert.equal(cleanName("a"), null); assert.equal(cleanName("<script>"), "script"); assert.equal(cleanName("x".repeat(60)).length, 24); assert.equal(cleanName(null), null);
+  assert.equal(nameKey("Sam  K."), nameKey("  sam k")); assert.notEqual(nameKey("Sam K"), nameKey("Sam L")); assert.equal(nameKey("José"), nameKey("josé"));
+  assert.equal(cleanPeriod("  3rd!! "), "3rd");
+});

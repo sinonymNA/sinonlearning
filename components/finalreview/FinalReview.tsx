@@ -16,6 +16,8 @@ export default function FinalReview({ slug }: { slug: string }) {
   const [review, setReview] = useState<any>(null);
   const [lesson, setLesson] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [name, setName] = useState(() => { try { return localStorage.getItem("fr:name") || ""; } catch { return ""; } });
+  const [period, setPeriod] = useState(() => { try { return localStorage.getItem("fr:period") || ""; } catch { return ""; } });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -44,8 +46,8 @@ export default function FinalReview({ slug }: { slug: string }) {
   const backToReview = () => { history.pushState(null, "", location.pathname + location.search); setView("review"); void loadReview(); window.scrollTo({ top: 0 }); };
   const signOut = async () => { await api(slug, "sign_out"); setReview(null); setLesson(null); setView("gate"); history.replaceState(null, "", location.pathname); };
 
-  const start = async () => { setBusy(true); setMsg(""); const r = await api(slug, "start"); setBusy(false); if (!r.ok) { setMsg(r.data?.error || "Could not start. Check your connection and try again."); return; } await enter(); };
-  const useCode = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setMsg(""); const r = await api(slug, "resume", { code }); setBusy(false); if (!r.ok) { setMsg(r.data?.error || "We could not open that code."); return; } setCode(""); await enter(); };
+  const start = async () => { setBusy(true); setMsg(""); try { localStorage.setItem("fr:name", name); localStorage.setItem("fr:period", period); } catch { /* ignore */ } const r = await api(slug, "start", { name, period }); setBusy(false); if (!r.ok) { setMsg(r.data?.error || "Could not start. Check your connection and try again."); return; } await enter(); };
+  const useCode = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setMsg(""); const r = await api(slug, "resume", { code, name }); setBusy(false); if (!r.ok) { setMsg(r.data?.error || "We could not open that code."); return; } setCode(""); await enter(); };
   const onDone = useCallback((rv: any) => { setReview(rv); setView("review"); window.scrollTo({ top: 0 }); }, []);
   const onSignedOut = useCallback(() => { setView("gate"); setMsg("Your session ended. Enter your code or start again."); }, []);
 
@@ -62,18 +64,24 @@ export default function FinalReview({ slug }: { slug: string }) {
           <div>
             <h1 className="font-display text-3xl font-semibold">Economics and Personal Finance: Final Exam Review</h1>
             <p className="mt-3 text-lg text-navy-800">Take a 50-question diagnostic that matches the district final exam. When you submit, you get a review plan made just for you: the lessons you need most, with stories, worked examples, guided practice and fresh questions.</p>
-            <ul className="mt-3 list-disc space-y-1 pl-6 text-base text-navy-800"><li>About 40 minutes. You can stop and come back: answers save as you go.</li><li>No name, email or birthday is needed. You get a four-digit code to return later.</li><li>Not sure of an answer? Mark it. It helps the plan, and it will not count against you.</li></ul>
-            {info?.signedIn ? <p className="mt-3 rounded-md bg-sky-50 p-3 text-base">You are signed in, so if you are in this class your review is saved to your class account and you can open it from any device without a code.</p> : null}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button onClick={start} disabled={busy} className="min-h-12 rounded-md bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{info?.accountAttempt ? "Continue with my class account" : "Start the diagnostic"}</button>
-            </div>
+            <ul className="mt-3 list-disc space-y-1 pl-6 text-base text-navy-800"><li>About 40 minutes. You can stop and come back: answers save as you go.</li><li>No account or email. You get a four-digit code to return later.</li><li>Not sure of an answer? Mark it. It helps the plan, and it will not count against you.</li></ul>
+            <form onSubmit={(e) => { e.preventDefault(); void start(); }} className="mt-6 rounded-xl border border-navy-900/10 bg-white p-4" aria-labelledby="newhead">
+              <h2 id="newhead" className="font-display text-xl font-semibold">Start</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_9rem]">
+                <div><label htmlFor="nm" className="block text-base font-medium">Your name or ID</label><input id="nm" value={name} onChange={(e) => setName(e.target.value.slice(0, 24))} autoComplete="off" placeholder="First name and last initial" className="mt-1 min-h-12 w-full rounded-md border-2 border-navy-900/25 bg-white px-3 text-lg" /></div>
+                <div><label htmlFor="pd" className="block text-base font-medium">Class period <span className="font-normal text-navy-700">(optional)</span></label><input id="pd" value={period} onChange={(e) => setPeriod(e.target.value.slice(0, 12))} autoComplete="off" placeholder="3rd" className="mt-1 min-h-12 w-full rounded-md border-2 border-navy-900/25 bg-white px-3 text-lg" /></div>
+              </div>
+              <p className="mt-2 text-sm text-navy-700">Your teacher sees this so they can help you. Use the name they know you by. You do not need an account. You will type the same name with your code to come back.</p>
+              <button disabled={busy || name.trim().length < 2} className="mt-4 min-h-12 rounded-md bg-teal-700 px-6 text-lg font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{info?.accountAttempt ? "Continue" : "Start the diagnostic"}</button>
+            </form>
             <form onSubmit={useCode} className="mt-8 rounded-xl border border-navy-900/10 bg-white p-4" aria-labelledby="havecode">
               <h2 id="havecode" className="font-display text-xl font-semibold">I already have a code</h2>
-              <p className="mt-1 text-base text-navy-700">Enter the four digits from your last visit to reopen the same plan and progress.</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="code" className="sr-only">Four-digit code</label><input id="code" inputMode="numeric" autoComplete="off" pattern="[0-9 \-]*" maxLength={9} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d\s-]/g, ""))} className="min-h-12 w-36 rounded-md border-2 border-navy-900/25 bg-white px-3 text-center text-2xl tracking-[0.4em] tabular-nums" placeholder="0000" /><button disabled={busy || code.replace(/\D/g, "").length !== 4} className="min-h-12 rounded-md bg-navy-900 px-5 font-semibold text-white disabled:opacity-50">Open my review</button></div>
-              <p className="mt-2 text-sm text-navy-700">If you took the diagnostic while signed in to your class account, sign in first and use the button above instead.</p>
+              <p className="mt-1 text-base text-navy-700">Enter your four-digit code and the same name you typed at the start to reopen your plan and progress.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="rn" className="sr-only">Your name or ID</label><input id="rn" value={name} onChange={(e) => setName(e.target.value.slice(0, 24))} autoComplete="off" placeholder="Your name or ID" className="min-h-12 w-48 rounded-md border-2 border-navy-900/25 bg-white px-3 text-lg" /><label htmlFor="code" className="sr-only">Four-digit code</label><input id="code" inputMode="numeric" autoComplete="off" pattern="[0-9 \-]*" maxLength={9} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d\s-]/g, ""))} className="min-h-12 w-36 rounded-md border-2 border-navy-900/25 bg-white px-3 text-center text-2xl tracking-[0.4em] tabular-nums" placeholder="0000" /><button disabled={busy || name.trim().length < 2 || code.replace(/\D/g, "").length !== 4} className="min-h-12 rounded-md bg-navy-900 px-5 font-semibold text-white disabled:opacity-50">Open my review</button></div>
+              
             </form>
             {msg ? <p role="alert" className="mt-4 rounded-md border-2 border-rose-300 bg-rose-50 p-3">{msg}</p> : null}
+            <p className="mt-8 text-sm"><Link href="/final-review/teacher" className="text-navy-700 underline">Teacher mode</Link></p>
           </div>
         ) : null}
         {view === "diag" ? <Diagnostic slug={slug} onDone={onDone} onSignedOut={onSignedOut} /> : null}

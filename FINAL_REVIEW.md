@@ -3,11 +3,11 @@
 A diagnostic and personal review for the district "2026-2027 District Assessment, 1st Semester Final, Economics and Personal Finance" blueprint (7 domains, 38 standards, 78 exam points).
 
 ## What students do
-1. Open the class link `/final-review/<slug>` (teacher creates it).
+1. Go to **`/final-review`** (one shared route, no login). They type a name or ID (and optionally a period). Per-class links `/final-review/<slug>` made from a Margins class still work too.
 2. Take the 50-question diagnostic, one question at a time, with flag / "I guessed" markers, a navigator, a submission review and autosave.
 3. Immediately get: score, domain and skill results, **three priority lessons**, more recommended lessons, the full 38-lesson library by course unit, a **four-digit code**, Copy Code, a printable plan and optional quick checks.
 4. Study: each lesson has 10 parts (goal, key words, step-by-step idea, story, worked example, common mix-up, "You can...", guided practice with hints, fresh questions, mixed check), plus an optional AI tutor and "Ask my teacher".
-5. Return on any device with the code (or by signing in if they took it while signed in to their class account).
+5. Return on any device with the code **and the same name** they typed at the start.
 
 ## Content (`lib/finalreview/`)
 - `taxonomy.mjs`: blueprint as data: domains, 7 course units, 17 review groups, 38 standards, 111 component skills, 38 lessons, prerequisites.
@@ -48,3 +48,9 @@ Teacher turns it on per link; needs `ANTHROPIC_API_KEY`. The app chooses the sta
 
 ## Not verified here
 Real Claude tutor replies (no key in the build environment), real Chromebook / iPad / phone hardware (Chromium emulation only), screen-reader testing (semantic markup, labels and text alternatives are in place, but no assistive tech was run), load beyond tens of simultaneous students, and an academic review of the questions by a content expert. Review the bank against the district's own items before relying on it as exam prediction.
+
+## Open route and teacher code mode
+- `/final-review` is the open route: it uses a built-in link (`slug = econfinal`, no class, created on first use, open for a year, data deleted 30 days after).
+- Students need no account. A name or ID is required (2-24 letters/numbers) and a period is optional. Returning needs the code AND the same name (case, spacing and punctuation ignored), because on one shared route a bare four-digit code could be guessed across the whole school (about 6% of codes are in use with 600 students).
+- `/final-review/teacher` is teacher mode: enter the shared teacher code from `FINAL_REVIEW_TEACHER_CODE` (at least 6 characters; unset = teacher mode off). It shows every student on the open route with name, period, score, progress and support flags, class needs by skill, code reset, labels, archive, and link settings. Sessions last 12 hours (hashed token, httpOnly cookie). Wrong codes are throttled (5 per source, 40 overall per window). The teacher code cannot read class links, and a Margins teacher account cannot read the open route.
+- Trade-offs: a shared teacher code is one secret anyone you tell can use, so change it by changing the env var and restarting (existing teacher sessions expire within 12 hours). Student names are stored in the database and are shown to the teacher; they are never sent to the AI tutor. Do not let students use full legal names if your policy forbids it.

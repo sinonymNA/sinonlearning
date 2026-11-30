@@ -9,7 +9,7 @@ import { BANK_VERSION, DIAGNOSTIC, DIAG_IDS, ITEM, publicItem } from "./finalrev
 import { LESSON_CONTENT } from "./finalreview/lessons.mjs";
 import { LESSON_BY_ID, LESSONS, SKILL_BY_ID, GROUPS } from "./finalreview/taxonomy.mjs";
 import { buildPlan, scoreDiagnostic, gradeItem, feedbackFor, answerText, reviewState, pickMixed, lessonIndependentItems, lessonGuidedItems, STATUS } from "./finalreview/engine.mjs";
-import { normalizeCode, GENERIC_LOOKUP_ERROR, CodeSpaceExhausted, THROTTLE } from "./finalreview/code.mjs";
+import { normalizeCode, GENERIC_LOOKUP_ERROR, CodeSpaceExhausted, THROTTLE, cleanName, cleanPeriod, nameKey } from "./finalreview/code.mjs";
 import { TUTOR_SYSTEM, tutorPolicy, tutorContext, checkTutorReply, fallbackHint, OPENING } from "./finalreview/tutor.mjs";
 import { isClean } from "../arcade-server/moderation.mjs";
 
@@ -34,11 +34,12 @@ export function cleanResp(q: any, r: any): unknown {
 const slimResult = (r: any) => ({ ...r, items: r.items.map((i: any) => ({ id: i.id, skill: i.skill, std: i.std, domain: i.domain, dok: i.dok, outcome: i.outcome, unsure: i.unsure, flagged: i.flagged, earned: i.earned, max: i.max })) });
 
 // ---------- link and attempt resolution ----------
-async function linkFor(slug: string) { const l = await db.getLinkBySlug(slug); return l; }
+async function linkFor(slug: string) { if (slug === db.MAIN_SLUG) return db.ensureMainLink(); return db.getLinkBySlug(slug); }
 async function currentAttempt(link: db.Link, ctx: Ctx) { return ctx.token ? db.attemptForSession(ctx.token, link.id) : undefined; }
 /** A signed-in class member opening the link gets their own attempt back on any device; nobody else can use that attempt. */
 async function accountAttempt(link: db.Link, ctx: Ctx) {
   if (!ctx.user || ctx.user.role !== "student") return undefined;
+  if (!link.class_id) return undefined;
   const cls = await getClassById(link.class_id); if (!cls || !(await isStudentInClass(cls.id, ctx.user.id))) return undefined;
   return db.latestAttemptForStudent(link.id, ctx.user.id);
 }
@@ -54,16 +55,18 @@ export async function info(slug: string, ctx: Ctx): Promise<Out> {
   return ok({ title: link.title, open, ai: link.ai_enabled && !!process.env.ANTHROPIC_API_KEY, items: DIAGNOSTIC.length, signedIn: !!ctx.user, attempt: a ? { status: a.status, answered: Object.values(a.answers).filter((x) => x && x.resp).length } : null, accountAttempt: linkedAvail ? { status: linkedAvail.status } : null });
 }
 
-export async function start(slug: string, ctx: Ctx): Promise<Out> {
+export async function start(slug: string, ctx: Ctx, body: any = {}): Promise<Out> {
   const link = await linkFor(slug); if (!link) return err(404, "That review link was not found.");
   if (!db.linkOpen(link)) return err(403, "This review is closed. Ask your teacher if you need it reopened.");
   const cur = await currentAttempt(link, ctx); if (cur) return ok({ ok: true, status: cur.status });
   const linked = await accountAttempt(link, ctx); if (linked) return newSession(linked, { status: linked.status });
-  const key = `new:${db.hashSource(secret(), ctx.ip, link.id)}`; const t = await db.throttleTake(key, { max: 30, lockMs: 60 * 60 * 1000, longLockMs: 60 * 60 * 1000 });
+  const name = cleanName(body?.name); if (!name || !isClean(name)) return err(400, "Please type your name or ID (at least 2 letters) so your teacher can see your progress.", { needName: true });
+  // a whole school can share one network address, so this limit is generous; it only stops a script from creating thousands of attempts
+  const key = `new:${db.hashSource(secret(), ctx.ip, link.id)}`; const t = await db.throttleTake(key, { max: 600, lockMs: 60 * 60 * 1000, longLockMs: 60 * 60 * 1000 });
   if (!t.allowed) return err(429, "Too many new reviews were started from this network. Please wait a bit and try again.", { retryAfterSec: t.retryAfterSec });
   let studentId: string | null = null;
-  if (ctx.user && ctx.user.role === "student") { const cls = await getClassById(link.class_id); if (cls && (await isStudentInClass(cls.id, ctx.user.id))) studentId = ctx.user.id; }
-  const a = await db.createAttempt(link.id, BANK_VERSION, studentId); return newSession(a, { status: a.status, linked: !!studentId });
+  if (ctx.user && ctx.user.role === "student" && link.class_id) { const cls = await getClassById(link.class_id); if (cls && (await isStudentInClass(cls.id, ctx.user.id))) studentId = ctx.user.id; }
+  const a = await db.createAttempt(link.id, BANK_VERSION, studentId, { nickname: name, period: cleanPeriod(body?.period), nameKey: nameKey(name) }); return newSession(a, { status: a.status, linked: !!studentId });
 }
 
 async function need(slug: string, ctx: Ctx): Promise<{ link: db.Link; a: db.Attempt } | Out> {
@@ -183,11 +186,12 @@ export async function help(slug: string, ctx: Ctx, body: any): Promise<Out> {
 export async function resume(slug: string, ctx: Ctx, body: any): Promise<Out> {
   const link = await linkFor(slug); if (!link || !db.linkOpen(link)) return err(404, GENERIC_LOOKUP_ERROR);
   const src = `code:${db.hashSource(secret(), ctx.ip, link.id)}`, glob = `codeglob:${link.id}`;
-  const a1 = await db.throttleTake(src), a2 = await db.throttleTake(glob, { max: THROTTLE.globalMaxFails, lockMs: THROTTLE.globalLockMs, longLockMs: THROTTLE.globalLockMs });
+  const a1 = await db.throttleTake(src, { max: 15 }), a2 = await db.throttleTake(glob, { max: THROTTLE.globalMaxFails, lockMs: THROTTLE.globalLockMs, longLockMs: THROTTLE.globalLockMs });
   if (!a1.allowed || !a2.allowed) return err(429, "Too many tries. Please wait a few minutes, then try again.", { retryAfterSec: Math.max(a1.retryAfterSec, a2.retryAfterSec) });
-  const code = normalizeCode(body?.code); const a = code ? await db.findAttemptByCode(link.id, code) : undefined;
+  const code = normalizeCode(body?.code), who = nameKey(cleanName(body?.name) || ""); const a = code ? await db.findAttemptByCode(link.id, code) : undefined;
   // an attempt linked to a class account only opens for that signed-in account; to anyone else it looks like a wrong code
-  if (!a || (a.student_id && a.student_id !== ctx.user?.id)) return err(404, GENERIC_LOOKUP_ERROR);
+  // the code alone is not enough: the name typed at the start must match too, so guessing a classmate's four digits gets nowhere
+  if (!a || (a.student_id ? a.student_id !== ctx.user?.id : !who || a.name_key !== who)) return err(404, GENERIC_LOOKUP_ERROR);
   await db.throttleRelease(src); await db.throttleRelease(glob);
   return newSession(a, { status: a.status });
 }
@@ -231,13 +235,13 @@ export async function teacherReport(link: db.Link) {
   for (const o of openedAll) { (opBy.get(o.attempt) ?? opBy.set(o.attempt, []).get(o.attempt)!).push(o.lesson); }
   const bySkill: Record<string, { missed: number; tested: number; independent: number; needs: number }> = {};
   const students = rows.map((r) => {
-    if (r.status !== "submitted") return { id: r.id, label: r.label || (r.student_name ?? ""), name: r.student_name, linked: !!r.student_id, code: r.code, status: r.status, answered: Object.values(r.answers).filter((x: any) => x && x.resp).length, started: r.started_at, support: r.open_help > 0, help: r.open_help };
+    if (r.status !== "submitted") return { id: r.id, label: r.label, name: r.nickname || r.student_name, period: r.period, linked: !!r.student_id, code: r.code, status: r.status, answered: Object.values(r.answers).filter((x: any) => x && x.resp).length, started: r.started_at, support: r.open_help > 0, help: r.open_help };
     const st = reviewState(r.plan, r.result, evBy.get(r.id) || [], opBy.get(r.id) || []);
     for (const i of r.result.items) { const b = (bySkill[i.skill] ??= { missed: 0, tested: 0, independent: 0, needs: 0 }); b.tested++; if (i.outcome !== "correct") b.missed++; }
     for (const [sk, s] of Object.entries<any>(st.skills)) { const b = (bySkill[sk] ??= { missed: 0, tested: 0, independent: 0, needs: 0 }); if (s.status === "independent") b.independent++; if (s.status === "needs_practice") b.needs++; }
     const needsPractice = Object.values<any>(st.lessons).filter((l) => l.status === "needs_practice").length, practised = (evBy.get(r.id) || []).length;
     const stale = Date.now() - new Date(r.last_seen_at).getTime() > 3 * 864e5 && practised === 0;
-    return { id: r.id, label: r.label || (r.student_name ?? ""), name: r.student_name, linked: !!r.student_id, code: r.code, status: r.status, score: r.result.pct, earned: r.result.earned, max: r.result.max, counts: st.counts, top: r.plan.top, practised, opened: (opBy.get(r.id) || []).length, needsPractice, help: r.open_help, support: r.open_help > 0 || needsPractice >= 2 || stale, reason: r.open_help > 0 ? "Asked for help" : needsPractice >= 2 ? "Missed recent practice in two or more lessons" : stale ? "Has not started the review" : null, started: r.started_at, submitted: r.submitted_at };
+    return { id: r.id, label: r.label, name: r.nickname || r.student_name, period: r.period, linked: !!r.student_id, code: r.code, status: r.status, score: r.result.pct, earned: r.result.earned, max: r.result.max, counts: st.counts, top: r.plan.top, practised, opened: (opBy.get(r.id) || []).length, needsPractice, help: r.open_help, support: r.open_help > 0 || needsPractice >= 2 || stale, reason: r.open_help > 0 ? "Asked for help" : needsPractice >= 2 ? "Missed recent practice in two or more lessons" : stale ? "Has not started the review" : null, started: r.started_at, submitted: r.submitted_at };
   });
   const skills = Object.entries(bySkill).map(([id, b]) => ({ id, name: SKILL_BY_ID.get(id)?.name, lesson: SKILL_BY_ID.get(id)?.lesson, ...b })).sort((a, b) => b.missed - a.missed || b.needs - a.needs);
   const submitted = students.filter((s) => s.status === "submitted").length;

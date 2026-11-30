@@ -7,7 +7,7 @@ async function call(body: Record<string, unknown>) { try { const r = await fetch
 const fmt = (d: string) => new Date(d).toLocaleDateString();
 const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-export default function TeacherPanel({ classId }: { classId: string }) {
+export default function TeacherPanel({ classId }: { classId?: string }) {
   const [links, setLinks] = useState<any[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [report, setReport] = useState<any>(null);
@@ -15,34 +15,51 @@ export default function TeacherPanel({ classId }: { classId: string }) {
   const [title, setTitle] = useState("Final exam review");
   const [archive, setArchive] = useState(day(60));
   const [ai, setAi] = useState(false);
+  const [authed, setAuthed] = useState<boolean | null>(classId ? true : null);
+  const [configured, setConfigured] = useState(true);
+  const [pass, setPass] = useState("");
+  const [period, setPeriod] = useState("");
+  const [find, setFind] = useState("");
   const [view, setView] = useState<"skills" | "students" | "settings">("skills");
 
-  const loadLinks = useCallback(async () => { const r = await call({ action: "links", classId }); if (r.ok) { setLinks(r.data.links); setSel((s) => s || r.data.links[0]?.id || null); } else setMsg(r.data?.error || "Could not load."); }, [classId]);
-  useEffect(() => { void (async () => { await loadLinks(); })(); }, [loadLinks]);
+  const loadLinks = useCallback(async () => { if (!classId) { const m = await call({ action: "main" }); if (m.ok) { setLinks([m.data.link]); setSel(m.data.link.id); } else { setAuthed(false); setMsg(m.data?.error || ""); } return; } const r = await call({ action: "links", classId }); if (r.ok) { setLinks(r.data.links); setSel((s) => s || r.data.links[0]?.id || null); } else setMsg(r.data?.error || "Could not load."); }, [classId]);
+  useEffect(() => { void (async () => { if (classId) { await loadLinks(); return; } const st = await call({ action: "teacher_status" }); setConfigured(st.data?.configured !== false); setAuthed(!!st.data?.authed); if (st.data?.authed) await loadLinks(); })(); }, [loadLinks, classId]);
+  const login = async (e: React.FormEvent) => { e.preventDefault(); setMsg(""); const r = await call({ action: "teacher_login", code: pass }); if (!r.ok) { setMsg(r.data?.error || "Could not sign in."); if (r.data?.notConfigured) setConfigured(false); return; } setPass(""); setAuthed(true); await loadLinks(); };
+  const logout = async () => { await call({ action: "teacher_logout" }); setAuthed(false); setLinks(null); setReport(null); };
   const loadReport = useCallback(async (id: string) => { const r = await call({ action: "report", linkId: id }); if (r.ok) setReport(r.data.report); else setMsg(r.data?.error || "Could not load the report."); }, []);
   useEffect(() => { if (!sel) return; void (async () => { await loadReport(sel); })(); }, [sel, loadReport]);
 
   const create = async () => { setMsg(""); const r = await call({ action: "create", classId, title, archiveAt: new Date(archive + "T23:59:00").toISOString(), aiEnabled: ai }); if (!r.ok) return setMsg(r.data?.error || "Could not create the link."); setSel(r.data.link.id); await loadLinks(); };
   const link = links?.find((l) => l.id === sel);
-  const url = link && typeof location !== "undefined" ? `${location.origin}/final-review/${link.slug}` : "";
+  const url = link && typeof location !== "undefined" ? (classId ? `${location.origin}/final-review/${link.slug}` : `${location.origin}/final-review`) : "";
   const act = async (action: string, attemptId: string, extra: Record<string, unknown> = {}) => { const r = await call({ action, linkId: sel, attemptId, ...extra }); if (!r.ok) setMsg(r.data?.error || "That did not work."); else if (action === "reset_code") setMsg(`New code issued: ${r.data.code}. The student's old code and signed-in devices no longer work.`); else setMsg("Done."); if (sel) await loadReport(sel); };
   const setLink = async (patch: Record<string, unknown>) => { const r = await call({ action: "update", linkId: sel, ...patch }); if (!r.ok) setMsg(r.data?.error || "Could not save."); else setMsg("Saved."); await loadLinks(); };
 
+  if (authed === null) return <p className="mt-6 text-sm text-stone-500">Loading…</p>;
+  if (!authed) return (
+    <form onSubmit={login} className="mx-auto mt-6 max-w-sm rounded-2xl border border-stone-100 bg-white p-5 text-stone-800">
+      <h2 className="text-lg font-bold">Teacher mode</h2>
+      {!configured ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Teacher code mode is not set up on this server. Set <code>FINAL_REVIEW_TEACHER_CODE</code> (6 or more characters) in the environment and restart.</p> : null}
+      <label className="mt-3 block text-sm font-medium" htmlFor="tc">Teacher code</label>
+      <input id="tc" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2" />
+      {msg ? <p role="alert" className="mt-2 text-sm text-rose-700">{msg}</p> : null}
+      <button disabled={!pass} className="mt-3 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Open teacher mode</button>
+    </form>);
   if (!links) return <p className="mt-6 text-sm text-stone-500">{msg || "Loading…"}</p>;
   return (
     <div className="mt-6 text-stone-800">
       {msg ? <p role="status" className="mb-4 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">{msg}</p> : null}
       <section className="rounded-2xl border border-stone-100 bg-white p-4">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest text-stone-400">Student link</h2>
-        {links.length ? (
+        <div className="flex items-center justify-between"><h2 className="text-[11px] font-bold uppercase tracking-widest text-stone-400">{classId ? "Student link" : "Student route (everyone uses this one)"}</h2>{!classId ? <button onClick={logout} className="text-xs text-stone-500 underline">Close teacher mode</button> : null}</div>
+        {classId && links.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-sm" htmlFor="lk">Link:</label><select id="lk" value={sel || ""} onChange={(e) => setSel(e.target.value)} className="rounded-lg border border-stone-200 px-2 py-1.5 text-sm">{links.map((l) => <option key={l.id} value={l.id}>{l.title} · {l.enabled && new Date(l.archive_at) > new Date() ? "open" : "closed"}</option>)}</select></div>
-        ) : <p className="mt-1 text-sm text-stone-500">No link yet. Create one below and share it with your students.</p>}
+        ) : classId ? <p className="mt-1 text-sm text-stone-500">No link yet. Create one below and share it with your students.</p> : null}
         {link ? <p className="mt-3 break-all rounded-lg bg-stone-50 p-2 font-mono text-sm">{url}</p> : null}
-        <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-violet-700">Create a new link</summary>
+        {classId ? <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-violet-700">Create a new link</summary>
           <div className="mt-2 grid gap-2 sm:max-w-md"><label className="text-sm">Name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5" /></label>
             <label className="text-sm">Close and archive on<input type="date" value={archive} min={day(1)} onChange={(e) => setArchive(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5" /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} /> Turn on the AI tutor (needs the site&apos;s API key)</label>
-            <button onClick={create} className="w-fit rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Create link</button></div></details>
+            <button onClick={create} className="w-fit rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Create link</button></div></details> : null}
       </section>
 
       {link && report ? (
@@ -58,11 +75,16 @@ export default function TeacherPanel({ classId }: { classId: string }) {
           ) : null}
 
           {view === "students" ? (
-            <section className="mt-4 overflow-x-auto rounded-2xl border border-stone-100 bg-white"><table className="w-full text-sm"><caption className="sr-only">Students</caption>
+            <section className="mt-4 overflow-x-auto rounded-2xl border border-stone-100 bg-white">
+              <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 p-3 text-sm">
+                <label>Find <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="name" className="ml-1 w-36 rounded-lg border border-stone-200 px-2 py-1" /></label>
+                <label>Period <select value={period} onChange={(e) => setPeriod(e.target.value)} className="ml-1 rounded-lg border border-stone-200 px-2 py-1"><option value="">All</option>{[...new Set<string>(report.students.map((x: any) => x.period).filter(Boolean))].sort().map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
+                <span className="text-stone-500">{report.students.length} attempts</span>
+              </div><table className="w-full text-sm"><caption className="sr-only">Students</caption>
               <thead className="bg-stone-50 text-left text-xs uppercase text-stone-500"><tr><th className="p-2">Student</th><th className="p-2">Status</th><th className="p-2 text-right">Score</th><th className="p-2">Review progress</th><th className="p-2">Support</th><th className="p-2">Code</th><th className="p-2">Actions</th></tr></thead>
-              <tbody>{[...report.students].sort((a: any, b: any) => Number(b.support) - Number(a.support)).map((s: any, i: number) => (
+              <tbody>{[...report.students].filter((x: any) => (!period || x.period === period) && (!find || `${x.name || ""} ${x.label || ""}`.toLowerCase().includes(find.toLowerCase()))).sort((a: any, b: any) => Number(b.support) - Number(a.support)).map((s: any, i: number) => (
                 <tr key={s.id} className={`border-t border-stone-100 align-top ${s.support ? "bg-amber-50/50" : ""}`}>
-                  <td className="p-2">{s.name || s.label || `Anonymous ${i + 1}`}{!s.linked ? <span className="ml-1 text-xs text-stone-400">(code only)</span> : null}<br /><button className="text-xs text-violet-700 underline" onClick={() => { const l = window.prompt("Label (for example a seat number). Do not use full names for anonymous attempts.", s.label || ""); if (l !== null) void act("label", s.id, { label: l }); }}>label</button></td>
+                  <td className="p-2">{s.name || s.label || `Student ${i + 1}`}{s.period ? <span className="ml-1 text-xs text-stone-500">· {s.period}</span> : null}{s.label ? <span className="ml-1 text-xs text-stone-400">({s.label})</span> : null}<br /><button className="text-xs text-violet-700 underline" onClick={() => { const l = window.prompt("Label (for example a seat number). Do not use full names for anonymous attempts.", s.label || ""); if (l !== null) void act("label", s.id, { label: l }); }}>label</button></td>
                   <td className="p-2">{s.status === "submitted" ? "Submitted" : `In progress (${s.answered}/50)`}</td>
                   <td className="p-2 text-right tabular-nums">{s.score != null ? `${Math.round(s.score)}%` : "–"}</td>
                   <td className="p-2">{s.counts ? <span>{s.opened} opened · {s.practised} answers · {s.counts.independent || 0} lessons independent</span> : "–"}</td>
@@ -70,7 +92,7 @@ export default function TeacherPanel({ classId }: { classId: string }) {
                   <td className="p-2 font-mono">{s.code || "–"}</td>
                   <td className="p-2 whitespace-nowrap"><button className="text-xs text-violet-700 underline" onClick={() => { if (window.confirm("Issue a new code? The old code and this student's signed-in devices stop working.")) void act("reset_code", s.id); }}>new code</button> · <button className="text-xs text-rose-700 underline" onClick={() => { if (window.confirm("Archive this attempt? Its code is freed and the student can no longer open it.")) void act("archive_attempt", s.id); }}>archive</button></td></tr>))}</tbody></table>
               {report.students.length === 0 ? <p className="p-4 text-sm text-stone-500">No students yet.</p> : null}
-              <p className="border-t border-stone-100 p-3 text-xs text-stone-500">Students who took the review without signing in appear as &quot;code only&quot;. If one of them loses their code, you can only help if you can tell which attempt is theirs (for example by the label you gave it, or their score and time). Otherwise the attempt cannot be recovered and they should start again.</p></section>
+              <p className="border-t border-stone-100 p-3 text-xs text-stone-500">Students type a name or ID instead of logging in. If someone loses their code, find them here and press &quot;new code&quot;; their progress and plan are kept. They then reopen it with the new code and the same name they typed at the start.</p></section>
           ) : null}
 
           {view === "settings" ? (

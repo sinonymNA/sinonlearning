@@ -11,7 +11,7 @@ const cookieName = (slug: string) => `fr_${slug}`;
 const ip = (req: NextRequest) => (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
 type Handler = (slug: string, ctx: svc.Ctx, body: any) => Promise<svc.Out>;
 const actions: Record<string, Handler> = {
-  start: (s, c) => svc.start(s, c), form: (s, c) => svc.form(s, c), save: svc.save, early_code: (s, c) => svc.earlyCode(s, c), submit: (s, c) => svc.submit(s, c),
+  start: svc.start, form: (s, c) => svc.form(s, c), save: svc.save, early_code: (s, c) => svc.earlyCode(s, c), submit: (s, c) => svc.submit(s, c),
   review: (s, c) => svc.review(s, c), diag_item: svc.diagItem, lesson: svc.lesson, hint: svc.hint, practice: svc.practice, mixed: svc.mixed, followups: (s, c) => svc.followups(s, c),
   help: svc.help, resume: svc.resume, sign_out: () => svc.signOut(), tutor: svc.tutor,
 };

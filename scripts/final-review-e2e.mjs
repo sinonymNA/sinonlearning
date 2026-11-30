@@ -31,7 +31,7 @@ async function answer(page, q, mode) {
 // ---------- desktop run ----------
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ["clipboard-read", "clipboard-write"] }); const page = await ctx.newPage();
 const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-await page.goto(`${BASE}/final-review/${slug}`); await page.getByRole("button", { name: "Start the diagnostic" }).click();
+await page.goto(`${BASE}/final-review/${slug}`); await page.locator("#nm").fill("Sam K"); await page.locator("#pd").fill("3rd"); await page.getByRole("button", { name: "Start the diagnostic" }).click();
 await page.getByText("Question 1 of 50").waitFor(); await noOverflow(page, "diagnostic desktop"); await page.screenshot({ path: `${SHOTS}/diag-desktop.png` }); ok("gate -> first question");
 const plan = DIAGNOSTIC.map((q, i) => (i < 28 ? "right" : i < 38 ? "wrong" : i < 42 ? "skip" : "right"));
 for (let i = 0; i < DIAGNOSTIC.length; i++) {
@@ -69,15 +69,15 @@ const score = await page.locator("p", { hasText: "points on the diagnostic" }).f
 
 // ---------- new browser: return with the code ----------
 const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const m = await ctx2.newPage();
-await m.goto(`${BASE}/final-review/${slug}`); await m.locator("#code").fill("0000" === code ? "1111" : "0000"); await m.getByRole("button", { name: "Open my review" }).click(); await m.locator("p[role=alert]").waitFor(); assert.match(await m.locator("p[role=alert]").innerText(), /could not open that code/i); ok("wrong code shows a generic error");
-await m.locator("#code").fill(code.slice(0, 2) + " " + code.slice(2)); await m.getByRole("button", { name: "Open my review" }).click(); await m.getByRole("heading", { name: "Your personal review" }).waitFor({ timeout: 15000 });
+await m.goto(`${BASE}/final-review/${slug}`); await m.locator("#rn").fill("Sam K"); await m.locator("#code").fill("0000" === code ? "1111" : "0000"); await m.getByRole("button", { name: "Open my review" }).click(); await m.locator("p[role=alert]").waitFor(); assert.match(await m.locator("p[role=alert]").innerText(), /could not open that code/i); ok("wrong code shows a generic error");
+await m.locator("#rn").fill("sam  k"); await m.locator("#code").fill(code.slice(0, 2) + " " + code.slice(2)); await m.getByRole("button", { name: "Open my review" }).click(); await m.getByRole("heading", { name: "Your personal review" }).waitFor({ timeout: 15000 });
 const top2 = await m.locator("#top3 ~ ol h3").allInnerTexts(); assert.deepEqual(top2, topIds); assert.equal(await m.locator("p", { hasText: "points on the diagnostic" }).first().innerText(), score); ok("mobile browser: code reopens the same plan and score");
 await noOverflow(m, "review mobile"); await m.screenshot({ path: `${SHOTS}/review-mobile.png`, fullPage: true });
 const prog = await m.locator("#top3 ~ ol li").first().innerText(); assert.equal(prog, badge); ok("progress carried over to the other device");
 await m.getByRole("button", { name: "Start My Review" }).click(); await m.locator("#part-8").waitFor(); await noOverflow(m, "lesson mobile"); await m.screenshot({ path: `${SHOTS}/lesson-mobile.png`, fullPage: true });
 await m.goBack().catch(() => undefined);
 // mobile diagnostic on a second attempt
-const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const d = await ctx3.newPage(); await d.goto(`${BASE}/final-review/${slug}`); await d.getByRole("button", { name: "Start the diagnostic" }).click(); await d.getByText("Question 1 of 50").waitFor(); await noOverflow(d, "diagnostic mobile");
+const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const d = await ctx3.newPage(); await d.goto(`${BASE}/final-review/${slug}`); await d.locator("#nm").fill("Pat Q"); await d.getByRole("button", { name: "Start the diagnostic" }).click(); await d.getByText("Question 1 of 50").waitFor(); await noOverflow(d, "diagnostic mobile");
 for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) { const q = ITEM.get(DIAGNOSTIC[i].id); await answer(d, q, "right"); await noOverflow(d, `diag q${i + 1} mobile`); await d.getByRole("button", { name: "Next", exact: true }).click(); }
 await d.screenshot({ path: `${SHOTS}/diag-mobile.png` }); ok("first ten diagnostic questions fit a phone with no sideways scrolling");
 // figure questions render
@@ -86,9 +86,20 @@ const figQ = DIAGNOSTIC.findIndex((q) => q.fig && q.fig.type !== "table"); if (f
 const tok = "e2e" + randomUUID().replace(/-/g, ""); await pool.query(`INSERT INTO margins_sessions (token, user_id, expires_at) VALUES ($1,$2, now() + interval '1 day')`, [tok, uid]);
 const tctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); await tctx.addCookies([{ name: "margins_session", value: tok, url: BASE }]); const tp = await tctx.newPage();
 await tp.goto(`${BASE}/margins/teacher/classes/${cid}/final-review`); await tp.getByRole("tab", { name: "Class needs by skill" }).waitFor({ timeout: 20000 }); assert.ok(await tp.locator("table tbody tr").count() > 20); await tp.screenshot({ path: `${SHOTS}/teacher-skills.png` }); ok("teacher sees class needs by skill");
-await tp.getByRole("tab", { name: "Students" }).click(); await tp.getByText(code).waitFor(); assert.ok((await tp.locator("table tbody tr").first().innerText()).includes(code) || (await tp.locator("body").innerText()).includes(code)); await noOverflow(tp, "teacher"); await tp.screenshot({ path: `${SHOTS}/teacher-students.png` }); ok("teacher sees students with code and progress");
+await tp.getByRole("tab", { name: "Students" }).click(); await tp.getByText(code).waitFor(); assert.ok((await tp.locator("body").innerText()).includes(code)); assert.ok((await tp.locator("body").innerText()).includes("Sam K")); await noOverflow(tp, "teacher"); await tp.screenshot({ path: `${SHOTS}/teacher-students.png` }); ok("teacher sees students with code and progress");
 const other = await browser.newContext(); const op = await other.newPage(); await op.goto(`${BASE}/margins/teacher/classes/${cid}/final-review`); assert.ok(/login/.test(op.url()), "signed-out visitor is sent to login"); ok("signed-out visitor cannot open the teacher page"); await other.close(); await tctx.close();
 await ctx2.close(); await ctx3.close();
+// ---------- the open route and teacher code mode ----------
+{
+  const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); const p = await c.newPage();
+  await p.goto(`${BASE}/final-review`); await p.locator("#nm").fill("Lee Z"); await p.locator("#pd").fill("5th"); await p.getByRole("button", { name: "Start the diagnostic" }).click(); await p.getByText("Question 1 of 50").waitFor(); await answer(p, ITEM.get(DIAGNOSTIC[0].id), "right"); await p.waitForFunction(() => /All changes saved/.test(document.body.innerText)); ok("open route /final-review: name only, no login");
+  if (process.env.FINAL_REVIEW_TEACHER_CODE) {
+    const t = await c.newPage(); await t.goto(`${BASE}/final-review/teacher`); await t.locator("#tc").fill("wrong-wrong"); await t.getByRole("button", { name: "Open teacher mode" }).click(); await t.locator("p[role=alert]").waitFor(); ok("wrong teacher code is refused");
+    await t.locator("#tc").fill(process.env.FINAL_REVIEW_TEACHER_CODE); await t.getByRole("button", { name: "Open teacher mode" }).click(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").waitFor(); assert.ok((await t.locator("body").innerText()).includes("5th")); await noOverflow(t, "teacher code mode"); await t.screenshot({ path: `${SHOTS}/teacher-code-mode.png` });
+    await t.reload(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").waitFor(); ok("teacher code mode lists every student with name and period, and survives a reload");
+  }
+  await c.close();
+}
 assert.deepEqual(errors, [], "console errors: " + errors.join(" | ")); ok("no console errors");
 await browser.close(); await pool.query(`DELETE FROM margins_users WHERE id = $1`, [uid]); await pool.end();
 console.log(`\n${passed} checks passed. Screenshots in ${SHOTS}`);
