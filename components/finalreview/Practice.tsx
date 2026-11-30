@@ -28,7 +28,7 @@ export default function PracticeItem({ slug, item, lesson, kind, ai, onResult, n
 
   return (
     <li className="rounded-xl border border-navy-900/10 bg-white p-4 shadow-sm">
-      <p className="mb-2 text-sm font-semibold text-navy-700">{kind === "guided" ? "Guided practice" : "Fresh question"} {number}{kind === "indep" ? " · one try, no hints counted as independent" : ""}</p>
+      <p className="mb-2 text-sm font-semibold text-navy-700">{kind === "guided" ? "Guided practice" : "Fresh question"} {number}</p>
       {finished && item.done && !resp ? (
         <div><p className="text-base font-semibold">{item.stem}</p><p className="mt-2 text-navy-700">You already finished this question and your result is saved.</p></div>
       ) : (
