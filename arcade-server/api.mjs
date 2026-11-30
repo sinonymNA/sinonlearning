@@ -77,7 +77,9 @@ export async function handle(service, ctx, body) {
         authHost(room, ctx);
         room.lastActivity = service.clock();
         const mode = body.mode === "dev" && room.testMode && isDeveloper(ctx.user) ? "dev" : "host";
-        return { view: room.view({ mode: mode === "dev" ? "dev" : "projector", opts }), mode };
+        // the teacher console asks for the private "teacher" view (student names with their typed reasons); the projector page never does
+        const viewMode = mode === "dev" ? "dev" : body.mode === "teacher" ? "teacher" : "projector";
+        return { view: room.view({ mode: viewMode, opts }), mode };
       }
       const p = room.authPlayer(body.playerId, body.token);
       room.touch(p.id);
@@ -297,7 +299,7 @@ export async function handleDev(service, ctx, body) {
       const playlist = (Array.isArray(body.playlist) && body.playlist.length ? body.playlist : [GAME_IDS[0]]).filter((g) => GAME_IDS.includes(g));
       const room = service.create({
         playlist, hostUserId: user.id, hostName: "Developer", testMode: true, devUserId: user.id,
-        settings: { timeScale: Number(body.timeScale) || 1, teams: Number(body.teams) || 0 },
+        settings: { timeScale: Number(body.timeScale) || 1, teams: Number(body.teams) || 0, pencil: body.pencil },
       });
       const bots = Math.min(39, Math.max(0, Number(body.bots) || 0));
       if (bots) service.addBots(room, bots, BEHAVIORS[body.behavior] !== undefined ? body.behavior : "mixed");
@@ -371,6 +373,7 @@ export async function handleSolo(service, ctx, body) {
     case "solo_create": {
       limit(service, ctx, `solo:${ctx.ip}`, 60000, 60);
       if (!GAME_IDS.includes(body.game)) fail("Pick a game.");
+      if (GAME_CATALOG[body.game].teacherLed) fail("That game is run by a teacher, so it has no practice mode.");
       const diff = SOLO.difficulty[body.difficulty] ? body.difficulty : "medium";
       const room = service.create({ playlist: [body.game], hostUserId: null, hostName: "Practice", settings: { teams: 0, dacula: { minutes: 6, questionSeconds: 12 } }, solo: { game: body.game, difficulty: diff } });
       let owned = [];

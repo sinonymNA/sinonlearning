@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import Avatar from "./Avatar";
 import GameArt from "./GameArt";
 import { GameSwitch } from "./GameSwitch";
+import { PencilSetup, PencilTeacher } from "./pencil/PencilTeacher";
 import { PrefsButtons, PrefsProvider } from "./prefs";
 import { FinalScreen, IntroScreen, ResultsScreen, TeamBoard } from "./screens";
 import { Banner, ErrorToast, Leaderboard } from "./ui";
@@ -19,7 +20,7 @@ export default function HostDashboard({ code }: { code: string }) {
 }
 
 function Inner({ code }: { code: string }) {
-  const room = useRoom(code, { host: true });
+  const room = useRoom(code, { host: true, mode: "teacher" });
   const { view, stamp, lost, offline } = room;
   const [toast, setToast] = useState<string | null>(null);
   const [sets, setSets] = useState<any[]>([]);
@@ -96,6 +97,7 @@ function Inner({ code }: { code: string }) {
                   <button className="ar-btn sm paper" disabled={!view.players.some((p: any) => p.bot)} onClick={() => cmd("clearbots")}>Remove all bots ({view.players.filter((p: any) => p.bot).length})</button>
                 </div>
               </div>
+              {sel.includes("pencil") && <PencilSetup view={view} cmd={cmd} />}
               {compat && <div className="flex flex-wrap gap-2" aria-label="Content compatibility">{sel.map((g) => <span key={g} className="ar-pill" style={{ background: compat[g]?.ok ? "rgba(47,209,165,.25)" : "rgba(255,93,115,.3)" }}>{GAME_CATALOG[g].icon} {compat[g]?.hidden ? "built-in categories" : compat[g]?.ok ? `${compat[g].count} ${compat[g].label}` : `Not enough ${compat[g]?.label} - using built-in`}</span>)}</div>}
               <div className="flex flex-wrap items-center gap-3">
                 <button className="ar-btn coral xl" disabled={!canStart} onClick={() => cmd("start")}>▶ Start {sel.length > 1 ? "playlist" : GAME_CATALOG[sel[0]].name}</button>
@@ -150,6 +152,7 @@ function HostLive({ view, stamp, room, onRemove }: any) {
   useEffect(() => { const t = setInterval(() => setAuto((a) => a + 1), 9000); return () => clearInterval(t); }, []);
   const featured = groups.length ? (pin ?? auto % groups.length) : undefined;
   useEffect(() => { room.optsRef.current = { ...room.optsRef.current, group: featured }; }, [featured, room.optsRef]);
+  if (view.game?.kind === "pencil") return <PencilTeacher view={view} cmd={(c: string, a?: any) => room.hostCmd(c, a ?? {})} />;
   return (
     <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <div className="grid gap-4">

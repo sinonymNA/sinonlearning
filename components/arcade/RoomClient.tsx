@@ -63,7 +63,7 @@ function Inner({ code }: { code: string }) {
     window.location.assign(`/arcade/room/${d.code}`);
   };
 
-  const sideBoard = view.phase === "playing" && !me?.waiting && view.leaderboard;
+  const sideBoard = view.phase === "playing" && !me?.waiting && view.leaderboard && view.gameId !== "pencil";
   return (
     <div className="room-shell">
       <header className="ar-topbar">

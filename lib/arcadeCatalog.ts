@@ -6,7 +6,7 @@ import { PHRASES as RAW_PHRASES } from "../arcade-server/chat.mjs";
 export type ChatPhrase = { id: string; text: string; game: string; tab: string };
 export const PHRASES: ChatPhrase[] = RAW_PHRASES;
 
-export type GameInfo = { id: string; name: string; icon: string; color: string; min: number; ref: number; minutes: string; blurb: string };
+export type GameInfo = { id: string; name: string; icon: string; color: string; min: number; ref: number; minutes: string; blurb: string; teacherLed?: boolean };
 export const GAME_CATALOG: Record<string, GameInfo> = RAW_CATALOG;
 export const GAME_IDS: string[] = RAW_IDS;
 export const MAX_PLAYERS: number = RAW_MAX;

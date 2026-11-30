@@ -4,8 +4,16 @@ import { GAMES } from "./games/index.mjs";
 import { GameError, fail, roomCode, secretToken, shuffle, uid, clamp } from "./util.mjs";
 import { DEFAULT_SET, contentFor } from "./content.mjs";
 import { CHAT_COOLDOWN_MS, PHRASE_BY_ID } from "./chat.mjs";
+import { PACKS, packById, packList } from "./pencil/packs.mjs";
 
 export { AVATARS, TEAMS };
+
+/** Pass the Pencil options: which concept pack, and optionally which of its concepts. */
+export function cleanPencil(o) {
+  const pack = packById(String(o?.pack ?? "")) ?? PACKS[0];
+  const ids = Array.isArray(o?.concepts) ? o.concepts.map(String).filter((id) => pack.concepts.some((c) => c.id === id)).slice(0, 12) : [];
+  return { pack: pack.id, concepts: ids.length ? ids : null };
+}
 
 const INTRO_MS = 5000;
 const RESULTS_MS = 9000;
@@ -36,6 +44,7 @@ export class Room {
       chat: settings.chat !== false && settings.chat !== "off",
       // Dacula Dash options (match length in minutes, seconds per question) and an optional seed for reproducible games/tests
       dacula: { minutes: clamp(Number(settings.dacula?.minutes) || 20, 2, 40), questionSeconds: clamp(Number(settings.dacula?.questionSeconds) || 15, 5, 60) },
+      pencil: cleanPencil(settings.pencil),
       seed: Number.isFinite(Number(settings.seed)) && settings.seed !== undefined ? Number(settings.seed) : undefined,
     };
     this.chatLog = []; this.chatSeq = 0;
@@ -271,7 +280,8 @@ export class Room {
       case "remove": this.removePlayer(String(args.playerId), "teacher"); break;
       case "end": this.phase = "ended"; this.game = null; this.log("ended_by_teacher"); break;
       case "playlist": this.setPlaylist(args.playlist); break;
-      case "settings": if (this.phase !== "lobby") fail("Settings lock once the session starts."); this.settings.teams = clamp(Number(args.teams) || 0, 0, 6); this.settings.lateJoin = args.lateJoin !== "closed"; if (args.chat !== undefined) this.settings.chat = args.chat !== false && args.chat !== "off"; if (args.dacula) this.settings.dacula = { minutes: clamp(Number(args.dacula.minutes) || 20, 2, 40), questionSeconds: clamp(Number(args.dacula.questionSeconds) || 15, 5, 60) }; break;
+      case "settings": if (this.phase !== "lobby") fail("Settings lock once the session starts."); this.settings.teams = clamp(Number(args.teams) || 0, 0, 6); this.settings.lateJoin = args.lateJoin !== "closed"; if (args.chat !== undefined) this.settings.chat = args.chat !== false && args.chat !== "off"; if (args.pencil) this.settings.pencil = cleanPencil(args.pencil); if (args.dacula) this.settings.dacula = { minutes: clamp(Number(args.dacula.minutes) || 20, 2, 40), questionSeconds: clamp(Number(args.dacula.questionSeconds) || 15, 5, 60) }; break;
+      case "game": if (this.phase !== "playing" || !this.game?.hostCmd) fail("No lesson is running right now."); this.game.hostCmd(args, this.t()); break;
       case "chat": this.settings.chat = !!args.on; if (!args.on) this.chatLog = []; break;
       case "restart": if (this.phase !== "final" && this.phase !== "results") fail("Nothing to restart yet."); this.resetToLobby(); break;
       default: fail("Unknown teacher command.");
@@ -364,6 +374,7 @@ export class Room {
       solo: this.solo ? { game: this.solo.game, difficulty: this.solo.difficulty } : undefined,
       teams: this.teamBoard(),
     };
+    if (mode !== "player" && this.playlist.includes("pencil") && this.phase === "lobby") base.pencilPacks = packList();
     if (this.phase === "intro") base.next = { gameId: this.introGame, ...GAME_CATALOG[this.introGame], index: this.gameIndex, of: this.playlist.length };
     if (this.phase === "results" || this.phase === "final") {
       base.results = this.history[this.history.length - 1] ?? null;

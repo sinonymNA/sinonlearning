@@ -19,7 +19,7 @@ export default function ProjectorClient({ code }: { code: string }) {
 
 /** Big-screen view: public information only (no private roles, secret words or hidden answers). */
 function Inner({ code }: { code: string }) {
-  const room = useRoom(code, { host: true });
+  const room = useRoom(code, { host: true, mode: "projector" });
   const { view, stamp, lost } = room;
   const [rot, setRot] = useState(0);
   const [origin, setOrigin] = useState("");
@@ -39,7 +39,7 @@ function Inner({ code }: { code: string }) {
       </header>
       {view.paused && <div className="ar-banner mb-2" style={{ fontSize: "1.2em" }}>⏸ PAUSED</div>}
       <div className="proj-main">
-      <div className={`fit-body ${view.phase === "playing" ? "" : "no-side"}`}><div className="fit-main">
+      <div className={`fit-body ${view.phase === "playing" && view.gameId !== "pencil" ? "" : "no-side"}`}><div className="fit-main">
       {view.phase === "lobby" && (
         <div className="grid gap-6 text-center">
           <div><p className="ar-muted text-2xl font-bold">Go to <b className="text-[var(--sun)]">{origin.replace(/^https?:\/\//, "")}/arcade/join</b> and enter</p><p className="ar-code" style={{ fontSize: "min(14vw, 18vh)" }}>{view.code}</p></div>
@@ -52,7 +52,7 @@ function Inner({ code }: { code: string }) {
       {view.phase === "final" && <FinalScreen view={view} projector />}
       {view.phase === "ended" && <div className="ar-panel text-center ar-h1">Thanks for playing!</div>}
       </div>
-      {view.phase === "playing" && <aside className="fit-side"><Leaderboard rows={view.leaderboard ?? []} limit={10} title="Leaderboard" showPoints />{view.teams && <div className="mt-3"><TeamBoard teams={view.teams} /></div>}</aside>}
+      {view.phase === "playing" && view.gameId !== "pencil" && <aside className="fit-side"><Leaderboard rows={view.leaderboard ?? []} limit={10} title="Leaderboard" showPoints />{view.teams && <div className="mt-3"><TeamBoard teams={view.teams} /></div>}</aside>}
       </div>
       </div>
       <ChatDock view={view} code={code} readOnly />

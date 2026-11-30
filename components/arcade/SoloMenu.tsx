@@ -45,7 +45,7 @@ export default function SoloMenu() {
         {!me?.signedIn && <Link className="ar-btn sm mint" href="/arcade/account">Make a free account</Link>}
       </div>
       <section aria-label="Pick a game" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {GAME_IDS.map((id: string) => { const g = GAME_CATALOG[id]; const on = game === id; return (
+        {GAME_IDS.filter((id: string) => !GAME_CATALOG[id].teacherLed).map((id: string) => { const g = GAME_CATALOG[id]; const on = game === id; return (
           <button key={id} aria-pressed={on} onClick={() => setGame(id)} className={`stage theme-${id} text-left`} style={{ outline: on ? "5px solid var(--sun)" : undefined, outlineOffset: 3, padding: 18, cursor: "pointer", color: "#fff" }}>
             <div className="flex items-start justify-between gap-2"><div><div className="text-2xl font-bold" style={{ color: g.color }}>{g.name}</div><p className="mt-1 text-sm font-medium opacity-90">{g.blurb}</p></div><GameArt id={id} size={64} /></div>
           </button>); })}

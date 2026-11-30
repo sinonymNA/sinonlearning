@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./fonts.css";
 import "./arcade.css";
+import "./pencil.css";
 import AppShell from "@/components/arcade/AppShell";
 
 export const metadata: Metadata = {

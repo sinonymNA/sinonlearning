@@ -116,6 +116,22 @@ export class Bots {
         if (m.phase === "question" && m.q) return { key, queue: [{ delay: d(2500, 9000), run: () => { const q = m.q; if (!q) return null; const right = randInt(1000) < bot.accuracy * 1000; const idx = right ? q.correct : (q.correct + 1 + randInt(3)) % 4; return { type: "answer", index: idx, turn: m.turnNo }; } }] };
         return null;
       }
+      case "pencil": {
+        const h = g.botHint(); if (!h || !g.c) return null;
+        const right = (ans, n) => (randInt(1000) < bot.accuracy * 1000 ? ans : (ans + 1 + randInt(n - 1)) % n);
+        if (g.phase === "we" && g.we.open) {
+          const n = g.c.we.choices.length, REASONS = ["I looked for the key word first", "It matched the example", "I crossed out the ones that did not fit", "That is what I would do in real life", ""];
+          return { key: `pw:${g.ci}:${pid}`, queue: [{ delay: d(1200, 6500), run: () => ({ type: "we_answer", choice: right(h.we, n), reason: pick(REASONS) }) }] };
+        }
+        if (g.phase === "you") {
+          const st = g.you.get(pid) ?? { qi: 0, tries: 0, eliminated: [], results: [], feedback: null }, q = g.c.you[st.qi];
+          if (!q) return null;
+          const key = `py:${g.ci}:${st.qi}:${st.tries}:${st.feedback ? 1 : 0}:${pid}`;
+          if (st.feedback) return { key, queue: [{ delay: d(900, 2500), run: { type: "you_next" } }] };
+          return { key, queue: [{ delay: d(1500, 7000), run: () => { const s2 = g.you.get(pid), c = right(h.you[st.qi], q.choices.length); return { type: "you_answer", q: st.qi, choice: s2?.eliminated.includes(c) ? h.you[st.qi] : c }; } }] };
+        }
+        return null;
+      }
       case "last_one_standing": {
         if (g.phase !== "ready" && g.phase !== "question") return null;
         const key = `los:${g.asked}:${pid}`;
