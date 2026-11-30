@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/marginsAuth";
 import { getClassById, getClassesByTeacher } from "@/lib/marginsDb";
 import * as db from "@/lib/finalReviewDb";
 import { teacherReport } from "@/lib/finalReviewService";
+import { DEMO_STUDENT, DEMO_SLUG, listOpenLinks, loadDemo, removeDemo } from "@/lib/finalReviewDemo";
 import { createHash, timingSafeEqual } from "crypto";
 
 export const runtime = "nodejs";
@@ -43,6 +44,9 @@ export async function POST(req: NextRequest) {
     const date = (v: unknown, d: Date) => { const t = typeof v === "string" ? new Date(v) : null; return t && !isNaN(t.getTime()) ? t : d; };
     switch (body.action) {
       case "main": { if (!codeAuth) return json({ error: "Enter the teacher code." }, 401); return json({ link: await db.ensureMainLink() }); }
+      case "open_links": { if (!codeAuth) return json({ error: "Enter the teacher code." }, 401); await db.ensureMainLink(); return json({ links: await listOpenLinks() }); }
+      case "demo_load": { if (!codeAuth) return json({ error: "Enter the teacher code." }, 401); const d = await loadDemo(); return json({ link: d.link, students: d.students, demoStudent: DEMO_STUDENT, slug: DEMO_SLUG }); }
+      case "demo_remove": { if (!codeAuth) return json({ error: "Enter the teacher code." }, 401); await removeDemo(); return json({ ok: true }); }
       case "classes": return marginsTeacher ? json({ classes: await getClassesByTeacher(marginsTeacher.id) }) : json({ error: "Sign in with your Margins teacher account for class links." }, 401);
       case "links": { const c = await ownedClass(body.classId); if (!c) return json({ error: "Class not found." }, 404); return json({ class: { id: c.id, name: c.name }, links: await db.listLinksByClass(c.id) }); }
       case "create": { const c = await ownedClass(body.classId); if (!c) return json({ error: "Class not found." }, 404); const archive = date(body.archiveAt, new Date(Date.now() + 90 * 864e5)); if (archive.getTime() < Date.now()) return json({ error: "Pick an archive date in the future." }, 400); return json({ link: await db.createLink(c.id, { title: String(body.title || ""), archiveAt: archive, aiEnabled: !!body.aiEnabled }) }); }

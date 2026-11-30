@@ -130,6 +130,15 @@ const TCODE = process.env.FINAL_REVIEW_TEACHER_CODE; const MAIN = "econfinal";
     const nc = (await teacher(TC, { action: "reset_code", linkId: main.id, attemptId: sam.id })).j.code; assert.match(nc, /^\d{4}$/); assert.equal((await fr(MAIN, new Jar(), { action: "resume", code: nc, name: "Sam K" }, "10.5.0.5")).s, 200); log("teacher resets a lost code; the student returns with the new one");
     assert.equal((await teacher(TC, { action: "report", linkId: L1.id })).s, 404); assert.equal((await teacher(T, { action: "report", linkId: main.id })).s, 404); log("teacher code cannot read class links; a Margins teacher cannot read the open route");
     let lk; for (let i = 0; i < 6; i++) lk = await call(new Jar(), "/api/final-review/teacher", { action: "teacher_login", code: "wrong-code-" + i }, "10.5.9.9"); assert.equal(lk.s, 429); assert.equal((await call(new Jar(), "/api/final-review/teacher", { action: "teacher_login", code: TCODE }, "10.5.9.9")).s, 429); log("teacher code guessing is throttled");
+    // the demo class
+    assert.equal((await teacher(new Jar(), { action: "demo_load" })).s, 401);
+    const demo = await teacher(TC, { action: "demo_load" }); assert.equal(demo.s, 200); assert.ok(demo.j.students >= 20); assert.equal(demo.j.slug, "econdemo");
+    const dl = (await teacher(TC, { action: "open_links" })).j.links; assert.ok(dl.some((l) => l.slug === "econdemo") && dl.some((l) => l.slug === "econfinal"));
+    const drep = (await teacher(TC, { action: "report", linkId: demo.j.link.id })).j.report; assert.ok(drep.totals.submitted >= 18 && drep.totals.reviewing >= 5 && drep.skills.length > 20 && drep.students.some((x) => x.partial === undefined && x.status === "in_progress")); assert.ok(drep.students.some((x) => x.support));
+    const ds = new Jar(); assert.equal((await fr("econdemo", ds, { action: "resume", code: "0427", name: "Demo Student" }, "10.6.0.1")).s, 200); const dr = (await fr("econdemo", ds, { action: "review" }, "10.6.0.1")).j; assert.equal(dr.plan.top.length, 3); assert.equal(dr.code, "0427");
+    assert.equal((await fr("econdemo", new Jar(), { action: "resume", code: "0427", name: "Someone" }, "10.6.0.2")).s, 404);
+    const again = await teacher(TC, { action: "demo_load" }); assert.equal(again.s, 200); assert.equal((await teacher(TC, { action: "report", linkId: again.j.link.id })).j.report.students.length, drep.students.length); log("demo class: made-up students, reports, and a demo student that opens with name + code 0427; reloading is repeatable");
+    assert.equal((await teacher(TC, { action: "demo_remove" })).s, 200); assert.equal((await fr("econdemo", new Jar())).s, 404); log("demo can be removed");
     await teacher(TC, { action: "teacher_logout" }); assert.equal((await teacher(TC, { action: "main" })).s, 401); log("teacher logout");
   } else console.log("  (skipped teacher-code checks: set FINAL_REVIEW_TEACHER_CODE)");
 }

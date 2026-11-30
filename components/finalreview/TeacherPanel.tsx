@@ -22,7 +22,7 @@ export default function TeacherPanel({ classId }: { classId?: string }) {
   const [find, setFind] = useState("");
   const [view, setView] = useState<"skills" | "students" | "settings">("skills");
 
-  const loadLinks = useCallback(async () => { if (!classId) { const m = await call({ action: "main" }); if (m.ok) { setLinks([m.data.link]); setSel(m.data.link.id); } else { setAuthed(false); setMsg(m.data?.error || ""); } return; } const r = await call({ action: "links", classId }); if (r.ok) { setLinks(r.data.links); setSel((s) => s || r.data.links[0]?.id || null); } else setMsg(r.data?.error || "Could not load."); }, [classId]);
+  const loadLinks = useCallback(async () => { if (!classId) { const m = await call({ action: "open_links" }); if (m.ok) { setLinks(m.data.links); setSel((s) => (s && m.data.links.some((l: any) => l.id === s) ? s : m.data.links[0]?.id || null)); } else { setAuthed(false); setMsg(m.data?.error || ""); } return; } const r = await call({ action: "links", classId }); if (r.ok) { setLinks(r.data.links); setSel((s) => s || r.data.links[0]?.id || null); } else setMsg(r.data?.error || "Could not load."); }, [classId]);
   useEffect(() => { void (async () => { if (classId) { await loadLinks(); return; } const st = await call({ action: "teacher_status" }); setConfigured(st.data?.configured !== false); setAuthed(!!st.data?.authed); if (st.data?.authed) await loadLinks(); })(); }, [loadLinks, classId]);
   const login = async (e: React.FormEvent) => { e.preventDefault(); setMsg(""); const r = await call({ action: "teacher_login", code: pass }); if (!r.ok) { setMsg(r.data?.error || "Could not sign in."); if (r.data?.notConfigured) setConfigured(false); return; } setPass(""); setAuthed(true); await loadLinks(); };
   const logout = async () => { await call({ action: "teacher_logout" }); setAuthed(false); setLinks(null); setReport(null); };
@@ -31,7 +31,10 @@ export default function TeacherPanel({ classId }: { classId?: string }) {
 
   const create = async () => { setMsg(""); const r = await call({ action: "create", classId, title, archiveAt: new Date(archive + "T23:59:00").toISOString(), aiEnabled: ai }); if (!r.ok) return setMsg(r.data?.error || "Could not create the link."); setSel(r.data.link.id); await loadLinks(); };
   const link = links?.find((l) => l.id === sel);
-  const url = link && typeof location !== "undefined" ? (classId ? `${location.origin}/final-review/${link.slug}` : `${location.origin}/final-review`) : "";
+  const isMain = !!link && link.slug === "econfinal", isDemo = !!link && link.slug === "econdemo";
+  const url = link && typeof location !== "undefined" ? (classId || !isMain ? `${location.origin}/final-review/${link.slug}` : `${location.origin}/final-review`) : "";
+  const loadDemo = async () => { setMsg("Loading the demo class…"); const r = await call({ action: "demo_load" }); if (!r.ok) return setMsg(r.data?.error || "Could not load the demo."); setMsg(`Demo class loaded: ${r.data.students} made-up students. Open the demo link below in another tab and sign in as "${r.data.demoStudent.name}" with code ${r.data.demoStudent.code} to see a student's review.`); await loadLinks(); setSel(r.data.link.id); };
+  const removeDemo = async () => { if (!window.confirm("Delete the demo class and its made-up students?")) return; await call({ action: "demo_remove" }); setMsg("Demo removed."); setSel(null); setReport(null); await loadLinks(); };
   const act = async (action: string, attemptId: string, extra: Record<string, unknown> = {}) => { const r = await call({ action, linkId: sel, attemptId, ...extra }); if (!r.ok) setMsg(r.data?.error || "That did not work."); else if (action === "reset_code") setMsg(`New code issued: ${r.data.code}. The student's old code and signed-in devices no longer work.`); else setMsg("Done."); if (sel) await loadReport(sel); };
   const setLink = async (patch: Record<string, unknown>) => { const r = await call({ action: "update", linkId: sel, ...patch }); if (!r.ok) setMsg(r.data?.error || "Could not save."); else setMsg("Saved."); await loadLinks(); };
 
@@ -51,10 +54,12 @@ export default function TeacherPanel({ classId }: { classId?: string }) {
       {msg ? <p role="status" className="mb-4 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">{msg}</p> : null}
       <section className="rounded-2xl border border-stone-100 bg-white p-4">
         <div className="flex items-center justify-between"><h2 className="text-[11px] font-bold uppercase tracking-widest text-stone-400">{classId ? "Student link" : "Student route (everyone uses this one)"}</h2>{!classId ? <button onClick={logout} className="text-xs text-stone-500 underline">Close teacher mode</button> : null}</div>
-        {classId && links.length ? (
+        {(classId || links.length > 1) && links.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-2"><label className="text-sm" htmlFor="lk">Link:</label><select id="lk" value={sel || ""} onChange={(e) => setSel(e.target.value)} className="rounded-lg border border-stone-200 px-2 py-1.5 text-sm">{links.map((l) => <option key={l.id} value={l.id}>{l.title} · {l.enabled && new Date(l.archive_at) > new Date() ? "open" : "closed"}</option>)}</select></div>
         ) : classId ? <p className="mt-1 text-sm text-stone-500">No link yet. Create one below and share it with your students.</p> : null}
         {link ? <p className="mt-3 break-all rounded-lg bg-stone-50 p-2 font-mono text-sm">{url}</p> : null}
+        {isDemo ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">This is the DEMO class with made-up students. To see a student's review, open the link above and sign in with the name <b>Demo Student</b> and code <b>0427</b>.</p> : null}
+        {!classId ? <div className="mt-3 flex flex-wrap gap-2"><button onClick={loadDemo} className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm font-semibold text-violet-800">{links.some((l) => l.slug === "econdemo") ? "Reload demo class" : "Load a demo class"}</button>{links.some((l) => l.slug === "econdemo") ? <button onClick={removeDemo} className="rounded-xl border border-stone-200 px-3 py-1.5 text-sm text-stone-700">Remove demo</button> : null}</div> : null}
         {classId ? <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-violet-700">Create a new link</summary>
           <div className="mt-2 grid gap-2 sm:max-w-md"><label className="text-sm">Name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5" /></label>
             <label className="text-sm">Close and archive on<input type="date" value={archive} min={day(1)} onChange={(e) => setArchive(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5" /></label>
