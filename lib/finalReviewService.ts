@@ -6,7 +6,7 @@ import * as db from "./finalReviewDb";
 import { callKoraStructured, KoraConfigError } from "./koraServer";
 import { getClassById, isStudentInClass, type MarginsUser } from "./marginsDb";
 import { BANK_VERSION, DIAGNOSTIC, DIAG_IDS, ITEM, publicItem } from "./finalreview/bank.mjs";
-import { LESSON_CONTENT } from "./finalreview/lessons.mjs";
+import { LESSON_CONTENT, ideaFigure, figureInWorked } from "./finalreview/lessons.mjs";
 import { LESSON_BY_ID, LESSONS, SKILL_BY_ID, GROUPS } from "./finalreview/taxonomy.mjs";
 import { buildPlan, scoreDiagnostic, gradeItem, feedbackFor, answerText, reviewState, pickMixed, lessonIndependentItems, lessonGuidedItems, STATUS } from "./finalreview/engine.mjs";
 import { normalizeCode, GENERIC_LOOKUP_ERROR, CodeSpaceExhausted, THROTTLE, cleanName, cleanPeriod, nameKey } from "./finalreview/code.mjs";
@@ -132,7 +132,7 @@ export async function lesson(slug: string, ctx: Ctx, body: any): Promise<Out> {
   const view = (q: any) => { const evs = events.filter((e) => e.item === q.id); const last = evs[evs.length - 1]; return { ...publicItem(q), hintCount: (q.hints || []).length, done: !!last && (q.role !== "guided" || evs.some((e) => e.correct) || evs.length >= 3), lastCorrect: last ? last.correct : null, tries: evs.length }; };
   const orderIds = [...lessonGuidedItems(id)], indep = lessonIndependentItems(id);
   const st: any = reviewState(n.a.plan, n.a.result, events, await db.openedLessons(n.a.id));
-  return ok({ lesson: { id, name: meta.name, group: meta.group, unit: meta.unit, domain: meta.domain, skills: meta.skills.map((s: string) => ({ id: s, name: SKILL_BY_ID.get(s).name, status: st.skills[s] })), ...content }, guided: orderIds.map(view), independent: indep.map(view), status: st.lessons[id], why: n.a.plan.detail[id]?.reasons || [], ai: n.link.ai_enabled && !!process.env.ANTHROPIC_API_KEY });
+  return ok({ lesson: { id, name: meta.name, group: meta.group, unit: meta.unit, domain: meta.domain, skills: meta.skills.map((s: string) => ({ id: s, name: SKILL_BY_ID.get(s).name, status: st.skills[s] })), ...content, ideaFig: ideaFigure(content), figInWorked: figureInWorked(content) }, guided: orderIds.map(view), independent: indep.map(view), status: st.lessons[id], why: n.a.plan.detail[id]?.reasons || [], ai: n.link.ai_enabled && !!process.env.ANTHROPIC_API_KEY });
 }
 const allowedRoles = new Set(["guided", "indep", "mixed", "follow"]);
 export async function hint(slug: string, ctx: Ctx, body: any): Promise<Out> {

@@ -29,7 +29,7 @@ export default function Lesson({ slug, id, onBack, onChanged }: { slug: string; 
   if (err) return <div role="alert" className="rounded-lg border-2 border-rose-300 bg-rose-50 p-4"><p>{err}</p><button className="mt-3 rounded-md bg-navy-900 px-4 py-2 text-white" onClick={onBack}>Back to my review</button></div>;
   if (!data) return <p role="status" className="py-10 text-center text-navy-700">Opening the lesson…</p>;
   const { lesson: L, guided, independent, status, ai } = data, grp = GROUP_BY_ID.get(L.group), unit = UNIT_BY_ID.get(L.unit);
-  const figInWorked = !!L.fig && /\b(table|diagram|paystub|graph|map|chart|shown here|picture)\b/i.test(L.worked.problem);
+  const figInWorked = !!L.figInWorked, R = L.reteach;
   const guidedDone = guided.filter((g: any) => g.done).length, indepDone = independent.filter((g: any) => g.done).length;
   const askTeacher = async () => { const r = await api(slug, "help", { lesson: id, message: "" }); setHelpMsg(r.ok ? "Your teacher has been told you would like help with this lesson." : "Could not send that. Try again."); };
   return (
@@ -42,10 +42,14 @@ export default function Lesson({ slug, id, onBack, onChanged }: { slug: string; 
 
       <div className="mt-4 grid gap-4">
         <Step n={1} title="The idea">
-          <p className="text-xl leading-snug text-navy-900">{L.goal}</p>
-          <div className="mt-3 rounded-lg bg-cream-100 p-4"><p className="font-display text-lg font-semibold">{L.story.title}</p><p className="mt-1 text-lg leading-relaxed">{L.story.text}</p></div>
-          {L.fig && !figInWorked ? <Figure fig={L.fig} /> : null}
-          <p className="mt-3 rounded-md bg-emerald-50 p-3 text-lg"><strong>Remember:</strong> {L.misconception.right}</p>
+          <p className="text-xl leading-snug text-navy-900">{R.big}</p>
+          <div className="mt-4 rounded-lg bg-cream-100 p-4">
+            <p className="font-display text-lg font-semibold">{R.story.title}</p>
+            <ol className="mt-2 grid gap-2.5">{R.story.beats.map((b: string, i: number) => (<li key={i} className="flex gap-3 text-lg leading-snug"><span aria-hidden className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy-900 text-sm font-semibold text-white">{i + 1}</span><span>{b}</span></li>))}</ol>
+          </div>
+          {L.ideaFig ? <Figure fig={L.ideaFig} /> : null}
+          {L.ideaFig && R.notice ? <p className="mt-1 rounded-md bg-sky-50 p-3 text-lg"><strong>What to notice:</strong> {R.notice}</p> : null}
+          <p className="mt-3 rounded-md bg-emerald-50 p-3 text-lg"><strong>Remember:</strong> {R.remember}</p>
         </Step>
 
         <Step n={2} title="Watch me do one">
@@ -74,7 +78,7 @@ export default function Lesson({ slug, id, onBack, onChanged }: { slug: string; 
           <div className="mt-3 space-y-4">
             <div><h3 className="font-semibold">Words to know</h3><dl className="mt-2 grid gap-2 sm:grid-cols-2">{L.vocab.map(([t, d]: string[]) => (<div key={t} className="rounded-md bg-cream-100 p-2.5"><dt className="font-semibold">{t}</dt><dd className="text-base">{d}</dd></div>))}</dl></div>
             <div><h3 className="font-semibold">The longer explanation</h3>{L.explain.map((p: string, i: number) => <p key={i} className="mt-2 text-base leading-relaxed">{p}</p>)}</div>
-            <div><h3 className="font-semibold">A common mix-up</h3><p className="mt-1 rounded-md bg-rose-50 p-2.5"><strong>People often think:</strong> {L.misconception.wrong}</p></div>
+            <div><h3 className="font-semibold">A common mix-up</h3><p className="mt-1 rounded-md bg-rose-50 p-2.5"><strong>People often think:</strong> {L.misconception.wrong}</p><p className="mt-1 rounded-md bg-emerald-50 p-2.5"><strong>Actually:</strong> {L.misconception.right}</p></div>
             <div><h3 className="font-semibold">After this lesson you can…</h3><ul className="mt-1 list-disc space-y-1 pl-6">{L.skills.map((sk: any) => (<li key={sk.id}>{L.covers[sk.id]} <StatusBadge s={sk.status} /></li>))}</ul></div>
             <div><h3 className="font-semibold">Mixed check for this review group</h3><p className="text-base">A short set that mixes this group&apos;s topics.</p>
               {mixed ? <ol className="mt-3 grid gap-3">{mixed.map((g: any, i: number) => <PracticeItem key={g.id} slug={slug} item={{ ...g, role: "mixed" }} lesson={id} kind="indep" ai={ai} onResult={changed} number={i + 1} />)}{!mixed.length ? <li>You have seen every mixed question for this group.</li> : null}</ol>
