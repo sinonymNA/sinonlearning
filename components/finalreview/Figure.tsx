@@ -33,8 +33,8 @@ function SD({ f }: { f: any }) {
   return (
     <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={f.alt} className="h-auto w-full max-w-xl">
       <Axes w={w} h={h} m={m} xMax={f.xMax} yMax={f.yMax} />
-      {f.curves.map((c: any) => { const l = line(c, f.xMax, f.yMax, w, h, m); if (!l) return null; const col = c.kind === "S" ? TEAL : RED; return (<g key={c.id}><line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={col} strokeWidth="3" strokeDasharray={c.dashed ? "7 5" : undefined} /><text x={Math.min(l.lx + 4, w - 28)} y={l.ly + (c.kind === "S" ? -4 : 12)} fontSize="13" fontWeight="700" fill={col}>{c.label}</text></g>); })}
-      {f.points.map((p: any) => (<g key={p.label}><circle cx={xs(p.q)} cy={ys(p.p)} r="5" fill={INK} /><text x={xs(p.q) + 8} y={ys(p.p) - 8} fontSize="12" fontWeight="700" fill={INK}>{p.label}</text></g>))}
+      {f.curves.map((c: any) => { const l = line(c, f.xMax, f.yMax, w, h, m); if (!l) return null; const col = c.kind === "S" ? TEAL : RED; const above = c.kind === "S"; return (<g key={c.id}><line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={col} strokeWidth="3" strokeDasharray={c.dashed ? "7 5" : undefined} /><text x={l.lx + 6} y={l.ly + (above ? -6 : 16)} fontSize="13" fontWeight="700" fill={col} paintOrder="stroke" stroke="#fdfbf6" strokeWidth="4" strokeLinejoin="round">{c.label}</text></g>); })}
+      {f.points.map((p: any) => (<g key={p.label}><circle cx={xs(p.q)} cy={ys(p.p)} r="5.5" fill={INK} stroke="#fdfbf6" strokeWidth="2" /><text x={xs(p.q) - 9} y={ys(p.p) - 10} textAnchor="end" fontSize="13" fontWeight="800" fill={INK} paintOrder="stroke" stroke="#fdfbf6" strokeWidth="4" strokeLinejoin="round">{p.label}</text></g>))}
     </svg>
   );
 }
@@ -44,28 +44,30 @@ function PC({ f }: { f: any }) {
   return (
     <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={f.alt} className="h-auto w-full max-w-xl">
       <Axes w={w} h={h} m={m} xMax={f.xMax} yMax={f.yMax} />
-      {s && <g><line {...{ x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 }} stroke={TEAL} strokeWidth="3" /><text x={s.lx - 22} y={s.ly + 14} fontSize="13" fontWeight="700" fill={TEAL}>S</text></g>}
-      {d && <g><line {...{ x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2 }} stroke={RED} strokeWidth="3" /><text x={d.lx - 22} y={d.ly - 6} fontSize="13" fontWeight="700" fill={RED}>D</text></g>}
+      {s && <g><line {...{ x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 }} stroke={TEAL} strokeWidth="3" /><text x={s.lx + 6} y={s.ly - 4} fontSize="13" fontWeight="700" fill={TEAL} paintOrder="stroke" stroke="#fdfbf6" strokeWidth="4" strokeLinejoin="round">S</text></g>}
+      {d && <g><line {...{ x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2 }} stroke={RED} strokeWidth="3" /><text x={d.lx + 6} y={d.ly + 16} fontSize="13" fontWeight="700" fill={RED} paintOrder="stroke" stroke="#fdfbf6" strokeWidth="4" strokeLinejoin="round">D</text></g>}
       <line x1={m} x2={w - m} y1={ys(f.line)} y2={ys(f.line)} stroke={BLUE} strokeWidth="3" strokeDasharray="3 4" />
-      <text x={w - m - 4} y={ys(f.line) - 6} textAnchor="end" fontSize="12" fontWeight="700" fill={BLUE}>{f.label} ${f.line}</text>
+      <text x={w - m - 4} y={ys(f.line) - 8} textAnchor="end" fontSize="12" fontWeight="700" fill={BLUE} paintOrder="stroke" stroke="#fdfbf6" strokeWidth="4" strokeLinejoin="round">{f.label} ${f.line}</text>
       <circle cx={xs(0)} cy={ys(f.line)} r="0" />
     </svg>
   );
 }
 function CF({ f }: { f: any }) {
-  // Households (left) and Businesses (right), product market on top and resource market on the bottom. Arrow ids are placed on the lane they belong to.
-  const arrows: any[] = f.arrows; const lane = (via: string, from: string) => ({ top: via.startsWith("product"), toRight: from === "Households" });
-  const w = 520, h = 300; const out: React.ReactNode[] = [];
-  const slots: Record<string, number> = {};
-  arrows.forEach((a) => { const l = lane(a.via, a.from), key = (l.top ? "t" : "b"), y = l.top ? (l.toRight ? 70 : 110) : (l.toRight ? 190 : 230); slots[key] = (slots[key] || 0) + 1; const x1 = l.toRight ? 130 : 390, x2 = l.toRight ? 390 : 130;
-    out.push(<g key={a.id}><line x1={x1} y1={y} x2={x2} y2={y} stroke={INK} strokeWidth="2.5" markerEnd="url(#cfhead)" /><circle cx={260} cy={y} r="13" fill="#fdfbf6" stroke={INK} strokeWidth="2" /><text x={260} y={y + 5} textAnchor="middle" fontSize="14" fontWeight="800" fill={INK}>{a.id}</text></g>); });
+  // Households on the left, Businesses on the right. Two markets sit between them: the product market on top, the resource market below.
+  // Each market has two arrows, one each way. Arrow tips touch the boxes, and each letter sits on its own arrow.
+  const arrows: any[] = f.arrows, w = 520, h = 330, L = 142, R = 378;
+  const lanes: Record<string, number> = { "product-right": 84, "product-left": 132, "resource-right": 220, "resource-left": 268 };
   return (
     <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={f.alt} className="h-auto w-full max-w-xl">
-      <defs><marker id="cfhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={INK} /></marker></defs>
-      <rect x="10" y="100" width="120" height="100" rx="10" fill="#e6f4f1" stroke={TEAL} strokeWidth="2" /><text x="70" y="156" textAnchor="middle" fontSize="15" fontWeight="700" fill={INK}>Households</text>
-      <rect x="390" y="100" width="120" height="100" rx="10" fill="#f8f2e6" stroke={BLUE} strokeWidth="2" /><text x="450" y="156" textAnchor="middle" fontSize="15" fontWeight="700" fill={INK}>Businesses</text>
-      <text x="260" y="32" textAnchor="middle" fontSize="13" fontWeight="700" fill={INK}>PRODUCT MARKET</text><text x="260" y="278" textAnchor="middle" fontSize="13" fontWeight="700" fill={INK}>RESOURCE MARKET</text>
-      {out}
+      <rect x="10" y="40" width="132" height="250" rx="12" fill="#e6f4f1" stroke={TEAL} strokeWidth="2.5" /><text x="76" y="170" textAnchor="middle" fontSize="16" fontWeight="800" fill={INK}>Households</text>
+      <rect x="378" y="40" width="132" height="250" rx="12" fill="#f8f2e6" stroke={BLUE} strokeWidth="2.5" /><text x="444" y="170" textAnchor="middle" fontSize="16" fontWeight="800" fill={INK}>Businesses</text>
+      <rect x="150" y="50" width="220" height="112" rx="8" fill="#fff" stroke={GRID} strokeDasharray="4 4" /><text x="260" y="34" textAnchor="middle" fontSize="13" fontWeight="800" fill={INK}>PRODUCT MARKET</text>
+      <rect x="150" y="186" width="220" height="112" rx="8" fill="#fff" stroke={GRID} strokeDasharray="4 4" /><text x="260" y="320" textAnchor="middle" fontSize="13" fontWeight="800" fill={INK}>RESOURCE MARKET</text>
+      {arrows.map((a) => {
+        const top = String(a.via).startsWith("product"), right = a.from === "Households", y = lanes[`${top ? "product" : "resource"}-${right ? "right" : "left"}`];
+        const x1 = right ? L + 8 : R - 8, x2 = right ? R - 2 : L + 2, dir = right ? 1 : -1;
+        return (<g key={a.id}><line x1={x1} y1={y} x2={x2 - dir * 12} y2={y} stroke={INK} strokeWidth="3" /><polygon points={`${x2},${y} ${x2 - dir * 14},${y - 8} ${x2 - dir * 14},${y + 8}`} fill={INK} /><circle cx="260" cy={y} r="14" fill="#fdfbf6" stroke={INK} strokeWidth="2.5" /><text x="260" y={y + 5.5} textAnchor="middle" fontSize="15" fontWeight="800" fill={INK}>{a.id}</text></g>);
+      })}
     </svg>
   );
 }
@@ -87,14 +89,23 @@ function Paystub({ f }: { f: any }) {
     </div>
   );
 }
+const GA: [number, number][] = [[-85.605, 34.985], [-83.108, 35.0], [-83.36, 34.72], [-83.0, 34.47], [-82.6, 34.0], [-82.24, 33.7], [-81.97, 33.47], [-81.6, 33.0], [-81.3, 32.6], [-81.1, 32.2], [-80.85, 32.03], [-81.15, 31.7], [-81.3, 31.4], [-81.42, 31.1], [-81.45, 30.71], [-82.04, 30.36], [-82.2, 30.57], [-84.86, 30.71], [-85.0, 31.0], [-85.1, 31.6], [-85.05, 32.0], [-85.0, 32.4], [-85.18, 32.87]];
 function Georgia({ f }: { f: any }) {
-  const cities = [["Atlanta", 62, 58], ["Gainesville", 104, 36], ["Savannah", 176, 130], ["Brunswick", 156, 192]] as const;
+  // real latitude/longitude of the border, drawn small: a simplified outline of Georgia, not exact
+  const X = (lon: number) => 14 + (lon + 85.7) * 33.6, Y = (lat: number) => 28 + (35.1 - lat) * 40;
+  const pts = GA.map(([lo, la]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join(" ");
+  const cities: [string, number, number, "start" | "end"][] = [["Atlanta", -84.39, 33.75, "start"], ["Gainesville", -83.82, 34.3, "start"], ["Savannah", -81.1, 32.08, "end"], ["Brunswick", -81.49, 31.15, "end"]];
+  const tiny = { fontSize: 10, fill: "#6b7280" } as const;
   return (
-    <svg viewBox="0 0 220 250" role="img" aria-label={f.alt} className="h-auto w-full max-w-xs">
-      <polygon points="14,10 112,10 152,26 184,96 198,132 160,184 128,208 122,236 62,236 56,206 30,204 14,150" fill="#e6f4f1" stroke={TEAL} strokeWidth="2.5" />
-      <path d="M198,132 L160,184" stroke={BLUE} strokeWidth="5" opacity="0.35" /><text x="120" y="244" fontSize="9" fill={INK}>Simplified outline, not to scale</text>
-      {cities.map(([n, x, y]) => (<g key={n}><circle cx={x} cy={y} r="4.5" fill={INK} /><text x={n === "Savannah" || n === "Brunswick" ? x - 8 : x + 8} y={y + 4} textAnchor={n === "Savannah" || n === "Brunswick" ? "end" : "start"} fontSize="11" fontWeight="700" fill={INK}>{n}</text></g>))}
-    </svg>
+    <div>
+      <svg viewBox="0 0 270 240" role="img" aria-label={f.alt} className="h-auto w-full max-w-sm">
+        <polygon points={pts} fill="#e6f4f1" stroke={TEAL} strokeWidth="2.5" strokeLinejoin="round" />
+        <text x={X(-85.6)} y={Y(30.4)} {...tiny}>FLORIDA</text><text x={X(-86.9)} y={Y(33)} {...tiny} transform={`rotate(-90 ${X(-85.9)} ${Y(33)})`} textAnchor="middle">ALABAMA</text>
+        <text x={X(-81.9)} y={Y(34.6)} {...tiny}>SOUTH CAROLINA</text><text x={X(-85.3)} y={Y(35.28)} {...tiny}>TENNESSEE</text><text x={X(-80.9)} y={Y(31.2)} fontSize="11" fill="#1c3a5e" fontStyle="italic">Atlantic Ocean</text>
+        {cities.map(([n, lo, la, a]) => (<g key={n}><circle cx={X(lo)} cy={Y(la)} r="5" fill={INK} stroke="#fdfbf6" strokeWidth="1.5" /><text x={X(lo) + (a === "start" ? 9 : -9)} y={Y(la) + 4} textAnchor={a} fontSize="12" fontWeight="700" fill={INK} paintOrder="stroke" stroke="#e6f4f1" strokeWidth="4" strokeLinejoin="round">{n}</text></g>))}
+      </svg>
+      <p className="text-xs text-navy-700">Simplified outline, not to scale.</p>
+    </div>
   );
 }
 function Doc({ f }: { f: any }) { return (<div className="max-w-md rounded-md border border-navy-900/20 bg-white p-4 text-sm" role="group" aria-label={f.alt}>{f.lines.map((l: string, i: number) => (<p key={i} className={i === 0 ? "font-semibold" : "mt-1"}>{l}</p>))}</div>); }

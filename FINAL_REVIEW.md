@@ -6,7 +6,7 @@ A diagnostic and personal review for the district "2026-2027 District Assessment
 1. Go to **`/final-review`** (one shared route, no login). They type a name or ID (and optionally a period). Per-class links `/final-review/<slug>` made from a Margins class still work too.
 2. Take the 50-question diagnostic, one question at a time, with flag / "I guessed" markers, a navigator, a submission review and autosave.
 3. Immediately get: score, domain and skill results, **three priority lessons**, more recommended lessons, the full 38-lesson library by course unit, a **four-digit code**, Copy Code, a printable plan and optional quick checks.
-4. Study: each lesson has 10 parts (goal, key words, step-by-step idea, story, worked example, common mix-up, "You can...", guided practice with hints, fresh questions, mixed check), plus an optional AI tutor and "Ask my teacher".
+4. Study: each lesson is three short steps: **The idea** (one-sentence goal, a short story, one "Remember" line), **Watch me do one** (a three-step way to think it through, then a worked example), **Your turn** (two guided questions with hints, then two fresh questions on their own; "I want more questions" shows the rest). Key words, the longer explanation, the common mix-up, the "You can..." list and the mixed check are tucked under "Need more detail?". Optional AI tutor and "Ask my teacher" stay.
 5. Return on any device with the code **and the same name** they typed at the start.
 
 ## Content (`lib/finalreview/`)

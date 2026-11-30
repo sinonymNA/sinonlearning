@@ -117,6 +117,7 @@ test("final review: every standard has a complete lesson, and every component sk
     assert.ok(c.explain.length >= 2 && c.explain.every((p) => p.length >= 80), l.id + " explanation");
     assert.ok(c.story.title && c.story.text.length >= 300, l.id + " story");
     assert.ok(c.worked.problem.length >= 40 && c.worked.steps.length >= 2 && c.worked.answer.length >= 3, l.id + " worked example");
+    assert.ok(Array.isArray(c.approach) && c.approach.length === 3 && c.approach.every((t) => t.length >= 15 && t.length <= 200), l.id + " three-step approach");
     assert.ok(c.misconception.wrong.length >= 15 && c.misconception.right.length >= 40, l.id + " misconception");
     for (const sk of l.skills) { assert.ok(c.covers[sk] && /^You can /.test(c.covers[sk]) && c.covers[sk].length >= 40, `${l.id} must say what students can do for ${sk}`); }
     assert.deepEqual(Object.keys(c.covers).sort(), [...l.skills].sort(), l.id + " covers exactly its skills");
@@ -130,4 +131,18 @@ test("final review: every standard has a complete lesson, and every component sk
   // the housing law note and Fed framework note are in the lessons
   assert.match(JSON.stringify(LESSON_CONTENT["L-I29c"]), /Fair Housing Act[\s\S]*Equal Housing Act|Equal Housing Act[\s\S]*Fair Housing Act/); assert.match(JSON.stringify(LESSON_CONTENT["L-E35c"]), /Reserve requirements have been set at zero/);
   assert.match(JSON.stringify(LESSON_CONTENT["L-H26b"]), /Debt-to-income is NOT in this list/);
+});
+
+test("circular-flow figures: every arrow runs between the two boxes through a named market, ids are unique", () => {
+  for (const q of BANK.filter((x) => x.fig && x.fig.type === "cf")) {
+    const ids = q.fig.arrows.map((a) => a.id); assert.equal(new Set(ids).size, ids.length, q.id);
+    for (const a of q.fig.arrows) { assert.ok(["Households", "Businesses"].includes(a.from) && ["Households", "Businesses"].includes(a.to) && a.from !== a.to, q.id + " " + a.id); assert.match(a.via, /^(product|resource) market$/, q.id); }
+    for (const m of ["product market", "resource market"]) assert.equal(q.fig.arrows.filter((a) => a.via === m).length, 2, q.id + " two arrows in the " + m);
+  }
+});
+
+test("nothing refers to a picture that is not there", () => {
+  const ref = /\b(in|use|using|from|read|see) the (table|graph|diagram|paystub|map|chart)\b|\b(table|graph|diagram|paystub|map|chart) (above|below|shown)\b/i;
+  for (const q of BANK) if (ref.test(q.stem)) assert.ok(q.fig, q.id + " mentions a figure but has none: " + q.stem.slice(0, 80));
+  for (const [id, l] of Object.entries(LESSON_CONTENT)) { const t = l.worked.problem + " " + l.worked.steps.join(" "); if (/\b(table|graph|diagram|paystub|map|chart)\b/i.test(t) && /\b(use|in|see|shown)\b[^.]{0,20}\b(table|graph|diagram|paystub|map|chart)\b/i.test(t)) assert.ok(l.fig, id + " worked example refers to a figure but the lesson has none"); }
 });

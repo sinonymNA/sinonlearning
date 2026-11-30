@@ -54,7 +54,7 @@ assert.ok(!/key|correct answer is/i.test(await page.locator("#top3").innerText()
 
 // lesson + practice
 await page.getByRole("button", { name: "Start My Review" }).click(); await page.getByRole("heading", { level: 1 }).first().waitFor();
-for (let n = 1; n <= 10; n++) await page.locator(`#part-${n}`).waitFor({ state: "attached" }); await noOverflow(page, "lesson desktop"); await page.screenshot({ path: `${SHOTS}/lesson-desktop.png`, fullPage: true }); ok("lesson page has all 10 parts");
+for (let n = 1; n <= 3; n++) await page.locator(`#step-${n}`).waitFor({ state: "attached" }); assert.equal(await page.locator("ol li", { hasText: /Guided practice \d/ }).count(), 2); assert.equal(await page.locator("ol li", { hasText: /Fresh question \d/ }).count(), 2); await noOverflow(page, "lesson desktop"); await page.screenshot({ path: `${SHOTS}/lesson-desktop.png`, fullPage: true }); ok("lesson is three steps: the idea, watch me, your turn (2 guided + 2 fresh)");
 const lessonItems = await page.evaluate(async (s) => { const r = await fetch(`/api/final-review/${s}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "review" }) }); const j = await r.json(); return j.plan.top[0]; }, slug);
 const gq = await page.evaluate(async ({ s, l }) => { const r = await fetch(`/api/final-review/${s}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "lesson", lesson: l }) }); const j = await r.json(); return j.guided.map((g) => g.id); }, { s: slug, l: lessonItems });
 const g0 = ITEM.get(gq[0]); const card = page.locator("li", { hasText: "Guided practice 1" }).first();
@@ -74,7 +74,7 @@ await m.locator("#rn").fill("sam  k"); await m.locator("#code").fill(code.slice(
 const top2 = await m.locator("#top3 ~ ol h3").allInnerTexts(); assert.deepEqual(top2, topIds); assert.equal(await m.locator("p", { hasText: "points on the diagnostic" }).first().innerText(), score); ok("mobile browser: code reopens the same plan and score");
 await noOverflow(m, "review mobile"); await m.screenshot({ path: `${SHOTS}/review-mobile.png`, fullPage: true });
 const prog = await m.locator("#top3 ~ ol li").first().innerText(); assert.equal(prog, badge); ok("progress carried over to the other device");
-await m.getByRole("button", { name: "Start My Review" }).click(); await m.locator("#part-8").waitFor(); await noOverflow(m, "lesson mobile"); await m.screenshot({ path: `${SHOTS}/lesson-mobile.png`, fullPage: true });
+await m.getByRole("button", { name: "Start My Review" }).click(); await m.locator("#step-3").waitFor(); await noOverflow(m, "lesson mobile"); await m.screenshot({ path: `${SHOTS}/lesson-mobile.png`, fullPage: true });
 await m.goBack().catch(() => undefined);
 // mobile diagnostic on a second attempt
 const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const d = await ctx3.newPage(); await d.goto(`${BASE}/final-review/${slug}`); await d.locator("#nm").fill("Pat Q"); await d.getByRole("button", { name: "Start the diagnostic" }).click(); await d.getByText("Question 1 of 50").waitFor(); await noOverflow(d, "diagnostic mobile");
@@ -95,8 +95,8 @@ await ctx2.close(); await ctx3.close();
   await p.goto(`${BASE}/final-review`); await p.locator("#nm").fill("Lee Z"); await p.locator("#pd").fill("5th"); await p.getByRole("button", { name: "Start the diagnostic" }).click(); await p.getByText("Question 1 of 50").waitFor(); await answer(p, ITEM.get(DIAGNOSTIC[0].id), "right"); await p.waitForFunction(() => /All changes saved/.test(document.body.innerText)); ok("open route /final-review: name only, no login");
   if (process.env.FINAL_REVIEW_TEACHER_CODE) {
     const t = await c.newPage(); await t.goto(`${BASE}/final-review/teacher`); await t.locator("#tc").fill("wrong-wrong"); await t.getByRole("button", { name: "Open teacher mode" }).click(); await t.locator("p[role=alert]").waitFor(); ok("wrong teacher code is refused");
-    await t.locator("#tc").fill(process.env.FINAL_REVIEW_TEACHER_CODE); await t.getByRole("button", { name: "Open teacher mode" }).click(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").waitFor(); assert.ok((await t.locator("body").innerText()).includes("5th")); await noOverflow(t, "teacher code mode"); await t.screenshot({ path: `${SHOTS}/teacher-code-mode.png` });
-    await t.reload(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").waitFor(); ok("teacher code mode lists every student with name and period, and survives a reload");
+    await t.locator("#tc").fill(process.env.FINAL_REVIEW_TEACHER_CODE); await t.getByRole("button", { name: "Open teacher mode" }).click(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").first().waitFor(); assert.ok((await t.locator("body").innerText()).includes("5th")); await noOverflow(t, "teacher code mode"); await t.screenshot({ path: `${SHOTS}/teacher-code-mode.png` });
+    await t.reload(); await t.getByRole("tab", { name: "Students" }).click(); await t.getByText("Lee Z").first().waitFor(); ok("teacher code mode lists every student with name and period, and survives a reload");
   }
   await c.close();
 }
