@@ -13,9 +13,11 @@ const json = (b: unknown, status = 200) => NextResponse.json(b, { status, header
 
 const COOKIE = "fr_teacher", TEACHER_MS = 12 * 3600e3;
 const sha = (v: string) => createHash("sha256").update(v).digest();
-/** The shared teacher code lives in FINAL_REVIEW_TEACHER_CODE (at least 6 characters); without it teacher-code mode is off. */
-const configured = () => (process.env.FINAL_REVIEW_TEACHER_CODE || "").length >= 6;
-const codeMatches = (input: string) => configured() && timingSafeEqual(sha(input), sha(process.env.FINAL_REVIEW_TEACHER_CODE as string));
+/** The teacher code is a plain word, AZALEA (any capitalization). It is not treated as a secret; FINAL_REVIEW_TEACHER_CODE can override it. Guessing is throttled. */
+const DEFAULT_TEACHER_CODE = "AZALEA";
+const teacherCode = () => (process.env.FINAL_REVIEW_TEACHER_CODE || DEFAULT_TEACHER_CODE).trim().toUpperCase();
+const configured = () => true;
+const codeMatches = (input: string) => timingSafeEqual(sha(input.trim().toUpperCase()), sha(teacherCode()));
 const ipOf = (req: NextRequest) => (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
 
 /** Teacher actions. Two ways in: a Margins teacher account (class links, ownership checked) or the shared teacher code (the open /final-review route only). */

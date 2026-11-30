@@ -42,7 +42,7 @@ export default function TeacherPanel({ classId }: { classId?: string }) {
   if (!authed) return (
     <form onSubmit={login} className="mx-auto mt-6 max-w-sm rounded-2xl border border-stone-100 bg-white p-5 text-stone-800">
       <h2 className="text-lg font-bold">Teacher mode</h2>
-      {!configured ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Teacher code mode is not set up on this server. Set <code>FINAL_REVIEW_TEACHER_CODE</code> (6 or more characters) in the environment and restart.</p> : null}
+      {!configured ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Teacher code mode is not set up on this server. Ask the site owner to check the server.</p> : null}
       <label className="mt-3 block text-sm font-medium" htmlFor="tc">Teacher code</label>
       <input id="tc" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2" />
       {msg ? <p role="alert" className="mt-2 text-sm text-rose-700">{msg}</p> : null}
