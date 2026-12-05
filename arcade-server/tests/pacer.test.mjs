@@ -175,3 +175,19 @@ test("rain: noise stays in range and is not constant, drops get more frequent wi
   const mean = (lvl) => { const r = rng(5); let t = 0; for (let i = 0; i < 4000; i++) t += nextDropGap(lvl, r); return t / 4000; };
   assert.ok(mean(0) > mean(1) && mean(1) > mean(2) && mean(2) > 0); assert.equal(clampLevel(9), RAIN_LEVELS.length - 1); assert.equal(clampLevel("x"), 0);
 });
+
+test("hd voice: gets a head start before the first clip, then keeps several sentences ahead", async () => {
+  const doc = tokenize([{ text: "One two three. Four five six. Seven eight nine. Ten eleven twelve. Thirteen fourteen fifteen. Sixteen seventeen eighteen. Nineteen twenty twenty-one." }]), audio = fakeAudio(), asked = [], pending = [];
+  const n = createNeuralNarrator({ synthesize: (t) => new Promise((res) => { asked.push(t); pending.push(() => res("blob:" + asked.length)); }), audio, doc, getRate: () => 1, onWord() {}, onSegmentEnd: () => true, timers: { setInterval: () => 1, clearInterval: () => {} } });
+  const finish = async () => { await flush(); const f = pending.shift(); if (f) f(); await flush(); await flush(); };
+  n.start(0); await flush(); assert.equal(asked.length, 1, "one at a time");
+  await finish(); assert.equal(audio.plays, 0, "one ready is not enough to start");
+  await finish(); assert.equal(audio.plays, 0, "two ready is not enough either");
+  await finish(); assert.equal(audio.plays, 1, "three ready: playing");
+  while (pending.length || asked.length < 5) { await finish(); if (asked.length >= 5 && !pending.length) break; }
+  assert.equal(asked.length, 5, "the current clip plus four more are made while it plays, and no more than that");
+  audio.onended(); await flush(); await flush(); assert.ok(asked.length >= 6, "the window moves on as clips finish");
+  // a slow model: the head start gives up waiting after prebufferMs and plays what it has
+  const a2 = fakeAudio(), n2 = createNeuralNarrator({ synthesize: (t) => (t.startsWith("One") ? Promise.resolve("blob:1") : new Promise(() => {})), audio: a2, doc, getRate: () => 1, onWord() {}, prebufferMs: 30, timers: { setInterval: () => 1, clearInterval: () => {} } });
+  n2.start(0); await new Promise((r) => setTimeout(r, 90)); await flush(); assert.equal(a2.plays, 1, "plays after the wait limit even though later sentences are not ready"); n2.stop(); n.stop();
+});
