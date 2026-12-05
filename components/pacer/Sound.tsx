@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { approxWpm, rateFor, MAX_VOICE_WPM } from "../../lib/pacer/voice.mjs";
 import { parseYouTubeLink } from "../../lib/pacer/youtube.mjs";
-import { HD_VOICES, HD_MB } from "./hdVoice";
+import { HD_VOICES, HD_SIZE } from "./hdVoice";
 import { HD_MAX_WPM, hdRate } from "../../lib/pacer/neural.mjs";
 import type { AudioPrefs, Track } from "../../lib/pacer/audioStore";
 
@@ -34,13 +34,13 @@ export default function Sound({ audio, setAudio, voices, speechOk, wpm, musicPla
             <label className="pc-toggle"><input type="checkbox" checked={audio.voiceOn} onChange={(e) => setAudio((a) => ({ ...a, voiceOn: e.target.checked }))} /><span>Read the words out loud as I go</span></label>
             {hd.supported && (<div className="pc-hd" role="group" aria-label="Voice type">
               <label className="pc-toggle"><input type="radio" name="vt" checked={!audio.hd} onChange={() => setAudio((a) => ({ ...a, hd: false }))} /><span>This device&apos;s voices</span></label>
-              <label className="pc-toggle"><input type="radio" name="vt" checked={audio.hd} onChange={() => setAudio((a) => ({ ...a, hd: true }))} /><span>HD voice (more natural, one-time download of about {HD_MB} MB)</span></label>
+              <label className="pc-toggle"><input type="radio" name="vt" checked={audio.hd} onChange={() => setAudio((a) => ({ ...a, hd: true }))} /><span>HD voice (more natural, one-time download of about {HD_SIZE})</span></label>
             </div>)}
             {audio.hd && hd.supported ? (<>
               <div className="pc-row"><select className="pc-select wide" value={audio.hdVoice} onChange={(e) => setAudio((a) => ({ ...a, hdVoice: e.target.value }))} aria-label="HD voice" disabled={hd.state === "downloading" || hd.state === "loading"}>{HD_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>
-                {hd.state === "ready" ? <><button className="pc-btn" onClick={onTry}>Hear it</button><button className="pc-btn" onClick={() => onHd("remove")}>Remove voice</button></> : hd.state === "downloading" || hd.state === "loading" ? <span className="mut small" role="status">{hd.state === "downloading" ? `Downloading… ${Math.round(hd.pct * 100)}%` : "Getting it ready…"}</span> : <button className="pc-btn pri" onClick={() => onHd("download")}>{hd.state === "error" ? "Try again" : `Download (${HD_MB} MB)`}</button>}</div>
+                {hd.state === "ready" ? <><button className="pc-btn" onClick={onTry}>Hear it</button><button className="pc-btn" onClick={() => onHd("remove")}>Remove voice</button></> : hd.state === "downloading" || hd.state === "loading" ? <span className="mut small" role="status">{hd.state === "downloading" ? `Downloading… ${Math.round(hd.pct * 100)}%` : "Getting it ready…"}</span> : <button className="pc-btn pri" onClick={() => onHd("download")}>{hd.state === "error" ? "Try again" : `Download (about ${HD_SIZE})`}</button>}</div>
               {hd.state === "error" && <p className="pc-err small" role="alert">The HD voice could not be loaded. Check your connection (it comes from huggingface.co and cdn hosts), then try again. Until then Pacer uses this device&apos;s voice.</p>}
-              <p className="mut small">Each voice is its own one-time download of about {HD_MB} MB, so try one at a time (use Hear it, then Remove voice if you do not like it). Best on Wi-Fi. It runs on your device (the book never leaves it) and speaks a sentence ahead, so an older phone may pause between sentences. Speed follows your wpm setting ({wpm} wpm is {hdRate(wpm)}×, up to about {HD_MAX_WPM} wpm). Voices are from the open-source Piper project.</p>
+              <p className="mut small">The voice model is a one-time download of about {HD_SIZE} that both voices share. Best on Wi-Fi. It runs on your device (the book never leaves it) and speaks a sentence ahead, so an older phone may pause between sentences. Speed follows your wpm setting ({wpm} wpm is {hdRate(wpm)}×, up to about {HD_MAX_WPM} wpm). Voices are Supertonic, an open voice model.</p>
             </>) : !speechOk ? <p className="mut">This browser has no built-in voices.</p> : (<>
               <p className="mut small">The voice sets the pace and the highlight follows it. Your speed setting ({wpm} wpm) becomes a voice speed of {rate}× (about {approxWpm(rate)} wpm){capped ? `; voices top out near ${MAX_VOICE_WPM} wpm` : ""}.</p>
               <div className="pc-row"><select className="pc-select wide" value={audio.voiceName} onChange={(e) => setAudio((a) => ({ ...a, voiceName: e.target.value }))} aria-label="Voice"><option value="">Best voice on this device</option>{voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.label ? ` (${v.label.toLowerCase()})` : ""}</option>)}</select><button className="pc-btn" onClick={onTry}>Hear it</button></div>
