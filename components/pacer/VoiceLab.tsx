@@ -81,10 +81,13 @@ export default function VoiceLab() {
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [stars, setStars] = useState<Record<string, number>>({});
   const [device, setDevice] = useState("");
+  const [globalErr, setGlobalErr] = useState("");
   const audio = useRef<HTMLAudioElement | null>(null), gen = useRef(0), rateRef = useRef(rate);
   rateRef.current = rate;
   useEffect(() => {
     try { setStars(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* none saved */ }
+    const onErr = (e: any) => setGlobalErr(String(e?.reason?.message || e?.message || e?.reason || e).slice(0, 240));
+    window.addEventListener("unhandledrejection", onErr); window.addEventListener("error", onErr);
     const gpu = typeof navigator !== "undefined" && "gpu" in navigator;
     setDevice(`${navigator.hardwareConcurrency || "?"} cores, WebGPU ${gpu ? "available" : "not available"}, ${/iPad|iPhone/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? "iPad or iPhone" : "not an iPad or iPhone"}`);
   }, []);
@@ -95,9 +98,12 @@ export default function VoiceLab() {
   const play = useCallback(async (c: Cand) => {
     stop(); const g = ++gen.current; setBusy(c.key); setErrs((e) => ({ ...e, [c.key]: "" }));
     audio.current ??= new Audio(); const a = audio.current;
-    try { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; await a.play().catch(() => undefined); } catch { /* unlock attempt only */ }
+    say(c.key, "Starting… (the first press downloads the voice, which can take a minute)");
+    // unlock audio inside this tap, but never wait for it: on iPad and iPhone this promise can stay pending and would freeze everything after it
+    try { a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; const u = a.play(); u && u.catch && u.catch(() => undefined); } catch { /* unlock attempt only */ }
+    const began = performance.now(), beat = setInterval(() => { if (g === gen.current) setStatus((st) => (st[c.key] && /^(Starting|Downloading|Loading|Making)/.test(st[c.key]) ? { ...st, [c.key]: `${st[c.key].replace(/ \(\d+s\)$/, "")} (${Math.round((performance.now() - began) / 1000)}s)` } : st)); }, 1000);
     try {
-      const t0 = performance.now(); say(c.key, "Starting…");
+      const t0 = performance.now();
       const synth = await loadEngine(c, webgpu, (f, label) => say(c.key, `${label} ${Math.round(clamp(f, 0, 1) * 100)}%`));
       if (g !== gen.current) return; const loadMs = performance.now() - t0; say(c.key, "Making the first sentence…");
       const parts = sentences(text).slice(0, 8); const tFirst = performance.now(); let synthSec = 0, audioSec = 0, waitMs = 0, firstMs = 0;
@@ -116,7 +122,7 @@ export default function VoiceLab() {
       const stat: Stat = { loadMs, firstMs, waitMs, synthSec, audioSec, keeps: waitMs < 1500 && synthSec <= audioSec * 1.2 };
       setStats((s) => ({ ...s, [c.key]: stat })); say(c.key, "Done");
     } catch (e: any) { if (g === gen.current) { setErrs((m) => ({ ...m, [c.key]: friendly(e) })); say(c.key, ""); } }
-    finally { if (g === gen.current) setBusy(null); }
+    finally { clearInterval(beat); if (g === gen.current) setBusy(null); }
   }, [stop, text, webgpu]);
 
   const summary = () => CANDS.map((c) => { const s = stats[c.key]; return `${c.label}: ${stars[c.key] ? `${stars[c.key]}/5 calm and low` : "not rated"}${s ? `; first sound ${(s.firstMs / 1000).toFixed(1)}s; waited ${(s.waitMs / 1000).toFixed(1)}s between sentences; made ${s.audioSec.toFixed(1)}s of speech in ${s.synthSec.toFixed(1)}s of work; ${s.keeps ? "keeps up" : "too slow"}` : ""}`; }).join("\n") + `\nDevice: ${device}; WebGPU ${webgpu ? "on" : "off"}`;
@@ -128,6 +134,7 @@ export default function VoiceLab() {
       <h1 className="mt-2 font-display text-3xl font-semibold">Voice audition</h1>
       <p className="mt-2 text-lg">Play the same slow passage in each voice, rate how calm and low it sounds, and watch whether it keeps up. Each voice downloads only when you press Play, and everything runs on this device. Use the headphones or speakers you read with, on the iPad or phone you will actually use.</p>
       <p className="mt-1 text-sm text-navy-700">This device: {device || "checking…"}</p>
+      {globalErr ? <p role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-900">Something went wrong: {globalErr}</p> : null}
 
       <section className="mt-4 rounded-xl border border-navy-900/15 bg-white p-4">
         <label htmlFor="vl-text" className="font-semibold">Passage (first 8 sentences are used)</label>
