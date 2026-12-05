@@ -69,7 +69,7 @@ for (const [name, [w, h]] of Object.entries({ "iphone-p": [390, 844], "ipad-l": 
   await ctx.close();
 }
 
-// ---- HD voice (fake Piper: returns real silent WAV clips whose length follows the text, so the real audio element, ended events and timing all run)
+// ---- HD voice (fake voice: returns real silent WAV clips whose length follows the text, so the real audio element, ended events and timing all run)
 for (const [name, [w, h]] of Object.entries({ "iphone-p": [390, 844], laptop: [1366, 768] })) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await ctx.addInitScript(() => {
@@ -81,8 +81,8 @@ for (const [name, [w, h]] of Object.entries({ "iphone-p": [390, 844], laptop: [1
   await p.goto(BASE, { waitUntil: "networkidle" }); await p.waitForSelector(".pc-drop"); await p.setInputFiles("input[type=file]", "/tmp/pacer-sound/b.txt"); await p.waitForSelector(".pc-page .w");
   await p.click("[aria-label='Sound: read aloud and music']"); await p.waitForSelector(".pc-sound");
   await p.click(".pc-sound .pc-toggle input >> nth=0"); await p.click("input[name=vt] >> nth=1");
-  check(/63 MB/.test(await p.locator(".pc-sound").innerText()) && (await p.locator("select[aria-label='HD voice'] option").count()) >= 4, `${name}: HD voice option states the download size and offers voices`);
-  await p.click(".pc-sound >> text=/Download \\(63 MB\\)/"); await p.waitForSelector(".pc-sound >> text=Hear it"); check(true, `${name}: HD voice downloads and becomes ready`);
+  check(/100 to 400 MB/.test(await p.locator(".pc-sound").innerText()) && (await p.locator("select[aria-label='HD voice'] option").count()) === 2, `${name}: HD voice option states the download size and offers the two Supertonic voices`);
+  await p.click(".pc-sound >> text=/Download \\(about 100 to 400 MB\\)/"); await p.waitForSelector(".pc-sound >> text=Hear it"); check(true, `${name}: HD voice downloads and becomes ready`);
   const box = await p.locator(".pc-sound .pc-card").boundingBox(); check(box.x >= 0 && box.x + box.width <= w + 1 && box.y >= 0 && box.y + box.height <= h + 1, `${name}: the sound panel with the HD section fits the screen`);
   await p.click(".pc-sound >> text=Done"); const p0 = +(await p.locator(".pc-scrub").inputValue());
   await p.click("[aria-label='Play']"); await p.waitForTimeout(4500);
