@@ -88,3 +88,5 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
 - [x] Simulations (2/4/6 players x 3 accuracies), 40+ new tests, browser runs at desktop and phone size.
 - [x] OSM importer (retryable, provenance, GeoJSON) tested on a synthetic fixture; not run against real OSM (network refused).
 - [ ] Not done / unverified: real OSM geometry, verified school address, three requested landmarks (substituted), teacher upload UI, host minutes UI, physical-device and audio checks, a full human match in a browser. See ARCADE_DACULA.md.
+
+- [x] Abyss AP World History Time Dive (verified by tests + guest playthrough; content needs teacher review)

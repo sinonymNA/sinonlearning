@@ -200,3 +200,5 @@ User feedback on Final Exam Review (phone screenshots): figures made no sense, l
 User: build Pass the Pencil (I do / we do / you do) with Jackbox-style pixel animations. Done: engine + 38 concepts from the Econ lessons, teacher console, projector board, phone view, pixel mascot and stage wipes, live answer bars, anonymous reason spotlight, bots, tests and a browser e2e. Not done / unverified: custom concept packs and AI question drafting (planned with a review step), real projector or classroom use, sound beyond the arcade's existing effects.
 
 User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as a class warm-up, only picks between two big choices. Done: Bracketology at /bracket (11 brackets x 32, generated pixel creatures, animated rounds and champion, undo, keyboard), engine tests and a browser e2e at three sizes. Not verified: real projector, sound on real speakers.
+
+- APWH Time Dive (Abyss theme): 75 prompts, notes, era scene, 12 tests. Not teacher-reviewed.

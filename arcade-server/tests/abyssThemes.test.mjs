@@ -9,8 +9,8 @@ const A = (c, body) => { c.now += 3000; return handleAbyss(c, body); };
 const answerFor = (id, tier) => AB.getPrompt(id).tiers[tier][0].split("=")[0];
 
 test("themes: five themes, each with a healthy bank that is also part of the general Abyss pool", () => {
-  assert.deepEqual(AB.THEME_META.map((t) => t.id), ["movies", "sports", "music", "tv", "games"]);
-  for (const t of AB.THEME_META) {
+  assert.deepEqual(AB.THEME_META.filter((t) => !t.group).map((t) => t.id), ["movies", "sports", "music", "tv", "games"]);
+  for (const t of AB.THEME_META.filter((t) => !t.group)) {
     const bank = AB.THEME_PROMPTS.filter((p) => p.theme === t.id);
     assert.ok(bank.length >= 8, `${t.id} has ${bank.length} prompts`);
     for (const p of bank) { assert.ok(AB.PROMPTS.includes(p)); assert.equal(AB.getPrompt(p.id), p); }
@@ -36,7 +36,7 @@ test("theme banks: common tiers filled, something rarer exists, no duplicate ans
 });
 
 test("theme run: seven distinct prompts from ONE theme, reproducible per id, different between ids", () => {
-  for (const t of AB.THEME_META) {
+  for (const t of AB.THEME_META.filter((t) => !t.group || t.id !== "apwh")) {
     const r = AB.newRun("theme", { id: "run-a", theme: t.id });
     assert.equal(r.ids.length, 7); assert.equal(new Set(r.ids).size, 7);
     for (const id of r.ids) assert.equal(AB.getPrompt(id).theme, t.id);
@@ -67,7 +67,7 @@ test("sanitizeRun: unknown themes are refused and prompt ids from other themes a
 test("API (signed in): themed dive is server-timed, saved, awards pearls once and keeps a best score per theme", async () => {
   const store = new MemoryStore(); const ctx = { ...studentCtx(store, "diver-theme"), now: Date.UTC(2032, 6, 4, 12) };
   await assert.rejects(handleAbyss(ctx, { type: "start", mode: "theme", theme: "nope" }), /theme/i);
-  const home = await handleAbyss(ctx, { type: "home" }); assert.equal(home.themes.length, 5); assert.ok(home.themes.every((t) => t.count >= 8));
+  const home = await handleAbyss(ctx, { type: "home" }); assert.equal(home.themes.length, 15); assert.ok(home.themes.every((t) => t.count >= 8));
   let r = await handleAbyss(ctx, { type: "start", mode: "theme", theme: "movies" });
   assert.equal(r.run.theme, "movies"); assert.equal(r.run.total, 7);
   const resumed = await handleAbyss(ctx, { type: "start", mode: "theme", theme: "movies" });

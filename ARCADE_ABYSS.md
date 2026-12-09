@@ -70,3 +70,12 @@ Not done: the reference's puffer-party/themed-pack/merch menus; hand-drawn sprit
 - The background canvas (ocean on the home screen, scenes in play) pauses while a sheet/menu is open or the tab is hidden.
 - `node scripts/abyss-draw-calls.mjs` re-measures it (run against a production build).
 
+
+## AP World History: Modern (Time Dive)
+
+- Time Dive (`theme: "apwh"`): 9 prompts, one per AP unit, descending unit 9 (today) to unit 1 (1200); the seabed scene changes era each prompt. Ten cards in the themes sheet: Time Dive plus `apwh1..9` unit dives (7 prompts each).
+- 75 prompts, 34-122 answers each, in `arcade-server/data/apwhA/B/C.mjs`. Tiers come from authored list position only (no fame cap), so ordering is the editorial decision.
+- After each answer the reveal shows a one-line note for that answer, or the unit's big idea. Both are server-side and tested not to leak before answering.
+- Editorial choices: no atrocity/genocide rarity ladders, no live-politics items; tone is knowing, not admiring.
+- Honest limits: answers, tiers and 266 notes were drafted by an AI and are not teacher-reviewed; list tails were padded and mid-list order can misplace an answer. Spot-check Trench/Pearl entries and use the report button.
+- Verified: `node --test arcade-server/tests/apwh.test.mjs` (12), full `npm run arcade:test` (491), `npm run build`, guest Time Dive playthrough at phone size (scripts kept in scratchpad, not in repo).

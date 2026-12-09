@@ -547,7 +547,7 @@ export async function handleAbyss(ctx, body) {
 
   switch (body.type) {
     case "home": {
-      const base = { date, signedIn: !!user, count: AB.PROMPTS.length, daily: AB.DAILY_COUNT, timeLimit: AB.TIME_LIMIT_MS / 1000, tiers: AB.TIER_ORDER.map((t) => AB.TIERS[t]), themes: AB.THEME_META.map((t) => ({ ...t, count: AB.THEME_PROMPTS.filter((p) => p.theme === t.id).length })) };
+      const base = { date, signedIn: !!user, count: AB.PROMPTS.length, daily: AB.DAILY_COUNT, timeLimit: AB.TIME_LIMIT_MS / 1000, tiers: AB.TIER_ORDER.map((t) => AB.TIERS[t]), themes: AB.THEME_META.map((t) => ({ ...t, count: AB.THEME_PROMPTS.filter((p) => (t.id === "apwh" ? String(p.theme).startsWith("apwh") : p.theme === t.id)).length })) };
       if (!user) return base;
       const profile = await loadProfile();
       const today = await store.getMastery(user.id, runKey("daily", date));

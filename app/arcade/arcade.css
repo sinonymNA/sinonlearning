@@ -829,3 +829,8 @@
 .hb-pill b { font-family: var(--f-head); font-size: .72rem; letter-spacing: .05em; white-space: nowrap; } .hb-pill small { color: #9fb4e8; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hb-pill small.hot { color: #ffe985; }
 .hb-pill.c-cyan { --edge: #6ee7ff; } .hb-pill.c-pink { --edge: #ff5d9e; } .hb-pill.c-violet { --edge: #a98bff; } .hb-pill.c-yellow { --edge: #ffd23f; } .hb-pill.c-green { --edge: #86efac; }
 .hb-card-art img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; } .hb-pill-img { width: 22px; height: 22px; image-rendering: pixelated; vertical-align: middle; }
+
+/* AP World History dives: the "why it matters" line after an answer, the section heading and the wide Time Dive card */
+.px-note { max-width: 34rem; margin: 0 auto; padding: 6px 10px; font-size: 1.25rem; line-height: 1.05; letter-spacing: .04em; text-align: center; color: #fff1c9; background: rgba(8,14,32,.72); box-shadow: 0 0 0 2px #e8b65c, 0 0 0 4px rgba(0,0,0,.6); }
+.th-head { margin-top: 14px; font-size: 1.4rem; letter-spacing: .14em; color: #e8b65c; }
+.th-card.wide { grid-column: 1 / -1; }

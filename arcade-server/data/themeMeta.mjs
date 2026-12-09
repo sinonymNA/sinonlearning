@@ -7,3 +7,20 @@ export const THEME_META = [
   { id: "tv", round: "EPISODE", name: "Screen Time", short: "TV", blurb: "Sitcoms, cartoons, binge-worthy dramas and game shows. Cruise the channel wall.", unit: "EPISODES", c1: "#4cc3ff", c2: "#86efac", icon: "📺" },
   { id: "games", round: "LEVEL", name: "Game On", short: "GAMES", blurb: "Consoles, characters, franchises and Pokemon. Hover through a pixel kingdom.", unit: "LEVELS", c1: "#86efac", c2: "#ff5d9e", icon: "🎮" },
 ];
+
+// ---- AP World History: Modern ("Time Dive" + one dive per unit). `group: "apwh"` puts them in their own section of the themed-dives sheet.
+export const APWH_UNITS = [
+  { n: 1, title: "The Global Tapestry", years: "1200-1450" },
+  { n: 2, title: "Networks of Exchange", years: "1200-1450" },
+  { n: 3, title: "Land-Based Empires", years: "1450-1750" },
+  { n: 4, title: "Transoceanic Interconnections", years: "1450-1750" },
+  { n: 5, title: "Revolutions", years: "1750-1900" },
+  { n: 6, title: "Consequences of Industrialization", years: "1750-1900" },
+  { n: 7, title: "Global Conflict", years: "1900-now" },
+  { n: 8, title: "Cold War and Decolonization", years: "1900-now" },
+  { n: 9, title: "Globalization", years: "1900-now" },
+];
+THEME_META.push(
+  { id: "apwh", group: "apwh", round: "DIVE", name: "Time Dive", short: "TIME DIVE", blurb: "AP World History: Modern. Nine eras, one prompt each, from today back to 1200.", unit: "METRES", c1: "#e8b65c", c2: "#4fc3c3", icon: "⌛" },
+  ...APWH_UNITS.map((u) => ({ id: `apwh${u.n}`, group: "apwh", round: "PROMPT", name: `Unit ${u.n}: ${u.title}`, short: `UNIT ${u.n}`, blurb: `${u.years}. Seven prompts from this unit.`, unit: "METRES", c1: "#e8b65c", c2: "#4fc3c3", icon: String(u.n) })),
+);

@@ -5,6 +5,7 @@ import { ABYSS_PROMPTS_2 as P2 } from "./data/abyssPrompts2.mjs";
 import { ABYSS_PROMPTS_3 as P3 } from "./data/abyssPrompts3.mjs";
 import { THEME_PROMPT_DATA } from "./data/themePrompts.mjs";
 import { THEME_META } from "./data/themeMeta.mjs";
+import { APWH_PROMPT_DATA } from "./data/apwhPrompts.mjs";
 import { dayKey, hash, rng } from "./shop.mjs";
 
 export const TIME_LIMIT_MS = 25_000;
@@ -114,16 +115,22 @@ function refine(p, fame) {
 
 const handIds = new Set(HAND.map((p) => p.id));
 const RAW_AUTO = CATEGORIES.filter((c) => !handIds.has(c.id)).map(fromCategory).filter((p) => p.count >= 12);
-const RAW_THEME = THEME_PROMPT_DATA.map((c) => ({ ...fromCategory(c), theme: c.theme })).filter((p) => p.count >= 12);
-const FAME = buildFame([...HAND, ...RAW_AUTO, ...RAW_THEME]);
+const RAW_THEME = [...THEME_PROMPT_DATA, ...APWH_PROMPT_DATA].map((c) => ({ ...fromCategory(c), theme: c.theme, unit: c.unit ?? null, why: c.why ?? null, notes: Object.fromEntries((c.notes ?? []).map(([n, t]) => [norm(n), t])) })).filter((p) => p.count >= 12);
+const FAME = buildFame([...HAND, ...RAW_AUTO, ...RAW_THEME.filter((p) => !p.unit)]);   // history prompts do not feed the fame table (see below)
 const AUTO_ALL = RAW_AUTO.map((p) => refine(p, FAME));
 const AUTO = AUTO_ALL.filter((p) => p.count >= 30);
 /** The Abyss bank: hand-tiered prompts plus auto-tiered categories with enough answers to make rarity meaningful. */
 /** Themed banks (movies, sports, music, TV, games): auto-tiered like the categories, tagged with their theme. */
-export const THEME_PROMPTS = RAW_THEME.map((p) => refine(p, FAME));
+// AP World History prompts are written strictly most-famous-first, and the same names recur across units on purpose, so the cross-bank
+// fame cap (built for loosely ordered lists) would flatten them: they keep their authored order and are tiered by position only.
+export const THEME_PROMPTS = RAW_THEME.map((p) => (p.unit ? p : refine(p, FAME)));
 export { THEME_META };
 export const THEME_BY_ID = Object.fromEntries(THEME_META.map((t) => [t.id, t]));
 export const THEME_COUNT = 7;
+export const APWH_UNIT_COUNT = 9;
+/** Prompts in one themed run: seven, except the AP World History Time Dive which is one per unit (nine). */
+export const themeLen = (theme) => (theme === "apwh" ? APWH_UNIT_COUNT : THEME_COUNT);
+const isApwhTheme = (t) => typeof t === "string" && t.startsWith("apwh");
 export const PROMPTS = [...HAND, ...AUTO, ...THEME_PROMPTS];
 /** Everything playable in Puffer Party (validity only): the Abyss bank plus the smaller categories. */
 export const PUFFER_PROMPTS = [...PROMPTS, ...AUTO_ALL.filter((p) => p.count < 30)];
@@ -205,8 +212,12 @@ export function dailyIds(date = dayKey()) {
 /** Seven distinct prompts from one theme, chosen from the run id so a themed run is reproducible but different every time. */
 export function themeIds(theme, seed) {
   const r = rng(hash(`abyss-theme:${theme}:${seed}`));
-  const pool = THEME_PROMPTS.filter((p) => p.theme === theme);
   const out = [];
+  if (theme === "apwh") {          // Time Dive: one prompt per unit, descending from today (unit 9) back to 1200 (unit 1)
+    for (let u = APWH_UNIT_COUNT; u >= 1; u--) { const pool = THEME_PROMPTS.filter((p) => p.theme === `apwh${u}`); if (pool.length) out.push(pool[Math.floor(r() * pool.length)].id); }
+    return out;
+  }
+  const pool = THEME_PROMPTS.filter((p) => p.theme === theme);
   while (out.length < THEME_COUNT && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0].id);
   return out;
 }
@@ -234,7 +245,7 @@ export function question(run, now) {
   if (run.mode === "unlimited" && run.ids.length === run.i) run.ids.push(pickUnlimited(run));
   const p = getPrompt(run.ids[run.i]);
   if (run.qStartedAt == null) run.qStartedAt = now + LEAD_MS;
-  return { n: run.i, total: total(run), cat: p.cat, prompt: p.prompt, limit: TIME_LIMIT_MS, startedAt: run.qStartedAt, startsIn: Math.max(0, run.qStartedAt - now), msLeft: Math.max(0, TIME_LIMIT_MS - Math.max(0, now - run.qStartedAt)), guesses: run.guesses ?? [], guessesLeft: Math.max(0, MAX_GUESSES - (run.guesses?.length ?? 0)) };
+  return { n: run.i, total: total(run), cat: p.cat, unit: p.unit ?? null, prompt: p.prompt, limit: TIME_LIMIT_MS, startedAt: run.qStartedAt, startsIn: Math.max(0, run.qStartedAt - now), msLeft: Math.max(0, TIME_LIMIT_MS - Math.max(0, now - run.qStartedAt)), guesses: run.guesses ?? [], guessesLeft: Math.max(0, MAX_GUESSES - (run.guesses?.length ?? 0)) };
 }
 
 /**
@@ -262,7 +273,7 @@ export function submit(run, answer, now, rand = Math.random, opts = {}) {
   if (!m && expired && text) run.guesses.push(text.slice(0, 60));   // the buzzer-beater guess counts too (so it can be reported)
   const wrong = [...run.guesses];
   const res = {
-    n: run.i, promptId: p.id, prompt: p.prompt, answer: text.slice(0, 60), matched: m?.name ?? null, tier, points,
+    n: run.i, promptId: p.id, prompt: p.prompt, answer: text.slice(0, 60), matched: m?.name ?? null, tier, points, note: m ? (p.notes?.[norm(m.name)] ?? p.why ?? null) : null, noteKind: m ? (p.notes?.[norm(m.name)] ? "answer" : p.why ? "unit" : null) : null,
     timedOut: late || expired, outOfGuesses: !m && !late && !expired, fuzzy: !!m?.fuzzy, wrong,
   };
   run.points += points; run.results.push({ ...res, wrong: wrong.slice(0, 12) });
@@ -287,7 +298,7 @@ export function sanitizeRun(raw) {
   if (!raw || raw.v !== 1 || !["daily", "archive", "unlimited", "theme"].includes(raw.mode)) return null;
   if (raw.mode === "theme" && !THEME_BY_ID[raw.theme]) return null;
   const run = newRun(raw.mode, { date: raw.mode === "unlimited" || raw.mode === "theme" ? null : String(raw.date ?? "").slice(0, 10), id: raw.id ? String(raw.id).slice(0, 40) : null, theme: raw.mode === "theme" ? raw.theme : null });
-  if (raw.mode === "theme") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => BY_ID.get(x)?.theme === raw.theme).slice(0, THEME_COUNT) : run.ids;
+  if (raw.mode === "theme") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => (raw.theme === "apwh" ? isApwhTheme(BY_ID.get(x)?.theme) : BY_ID.get(x)?.theme === raw.theme)).slice(0, themeLen(raw.theme)) : run.ids;
   if (raw.mode === "unlimited") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => BY_ID.has(x)).slice(0, 500) : [];
   run.i = Math.max(0, Math.min(Number(raw.i) || 0, run.ids.length));
   run.points = Math.max(0, Math.min(Number(raw.points) || 0, 100_000));

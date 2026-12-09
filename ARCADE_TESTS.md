@@ -154,3 +154,5 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
 - Final Exam Review: finalreview.test.mjs (9), finalreview-engine.test.mjs (7), finalreview-safety.test.mjs (6) in arcade:test (457 total); scripts/final-review-api.mjs 33 checks against Postgres; scripts/final-review-e2e.mjs 24 checks in Chromium (desktop + 390px phone + teacher pages + open route).
 - Pass the Pencil: pencil.test.mjs (9) in arcade:test (469 total); scripts/pencil-e2e.mjs 16 checks (teacher lobby, I do mirror, live counts, anonymous spotlight, reveal, you do, wrap, full lesson with bots, no console errors).
 - Bracketology: bracket.test.mjs (5) in arcade:test (478 total); scripts/bracket-e2e.mjs plays a full bracket at 1600x900, 1366x768 and 390x844 and checks the matchup screen never scrolls.
+
+- `arcade-server/tests/apwh.test.mjs`: bank depth, tiers, notes, no key leak, Time Dive order 9->1 (12 tests). Suite total 491 passing.

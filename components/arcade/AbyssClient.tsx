@@ -6,7 +6,7 @@ import Avatar from "./Avatar";
 import PackOpener from "./PackOpener";
 import PixelOcean, { type Marker } from "./PixelOcean";
 import ThemeScene, { type ThemeId } from "./ThemeScene";
-import { THEME_META } from "../../arcade-server/data/themeMeta.mjs";
+import { THEME_META, APWH_UNITS } from "../../arcade-server/data/themeMeta.mjs";
 import { PrefsProvider, sfx, usePrefs } from "./prefs";
 import { api } from "./useRoom";
 import { RARITIES } from "@/lib/arcadeCatalog";
@@ -73,6 +73,17 @@ function TopButtons({ onMenu }: { onMenu: () => void }) {
   );
 }
 
+function ThemeCard({ t, d, wide }: { t: any; d: any; wide?: boolean }) {
+  return (
+    <Link href={`/arcade/abyss/play?mode=theme&theme=${t.id}`} className={`th-card ${wide ? "wide" : ""}`} style={{ ["--t1" as any]: t.c1, ["--t2" as any]: t.c2 }}>
+      <span className="th-icon">{t.icon}</span>
+      <b>{t.name.toUpperCase()}</b>
+      <small>{t.blurb}</small>
+      <em>{d.profile?.themeBest?.[t.id] ? `BEST ${d.profile.themeBest[t.id]} PTS` : `${t.count ?? "?"} PROMPTS`}</em>
+    </Link>
+  );
+}
+
 /* ---------------- Home ---------------- */
 export function AbyssHome() {
   const [d, setD] = useState<any>(null);
@@ -114,14 +125,12 @@ export function AbyssHome() {
           <Sheet title="THEMED DIVES" onClose={() => setSheet(null)}>
             <p className="px-p opacity-70">Seven prompts, one theme, its own animated world. Rarer answers roll you farther. Play as many as you like.</p>
             <div className="th-grid">
-              {(d.themes ?? THEMES).map((t: any) => (
-                <Link key={t.id} href={`/arcade/abyss/play?mode=theme&theme=${t.id}`} className="th-card" style={{ ["--t1" as any]: t.c1, ["--t2" as any]: t.c2 }}>
-                  <span className="th-icon">{t.icon}</span>
-                  <b>{t.name.toUpperCase()}</b>
-                  <small>{t.blurb}</small>
-                  <em>{d.profile?.themeBest?.[t.id] ? `BEST ${d.profile.themeBest[t.id]} PTS` : `${t.count ?? "?"} PROMPTS`}</em>
-                </Link>
-              ))}
+              {(d.themes ?? THEMES).filter((t: any) => !t.group).map((t: any) => <ThemeCard key={t.id} t={t} d={d} />)}
+            </div>
+            <p className="px-p th-head">AP WORLD HISTORY: MODERN</p>
+            <p className="px-p opacity-70">Every prompt has dozens of answers, from the textbook headline to the deep cut. After each one you get a line on why it matters.</p>
+            <div className="th-grid">
+              {(d.themes ?? THEMES).filter((t: any) => t.group === "apwh").map((t: any) => <ThemeCard key={t.id} t={t} d={d} wide={t.id === "apwh"} />)}
             </div>
           </Sheet>
         )}
@@ -178,6 +187,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
   const [shown, setShown] = useState(0);          // depth currently on screen (HUD)
   const [markerBase, setMarkerBase] = useState(0);
   const [mood, setMood] = useState<Mood>("idle");
+  const [era, setEra] = useState(9);              // AP World History: which unit's seabed is on screen
   const [arrived, setArrived] = useState(true);
   const [reported, setReported] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
@@ -194,6 +204,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
   }, [lsKey]);
 
   const showQuestion = useCallback((question: any, runDepth: number) => {
+    if (question?.unit) setEra(question.unit);
     setQ(question); setAnswer(""); setErr(null); setRes(null); setReported([]); setWrong(question.guesses ?? []); setMood("idle"); setMarkerBase(runDepth); setArrived(true);
     base.current = { at: performance.now(), left: question.msLeft, lead: question.startsIn ?? 0 }; setMsLeft(question.msLeft); setLead(question.startsIn ?? 0);
     submitting.current = false; setPhase("question");
@@ -265,7 +276,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
   return (
     <div className={`px-play ${meta ? "themed" : ""}`} style={meta ? ({ ["--t1" as any]: meta.c1, ["--t2" as any]: meta.c2 } as any) : undefined}>
       {meta ? (
-        <ThemeScene theme={meta.id as ThemeId} dist={target} paused={menu} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDist={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
+        <ThemeScene theme={(meta.group === "apwh" ? "apwh" : meta.id) as ThemeId} era={era} dist={target} paused={menu} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDist={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
       ) : (
         <PixelOcean paused={menu} depth={target} surfaceFrac={0.5} markers={markers} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDepth={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
       )}
@@ -304,7 +315,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
       {phase === "question" && q && (
         <div className="px-bottom">
           {lead > 0 ? (
-            <p className="px-plate px-lead">{meta ? "GET READY" : "DESCENDING"} · THE CLOCK STARTS IN {Math.ceil(lead / 1000)}</p>
+            <p className="px-plate px-lead">{meta?.group === "apwh" && q?.unit ? `UNIT ${q.unit} · ${String(APWH_UNITS[q.unit - 1]?.years).toUpperCase()}` : meta ? "GET READY" : "DESCENDING"} · THE CLOCK STARTS IN {Math.ceil(lead / 1000)}</p>
           ) : (
             <>
               <div className={`px-clock ${msLeft < 6000 ? "low" : ""}`} role="timer" aria-label={`${Math.ceil(msLeft / 1000)} seconds left`}><div className="px-clockbar">{Array.from({ length: 25 }, (_, i) => <i key={i} className={i < Math.ceil(frac * 25) ? "on" : ""} />)}</div><b>{Math.ceil(msLeft / 1000)}s</b></div>
@@ -329,6 +340,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
           </div>
           <div className="px-bottom" aria-live="polite">
             {res.matched && <p className="px-meta">COUNTED AS {res.matched.toUpperCase()}{res.fuzzy ? " (TYPO FIXED)" : ""} · {fmt(res.depth)} {unit}</p>}
+            {res.note && <p className="px-note">{res.noteKind === "unit" ? "THE BIG IDEA: " : ""}{res.note}</p>}
             {!res.matched && res.wrong?.length > 0 && <div className="px-row">{res.wrong.slice(0, 3).map((g: string) => <button key={g} className="px-btn sm" disabled={!me?.signedIn || reported.includes(g)} onClick={() => report(g)}>{reported.includes(g) ? "✓ REPORTED" : `REPORT “${g.toUpperCase()}”`}</button>)}</div>}
             {res.examples?.length > 0 && <p className="px-meta">DEEPER ANSWERS: {res.examples.map((e: any) => e.name.toUpperCase()).join(" · ")}</p>}
             {run?.done ? <button className="px-btn big" onClick={() => setPhase("done")} autoFocus>SEE YOUR DIVE</button> : <button className="px-btn big" onClick={() => q && showQuestion(q, run.depth)} autoFocus>NEXT PROMPT ▼</button>}

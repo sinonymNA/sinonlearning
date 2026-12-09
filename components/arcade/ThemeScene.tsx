@@ -11,9 +11,9 @@ import { glyphs, centred, textW } from "./pixelFont";
  * The player's fish rides a little glass bowl on wheels; every correct answer rolls the world forward (distance = points x 10),
  * and the scene keeps drifting while you think. All art is generated in code.
  */
-export type ThemeId = "movies" | "sports" | "music" | "tv" | "games";
+export type ThemeId = "movies" | "sports" | "music" | "tv" | "games" | "apwh";
 export type SceneMood = "idle" | "nope" | "good" | "great" | "miss";
-type Props = { paused?: boolean; theme: ThemeId; dist: number; fishId?: string | null; mood?: SceneMood; onDist?: (n: number) => void; onArrive?: () => void; arriveKey?: number };
+type Props = { paused?: boolean; theme: ThemeId; era?: number; dist: number; fishId?: string | null; mood?: SceneMood; onDist?: (n: number) => void; onArrive?: () => void; arriveKey?: number };
 
 const PX_PER_UNIT = 0.9;
 const rnd = (i: number, salt = 0) => { const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -23,7 +23,7 @@ const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5),
 const mix = (a: string, b: string, t: number) => { const A = hex(a), B = hex(b); return `rgb(${Math.round(lerp(A[0], B[0], t))},${Math.round(lerp(A[1], B[1], t))},${Math.round(lerp(A[2], B[2], t))})`; };
 type G = CanvasRenderingContext2D;
 type Cached = { cv: HTMLCanvasElement; at: number };
-type C = { g: G; W: number; H: number; gy: number; sc: number; t: number; now: number; mood: SceneMood; calm: boolean; cache: Map<string, Cached> };
+type C = { g: G; W: number; H: number; gy: number; sc: number; era: number; t: number; now: number; mood: SceneMood; calm: boolean; cache: Map<string, Cached> };
 const makeCanvas = (w: number, h: number) => { const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.max(1, Math.ceil(h)); return cv; };
 /**
  * Cached parallax strip. The tiles of a layer are drawn ONCE into an offscreen canvas (a repeating band of `tiles` tiles) and blitted every
@@ -182,7 +182,106 @@ function games(c: C) {
   S(c, "g-ground", 1, 16, 10, 0, gy, H - gy, (g, i, x) => { R(g, "#6e4620", x, gy + 8, 15, 1); R(g, "#6e4620", x + (i % 2 ? 8 : 0), gy + 16, 1, 8); R(g, "#a06a35", x + 2, gy + 11, 5, 3); R(g, "#2f9c3f", x, gy + 5, 3, 2 + (i % 3)); });
 }
 
-const SCENES: Record<ThemeId, (c: C) => void> = { movies, sports, music, tv, games };
+// ================================================================================================ AP WORLD HISTORY: Time Dive
+// One sunken set piece per course unit on a seabed that gets darker the further back in time you go (unit 9 = today, bright; unit 1 = 1200, black-blue).
+// Every wreck is drawn once into a cached parallax strip (era is part of the cache key), so a frame is a handful of blits.
+const ERA_YEARS = ["1200-1450", "1200-1450", "1450-1750", "1450-1750", "1750-1900", "1750-1900", "1900-NOW", "1900-NOW", "1900-NOW"];
+const ERA_TOP = ["#050c22", "#07122c", "#0a1c3a", "#0e2a4c", "#143e62", "#1b567a", "#23728f", "#2c8ea8", "#38a8bf"];
+const ERA_BOT = ["#02050f", "#030918", "#050f20", "#08182c", "#0b2438", "#0f3347", "#134356", "#175465", "#1b6474"];
+const ERA_SAND = ["#34384a", "#3c3e4c", "#4a4a54", "#5a5650", "#6e6a58", "#827a60", "#968c66", "#a89c70", "#bcae7c"];
+function hullRows(g: G, x: number, y: number, w: number, h: number, col: string, hi: string) { for (let r = 0; r < h; r++) { const inset = Math.floor(r * 0.5); R(g, r === 0 ? hi : col, x + inset, y + r, w - inset * 2, 1); } }
+function growth(g: G, x: number, w: number, by: number, salt: number) {
+  for (let k = 0; k < Math.floor(w / 9); k++) { const px = x + 3 + k * 9 + rnd(k, salt) * 5, h = 3 + Math.floor(rnd(k, salt + 1) * 7); R(g, k % 3 === 0 ? "#d9648a" : "#2f9a68", px, by - h, 2, h); if (k % 2) R(g, "#37b57a", px + 1, by - h + 2, 1, h - 2); }
+}
+function wreck(g: G, era: number, ox: number, by: number, tt: number) {
+  const tat = (i: number, salt: number) => rnd(i, salt) > 0.28;                        // tattered sail pieces
+  switch (era) {
+    case 1: {            // Chinese junk with battened sails
+      hullRows(g, ox + 6, by - 22, 88, 22, "#5a2f1c", "#7a4a2c"); R(g, "#6b3a22", ox + 78, by - 36, 16, 16); R(g, "#2a160c", ox + 82, by - 30, 4, 4);
+      R(g, "#3a2214", ox + 44, by - 74, 3, 52); for (let k = 0; k < 6; k++) if (tat(k, 3)) { R(g, "#b07a40", ox + 22, by - 70 + k * 8, 42, 7); R(g, "#7a5028", ox + 22, by - 70 + k * 8 + 7, 42, 1); }
+      R(g, "#c0392b", ox + 47, by - 76, 10, 3); R(g, "#e8c25c", ox + 12, by - 20, 4, 2); growth(g, ox + 6, 88, by, 1); break;
+    }
+    case 2: {            // lateen-sailed dhow + trade jars
+      hullRows(g, ox + 8, by - 16, 78, 16, "#6b4a2a", "#8a6238"); R(g, "#6b4a2a", ox + 6, by - 28, 5, 14); R(g, "#3a2614", ox + 44, by - 62, 2, 46);
+      for (let xi = 18; xi <= 76; xi++) { const top = by - 22 - Math.round((xi - 18) * 0.62); if (tat(xi, 4)) R(g, "#d8c8a0", ox + xi, top, 1, by - 18 - top); }
+      for (const [jx, jh] of [[92, 10], [102, 7], [110, 9]] as const) { R(g, "#e8eef5", ox + jx, by - jh, 7, jh); R(g, "#2d5fa8", ox + jx, by - jh + 3, 7, 2); R(g, "#2d5fa8", ox + jx + 1, by - 3, 5, 1); }
+      growth(g, ox + 8, 78, by, 2); break;
+    }
+    case 3: {            // domed palace of a gunpowder empire, a cannon in the sand
+      R(g, "#8a7a64", ox + 14, by - 24, 68, 24); R(g, "#6a5c4a", ox + 14, by - 24, 68, 2);
+      for (let r = 0; r < 18; r++) { const dy = 17 - r, w = Math.floor(Math.sqrt(324 - dy * dy)); R(g, r % 6 === 0 ? "#3d8a8a" : "#4f9a9a", ox + 48 - w, by - 42 + r, w * 2, 1); }
+      R(g, "#e8c85c", ox + 47, by - 52, 1, 10); R(g, "#e8c85c", ox + 46, by - 54, 3, 3);
+      for (const mx of [8, 84]) { R(g, "#c8b896", ox + mx, by - 62, 5, 62); R(g, "#a89878", ox + mx, by - 40, 5, 2); R(g, "#3d8a8a", ox + mx - 1, by - 68, 7, 6); R(g, "#e8c85c", ox + mx + 2, by - 72, 1, 4); R(g, "#e8c85c", ox + mx + 1, by - 74, 3, 2); }
+      for (let k = 0; k < 4; k++) R(g, "#1a1612", ox + 24 + k * 14, by - 18, 6, 10);
+      R(g, "#2a2a32", ox + 104, by - 9, 24, 6); R(g, "#2a2a32", ox + 100, by - 11, 6, 8); R(g, "#46464f", ox + 112, by - 6, 8, 6); growth(g, ox + 14, 68, by, 3); break;
+    }
+    case 4: {            // Spanish-style galleon with treasure
+      hullRows(g, ox + 6, by - 26, 92, 26, "#5a3a22", "#7e5430"); R(g, "#6b4528", ox + 72, by - 52, 26, 26); R(g, "#4a2e18", ox + 72, by - 52, 26, 3);
+      for (let k = 0; k < 3; k++) R(g, "#f0d060", ox + 77 + k * 7, by - 44, 3, 3);
+      for (const [mx, mh] of [[26, 56], [46, 68], [64, 50]] as const) { R(g, "#3a2616", ox + mx, by - 26 - mh, 3, mh); for (let k = 0; k < 3; k++) if (tat(mx + k, 5)) R(g, "#e6dcc0", ox + mx - 9, by - 26 - mh + 4 + k * 14, 21, 10); }
+      R(g, "#6b4a12", ox + 108, by - 12, 16, 12); R(g, "#e8c040", ox + 108, by - 12, 16, 2); R(g, "#f4d84a", ox + 112, by - 16, 3, 4); R(g, "#f4d84a", ox + 118, by - 15, 3, 3);
+      R(g, "#5a5a64", ox + 0, by - 14, 2, 14); R(g, "#5a5a64", ox - 3, by - 4, 8, 2); growth(g, ox + 6, 92, by, 4); break;
+    }
+    case 5: {            // revolutionary-era frigate, tattered tricolour
+      hullRows(g, ox + 6, by - 24, 96, 24, "#363b46", "#4c5362"); R(g, "#e8e0c8", ox + 10, by - 15, 88, 2);
+      for (let k = 0; k < 8; k++) R(g, "#0a0c10", ox + 16 + k * 10, by - 12, 4, 3);
+      for (const [mx, mh] of [[28, 50], [52, 62], [76, 46]] as const) { R(g, "#2a1c12", ox + mx, by - 24 - mh, 3, mh); if (tat(mx, 6)) R(g, "#d9d2bc", ox + mx - 8, by - 24 - mh + 8, 19, 12); if (tat(mx + 1, 6)) R(g, "#d9d2bc", ox + mx - 7, by - 24 - mh + 24, 17, 10); }
+      R(g, "#2a4fa8", ox + 55, by - 90, 3, 7); R(g, "#f0f0f0", ox + 58, by - 90, 3, 7); R(g, "#d83a3a", ox + 61, by - 90, 3, 7);
+      for (let k = 0; k < 5; k++) R(g, "#20242c", ox + 112 + (k % 3) * 4, by - 4 - Math.floor(k / 3) * 4, 4, 4); growth(g, ox + 6, 96, by, 5); break;
+    }
+    case 6: {            // steamship with a funnel, a paddle wheel and a gear
+      hullRows(g, ox + 4, by - 22, 100, 22, "#2b2e36", "#454a56"); R(g, "#8a2a24", ox + 10, by - 6, 88, 3); R(g, "#bfc3cc", ox + 26, by - 38, 30, 16); for (let k = 0; k < 4; k++) R(g, "#1a2a3a", ox + 30 + k * 7, by - 33, 4, 5);
+      R(g, "#1a1a1e", ox + 62, by - 62, 12, 40); R(g, "#c0392b", ox + 62, by - 52, 12, 5); R(g, "#1a1a1e", ox + 60, by - 64, 16, 3);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; R(g, "#6a4a2a", ox + 94 + Math.round(Math.cos(a) * 9), by - 22 + Math.round(Math.sin(a) * 9), 2, 2); } R(g, "#6a4a2a", ox + 92, by - 24, 6, 4);
+      R(g, "#7a6a52", ox + 118, by - 18, 14, 14); R(g, "#2b2e36", ox + 122, by - 14, 6, 6); for (const [dx, dy] of [[-3, 4], [14, 4], [4, -3], [4, 14]] as const) R(g, "#7a6a52", ox + 118 + dx, by - 18 + dy, 3, 5 - (dy === 4 ? 1 : 0)); growth(g, ox + 4, 100, by, 6); break;
+    }
+    case 7: {            // submarine and drifting mines
+      R(g, "#4a5058", ox + 8, by - 20, 98, 14); R(g, "#4a5058", ox + 4, by - 17, 5, 8); R(g, "#4a5058", ox + 104, by - 17, 5, 8); R(g, "#5a626c", ox + 8, by - 20, 98, 2);
+      R(g, "#3e444c", ox + 50, by - 34, 16, 14); R(g, "#3e444c", ox + 58, by - 46, 2, 12); R(g, "#3e444c", ox + 58, by - 46, 7, 2); R(g, "#2a2e34", ox + 78, by - 25, 12, 3); for (let k = 0; k < 9; k++) R(g, "#2e343a", ox + 14 + k * 10, by - 12, 1, 1);
+      for (const mx of [126, 148]) { const cy = by - 24 - (mx % 3) * 6; for (let r = -5; r <= 5; r++) { const w = Math.floor(Math.sqrt(36 - r * r)); R(g, "#3a3f46", ox + mx - w, cy + r, w * 2 + 1, 1); } for (const [dx, dy] of [[0, -8], [0, 7], [-8, 0], [7, 0], [-6, -6], [6, 6], [6, -6], [-6, 6]] as const) R(g, "#c9ccd2", ox + mx + dx, cy + dy, 1, 1); R(g, "#2a2e34", ox + mx, cy + 6, 1, by - cy - 6); }
+      growth(g, ox + 8, 98, by, 7); break;
+    }
+    case 8: {            // big submarine, a fallen satellite and a rocket nose
+      R(g, "#2e3640", ox + 8, by - 26, 118, 20); R(g, "#2e3640", ox + 3, by - 22, 6, 12); R(g, "#2e3640", ox + 124, by - 22, 8, 12); R(g, "#3d4752", ox + 8, by - 26, 118, 3);
+      R(g, "#2a3038", ox + 62, by - 44, 20, 18); R(g, "#2a3038", ox + 66, by - 48, 3, 4); R(g, "#c0392b", ox + 40, by - 18, 18, 2);
+      R(g, "#23292f", ox + 118, by - 10, 14, 4); R(g, "#23292f", ox + 128, by - 14, 4, 12);
+      const sx = ox + 154, sy = by - 12; for (let r = -6; r <= 6; r++) { const w = Math.floor(Math.sqrt(36 - r * r)); R(g, "#cfd6df", sx - w, sy + r, w * 2 + 1, 1); } R(g, "#9aa4b0", sx - 3, sy - 3, 3, 3);
+      for (let k = 1; k <= 8; k++) { R(g, "#cfd6df", sx + 6 + k, sy - 6 - Math.floor(k / 2), 1, 1); R(g, "#cfd6df", sx - 6 - k, sy - 4 + Math.floor(k / 3), 1, 1); R(g, "#cfd6df", sx + 5 + k, sy + 4 + Math.floor(k / 2), 1, 1); }
+      R(g, "#d83a3a", ox + 178, by - 12, 8, 3); R(g, "#e8ecf0", ox + 168, by - 12, 10, 3); growth(g, ox + 8, 118, by, 8); break;
+    }
+    default: {           // container ship, spilled boxes
+      hullRows(g, ox + 6, by - 20, 126, 20, "#25395a", "#3a5280");
+      const cols = ["#d9482b", "#2f80ed", "#f2c94c", "#27ae60", "#8e44ad", "#e67e22"];
+      for (let c = 0; c < 6; c++) for (let r = 0; r < 3; r++) if (c + r < 6 && rnd(c * 3 + r, 9) > 0.1) R(g, cols[(c * 2 + r) % 6], ox + 14 + c * 17 + r, by - 20 - (r + 1) * 9, 16, 8);
+      R(g, "#e8ecf0", ox + 114, by - 50, 12, 30); for (let k = 0; k < 3; k++) R(g, "#2a3a4a", ox + 116, by - 46 + k * 7, 8, 3);
+      R(g, "#d9482b", ox + 140, by - 8, 16, 8); R(g, "#2f80ed", ox + 160, by - 8, 16, 8); R(g, "#f2c94c", ox + 150, by - 16, 16, 8);
+      growth(g, ox + 6, 126, by, 9); break;
+    }
+  }
+  void tt;
+}
+function apwh(c: C) {
+  const { g, W, H, gy, t, era } = c, e = clamp(era, 1, 9), i = e - 1, dark = (9 - e) / 8;
+  B(c, `apwh-bg${e}`, (g) => { bands(g, W, 0, gy, ERA_TOP[i], ERA_BOT[i], 16, 1.1); R(g, `rgba(190,240,255,${0.35 * (1 - dark)})`, 0, 0, W, 1); });
+  for (let k = 0; k < 5; k++) beam(g, W * (0.06 + k * 0.22), 0, Math.PI + Math.sin(t * 0.3 + k * 1.7) * 0.22, gy * 1.0, 0.06, `rgba(200,245,255,${0.10 * (1 - dark) + 0.02})`);
+  S(c, `ap-far${e}`, 0.12, 120, 8, 0, gy - 46, 46, (g, k, x) => { const h = 14 + rnd(k, 3) * 30; for (let r = 0; r < h; r += 2) R(g, mix(ERA_BOT[i], ERA_TOP[i], 0.28), x + Math.floor(r * 0.7), gy - r, 80 - Math.floor(r * 1.4), 2); });
+  S(c, `ap-wreck${e}`, 0.6, 430, 4, 0, gy - 112, 114, (g, k, x) => {
+    if (k % 2 === 0) wreck(g, e, x + 20, gy, 0);
+    else { R(g, mix(ERA_SAND[i], "#000000", 0.25), x + 80, gy - 8, 30, 8); R(g, mix(ERA_SAND[i], "#000000", 0.4), x + 86, gy - 14, 18, 6); growth(g, x + 80, 30, gy, k); }
+  });
+  S(c, `ap-sign${e}`, 0.95, 760, 2, 0, gy - 44, 44, (g, k0, x0) => { const x = x0 + 330, k = k0; void k;
+    R(g, "#6b5a3c", x + 41, gy - 30, 2, 30); R(g, "#2a3a4a", x + 14, gy - 40, 56, 19); R(g, "#e8c25c", x + 14, gy - 40, 56, 1); R(g, "#e8c25c", x + 14, gy - 22, 56, 1); R(g, "#e8c25c", x + 14, gy - 40, 1, 19); R(g, "#e8c25c", x + 69, gy - 40, 1, 19);
+    centred(g, `UNIT ${e}`, x + 42, gy - 37, "#f3e3b0", 1); centred(g, ERA_YEARS[i], x + 42, gy - 29, "#9fdcdc", 1);
+  });
+  g.globalAlpha = 0.32 * dark; R(g, "#02060f", 0, 0, W, gy); g.globalAlpha = 1;          // deeper in time = darker water over the set pieces
+  for (let k = 0; k < 6; k++) { const fx = ((rnd(k, 11) * (W + 60) - t * (5 + k * 2) - c.sc * 0.18) % (W + 60) + (W + 60)) % (W + 60) - 30, fy = gy * (0.18 + rnd(k, 12) * 0.5) + Math.sin(t * 1.4 + k) * 2; R(g, mix("#0a1c2c", "#6fd0d8", 0.25 + 0.4 * (1 - dark)), fx, fy, 5, 2); R(g, mix("#0a1c2c", "#6fd0d8", 0.25 + 0.4 * (1 - dark)), fx + 5, fy - 1, 2, 4); R(g, "#fff", fx, fy, 1, 1); }
+  for (let k = 0; k < 26; k++) { g.globalAlpha = 0.35; R(g, "#d8f2ff", (rnd(k, 5) * W + c.sc * 0.1 * (k % 3 + 1)) % W, (rnd(k, 6) * gy + t * (4 + k % 5)) % gy, 1, 1); } g.globalAlpha = 1;
+  R(g, ERA_SAND[i], 0, gy, W, H - gy); R(g, mix(ERA_SAND[i], "#000000", 0.35), 0, gy, W, 2);
+  S(c, `ap-floor${e}`, 1, 22, 12, 0, gy, H - gy, (g, k, x) => { R(g, mix(ERA_SAND[i], "#000000", 0.18), x + 3, gy + 6 + rnd(k, 1) * (H - gy - 10), 8, 1); R(g, mix(ERA_SAND[i], "#ffffff", 0.12), x + 12, gy + 4 + rnd(k, 2) * (H - gy - 8), 4, 1); });
+  if (e === 9) { const cy = gy + Math.round((H - gy) * 0.34); R(g, "rgba(80,255,220,.35)", 0, cy, W, 1); for (let k = 0; k < 5; k++) R(g, "rgba(150,255,235,.9)", ((t * 46 + k * 70 + c.sc * 0.4) % (W + 20)), cy, 6, 1); }
+}
+
+const SCENES: Record<ThemeId, (c: C) => void> = { movies, sports, music, tv, games, apwh };
 
 // ================================================================================================ the vehicle: a fish in a rolling bowl
 function bowl(c: C, st: { sprite: HTMLCanvasElement | null; hop: number }, x: number, ground: number, theme: ThemeId, moving: boolean, shake: number, dim: boolean) {
@@ -203,13 +302,13 @@ function bowl(c: C, st: { sprite: HTMLCanvasElement | null; hop: number }, x: nu
   g.globalAlpha = 1; void squash; void moving;
 }
 
-export default function ThemeScene({ paused = false, theme, dist, fishId = null, mood = "idle", onDist, onArrive, arriveKey = 0 }: Props) {
+export default function ThemeScene({ paused = false, theme, era = 9, dist, fishId = null, mood = "idle", onDist, onArrive, arriveKey = 0 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cb = useRef({ onDist, onArrive }); cb.current = { onDist, onArrive };
   const pausedRef = useRef(paused); pausedRef.current = paused;
   const cache = useRef<Map<string, Cached>>(new Map());
-  const st = useRef({ cur: dist, from: dist, to: dist, start: 0, dur: 1, moving: false, sprite: null as HTMLCanvasElement | null, mood, theme, drift: 0, lastInt: -1, hop: 0, hopV: 0, parts: [] as { x: number; y: number; vx: number; vy: number; l: number; c: string }[], lastMood: mood });
-  st.current.mood = mood; st.current.theme = theme;
+  const st = useRef({ cur: dist, from: dist, to: dist, start: 0, dur: 1, moving: false, sprite: null as HTMLCanvasElement | null, mood, theme, era, drift: 0, lastInt: -1, hop: 0, hopV: 0, parts: [] as { x: number; y: number; vx: number; vy: number; l: number; c: string }[], lastMood: mood });
+  st.current.mood = mood; st.current.theme = theme; st.current.era = era;
 
   useEffect(() => {
     const s = st.current;
@@ -224,11 +323,11 @@ export default function ThemeScene({ paused = false, theme, dist, fishId = null,
     const calm = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const resize = () => { const r = canvas.getBoundingClientRect(); const scale = clamp(r.height / 300, 2.6, 4.6); W = Math.max(120, Math.round(r.width / scale)); H = Math.max(120, Math.ceil(r.height / scale)); canvas.width = W; canvas.height = H; };
     const resizeAll = () => { resize(); cache.current.clear(); }; resizeAll(); const ro = new ResizeObserver(resizeAll); ro.observe(canvas);
-    let lastDraw = 0, lastTheme = st.current.theme;
+    let lastDraw = 0, lastTheme = st.current.theme, lastEra = st.current.era;
     const frame = (now: number) => {
       if (pausedRef.current || document.hidden) { last = now; raf = requestAnimationFrame(frame); return; }
       if (!calm && now - lastDraw < 30) { raf = requestAnimationFrame(frame); return; }          // 30 fps is plenty for slow parallax and halves the work on phones
-      const s = st.current, dt = Math.min(0.05, (now - last) / 1000); last = now; lastDraw = now; if (s.theme !== lastTheme) { cache.current.clear(); lastTheme = s.theme; } const t = calm ? 0 : now / 1000;
+      const s = st.current, dt = Math.min(0.05, (now - last) / 1000); last = now; lastDraw = now; if (s.theme !== lastTheme || s.era !== lastEra) { cache.current.clear(); lastTheme = s.theme; lastEra = s.era; } const t = calm ? 0 : now / 1000;
       if (s.moving) { const f = Math.min(1, (now - s.start) / s.dur), e = f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2; s.cur = lerp(s.from, s.to, e); if (f >= 1) { s.moving = false; s.cur = s.to; cb.current.onArrive?.(); } }
       const iv = Math.round(s.cur); if (iv !== s.lastInt) { s.lastInt = iv; cb.current.onDist?.(iv); }
       if (!calm) s.drift += dt * (s.moving ? 70 : 9);
@@ -237,7 +336,7 @@ export default function ThemeScene({ paused = false, theme, dist, fishId = null,
       if (s.mood !== s.lastMood) { if (s.mood === "good" || s.mood === "great") s.hopV = s.mood === "great" ? 11 : 7; s.lastMood = s.mood; }
       if (s.hopV !== 0 || s.hop > 0) { s.hop = Math.max(0, s.hop + s.hopV * dt * 12); s.hopV -= dt * 26; if (s.hop <= 0) { s.hop = 0; s.hopV = 0; } }
       g.imageSmoothingEnabled = false;
-      const ctx: C = { g, W, H, gy, sc, t, now, mood: s.mood, calm, cache: cache.current };
+      const ctx: C = { g, W, H, gy, sc, era: s.era, t, now, mood: s.mood, calm, cache: cache.current };
       SCENES[s.theme](ctx);
       // speed streaks while rolling
       if (s.moving && !calm) { g.globalAlpha = 0.5; for (let i = 0; i < 9; i++) R(g, "#fff", ((rnd(i, 3) * W - now * 0.6 * (1 + i % 3)) % W + W) % W, gy + 6 + rnd(i, 4) * (H - gy - 12), 10 + rnd(i, 5) * 16, 1); g.globalAlpha = 1; }
