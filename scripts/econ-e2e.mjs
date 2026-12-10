@@ -8,7 +8,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/opt/
 const errs = [], out = {};
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const p = await ctx.newPage();
-p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errs.push(m.text()); // 400 = the expected multi-answer refusal });
+p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errs.push(m.text()); }); // 400 = the expected multi-answer refusal
 // themes sheet
 await p.goto(`${BASE}/arcade/abyss`, { waitUntil: "networkidle" });
 await p.click("text=THEMED DIVES"); await p.waitForSelector(".th-card"); await p.waitForTimeout(400);
