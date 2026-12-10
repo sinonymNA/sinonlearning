@@ -206,3 +206,5 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
 - Pacer public library + PDF novel cleanup (drop caps, dialogue, headers). 494 tests, e2e 35 checks.
 
 - Economics & Personal Finance (Abyss theme): 100 prompts, 7 topic dives, balanced full course, multi-answer refusal, plural matching, econ scene. 512 tests, build clean, e2e at phone size.
+
+- Throw Sync (/sidesync): align two videos, play in sync, record side-by-side file. Verified in Chromium with generated clips (export gave a 1686x720 H.264 file). Real phone and wheel-scrub not verified.
