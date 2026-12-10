@@ -99,3 +99,17 @@ The HD option in the Sound panel now offers two voices, **Supertonic M3 (low mal
 
 ### HD voice smoothness (buffering)
 `neural.mjs` now works further ahead so a model that is only a little faster than speech does not stutter at sentence boundaries. It waits for a **head start** before the first clip (the first three sentences ready, or `HD_PREBUFFER_MS` = 15 seconds, whichever comes first, while the panel shows "Getting it ready"), then keeps **four more sentences** being synthesized, one at a time and in order, while the current one plays (`HD_LOOKAHEAD`). All three numbers are options of `createNeuralNarrator` and exported at the top of `neural.mjs`; raise `HD_PREBUFFER` or `HD_LOOKAHEAD` for more cushion (more waiting at the start, more memory), lower `STEPS` in `hdVoice.ts` for faster but rougher speech. Honest limit: this helps with uneven timing, but if the model is slower than the reading speed overall (high wpm on a slow device), the buffer drains eventually; the fix then is a lower wpm. Covered by a unit test with a controllable fake synthesizer; real-device smoothness is unverified.
+
+## Public library
+
+- A shelf on the Pacer home page that anyone can read without an account. Teachers share a book they opened on their device: pick it, choose a reason (public domain, open licence, own work, permission), give a source, tick the attestation. Stored as extracted text in `pacer_public` with licence, source and who added it.
+- **Not for recent commercial books.** A novel from a shop or a pirate site cannot be shared here; that is public distribution of copyrighted work.
+- Anyone can press Report: the book vanishes from the public shelf at once and teachers see it marked, with Restore / Remove. Any teacher can remove a book.
+- Honest limit: teacher accounts can be created freely on this site, so set `PACER_PUBLIC_ADMIN_EMAILS` (comma list) to restrict who may add or remove.
+- Public books open into the reader like any file and are flagged `pub` so they are never copied into a private account.
+- Checked by `node scripts/pacer-public-e2e.mjs` (needs `DATABASE_URL` and a dev server): permissions, validation, report/restore, anonymous reading, the teacher share flow at phone size.
+
+## PDF cleanup notes
+
+- Page numbers and running author/title lines are removed by position and repetition (top/bottom 10% of the page, repeated on 40% of pages, digits ignored). Drop caps are glued to their word (A/I checked against a word list), no longer cause false headings, and indented dialogue lines are separate paragraphs. Regression tests in `pacer.test.mjs` (from a real 414-page novel).
+- Not handled: chapter titles drawn as images (no text to read), front-matter pages (copyright, contents) are still included.

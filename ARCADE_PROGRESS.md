@@ -202,3 +202,5 @@ User: build Pass the Pencil (I do / we do / you do) with Jackbox-style pixel ani
 User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as a class warm-up, only picks between two big choices. Done: Bracketology at /bracket (11 brackets x 32, generated pixel creatures, animated rounds and champion, undo, keyboard), engine tests and a browser e2e at three sizes. Not verified: real projector, sound on real speakers.
 
 - APWH Time Dive (Abyss theme): 75 prompts, notes, era scene, 12 tests. Not teacher-reviewed.
+
+- Pacer public library + PDF novel cleanup (drop caps, dialogue, headers). 494 tests, e2e 35 checks.

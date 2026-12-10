@@ -9,6 +9,8 @@ import { loadSaved, save, putBook, getBook, delBook, type Saved, type Settings, 
 import { SAMPLE_TEXT, SAMPLE_TITLE } from "../../lib/pacer/sample";
 import { paceLabel } from "../../lib/pacer/engine.mjs";
 import { mergeLibraries, mergeSessions } from "../../lib/pacer/validate.mjs";
+import PublicShelf from "./PublicShelf";
+import { fetchPublicBook } from "../../lib/pacer/publicLib";
 import { fetchLibrary, diagnose, uploadBook, downloadBook, deleteCloud, pushProgress, pushState, signOut, type Account, type CloudLib } from "../../lib/pacer/cloud";
 import Reader from "./Reader";
 import WalkHome from "./walk/WalkHome";
@@ -55,20 +57,21 @@ export default function Pacer({ initialScreen }: { initialScreen?: "walk" }) {
   /** Upload every book that is only on this device (books added before signing in, or when an upload failed). */
   const syncPending = useCallback(async (force = false) => {
     const st = ref.current; if (uploading.current || !acc.current || !st || (!force && !st.autoSync)) return; uploading.current = true;
-    try { for (const l of st.library.filter((x) => x.local !== false && !x.cloud && (force || !x.syncErr))) { const b = await getBook(l.id); if (!b) continue; const ok = await syncUp(b); if (!ok && /signed out/i.test(ref.current?.library.find((x) => x.id === l.id)?.syncErr || "")) break; } } finally { uploading.current = false; }
+    try { for (const l of st.library.filter((x) => x.local !== false && !x.cloud && !x.pub && (force || !x.syncErr))) { const b = await getBook(l.id); if (!b) continue; const ok = await syncUp(b); if (!ok && /signed out/i.test(ref.current?.library.find((x) => x.id === l.id)?.syncErr || "")) break; } } finally { uploading.current = false; }
   }, [syncUp]);
   useEffect(() => { if (account && s) syncPending(); }, [account, s?.library, s?.autoSync, syncPending]); // eslint-disable-line react-hooks/exhaustive-deps
   const checkSync = async () => { setDiag("Checking…"); const d = await diagnose(); setServerBooks(d.user ? d.serverBooks : null); setDiag(!d.reachable ? "Cannot reach the server. Check your connection." : !d.sync ? "The server has no database for sync (ask the site owner to set DATABASE_URL)." : d.user ? `Signed in as ${d.user}. The account holds ${d.serverBooks} book${d.serverBooks === 1 ? "" : "s"}; this device has ${ref.current?.library.filter((l) => l.local !== false).length ?? 0}.` : "This device is signed out, so nothing can sync. Sign in again."); };
 
-  const openBook = useCallback(async (b: Book, pos = 0) => {
+  const openBook = useCallback(async (b: Book, pos = 0, pub = false) => {
     await putBook(b);
-    commit((x) => { const lib = x.library.filter((l) => l.id !== b.id); const prev = x.library.find((l) => l.id === b.id); lib.unshift({ id: b.id, title: b.title, author: b.author, words: b.words, pos: prev?.pos ?? pos, wpm: prev?.wpm ?? x.settings.wpm, updated: Date.now(), at: prev?.at, cloud: prev?.cloud, local: true }); return { ...x, library: lib.slice(0, 80) }; });
+    commit((x) => { const lib = x.library.filter((l) => l.id !== b.id); const prev = x.library.find((l) => l.id === b.id); lib.unshift({ id: b.id, title: b.title, author: b.author, words: b.words, pos: prev?.pos ?? pos, wpm: prev?.wpm ?? x.settings.wpm, updated: Date.now(), at: prev?.at, cloud: prev?.cloud, local: true, pub: pub || prev?.pub }); return { ...x, library: lib.slice(0, 80) }; });
     setStartPos(ref.current?.library.find((l) => l.id === b.id)?.pos ?? pos); setBook(b);
   }, [commit]);
   const pickFile = async (f: File | undefined) => {
     if (!f) return; setError(null); setBusy("Opening your file…");
     try { const b = await readFile(f, (m) => setBusy(m)); setBusy(null); await openBook(b); } catch (e: any) { setBusy(null); setError(e?.message || "That file could not be read."); }
   };
+  const readPublic = async (id: string) => { setError(null); setBusy("Getting it from the public library…"); const b = await fetchPublicBook(id); setBusy(null); if (!b) { setError("Could not open that book. It may have been removed, or you are offline."); return; } await openBook(b, 0, true); };
   const openSaved = async (id: string) => {
     setBusy("Opening…"); let b = await getBook(id); const it = ref.current?.library.find((l) => l.id === id);
     if (!b && it?.cloud) { setBusy("Getting it from your account…"); b = (await downloadBook(id)) ?? undefined; if (b) { await putBook(b); commit((x) => ({ ...x, library: x.library.map((l) => (l.id === id ? { ...l, local: true } : l)) })); } }
@@ -110,6 +113,8 @@ export default function Pacer({ initialScreen }: { initialScreen?: "walk" }) {
           <p className="pc-priv">🔒 {account ? "Books you open are saved privately to your account, so you can pick up on any device. Only you can open them. Save only files you have the right to read." : "Your file stays on this device unless you sign in to sync. Pacer reads it in your browser and remembers your place here."} Copy-protected (DRM) books and scanned PDFs without real text cannot be opened.</p>
         </section>
 
+        <PublicShelf mine={s.library} onRead={readPublic} busy={!!busy} />
+
         <section className="pc-walkcard" aria-label="Interval walk"><div><h2>Walk while you read</h2><p>Interval walking, the Japanese way: 3 minutes brisk, 3 minutes easy, 30 minutes. Tones tell you when to switch, your book is read aloud, and your steps from Apple Health turn into calories.</p></div><button className="pc-btn pri" onClick={() => setScreen("walk")}>Open Pacer Walk</button></section>
 
         {syncOn && account === null && (
@@ -119,7 +124,7 @@ export default function Pacer({ initialScreen }: { initialScreen?: "walk" }) {
           <section className="pc-sync on" aria-label="Your account"><div><b>☁ {account.name}</b><p>Your books and your place sync across your devices.{usage ? ` ${usage.books} of ${usage.maxBooks} books · ${(usage.bytes / 1048576).toFixed(1)} of ${Math.round(usage.maxBytes / 1048576)} MB used.` : ""}</p></div>
             <label className="pc-toggle"><input type="checkbox" checked={s.autoSync} onChange={(e) => commit((x) => ({ ...x, autoSync: e.target.checked }))} /><span>Save new books to my account</span></label><button className="pc-btn" onClick={() => setAsk({ kind: "signout" })}>Sign out</button></section>)}
         {note && <p className="pc-busy" role="status" style={{ margin: 0 }}>{note}</p>}
-        {account && s.library.some((l) => l.local !== false && !l.cloud) && <p className="pc-note" style={{ margin: 0 }}>{s.library.filter((l) => l.local !== false && !l.cloud).length} book(s) on this device are not in your account yet{s.library.some((l) => l.syncErr) ? ", and some could not be saved (see the book list)" : s.autoSync ? ". Saving them now" : ". Turn on “Save new books to my account”, or use Sync now"}. <button className="pc-btn" style={{ minHeight: 30, padding: "0 10px" }} onClick={() => syncPending(true)}>Sync now</button></p>}
+        {account && s.library.some((l) => l.local !== false && !l.cloud && !l.pub) && <p className="pc-note" style={{ margin: 0 }}>{s.library.filter((l) => l.local !== false && !l.cloud && !l.pub).length} book(s) on this device are not in your account yet{s.library.some((l) => l.syncErr) ? ", and some could not be saved (see the book list)" : s.autoSync ? ". Saving them now" : ". Turn on “Save new books to my account”, or use Sync now"}. <button className="pc-btn" style={{ minHeight: 30, padding: "0 10px" }} onClick={() => syncPending(true)}>Sync now</button></p>}
         {account && <details className="pc-syncdetails"><summary onClick={() => { if (diag === null) checkSync(); }}>Sync details</summary><p className="pc-note" style={{ margin: "6px 0" }}>{diag || "…"} <button className="pc-btn" style={{ minHeight: 30, padding: "0 10px" }} onClick={checkSync}>Check again</button></p></details>}
 
         {s.library.length > 0 && (

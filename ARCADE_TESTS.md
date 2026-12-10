@@ -156,3 +156,5 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
 - Bracketology: bracket.test.mjs (5) in arcade:test (478 total); scripts/bracket-e2e.mjs plays a full bracket at 1600x900, 1366x768 and 390x844 and checks the matchup screen never scrolls.
 
 - `arcade-server/tests/apwh.test.mjs`: bank depth, tiers, notes, no key leak, Time Dive order 9->1 (12 tests). Suite total 491 passing.
+
+- `scripts/pacer-public-e2e.mjs` (35 checks) and 3 new pdf tests in `pacer.test.mjs`; suite 494.

@@ -191,3 +191,38 @@ test("hd voice: gets a head start before the first clip, then keeps several sent
   const a2 = fakeAudio(), n2 = createNeuralNarrator({ synthesize: (t) => (t.startsWith("One") ? Promise.resolve("blob:1") : new Promise(() => {})), audio: a2, doc, getRate: () => 1, onWord() {}, prebufferMs: 30, timers: { setInterval: () => 1, clearInterval: () => {} } });
   n2.start(0); await new Promise((r) => setTimeout(r, 90)); await flush(); assert.equal(a2.plays, 1, "plays after the wait limit even though later sentences are not ready"); n2.stop(); n.stop();
 });
+
+// ---- novels: dialogue paragraphs, drop caps, running author/title lines (regression from a real novel PDF)
+test("pdf: dialogue-heavy pages keep one paragraph per indented line", () => {
+  const mk = (n) => ({ height: 800, items: [
+    { str: "“Where are you going?” she asked.", x: 125, y: 700, h: 12, w: 300 },
+    { str: "“Home,” I said, and kept walking until the road ended at the old gate and the", x: 125, y: 686, h: 12, w: 460 },
+    { str: "light went out of the sky.", x: 100, y: 672, h: 12, w: 140 },
+    { str: "“Wait.”", x: 125, y: 658, h: 12, w: 50 },
+    { str: "“No.”", x: 125, y: 644, h: 12, w: 40 },
+    { str: String(n), x: 300, y: 40, h: 12, w: 10 },
+  ] });
+  const p = pagesToParas([mk(7), mk(8), mk(9)]).filter((x) => x.pg === 0).map((x) => x.text);
+  assert.equal(p.length, 4, JSON.stringify(p)); assert.ok(p[1].endsWith("sky."));
+});
+test("pdf: a drop cap is glued to its word and never makes a heading", () => {
+  const page = (cap, rest) => ({ height: 800, items: [
+    { str: cap, x: 100, y: 700, h: 40, w: 30 }, { str: rest, x: 134, y: 700, h: 12, w: 300 },
+    { str: "More text follows on the next line of the paragraph here and goes on a while.", x: 100, y: 686, h: 12, w: 460 },
+  ] });
+  const first = (cap, rest) => pagesToParas([page(cap, rest)])[0];
+  assert.equal(first("W", "hat’s two plus two?").text.startsWith("What’s two plus two?"), true); assert.equal(first("W", "hat’s two plus two?").kind, "p");
+  assert.ok(first("I", "glared at the thing.").text.startsWith("I glared"));
+  assert.ok(first("A", "flood of thoughts hit me.").text.startsWith("A flood"));
+  assert.ok(first("A", "fter that I left.").text.startsWith("After that"));
+  assert.ok(first("I", "t was cold.").text.startsWith("It was"));
+});
+test("pdf: author and title alternating on left/right pages, and page numbers in any style, are removed", () => {
+  const pages = Array.from({ length: 10 }, (_, i) => ({ height: 800, items: [
+    { str: i % 2 ? "ANDY WEIR" : "PROJECT HAIL MARY", x: 250, y: 770, h: 9, w: 120 },
+    { str: `Body text of page ${i} with enough words to look like real prose in a novel.`, x: 100, y: 600, h: 12, w: 450 },
+    { str: `- ${i + 11} -`, x: 300, y: 30, h: 10, w: 20 },
+  ] }));
+  const all = pagesToParas(pages).map((x) => x.text).join("\n");
+  assert.ok(!/ANDY WEIR|PROJECT HAIL MARY/.test(all), "running head gone"); assert.ok(!/- 1\d -/.test(all), "page number gone"); assert.match(all, /Body text of page 9/);
+});
