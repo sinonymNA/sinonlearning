@@ -37,8 +37,8 @@ export function textBook(title: string, text: string): Book {
 
 export type Progress = (msg: string, frac: number) => void;
 async function pdfBook(file: File, onProgress?: Progress): Promise<Book> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");   // the legacy build carries polyfills (Map.getOrInsertComputed etc.) that older iPhone/iPad Safari lacks
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
   const data = new Uint8Array(await file.arrayBuffer()), pdf = await pdfjs.getDocument({ data }).promise, pages: { height: number; items: { str: string; x: number; y: number; h: number; w: number }[] }[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent();

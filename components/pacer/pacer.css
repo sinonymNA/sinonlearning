@@ -71,7 +71,11 @@
 .pc-pubbook { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--pc-line, rgba(127,127,127,.3)); border-radius: 10px; }
 .pc-pubbook small { display: block; opacity: .7; margin-top: 2px; }
 .pc-pubadd { margin-top: 12px; }
-.pc-pubform { display: grid; gap: 10px; margin-top: 10px; max-width: 520px; }
+.pc-pubform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; max-width: 520px; min-width: 0; }
+.pc-pub, .pc-pubadd, .pc-pubform label { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pc-pubform select, .pc-pubform input[type=text], .pc-pubform input:not([type]) { width: 100%; min-width: 0; box-sizing: border-box; }
+.pc-pubform select { text-overflow: ellipsis; }
+.pc-err { overflow-wrap: anywhere; }
 .pc-pubform label { display: grid; gap: 4px; font-size: .9rem; }
 .pc-pubform label.pc-toggle { display: flex; }
 .pc-pubform select, .pc-pubform input[type=text], .pc-pubform input:not([type]) { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--pc-line, rgba(127,127,127,.4)); background: transparent; color: inherit; font: inherit; }
