@@ -19,11 +19,11 @@ test("prompt bank: every prompt has its common tiers filled and something rarer,
   const ids = new Set();
   for (const p of AB.PROMPTS) {
     assert.ok(!ids.has(p.id), `duplicate id ${p.id}`); ids.add(p.id);
-    for (const t of ["bubble", "clever", "shoal"]) assert.ok(p.tiers[t]?.length >= 1, `${p.id} has no ${t} answers`);
+    for (const t of p.single ? ["bubble"] : ["bubble", "clever", "shoal"]) assert.ok(p.tiers[t]?.length >= 1, `${p.id} has no ${t} answers`);
     // closed sets of famous things (every NBA team, every Pixar film) honestly have no trench/pearl answers
-    assert.ok(p.tiers.reef.length + p.tiers.trench.length + p.tiers.pearl.length >= 1, `${p.id} has no rarer answers at all`);
+    assert.ok(p.single || p.tiers.reef.length + p.tiers.trench.length + p.tiers.pearl.length >= 1, `${p.id} has no rarer answers at all`);
     const total = AB.TIER_ORDER.reduce((n, t) => n + p.tiers[t].length, 0);
-    assert.ok(total >= 15, `${p.id} needs more answers`);
+    assert.ok(total >= (p.single ? 4 : 15), `${p.id} needs more answers`); // econ finite sets (single) are kept honest, not padded
     for (const t of AB.TIER_ORDER) {
       const seen = new Set();
       for (const e of p.tiers[t]) { const name = AB.norm(e.split("=")[0]); assert.ok(name, `${p.id}/${t} empty answer`); assert.ok(!seen.has(name), `${p.id}/${t} repeats ${name}`); seen.add(name); }

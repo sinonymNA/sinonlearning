@@ -6,7 +6,7 @@ import Avatar from "./Avatar";
 import PackOpener from "./PackOpener";
 import PixelOcean, { type Marker } from "./PixelOcean";
 import ThemeScene, { type ThemeId } from "./ThemeScene";
-import { THEME_META, APWH_UNITS } from "../../arcade-server/data/themeMeta.mjs";
+import { THEME_META, APWH_UNITS, ECON_TOPICS } from "../../arcade-server/data/themeMeta.mjs";
 import { PrefsProvider, sfx, usePrefs } from "./prefs";
 import { api } from "./useRoom";
 import { RARITIES } from "@/lib/arcadeCatalog";
@@ -131,6 +131,11 @@ export function AbyssHome() {
             <p className="px-p opacity-70">Every prompt has dozens of answers, from the textbook headline to the deep cut. After each one you get a line on why it matters.</p>
             <div className="th-grid">
               {(d.themes ?? THEMES).filter((t: any) => t.group === "apwh").map((t: any) => <ThemeCard key={t.id} t={t} d={d} wide={t.id === "apwh"} />)}
+            </div>
+            <p className="px-p th-head">ECONOMICS &amp; PERSONAL FINANCE</p>
+            <p className="px-p opacity-70">Dive deeper by finding the rarest correct answer in economics and money. One answer per prompt, and a short lesson after each.</p>
+            <div className="th-grid">
+              {(d.themes ?? THEMES).filter((t: any) => t.group === "econ").map((t: any) => <ThemeCard key={t.id} t={t} d={d} wide={t.id === "econ"} />)}
             </div>
           </Sheet>
         )}
@@ -276,7 +281,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
   return (
     <div className={`px-play ${meta ? "themed" : ""}`} style={meta ? ({ ["--t1" as any]: meta.c1, ["--t2" as any]: meta.c2 } as any) : undefined}>
       {meta ? (
-        <ThemeScene theme={(meta.group === "apwh" ? "apwh" : meta.id) as ThemeId} era={era} dist={target} paused={menu} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDist={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
+        <ThemeScene theme={(meta.group === "apwh" ? "apwh" : meta.group === "econ" ? "econ" : meta.id) as ThemeId} era={era} dist={target} paused={menu} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDist={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
       ) : (
         <PixelOcean paused={menu} depth={target} surfaceFrac={0.5} markers={markers} fishId={phase === "loading" || phase === "done" ? null : fish} mood={mood} onDepth={setShown} onArrive={() => setArrived(true)} arriveKey={res?.n ?? -1} />
       )}
@@ -315,7 +320,7 @@ function AbyssPlayInner({ forceMode }: { forceMode?: string }) {
       {phase === "question" && q && (
         <div className="px-bottom">
           {lead > 0 ? (
-            <p className="px-plate px-lead">{meta?.group === "apwh" && q?.unit ? `UNIT ${q.unit} · ${String(APWH_UNITS[q.unit - 1]?.years).toUpperCase()}` : meta ? "GET READY" : "DESCENDING"} · THE CLOCK STARTS IN {Math.ceil(lead / 1000)}</p>
+            <p className="px-plate px-lead">{meta?.group === "apwh" && q?.unit ? `UNIT ${q.unit} · ${String(APWH_UNITS[q.unit - 1]?.years).toUpperCase()}` : meta?.group === "econ" && q?.unit ? `TOPIC ${q.unit} · ${String(ECON_TOPICS[q.unit - 1]?.title).toUpperCase()}` : meta ? "GET READY" : "DESCENDING"} · THE CLOCK STARTS IN {Math.ceil(lead / 1000)}</p>
           ) : (
             <>
               <div className={`px-clock ${msLeft < 6000 ? "low" : ""}`} role="timer" aria-label={`${Math.ceil(msLeft / 1000)} seconds left`}><div className="px-clockbar">{Array.from({ length: 25 }, (_, i) => <i key={i} className={i < Math.ceil(frac * 25) ? "on" : ""} />)}</div><b>{Math.ceil(msLeft / 1000)}s</b></div>

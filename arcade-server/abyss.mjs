@@ -6,6 +6,7 @@ import { ABYSS_PROMPTS_3 as P3 } from "./data/abyssPrompts3.mjs";
 import { THEME_PROMPT_DATA } from "./data/themePrompts.mjs";
 import { THEME_META } from "./data/themeMeta.mjs";
 import { APWH_PROMPT_DATA } from "./data/apwhPrompts.mjs";
+import { ECON_PROMPT_DATA } from "./data/econPrompts.mjs";
 import { dayKey, hash, rng } from "./shop.mjs";
 
 export const TIME_LIMIT_MS = 25_000;
@@ -115,7 +116,7 @@ function refine(p, fame) {
 
 const handIds = new Set(HAND.map((p) => p.id));
 const RAW_AUTO = CATEGORIES.filter((c) => !handIds.has(c.id)).map(fromCategory).filter((p) => p.count >= 12);
-const RAW_THEME = [...THEME_PROMPT_DATA, ...APWH_PROMPT_DATA].map((c) => ({ ...fromCategory(c), theme: c.theme, unit: c.unit ?? null, why: c.why ?? null, notes: Object.fromEntries((c.notes ?? []).map(([n, t]) => [norm(n), t])) })).filter((p) => p.count >= 12);
+const RAW_THEME = [...THEME_PROMPT_DATA, ...APWH_PROMPT_DATA, ...ECON_PROMPT_DATA].map((c) => ({ ...fromCategory(c), theme: c.theme, unit: c.unit ?? null, single: !!c.single, why: c.why ?? null, notes: Object.fromEntries((c.notes ?? []).map(([n, t]) => [norm(n), t])) })).filter((p) => p.count >= 12 || p.single);   // small finite economics sets are kept, never padded
 const FAME = buildFame([...HAND, ...RAW_AUTO, ...RAW_THEME.filter((p) => !p.unit)]);   // history prompts do not feed the fame table (see below)
 const AUTO_ALL = RAW_AUTO.map((p) => refine(p, FAME));
 const AUTO = AUTO_ALL.filter((p) => p.count >= 30);
@@ -128,9 +129,11 @@ export { THEME_META };
 export const THEME_BY_ID = Object.fromEntries(THEME_META.map((t) => [t.id, t]));
 export const THEME_COUNT = 7;
 export const APWH_UNIT_COUNT = 9;
+export const ECON_TOPIC_COUNT = 7;
 /** Prompts in one themed run: seven, except the AP World History Time Dive which is one per unit (nine). */
 export const themeLen = (theme) => (theme === "apwh" ? APWH_UNIT_COUNT : THEME_COUNT);
 const isApwhTheme = (t) => typeof t === "string" && t.startsWith("apwh");
+const isEconTheme = (t) => typeof t === "string" && /^econ[1-7]?$/.test(t);
 export const PROMPTS = [...HAND, ...AUTO, ...THEME_PROMPTS];
 /** Everything playable in Puffer Party (validity only): the Abyss bank plus the smaller categories. */
 export const PUFFER_PROMPTS = [...PROMPTS, ...AUTO_ALL.filter((p) => p.count < 30)];
@@ -162,6 +165,22 @@ export function indexFor(prompt) {
   return map;
 }
 
+/** The other number of a word: tax/taxes, subsidy/subsidies, bond/bonds. Used only to look up an EXACT key, never as a loose match. */
+function pluralForms(q) {
+  if (q.length < 4) return [];
+  const out = [];
+  if (q.endsWith("ies")) out.push(q.slice(0, -3) + "y");
+  if (q.endsWith("es")) out.push(q.slice(0, -2));
+  if (q.endsWith("s")) out.push(q.slice(0, -1));
+  if (q.endsWith("y")) out.push(q.slice(0, -1) + "ies");
+  out.push(q + "s", q + "es");
+  return out;
+}
+/** Does a submission look like several answers at once ("tea, coffee", "stocks and bonds")? Only asked after an exact answer failed, so "pump and dump" still works. */
+export function looksMulti(raw) {
+  const parts = String(raw ?? "").split(/\s*(?:[,;/+]|\s&\s|\band\b|\bor\b|\bplus\b)\s*/i).map((x) => x.trim()).filter((x) => /[a-z0-9]{2,}/i.test(x));
+  return parts.length >= 2;
+}
 /** Exact -> fuzzy (small typos) -> none. A fuzzy hit must be unambiguous; ties between tiers score the lower tier. */
 export function matchAnswer(prompt, raw) {
   const q = norm(raw);
@@ -169,6 +188,7 @@ export function matchAnswer(prompt, raw) {
   const map = indexFor(prompt);
   const exact = map.get(q);
   if (exact) return { ...exact, fuzzy: false };
+  for (const alt of pluralForms(q)) { const hit = map.get(alt); if (hit) return { ...hit, fuzzy: false }; }   // "scholarships" = "scholarship" (exact match of the other number only)
   const max = q.length <= 4 ? 0 : q.length <= 8 ? 1 : 2;
   if (!max) return null;
   let best = max + 1, hits = [];
@@ -217,6 +237,10 @@ export function themeIds(theme, seed) {
     for (let u = APWH_UNIT_COUNT; u >= 1; u--) { const pool = THEME_PROMPTS.filter((p) => p.theme === `apwh${u}`); if (pool.length) out.push(pool[Math.floor(r() * pool.length)].id); }
     return out;
   }
+  if (theme === "econ") {          // full course: one prompt from each of the seven topics, so coverage is balanced and nothing repeats
+    for (let t = 1; t <= ECON_TOPIC_COUNT; t++) { const pool = THEME_PROMPTS.filter((p) => p.theme === `econ${t}`); if (pool.length) out.push(pool[Math.floor(r() * pool.length)].id); }
+    return out;
+  }
   const pool = THEME_PROMPTS.filter((p) => p.theme === theme);
   while (out.length < THEME_COUNT && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0].id);
   return out;
@@ -262,6 +286,7 @@ export function submit(run, answer, now, rand = Math.random, opts = {}) {
   const late = elapsed > TIME_LIMIT_MS + GRACE_MS;
   const expired = !!opts.expired && elapsed >= TIME_LIMIT_MS - 1500;
   const m = late || !text ? null : matchAnswer(p, text);
+  if (!m && !late && !opts.expired && p.single && looksMulti(text)) return { error: "One answer at a time. Pick your best one." };   // no hedging, and it does not cost a guess
   run.guesses ??= [];
   if (!m && !late && !expired) {
     if (!text) return { error: "Type an answer first." };
@@ -298,7 +323,7 @@ export function sanitizeRun(raw) {
   if (!raw || raw.v !== 1 || !["daily", "archive", "unlimited", "theme"].includes(raw.mode)) return null;
   if (raw.mode === "theme" && !THEME_BY_ID[raw.theme]) return null;
   const run = newRun(raw.mode, { date: raw.mode === "unlimited" || raw.mode === "theme" ? null : String(raw.date ?? "").slice(0, 10), id: raw.id ? String(raw.id).slice(0, 40) : null, theme: raw.mode === "theme" ? raw.theme : null });
-  if (raw.mode === "theme") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => (raw.theme === "apwh" ? isApwhTheme(BY_ID.get(x)?.theme) : BY_ID.get(x)?.theme === raw.theme)).slice(0, themeLen(raw.theme)) : run.ids;
+  if (raw.mode === "theme") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => (raw.theme === "apwh" ? isApwhTheme(BY_ID.get(x)?.theme) : raw.theme === "econ" ? isEconTheme(BY_ID.get(x)?.theme) : BY_ID.get(x)?.theme === raw.theme)).slice(0, themeLen(raw.theme)) : run.ids;
   if (raw.mode === "unlimited") run.ids = Array.isArray(raw.ids) ? raw.ids.filter((x) => BY_ID.has(x)).slice(0, 500) : [];
   run.i = Math.max(0, Math.min(Number(raw.i) || 0, run.ids.length));
   run.points = Math.max(0, Math.min(Number(raw.points) || 0, 100_000));

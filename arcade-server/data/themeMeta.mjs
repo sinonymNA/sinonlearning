@@ -24,3 +24,18 @@ THEME_META.push(
   { id: "apwh", group: "apwh", round: "DIVE", name: "Time Dive", short: "TIME DIVE", blurb: "AP World History: Modern. Nine eras, one prompt each, from today back to 1200.", unit: "METRES", c1: "#e8b65c", c2: "#4fc3c3", icon: "⌛" },
   ...APWH_UNITS.map((u) => ({ id: `apwh${u.n}`, group: "apwh", round: "PROMPT", name: `Unit ${u.n}: ${u.title}`, short: `UNIT ${u.n}`, blurb: `${u.years}. Seven prompts from this unit.`, unit: "METRES", c1: "#e8b65c", c2: "#4fc3c3", icon: String(u.n) })),
 );
+
+// ---- Economics & Personal Finance ("Econ Dive" = one prompt from each topic, plus one dive per topic). `group: "econ"` gives them their own section of the sheet.
+export const ECON_TOPICS = [
+  { n: 1, title: "Foundations & Decisions" },
+  { n: 2, title: "Microeconomics & Markets" },
+  { n: 3, title: "Earnings, Taxes & Budgeting" },
+  { n: 4, title: "Saving, Investing & Wealth" },
+  { n: 5, title: "Credit, Borrowing & Housing" },
+  { n: 6, title: "Insurance, Consumer Protection & Fraud" },
+  { n: 7, title: "Macroeconomics & Trade" },
+];
+THEME_META.push(
+  { id: "econ", group: "econ", round: "TOPIC", name: "Economics & Personal Finance", short: "ECON & FINANCE", blurb: "Dive deeper by finding the rarest correct answer in economics and money.", unit: "METRES", c1: "#f2c14e", c2: "#3fbf8f", icon: "\u{1F4B0}" },
+  ...ECON_TOPICS.map((t) => ({ id: `econ${t.n}`, group: "econ", round: "PROMPT", name: t.title, short: `TOPIC ${t.n}`, blurb: `Seven prompts from this part of the course.`, unit: "METRES", c1: "#f2c14e", c2: "#3fbf8f", icon: String(t.n) })),
+);

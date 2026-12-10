@@ -11,7 +11,7 @@ import { glyphs, centred, textW } from "./pixelFont";
  * The player's fish rides a little glass bowl on wheels; every correct answer rolls the world forward (distance = points x 10),
  * and the scene keeps drifting while you think. All art is generated in code.
  */
-export type ThemeId = "movies" | "sports" | "music" | "tv" | "games" | "apwh";
+export type ThemeId = "movies" | "sports" | "music" | "tv" | "games" | "apwh" | "econ";
 export type SceneMood = "idle" | "nope" | "good" | "great" | "miss";
 type Props = { paused?: boolean; theme: ThemeId; era?: number; dist: number; fishId?: string | null; mood?: SceneMood; onDist?: (n: number) => void; onArrive?: () => void; arriveKey?: number };
 
@@ -281,7 +281,93 @@ function apwh(c: C) {
   if (e === 9) { const cy = gy + Math.round((H - gy) * 0.34); R(g, "rgba(80,255,220,.35)", 0, cy, W, 1); for (let k = 0; k < 5; k++) R(g, "rgba(150,255,235,.9)", ((t * 46 + k * 70 + c.sc * 0.4) % (W + 20)), cy, 6, 1); }
 }
 
-const SCENES: Record<ThemeId, (c: C) => void> = { movies, sports, music, tv, games, apwh };
+// ================================================================================================ ECONOMICS & PERSONAL FINANCE
+// One sunken landmark per course topic on a seabed that darkens as the course goes deeper (topic 1 = bright shallows, topic 7 = the open ocean).
+// Same technique as the history scene: each landmark strip is drawn once into a cached parallax strip (the topic is part of the cache key).
+const EC_TOP = ["#2f9fb8", "#27889f", "#1f7288", "#195d72", "#14495c", "#0f384a", "#0b2a3a"];
+const EC_BOT = ["#0e4a5c", "#0c3f50", "#0a3444", "#082b3a", "#06222e", "#051a24", "#04131b"];
+const EC_SAND = ["#d8c58a", "#c9b57c", "#b6a370", "#9d8d63", "#847657", "#6a5f48", "#524a3a"];
+const EC_NAME = ["SCARCITY", "MARKETS", "PAYCHECK", "INVEST", "CREDIT", "SAFETY", "TRADE"];
+function coin(g: G, x: number, y: number, r = 5) { for (let k = -r; k <= r; k++) { const w = Math.floor(Math.sqrt(r * r - k * k)); R(g, "#c47f17", x - w, y + k, w * 2 + 1, 1); } for (let k = -r + 1; k <= r - 1; k++) { const w = Math.floor(Math.sqrt((r - 1) * (r - 1) - k * k)); R(g, "#f4cf4a", x - w, y + k, w * 2 + 1, 1); } R(g, "#fff1a8", x - 1, y - r + 2, 2, 2); }
+function landmark(g: G, topic: number, ox: number, by: number) {
+  switch (topic) {
+    case 1: {            // a balance scale: scarcity is a trade-off
+      R(g, "#7a5a2c", ox + 44, by - 70, 4, 70); R(g, "#7a5a2c", ox + 34, by - 4, 24, 4);
+      for (let k = 0; k < 64; k++) R(g, "#b8924e", ox + 14 + k, by - 72 + Math.floor((k - 32) * 0.12), 1, 3);
+      R(g, "#f4cf4a", ox + 43, by - 78, 6, 6);
+      for (const x of [16, 28]) R(g, "#6d5a3a", ox + x, by - 69, 1, 22); R(g, "#b8924e", ox + 12, by - 47, 22, 3);
+      for (const x of [58, 70]) R(g, "#6d5a3a", ox + x, by - 61, 1, 16); R(g, "#b8924e", ox + 54, by - 45, 22, 3);
+      coin(g, ox + 18, by - 53); coin(g, ox + 28, by - 53); coin(g, ox + 23, by - 60); R(g, "#8a6a3a", ox + 60, by - 56, 10, 11); R(g, "#a8854a", ox + 60, by - 56, 10, 2);
+      growth(g, ox + 34, 24, by, 11); break;
+    }
+    case 2: {            // a market stall with a supply-and-demand sign
+      R(g, "#6b4a2a", ox + 12, by - 50, 3, 50); R(g, "#6b4a2a", ox + 92, by - 50, 3, 50);
+      for (let k = 0; k < 8; k++) R(g, k % 2 ? "#f2efe6" : "#d9483b", ox + 8 + k * 12, by - 56, 12, 8);
+      R(g, "#a8854a", ox + 12, by - 22, 83, 6); R(g, "#7a5a2c", ox + 16, by - 16, 75, 16);
+      for (let k = 0; k < 5; k++) { R(g, ["#e8643c", "#f4cf4a", "#79c05a", "#e8643c", "#f4cf4a"][k], ox + 18 + k * 14, by - 28, 10, 6); }
+      R(g, "#173247", ox + 110, by - 62, 40, 30); R(g, "#f4cf4a", ox + 110, by - 62, 40, 1);
+      for (let k = 0; k < 24; k++) { R(g, "#5cd0ff", ox + 116 + k, by - 38 - Math.floor(k * 0.9), 2, 2); R(g, "#ff8a5c", ox + 116 + k, by - 58 + Math.floor(k * 0.9), 2, 2); }
+      R(g, "#6b4a2a", ox + 128, by - 32, 3, 32); growth(g, ox + 12, 83, by, 12); break;
+    }
+    case 3: {            // a paycheck, a coin stack and a tax booth
+      R(g, "#e8e2c8", ox + 8, by - 34, 56, 26); R(g, "#2d5f3a", ox + 8, by - 34, 56, 3); R(g, "#9a9680", ox + 12, by - 24, 30, 2); R(g, "#9a9680", ox + 12, by - 18, 22, 2); R(g, "#2d5f3a", ox + 46, by - 24, 14, 10);
+      for (let k = 0; k < 6; k++) { R(g, "#c47f17", ox + 78, by - 6 - k * 5, 18, 5); R(g, "#f4cf4a", ox + 78, by - 6 - k * 5, 18, 3); }
+      R(g, "#3a4a5a", ox + 112, by - 52, 44, 52); R(g, "#2a3644", ox + 112, by - 52, 44, 5); R(g, "#0e1620", ox + 120, by - 40, 28, 16); R(g, "#f4cf4a", ox + 120, by - 40, 28, 1);
+      centred(g, "TAX", ox + 134, by - 48, "#f3e3b0", 1); R(g, "#7aa0c4", ox + 126, by - 36, 16, 3); growth(g, ox + 8, 56, by, 13); break;
+    }
+    case 4: {            // a bank vault door and a rising bar chart
+      for (let r = -22; r <= 22; r++) { const w = Math.floor(Math.sqrt(22 * 22 - r * r)); R(g, "#6a7480", ox + 36 - w, by - 34 + r, w * 2 + 1, 1); }
+      for (let r = -17; r <= 17; r++) { const w = Math.floor(Math.sqrt(17 * 17 - r * r)); R(g, "#8d98a6", ox + 36 - w, by - 34 + r, w * 2 + 1, 1); }
+      R(g, "#d8dde3", ox + 33, by - 37, 6, 6); for (const [dx, dy] of [[-15, 0], [15, 0], [0, -15], [0, 15]] as const) R(g, "#d8dde3", ox + 35 + dx, by - 35 + dy, 3, 3);
+      R(g, "#4a525c", ox + 10, by - 12, 52, 12);
+      for (let k = 0; k < 6; k++) { const h = 12 + k * 9; R(g, k % 2 ? "#3fbf8f" : "#2f9a72", ox + 84 + k * 13, by - h, 10, h); R(g, "#7fe0b8", ox + 84 + k * 13, by - h, 10, 2); }
+      R(g, "#d9dee4", ox + 82, by - 70, 1, 70); R(g, "#d9dee4", ox + 82, by - 1, 80, 1); growth(g, ox + 10, 52, by, 14); break;
+    }
+    case 5: {            // a house and a credit card
+      R(g, "#8b6a52", ox + 14, by - 40, 60, 40); for (let r = 0; r < 24; r++) R(g, r % 6 === 0 ? "#6a3a2a" : "#8a4a34", ox + 6 + Math.floor(r * 0.6), by - 40 - r, 76 - Math.floor(r * 1.2), 1);
+      R(g, "#3a2616", ox + 40, by - 26, 12, 26); R(g, "#f4cf4a", ox + 49, by - 14, 2, 2); R(g, "#cfe8f4", ox + 20, by - 32, 12, 12); R(g, "#cfe8f4", ox + 58, by - 32, 12, 12); R(g, "#7a5a2c", ox + 57, by - 50, 8, 10);
+      for (let k = 0; k < 4; k++) R(g, "#2d3a4a", ox + 96 + k, by - 40 + k * 3, 52, 30 - k * 3);
+      R(g, "#3a6fc4", ox + 98, by - 38, 52, 28); R(g, "#1a2a4a", ox + 98, by - 32, 52, 6); R(g, "#f4cf4a", ox + 104, by - 22, 10, 8); R(g, "#e8eef5", ox + 120, by - 20, 26, 2); R(g, "#e8eef5", ox + 120, by - 16, 18, 2);
+      growth(g, ox + 14, 60, by, 15); break;
+    }
+    case 6: {            // an umbrella, a shield, and a phishing hook
+      for (let r = 0; r < 26; r++) { const w = Math.floor(Math.sqrt(26 * 26 - (26 - r) * (26 - r))); R(g, r % 2 ? "#d9483b" : "#f2efe6", ox + 40 - w, by - 62 + r, w * 2, 1); }
+      R(g, "#6b4a2a", ox + 39, by - 36, 3, 36); R(g, "#6b4a2a", ox + 33, by - 3, 8, 3); R(g, "#6b4a2a", ox + 33, by - 6, 3, 4);
+      R(g, "#3a6fc4", ox + 88, by - 52, 36, 30); for (let r = 0; r < 16; r++) R(g, "#3a6fc4", ox + 88 + Math.floor(r * 0.5), by - 22 + r, 36 - r, 1); R(g, "#cfe0f4", ox + 92, by - 48, 28, 3); R(g, "#f4cf4a", ox + 104, by - 42, 4, 16); R(g, "#f4cf4a", ox + 98, by - 36, 16, 4);
+      R(g, "#cfd6df", ox + 146, by - 66, 2, 46); R(g, "#cfd6df", ox + 138, by - 22, 10, 2); R(g, "#cfd6df", ox + 138, by - 28, 2, 8); R(g, "#cfd6df", ox + 137, by - 29, 3, 2); R(g, "#ff8a5c", ox + 150, by - 24, 6, 4);
+      growth(g, ox + 30, 20, by, 16); break;
+    }
+    default: {           // a globe, a crane and spilled containers
+      for (let r = -22; r <= 22; r++) { const w = Math.floor(Math.sqrt(22 * 22 - r * r)); R(g, "#2f78b8", ox + 36 - w, by - 46 + r, w * 2 + 1, 1); }
+      for (const [x, y, w, h] of [[24, -52, 12, 8], [38, -42, 14, 12], [20, -38, 8, 6], [42, -58, 8, 6]] as const) R(g, "#4fa070", ox + x, by + y, w, h);
+      R(g, "#d9dee4", ox + 18, by - 46, 36, 1); R(g, "#d9dee4", ox + 36, by - 68, 1, 44); R(g, "#6a7480", ox + 30, by - 20, 12, 20); R(g, "#6a7480", ox + 24, by - 4, 24, 4);
+      const cols = ["#d9482b", "#2f80ed", "#f2c94c", "#27ae60"]; for (let k = 0; k < 4; k++) { R(g, cols[k], ox + 74 + k * 20, by - 10, 18, 10); R(g, "rgba(0,0,0,.25)", ox + 74 + k * 20, by - 10, 18, 2); }
+      R(g, cols[1], ox + 86, by - 20, 18, 10); R(g, cols[2], ox + 106, by - 20, 18, 10);
+      R(g, "#c0392b", ox + 150, by - 70, 4, 70); R(g, "#c0392b", ox + 130, by - 72, 40, 4); R(g, "#2a2a32", ox + 132, by - 68, 1, 30); growth(g, ox + 74, 80, by, 17); break;
+    }
+  }
+}
+function econ(c: C) {
+  const { g, W, H, gy, t, era } = c, e = clamp(era, 1, 7), i = e - 1, dark = i / 6;
+  B(c, `ec-bg${e}`, (g) => { bands(g, W, 0, gy, EC_TOP[i], EC_BOT[i], 16, 1.1); R(g, `rgba(200,245,255,${0.4 * (1 - dark)})`, 0, 0, W, 1); });
+  for (let k = 0; k < 5; k++) beam(g, W * (0.06 + k * 0.22), 0, Math.PI + Math.sin(t * 0.3 + k * 1.7) * 0.22, gy * 1.0, 0.06, `rgba(200,245,255,${0.10 * (1 - dark) + 0.02})`);
+  S(c, `ec-far${e}`, 0.12, 120, 8, 0, gy - 46, 46, (g, k, x) => { const h = 14 + rnd(k, 3) * 30; for (let r = 0; r < h; r += 2) R(g, mix(EC_BOT[i], EC_TOP[i], 0.28), x + Math.floor(r * 0.7), gy - r, 80 - Math.floor(r * 1.4), 2); });
+  S(c, `ec-mark${e}`, 0.6, 430, 4, 0, gy - 112, 114, (g, k, x) => {
+    if (k % 2 === 0) landmark(g, e, x + 20, gy);
+    else { for (let q = 0; q < 3; q++) coin(g, x + 90 + q * 18, gy - 4 - (q % 2) * 2, 4); R(g, mix(EC_SAND[i], "#000000", 0.3), x + 70, gy - 6, 20, 6); growth(g, x + 70, 20, gy, k); }
+  });
+  S(c, `ec-sign${e}`, 0.95, 760, 2, 0, gy - 44, 44, (g, k0, x0) => { const x = x0 + 330; void k0;
+    R(g, "#6b5a3c", x + 41, gy - 30, 2, 30); R(g, "#12304a", x + 14, gy - 40, 56, 19); R(g, "#f2c14e", x + 14, gy - 40, 56, 1); R(g, "#f2c14e", x + 14, gy - 22, 56, 1); R(g, "#f2c14e", x + 14, gy - 40, 1, 19); R(g, "#f2c14e", x + 69, gy - 40, 1, 19);
+    centred(g, `TOPIC ${e}`, x + 42, gy - 37, "#f3e3b0", 1); centred(g, EC_NAME[i], x + 42, gy - 29, "#8fe0c0", 1);
+  });
+  g.globalAlpha = 0.3 * dark; R(g, "#02060f", 0, 0, W, gy); g.globalAlpha = 1;
+  for (let k = 0; k < 6; k++) { const fx = ((rnd(k, 11) * (W + 60) - t * (5 + k * 2) - c.sc * 0.18) % (W + 60) + (W + 60)) % (W + 60) - 30, fy = gy * (0.18 + rnd(k, 12) * 0.5) + Math.sin(t * 1.4 + k) * 2; R(g, mix("#0a1c2c", "#6fd0d8", 0.25 + 0.4 * (1 - dark)), fx, fy, 6, 2); R(g, mix("#0a1c2c", "#6fd0d8", 0.25 + 0.4 * (1 - dark)), fx + 6, fy - 1, 2, 4); }
+  for (let k = 0; k < 26; k++) { g.globalAlpha = 0.35; R(g, "#d8f2ff", (rnd(k, 5) * W + c.sc * 0.1 * (k % 3 + 1)) % W, (rnd(k, 6) * gy + t * (4 + k % 5)) % gy, 1, 1); } g.globalAlpha = 1;
+  R(g, EC_SAND[i], 0, gy, W, H - gy); R(g, mix(EC_SAND[i], "#000000", 0.35), 0, gy, W, 2);
+  S(c, `ec-floor${e}`, 1, 22, 12, 0, gy, H - gy, (g, k, x) => { R(g, mix(EC_SAND[i], "#000000", 0.18), x + 3, gy + 6 + rnd(k, 1) * (H - gy - 10), 8, 1); R(g, mix(EC_SAND[i], "#ffffff", 0.12), x + 12, gy + 4 + rnd(k, 2) * (H - gy - 8), 4, 1); });
+}
+
+const SCENES: Record<ThemeId, (c: C) => void> = { movies, sports, music, tv, games, apwh, econ };
 
 // ================================================================================================ the vehicle: a fish in a rolling bowl
 function bowl(c: C, st: { sprite: HTMLCanvasElement | null; hop: number }, x: number, ground: number, theme: ThemeId, moving: boolean, shake: number, dim: boolean) {

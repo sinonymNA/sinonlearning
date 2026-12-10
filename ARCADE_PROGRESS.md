@@ -204,3 +204,5 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
 - APWH Time Dive (Abyss theme): 75 prompts, notes, era scene, 12 tests. Not teacher-reviewed.
 
 - Pacer public library + PDF novel cleanup (drop caps, dialogue, headers). 494 tests, e2e 35 checks.
+
+- Economics & Personal Finance (Abyss theme): 100 prompts, 7 topic dives, balanced full course, multi-answer refusal, plural matching, econ scene. 512 tests, build clean, e2e at phone size.

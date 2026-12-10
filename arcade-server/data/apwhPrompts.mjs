@@ -13,7 +13,7 @@ const nk = (x) => String(x ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, 
 
 /** "Name=alias=alias~note" segments -> { list: ["Name=alias=alias"], notes: [["Name", "note"]] }.
  *  An alias that normalises to something already used in the prompt (accent-only spellings, the same word under two entries) is dropped. */
-function parse(raw) {
+export function parse(raw) {
   const list = [], notes = [], used = new Set();
   for (const seg of raw.split("|").map((x) => x.trim()).filter(Boolean)) {
     const [entry, ...note] = seg.split("~");
