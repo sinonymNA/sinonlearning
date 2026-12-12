@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { approxWpm, rateFor, MAX_VOICE_WPM } from "../../lib/pacer/voice.mjs";
 import { parseYouTubeLink } from "../../lib/pacer/youtube.mjs";
-import { HD_VOICES, HD_SIZE } from "./hdVoice";
+import { HD_VOICES, HD_SIZE, getTrim, setTrim } from "./hdVoice";
 import { HD_MAX_WPM, hdRate } from "../../lib/pacer/neural.mjs";
 import type { AudioPrefs, Track } from "../../lib/pacer/audioStore";
 
@@ -39,6 +39,7 @@ export default function Sound({ audio, setAudio, voices, speechOk, wpm, musicPla
             {audio.hd && hd.supported ? (<>
               <div className="pc-row"><select className="pc-select wide" value={audio.hdVoice} onChange={(e) => setAudio((a) => ({ ...a, hdVoice: e.target.value }))} aria-label="HD voice" disabled={hd.state === "downloading" || hd.state === "loading"}>{HD_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>
                 {hd.state === "ready" ? <><button className="pc-btn" onClick={onTry}>Hear it</button><button className="pc-btn" onClick={() => onHd("remove")}>Remove voice</button></> : hd.state === "downloading" || hd.state === "loading" ? <span className="mut small" role="status">{hd.state === "downloading" ? `Downloading… ${Math.round(hd.pct * 100)}%` : "Getting it ready…"}</span> : <button className="pc-btn pri" onClick={() => onHd("download")}>{hd.state === "error" ? "Try again" : `Download (about ${HD_SIZE})`}</button>}</div>
+              <label className="pc-toggle"><input type="checkbox" defaultChecked={getTrim()} onChange={(e) => setTrim(e.target.checked)} /><span>Shorten the pause between sentences (experimental: turn it off if any words or phrases get cut. Applies to sentences made after you change it.)</span></label>
               {hd.state === "error" && <p className="pc-err small" role="alert">The HD voice could not be loaded. Check your connection (it comes from huggingface.co and cdn hosts), then try again. Until then Pacer uses this device&apos;s voice.</p>}
               <p className="mut small">The voice model is a one-time download of about {HD_SIZE} that both voices share. Best on Wi-Fi. It runs on your device (the book never leaves it) and speaks a sentence ahead, so an older phone may pause between sentences. Speed follows your wpm setting ({wpm} wpm is {hdRate(wpm)}×, up to about {HD_MAX_WPM} wpm). Voices are Supertonic, an open voice model.</p>
             </>) : !speechOk ? <p className="mut">This browser has no built-in voices.</p> : (<>

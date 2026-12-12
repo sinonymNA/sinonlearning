@@ -109,4 +109,8 @@ export async function synthesize(text: string): Promise<string> {
   if (!session) throw new Error("voice not ready"); const wav: Blob = await session.s.predict(clean(text)); return URL.createObjectURL(await trimmed(wav));
 }
 /** Cut the silence the voice model and Piper put at both ends of every clip, so sentences follow each other with a natural beat instead of half a second of nothing. */
-async function trimmed(b: Blob): Promise<Blob> { try { const out = trimWav(new Uint8Array(await b.arrayBuffer())); return new Blob([out as BlobPart], { type: "audio/wav" }); } catch { return b; } }
+const TRIM_KEY = "pacer:hdtrim";
+/** Shortening the pauses is OFF unless the person turns it on (it was reported to coincide with skipped words, so it must be opt-in until proven safe). */
+export const getTrim = (): boolean => { try { return localStorage.getItem(TRIM_KEY) === "1"; } catch { return false; } };
+export const setTrim = (on: boolean) => { try { localStorage.setItem(TRIM_KEY, on ? "1" : "0"); } catch { /* private mode */ } };
+async function trimmed(b: Blob): Promise<Blob> { if (!getTrim()) return b; try { const out = trimWav(new Uint8Array(await b.arrayBuffer())); return new Blob([out as BlobPart], { type: "audio/wav" }); } catch { return b; } }
