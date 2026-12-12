@@ -208,3 +208,5 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
 - Economics & Personal Finance (Abyss theme): 100 prompts, 7 topic dives, balanced full course, multi-answer refusal, plural matching, econ scene. 512 tests, build clean, e2e at phone size.
 
 - Throw Sync (/sidesync): align two videos, play in sync, record side-by-side file. Verified in Chromium with generated clips (export gave a 1686x720 H.264 file). Real phone and wheel-scrub not verified.
+
+- Throw Sync: per-video speed (B vs A, presets + Fit B to A's length). Recorded a 5s/4s pair and read both on-screen clocks: B advanced 1.24x vs 1.25x expected.

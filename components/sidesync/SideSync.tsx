@@ -5,8 +5,10 @@ type Clip = { url: string; name: string; dur: number; w: number; h: number };
 type Side = 0 | 1;
 const FPS_OPTS = [24, 30, 60, 120];
 const SPEEDS = [0.1, 0.25, 0.5, 0.75, 1];
+const SPEED_PRESETS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
 const QUALITY = [{ id: 540, label: "540p each" }, { id: 720, label: "720p each" }, { id: 1080, label: "1080p each" }];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const rate = (speed: number, r: number) => clamp(speed * r, 0.0625, 16);   // browsers refuse playback rates outside this range
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 const fmt = (s: number) => `${s < 0 ? "-" : ""}${Math.abs(s).toFixed(2)}s`;
 function pickMime() {
@@ -20,7 +22,8 @@ export default function SideSync() {
   const cv = useRef<HTMLCanvasElement>(null);
   const [clips, setClips] = useState<(Clip | null)[]>([null, null]);
   const [t, setT] = useState(0);          // master time = video A time
-  const [d, setD] = useState(0);          // video B time minus video A time
+  const [d, setD] = useState(0);          // video B time = r * A time + d
+  const [r, setR] = useState(1);          // how fast B runs compared with A (1 = same real-time speed)
   const [fps, setFps] = useState(30);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
@@ -33,21 +36,21 @@ export default function SideSync() {
   const [exp, setExp] = useState<{ pct: number } | null>(null);
   const [result, setResult] = useState<{ url: string; ext: string; mb: number } | null>(null);
   const [err, setErr] = useState("");
-  const live = useRef({ clips, d, speed, playing, loop, labels, guide, quality, outT: null as number | null, inT: null as number | null, exp: false, fps });
-  live.current = { clips, d, speed, playing, loop, labels, guide, quality, outT, inT, exp: !!exp, fps };
+  const live = useRef({ clips, d, r, speed, playing, loop, labels, guide, quality, outT: null as number | null, inT: null as number | null, exp: false, fps });
+  live.current = { clips, d, r, speed, playing, loop, labels, guide, quality, outT, inT, exp: !!exp, fps };
   const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; mime: string; cancelled: boolean } | null>(null);
   const step = 1 / fps;
   const ready = !!clips[0] && !!clips[1];
 
   const bounds = useCallback(() => {
     const [a, b] = live.current.clips; if (!a || !b) return { lo: 0, hi: 0 };
-    const dd = live.current.d; const lo = Math.max(0, -dd), hi = Math.min(a.dur, b.dur - dd);
+    const dd = live.current.d, rr = live.current.r; const lo = Math.max(0, -dd / rr), hi = Math.min(a.dur, (b.dur - dd) / rr);
     return hi > lo ? { lo, hi } : { lo: 0, hi: a.dur };
   }, []);
-  const seek = useCallback((ta: number, dd = live.current.d) => {
+  const seek = useCallback((ta: number, dd = live.current.d, rr = live.current.r) => {
     const [a, b] = live.current.clips; if (!a || !b) return;
     const A = vid[0].current!, B = vid[1].current!;
-    A.currentTime = clamp(ta, 0, Math.max(0, a.dur - 0.001)); B.currentTime = clamp(ta + dd, 0, Math.max(0, b.dur - 0.001)); setT(A.currentTime);
+    A.currentTime = clamp(ta, 0, Math.max(0, a.dur - 0.001)); B.currentTime = clamp(ta * rr + dd, 0, Math.max(0, b.dur - 0.001)); setT(A.currentTime);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* load files */
@@ -79,9 +82,9 @@ export default function SideSync() {
   const play = () => {
     if (!ready) return; const { lo, hi } = bounds(); const A = vid[0].current!;
     if (A.currentTime >= hi - 0.05 || A.currentTime < lo - 1e9) seek(lo);
-    A.playbackRate = vid[1].current!.playbackRate = speed; A.play().catch(() => {}); setPlaying(true);
+    A.playbackRate = speed; vid[1].current!.playbackRate = rate(speed, r); A.play().catch(() => {}); setPlaying(true);
   };
-  useEffect(() => { vid.forEach((v) => { if (v.current) v.current.playbackRate = speed; }); }, [speed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (vid[0].current) vid[0].current.playbackRate = speed; if (vid[1].current) vid[1].current.playbackRate = rate(speed, r); }, [speed, r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* render + sync loop */
   useEffect(() => {
@@ -93,14 +96,15 @@ export default function SideSync() {
       if (c.width !== lay.W || c.height !== lay.H) { c.width = lay.W; c.height = lay.H; }
       const [ca, cb] = L.clips as Clip[];
       if (L.playing) {
-        const { lo, hi } = bounds(); const ta = A.currentTime, want = ta + L.d;
+        const { lo, hi } = bounds(); const ta = A.currentTime, want = ta * L.r + L.d;
         const stopAt = L.exp && L.outT != null ? Math.min(L.outT, hi) : hi;
         if (ta >= stopAt - 0.02 || A.ended) {
           if (L.exp) finishExport();
           else if (L.loop) { seek(lo); A.play().catch(() => {}); } else pause();
         } else if (want < 0 || want > cb.dur - 0.02) { if (!B.paused) B.pause(); B.currentTime = clamp(want, 0, cb.dur - 0.001); }
         else if (B.paused) { B.currentTime = want; B.play().catch(() => {}); }
-        else if (Math.abs(B.currentTime - want) > 0.12 * Math.max(1, L.speed)) B.currentTime = want;
+        else if (Math.abs(B.currentTime - want) > 0.12 * Math.max(1, L.speed * L.r)) B.currentTime = want;
+        const wr = rate(L.speed, L.r); if (Math.abs(B.playbackRate - wr) > 0.001) B.playbackRate = wr;
         setT(A.currentTime);
       }
       const g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, lay.W, lay.H);
@@ -117,9 +121,10 @@ export default function SideSync() {
 
   /* nudging and scrubbing */
   const together = (ta: number) => { const { lo, hi } = bounds(); seek(clamp(ta, lo, hi)); };
-  const aloneA = (ta: number) => { const [a] = live.current.clips; if (!a) return; const B = vid[1].current!; const tb = B.currentTime; const nd = tb - ta; setD(nd); vid[0].current!.currentTime = clamp(ta, 0, a.dur - 0.001); setT(vid[0].current!.currentTime); live.current.d = nd; };
-  const aloneB = (tb: number) => { const [, b] = live.current.clips; if (!b) return; const A = vid[0].current!; const nd = clamp(tb, 0, b.dur - 0.001) - A.currentTime; setD(nd); vid[1].current!.currentTime = clamp(tb, 0, b.dur - 0.001); live.current.d = nd; };
-  const tA = t, tB = t + d;
+  const aloneA = (ta: number) => { const [a] = live.current.clips; if (!a) return; const B = vid[1].current!; const tb = B.currentTime; const nd = tb - ta * live.current.r; setD(nd); vid[0].current!.currentTime = clamp(ta, 0, a.dur - 0.001); setT(vid[0].current!.currentTime); live.current.d = nd; };
+  const aloneB = (tb: number) => { const [, b] = live.current.clips; if (!b) return; const A = vid[0].current!; const nd = clamp(tb, 0, b.dur - 0.001) - A.currentTime * live.current.r; setD(nd); vid[1].current!.currentTime = clamp(tb, 0, b.dur - 0.001); live.current.d = nd; };
+  const tA = t, tB = t * r + d;
+  const setRatio = (nr: number) => { nr = clamp(nr, 0.1, 8); const A = vid[0].current; if (!A) return; const nd = A.currentTime * r + d - A.currentTime * nr; live.current.r = nr; live.current.d = nd; setR(nr); setD(nd); };
 
   /* wheel / drag scrub on the picture. Wheel = both. Alt+wheel over a side = only that side. */
   useEffect(() => {
@@ -137,9 +142,9 @@ export default function SideSync() {
   const drag = useRef<{ x: number; t: number; side: number } | null>(null);
   const onDown = (e: React.PointerEvent) => { if (exp || !ready) return; pause(); (e.target as Element).setPointerCapture(e.pointerId); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const lay = layout(); drag.current = { x: e.clientX, t: vid[0].current!.currentTime, side: lay && (e.clientX - r.left) / r.width < lay.wa / lay.W ? 0 : 1 }; };
   const onMove = (e: React.PointerEvent) => {
-    const g = drag.current; if (!g) return; const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const dt = ((e.clientX - g.x) / r.width) * Math.min(6, (clips[0]?.dur ?? 3));
-    if (e.altKey) { if (g.side === 0) aloneA(g.t + dt); else aloneB(g.t + d + dt); } else together(g.t + dt);
+    const g = drag.current; if (!g) return; const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const dt = ((e.clientX - g.x) / box.width) * Math.min(6, (clips[0]?.dur ?? 3));
+    if (e.altKey) { if (g.side === 0) aloneA(g.t + dt); else aloneB(g.t * r + d + dt); } else together(g.t + dt);
   };
 
   /* keyboard */
@@ -165,20 +170,20 @@ export default function SideSync() {
     if (!c || !mime || typeof c.captureStream !== "function") { setErr("This browser cannot record video from a page. Try Chrome, Edge, Firefox or a recent Safari."); return; }
     const { lo, hi } = bounds(); const a0 = clamp(inT ?? lo, lo, hi), a1 = clamp(outT ?? hi, lo, hi); if (a1 - a0 < 0.2) { setErr("Pick an In point before an Out point (at least 0.2s apart)."); return; }
     pause(); setInT(a0); setOutT(a1); seek(a0); await new Promise((r) => setTimeout(r, 350));
-    const stream = c.captureStream(30); let r: MediaRecorder;
-    try { r = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10_000_000 }); } catch { setErr("Could not start recording in this browser."); return; }
-    const chunks: Blob[] = []; rec.current = { r, chunks, mime, cancelled: false };
-    r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    r.onstop = () => {
+    const stream = c.captureStream(30); let mr: MediaRecorder;
+    try { mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10_000_000 }); } catch { setErr("Could not start recording in this browser."); return; }
+    const chunks: Blob[] = []; rec.current = { r: mr, chunks, mime, cancelled: false };
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
       const me = rec.current; setExp(null); if (!me || me.cancelled) return;
       const blob = new Blob(chunks, { type: mime.split(";")[0] }); setResult({ url: URL.createObjectURL(blob), ext: mime.includes("mp4") ? "mp4" : "webm", mb: blob.size / 1e6 }); seek(a0);
     };
-    setExp({ pct: 0 }); r.start(250); const A = vid[0].current!; A.playbackRate = vid[1].current!.playbackRate = speed; A.play().catch(() => {}); setPlaying(true);
+    setExp({ pct: 0 }); mr.start(250); const A = vid[0].current!; A.playbackRate = speed; vid[1].current!.playbackRate = rate(speed, r); A.play().catch(() => {}); setPlaying(true);
     const iv = setInterval(() => { if (!live.current.exp) { clearInterval(iv); return; } setExp({ pct: clamp((vid[0].current!.currentTime - a0) / (a1 - a0), 0, 1) }); }, 150);
   };
   const cancelExport = () => { const me = rec.current; if (me) { me.cancelled = true; if (me.r.state !== "inactive") me.r.stop(); } pause(); setExp(null); };
 
-  const { lo, hi } = bounds(); const dFrames = Math.round(d * fps);
+  const { lo, hi } = bounds(); const dFrames = Math.round((tB - tA) * fps);
   const dur = (i: Side) => clips[i]?.dur ?? 0;
   const mimeNote = typeof window !== "undefined" && pickMime().includes("mp4") ? "MP4" : "WebM";
 
@@ -214,7 +219,17 @@ export default function SideSync() {
           <Row label={`A alone · ${fmt(tA)}`}><input type="range" min={0} max={dur(0)} step={step / 4} value={tA} onChange={(e) => { pause(); aloneA(+e.target.value); }} /><Nudge onBack={() => { pause(); aloneA(tA - step); }} onFwd={() => { pause(); aloneA(tA + step); }} /></Row>
           <Row label={`B alone · ${fmt(tB)}`}><input type="range" min={0} max={dur(1)} step={step / 4} value={clamp(tB, 0, dur(1))} onChange={(e) => { pause(); aloneB(+e.target.value); }} /><Nudge onBack={() => { pause(); aloneB(tB - step); }} onFwd={() => { pause(); aloneB(tB + step); }} /></Row>
           <Row label={`Together · ${fmt(tA)}`}><input type="range" min={lo} max={Math.max(hi, lo + 0.01)} step={step / 4} value={clamp(tA, lo, Math.max(hi, lo + 0.01))} onChange={(e) => { pause(); together(+e.target.value); }} /><Nudge onBack={() => { pause(); together(tA - step); }} onFwd={() => { pause(); together(tA + step); }} /></Row>
-          <p className="ss-off">{dFrames === 0 ? "Both videos are at the same time." : `B is ${Math.abs(dFrames)} frame${Math.abs(dFrames) === 1 ? "" : "s"} (${fmt(Math.abs(d))}) ${dFrames > 0 ? "further in than" : "behind"} A.`} Overlap plays from {fmt(lo)} to {fmt(hi)}.</p>
+          <p className="ss-off">{dFrames === 0 ? "Both videos are at the same time." : `B is ${Math.abs(dFrames)} frame${Math.abs(dFrames) === 1 ? "" : "s"} (${fmt(Math.abs(tB - tA))}) ${dFrames > 0 ? "further in than" : "behind"} A.`} Overlap plays from {fmt(lo)} to {fmt(hi)}.</p>
+        </section>
+
+        <section className="ss-panel">
+          <h2>Speed of each video</h2>
+          <p className="ss-sub">A is {clips[0]!.dur.toFixed(1)}s long and B is {clips[1]!.dur.toFixed(1)}s. Both play at real speed unless you change it here{Math.max(clips[0]!.dur, clips[1]!.dur) / Math.max(0.01, Math.min(clips[0]!.dur, clips[1]!.dur)) > 1.4 ? ". The lengths are very different, which usually means the longer one was filmed in slow motion (slow-mo phone video is already stretched in the file). If so, speed it up here to match." : "."}</p>
+          <div className="ss-bar flat">
+            <label>B speed vs A <select value={SPEED_PRESETS.includes(r) ? r : "custom"} onChange={(e) => e.target.value !== "custom" && setRatio(+e.target.value)}>{SPEED_PRESETS.map((x) => <option key={x} value={x}>{x}×</option>)}{!SPEED_PRESETS.includes(r) && <option value="custom">{r.toFixed(2)}×</option>}</select></label>
+            <button className="ss-btn" disabled={!!exp} onClick={() => setRatio(clips[1]!.dur / clips[0]!.dur)}>Fit B to A's length</button>
+            <button className="ss-btn" disabled={!!exp} onClick={() => setRatio(1)}>Reset to real speed</button>
+          </div>
         </section>
 
         <section className="ss-panel ss-bar">
