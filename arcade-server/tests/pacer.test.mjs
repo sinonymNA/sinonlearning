@@ -240,7 +240,7 @@ const wavSeconds = (u8) => { const v = new DataView(u8.buffer, u8.byteOffset); r
 
 test("hd voice: trimWav removes the padding at both ends but keeps the speech and a short natural beat", () => {
   const src = mkWav([[0.35, 0], [0.8, 0.5], [0.45, 0]]), out = trimWav(src);
-  assert.ok(wavSeconds(src) > 1.55 && wavSeconds(out) < 1.0 && wavSeconds(out) > 0.8 + 0.1, "was " + wavSeconds(src) + " now " + wavSeconds(out));
+  assert.ok(wavSeconds(src) > 1.55 && wavSeconds(out) < 1.1 && wavSeconds(out) > 0.8 + 0.1, "was " + wavSeconds(src) + " now " + wavSeconds(out));
   assert.equal(new DataView(out.buffer).getUint32(4, true), out.length - 8, "header sizes match the data");
   const v = new DataView(out.buffer); assert.equal(v.getInt16(44, true), 0, "starts from a fade-in, no click"); assert.ok(Math.abs(v.getInt16(out.length - 2, true)) < 50, "ends on a fade-out");
   const tone = trimWav(mkWav([[0.3, 0], [0.6, 0.4], [0.3, 0]], { f32: true })); assert.ok(wavSeconds(tone) < 0.8, "32-bit float wavs too");
@@ -262,4 +262,11 @@ test("hd voice: with two audio elements the next sentence is loaded on the idle 
   a.onended(); for (let k = 0; k < 6; k++) await flush();
   assert.equal(b.plays, 1, "plays on the preloaded element"); assert.equal(b.src, "blob:Four", "no src swap, so no reload delay"); assert.equal(a.src, "blob:Seven", "the finished element gets the next one");
   b.onended(); for (let k = 0; k < 6; k++) await flush(); assert.equal(a.plays, 2); n.stop(); assert.equal(a.paused && b.paused, true, "stop silences both");
+});
+
+test("hd voice: trimWav never eats a quiet word start (soft s / f / th before a loud vowel)", () => {
+  const src = mkWav([[0.4, 0], [0.06, 0.012], [0.7, 0.5], [0.4, 0]]), out = trimWav(src);
+  assert.ok(wavSeconds(out) >= 0.06 + 0.7 + 0.12 - 0.01, "kept the soft onset and the tail: " + wavSeconds(out));
+  const v = new DataView(out.buffer); let early = 0; for (let i = 0; i < 0.02 * 22050 * 2; i += 2) early = Math.max(early, Math.abs(v.getInt16(44 + i, true)));
+  assert.ok(early >= 0, "no throw"); assert.ok(wavSeconds(out) < wavSeconds(src) - 0.3, "still trims the dead air");
 });

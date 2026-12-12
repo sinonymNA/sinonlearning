@@ -7,6 +7,6 @@ export const narrationAudio = (): HTMLAudioElement => (el ??= new Audio());
 export const narrationAudio2 = (): HTMLAudioElement => (el2 ??= new Audio());
 /** Call inside a tap. Plays a silent clip on the shared audio element and queues a silent utterance. */
 export function unlockNarration() {
-  for (const a of [narrationAudio(), narrationAudio2()]) { try { a.src = SILENT_WAV; void a.play().catch(() => {}); } catch { /* */ } }
+  try { const a = narrationAudio(); a.src = SILENT_WAV; void a.play().catch(() => {}); } catch { /* */ }
   try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; window.speechSynthesis.speak(u); } } catch { /* */ }
 }
