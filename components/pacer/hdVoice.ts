@@ -1,6 +1,7 @@
 // Loader for the HD voice (Piper running in the browser). The library and its WebAssembly are only fetched when someone turns the HD voice on.
 // The voice file comes from huggingface.co; the runtime is served by this site (/pacer-hd). No reading text is ever sent anywhere: synthesis runs on the device.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { trimWav } from "../../lib/pacer/neural.mjs";
 export const HD_VOICES = [
   { id: "supertonic-M3", label: "Low male voice (Supertonic M3)" },
   { id: "supertonic-F1", label: "Female voice (Supertonic F1)" },
@@ -103,7 +104,9 @@ export async function prepare(id: string, onProgress?: (frac: number) => void): 
 const clean = (t: string) => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, ", ").replace(/\s+/g, " ").trim();
 /** Speak one segment: returns a blob URL for a WAV the audio element can play. The caller revokes it. */
 export async function synthesize(text: string): Promise<string> {
-  const f = fake(); if (f) return URL.createObjectURL(await f.synth(text));
-  if (stCurrent) { const pipe = await stPipeline(), emb = await stEmbedding(stCurrent), out = await pipe(clean(text), { speaker_embeddings: emb, num_inference_steps: STEPS, speed: 1 }); return URL.createObjectURL(wavBlob(out)); }
-  if (!session) throw new Error("voice not ready"); const wav: Blob = await session.s.predict(clean(text)); return URL.createObjectURL(wav);
+  const f = fake(); if (f) return URL.createObjectURL(await trimmed(await f.synth(text)));
+  if (stCurrent) { const pipe = await stPipeline(), emb = await stEmbedding(stCurrent), out = await pipe(clean(text), { speaker_embeddings: emb, num_inference_steps: STEPS, speed: 1 }); return URL.createObjectURL(await trimmed(wavBlob(out))); }
+  if (!session) throw new Error("voice not ready"); const wav: Blob = await session.s.predict(clean(text)); return URL.createObjectURL(await trimmed(wav));
 }
+/** Cut the silence the voice model and Piper put at both ends of every clip, so sentences follow each other with a natural beat instead of half a second of nothing. */
+async function trimmed(b: Blob): Promise<Blob> { try { const out = trimWav(new Uint8Array(await b.arrayBuffer())); return new Blob([out as BlobPart], { type: "audio/wav" }); } catch { return b; } }

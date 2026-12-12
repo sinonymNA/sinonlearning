@@ -226,3 +226,40 @@ test("pdf: author and title alternating on left/right pages, and page numbers in
   const all = pagesToParas(pages).map((x) => x.text).join("\n");
   assert.ok(!/ANDY WEIR|PROJECT HAIL MARY/.test(all), "running head gone"); assert.ok(!/- 1\d -/.test(all), "page number gone"); assert.match(all, /Body text of page 9/);
 });
+
+// ---- HD voice gaps: trim the silence baked into each clip, and hand over between two audio elements
+import { trimWav } from "../../lib/pacer/neural.mjs";
+function mkWav(parts, { rate = 22050, f32 = false, ch = 1 } = {}) {   // parts: [seconds, amplitude] pairs; amplitude 0 = silence, else a 220 Hz tone
+  const xs = []; for (const [sec, amp] of parts) for (let i = 0; i < Math.round(sec * rate); i++) xs.push(amp ? amp * Math.sin((2 * Math.PI * 220 * i) / rate) : 0);
+  const bp = f32 ? 4 : 2, n = xs.length, buf = new ArrayBuffer(44 + n * bp * ch), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * bp * ch, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, f32 ? 3 : 1, true); v.setUint16(22, ch, true); v.setUint32(24, rate, true); v.setUint32(28, rate * bp * ch, true); v.setUint16(32, bp * ch, true); v.setUint16(34, bp * 8, true); w(36, "data"); v.setUint32(40, n * bp * ch, true);
+  xs.forEach((x, i) => { for (let c = 0; c < ch; c++) { const o = 44 + (i * ch + c) * bp; f32 ? v.setFloat32(o, x, true) : v.setInt16(o, Math.round(x * 32767), true); } });
+  return new Uint8Array(buf);
+}
+const wavSeconds = (u8) => { const v = new DataView(u8.buffer, u8.byteOffset); return v.getUint32(40, true) / v.getUint32(28, true); };
+
+test("hd voice: trimWav removes the padding at both ends but keeps the speech and a short natural beat", () => {
+  const src = mkWav([[0.35, 0], [0.8, 0.5], [0.45, 0]]), out = trimWav(src);
+  assert.ok(wavSeconds(src) > 1.55 && wavSeconds(out) < 1.0 && wavSeconds(out) > 0.8 + 0.1, "was " + wavSeconds(src) + " now " + wavSeconds(out));
+  assert.equal(new DataView(out.buffer).getUint32(4, true), out.length - 8, "header sizes match the data");
+  const v = new DataView(out.buffer); assert.equal(v.getInt16(44, true), 0, "starts from a fade-in, no click"); assert.ok(Math.abs(v.getInt16(out.length - 2, true)) < 50, "ends on a fade-out");
+  const tone = trimWav(mkWav([[0.3, 0], [0.6, 0.4], [0.3, 0]], { f32: true })); assert.ok(wavSeconds(tone) < 0.8, "32-bit float wavs too");
+  assert.ok(wavSeconds(trimWav(mkWav([[0.3, 0], [0.6, 0.4], [0.3, 0]], { ch: 2 }))) < 0.8, "stereo too");
+});
+
+test("hd voice: trimWav leaves clips alone when there is nothing to gain or it cannot read them", () => {
+  const tight = mkWav([[0.01, 0], [0.7, 0.5], [0.05, 0]]); assert.equal(trimWav(tight), tight, "already tight");
+  const quiet = mkWav([[0.5, 0]]); assert.equal(trimWav(quiet), quiet, "all silence is not trimmed to nothing");
+  const junk = new Uint8Array(100).fill(7); assert.equal(trimWav(junk), junk); const empty = new Uint8Array(0); assert.equal(trimWav(empty), empty);
+  const quietVoice = trimWav(mkWav([[0.4, 0], [0.6, 0.03], [0.4, 0]])); assert.ok(wavSeconds(quietVoice) < 0.9, "a quiet voice is trimmed by its own loudness");
+});
+
+test("hd voice: with two audio elements the next sentence is loaded on the idle one and plays on it, alternating", async () => {
+  const doc = tokenize([{ text: "One two three. Four five six. Seven eight nine." }]), a = fakeAudio(), b = fakeAudio(); a.loads = 0; b.loads = 0; a.load = () => a.loads++; b.load = () => b.loads++;
+  const n = createNeuralNarrator({ synthesize: async (t) => "blob:" + t.split(" ")[0], audio: a, audio2: b, doc, getRate: () => 1, onWord() {}, onSegmentEnd: () => true, prebuffer: 1, timers: { setInterval: () => 1, clearInterval: () => {} } });
+  n.start(0); for (let k = 0; k < 6; k++) await flush();
+  assert.equal(a.src, "blob:One"); assert.equal(a.plays, 1); assert.equal(b.src, "blob:Four", "sentence two is already loaded on the other element"); assert.ok(b.loads >= 1); assert.equal(b.plays, 0, "but not started early");
+  a.onended(); for (let k = 0; k < 6; k++) await flush();
+  assert.equal(b.plays, 1, "plays on the preloaded element"); assert.equal(b.src, "blob:Four", "no src swap, so no reload delay"); assert.equal(a.src, "blob:Seven", "the finished element gets the next one");
+  b.onended(); for (let k = 0; k < 6; k++) await flush(); assert.equal(a.plays, 2); n.stop(); assert.equal(a.paused && b.paused, true, "stop silences both");
+});

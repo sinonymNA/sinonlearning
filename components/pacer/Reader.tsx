@@ -11,7 +11,7 @@ import * as hd from "./hdVoice";
 import { Rain } from "./Rain";
 import WalkBar, { PocketLock } from "./walk/WalkBar";
 import { walk, useWalk, type WalkResult } from "../../lib/pacer/walkSession";
-import { narrationAudio } from "../../lib/pacer/audioShared";
+import { narrationAudio, narrationAudio2 } from "../../lib/pacer/audioShared";
 import { createNeuralNarrator, hdRate } from "../../lib/pacer/neural.mjs";
 import { createNarrator, pickVoices, rateFor } from "../../lib/pacer/voice.mjs";
 import { loadAudio, saveAudio, type AudioPrefs } from "../../lib/pacer/audioStore";
@@ -119,7 +119,7 @@ export default function Reader({ book, startPos, settings, onSettings, onExit, o
       onError: (e?: string) => { playing.current = false; refreshUi({ playing: false }); setVoiceErr(e === "not-allowed" ? "Your browser blocked the voice. Tap play again." : "The voice stopped working. Try another voice in Sound."); },
     };
     const n = hdUse
-      ? createNeuralNarrator({ ...cb, synthesize: hd.synthesize, audio: (hdAudio.current ??= narrationAudio()) as any, getRate: () => hdRate(curWpm()), revoke: (u: string) => URL.revokeObjectURL(u), onStatus: (st: string) => setHdBusy(st === "wait") })
+      ? createNeuralNarrator({ ...cb, synthesize: hd.synthesize, audio: (hdAudio.current ??= narrationAudio()) as any, audio2: narrationAudio2() as any, getRate: () => hdRate(curWpm()), revoke: (u: string) => URL.revokeObjectURL(u), onStatus: (st: string) => setHdBusy(st === "wait") })
       : createNarrator({ ...cb, synth: window.speechSynthesis, Utt: window.SpeechSynthesisUtterance as any, getRate: () => rateFor(curWpm()), getVoice: () => picked.current });
     narr.current = n; return () => { n.stop(); narr.current = null; };
   }, [doc, speechOk, hdUse]); // eslint-disable-line react-hooks/exhaustive-deps
