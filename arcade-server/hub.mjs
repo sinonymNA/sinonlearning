@@ -12,6 +12,7 @@ export const MOODS = [
 /** icon: an emoji, or a path starting with "/" for an image (shown pixelated).
  *  match = extra path prefixes that count as "playing this game" for the Continue row. */
 export const HUB_GAMES = [
+  { id: "chrono", href: "/chrono", name: "CHRONO", mood: "brain", tagline: "History is a place.", minutes: "10+", icon: "/chrono-mark.svg", color: "cyan", match: [] },
   { id: "packs", href: "/arcade/packs", name: "Pack Rush", mood: "chill", tagline: "Rip packs, collect cards", minutes: "5+", icon: "🎴", color: "yellow", match: [] },
   { id: "shelf", href: "/arcade/shelf", name: "Shelf Stocker", mood: "chill", tagline: "Stock the shelves, sort everything", minutes: "2+", icon: "/arcade/shelf-icon.png", color: "cyan", match: [] },
   { id: "daily", href: "/arcade/daily", name: "Daily Puzzle", mood: "chill", tagline: "Five quick puzzles", minutes: "3", icon: "🧩", color: "yellow", match: [] },

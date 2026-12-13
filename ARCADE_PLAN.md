@@ -1,5 +1,7 @@
 # Classroom Arcade acceptance checklist
 
+- [x] CHRONO guest journey from the garage through all five discoveries and the filed ACE response (browser-tested).
+
 Legend: [x] implemented AND verified (see ARCADE_TESTS.md for how) · [~] implemented, verification partial · [ ] not done.
 
 ## Platform & integration

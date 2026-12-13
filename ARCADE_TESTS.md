@@ -1,5 +1,9 @@
 # Arcade test log
 
+- CHRONO production build and 519 arcade tests passed. Headless Chrome at 960×600 completed all five interviews and restored the filed investigation after refresh, with zero captured console errors. A 2.5-second city sample measured 30 FPS and 27 MiB JS heap. Account isolation, stale-write handling and schema validation passed against disposable PostgreSQL using the repository's local test identities.
+
+- CHRONO adds three movement regressions and `scripts/chrono-e2e.mjs` for the five-site investigation, ACE response, browser checkpoint and screenshots.
+
 Everything below was actually executed in this repository (Linux container, Node 22, Chromium 1243 via Playwright, PostgreSQL 16 for the account tests). "Not executed" items are listed at the end.
 
 ## 1. Automated unit/integration tests - `npm run arcade:test` (node:test)
