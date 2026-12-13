@@ -20,6 +20,7 @@ export const SPOTS = {
   aerial: { world: "city", p: [46, 16, 84], t: [0, 4, -40] },
   stall: { world: "city", p: [23.6, 1.55, -3.2], t: [27, 0.6, 1.5] },
   shore: { world: "city", p: [3, 1.4, 96], t: [-9, 0, 80] },
+  crowd: { world: "city", p: [-1, 1.6, 17], t: [-14, 1.1, 10.5] },
   bay: { world: "garage", p: [4, 1.6, 4], t: [-11, 0.8, 10] },
 };
 

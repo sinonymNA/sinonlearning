@@ -13,7 +13,6 @@ import { plantWillows, plantShrubs, foliageTime } from "../engine/foliage";
 import { person } from "../characters/people";
 import { sites } from "../data/atlas";
 
-import { batchCrowd } from "../optimization/crowd";
 import { motes } from "../shaders/particles";
 // Scanned CC0 props used in the city (see public/chrono/CREDITS.md).
 const PROPS = ["planter_pot_clay", "wicker_basket_01", "wicker_basket_02",
@@ -443,16 +442,16 @@ void main(){
   lake.rotation.x = -Math.PI / 2;
   lake.position.y = -0.48;
   scene.add(lake);
-  function citizen(x, z, i, range) {
-    const actor = person(i);
+  function citizen(x, z, i, range, sex) {
+    const actor = person(i, false, sex);
     scene.add(actor.root);
     actors.push({ actor, x, z, range, i });
   }
-  sites.forEach((s, i) => citizen(s.x, s.z, i, 0));
+  // Residents: Acatl, Xochitl, Citlali, Tochtli, Cuicatl.
+  sites.forEach((s, i) => citizen(s.x, s.z, i, 0, ["m", "f", "f", "m", "m"][i] ?? "m"));
   for (let i = 0; i < [6, 12, 18, 24][quality]; i++)
-    citizen((i % 2 ? 1 : -1) * (3 + (i % 5)), -37 + ((i * 7) % 65), i + 5, 2);
-  const updateCrowd = batchCrowd(scene, actors),
-    smoke = motes(95, new T.Vector3(1.7, 7, 1.7), true);
+    citizen((i % 2 ? 1 : -1) * (3 + (i % 5)), -37 + ((i * 7) % 65), i + 5, 2, i % 3 ? "m" : "f");
+  const smoke = motes(95, new T.Vector3(1.7, 7, 1.7), true);
   smoke.mesh.position.set(-24, 2.8, -35);
   scene.add(smoke.mesh);
   return {
@@ -523,9 +522,8 @@ void main(){
           actor.root.position.set(x, 0, z);
           actor.root.rotation.y = 0.25 * Math.sin(t * 0.5 + i);
         }
-        actor.animate(t * (moving ? 5 : 1) + i, moving);
+        actor.animate(moving ? t * 5 + i : t + i, moving ? 1.3 : 0);
       }
-      updateCrowd();
       smoke.update(t);
     },
   };

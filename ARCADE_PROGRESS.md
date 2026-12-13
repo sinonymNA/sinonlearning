@@ -216,3 +216,8 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Added a perf overlay, a forced quality tier from the URL and a fixed-camera shot script.
   - Added a physical sky with image-based lighting, a cloud dome, height fog, a lake wave shader, and the High/Ultra post stack (GTAO, bloom, grade).
   - Verified by screenshots only. Real-device fps is not measured; chrono-e2e times out under software GL both before and after this work.
+- CHRONO visual overhaul phase 2, people and mobile (see CHRONO_VISUAL_PLAN.md section 9):
+  - Added scanned CC0 surfaces and props from Poly Haven, built by `scripts/chrono-assets.mjs`, plus leaf-card willows.
+  - Replaced the block figures with skinned, animated people in period dress.
+  - Added touch controls with phone HUD layouts. Phone Low tier measures 40–63 draw calls.
+  - Real-device fps is not measured yet.

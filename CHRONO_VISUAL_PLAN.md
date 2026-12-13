@@ -154,3 +154,39 @@ Total ~18 working sessions. Do Phase 0 then Phase 1 first and show before/after;
   - contact shadows;
   - SMAA on the post path for tiers without MSAA;
   - depth of field in dialogue close-ups.
+
+### Phase 2 (materials), Phase 4 (people) first pass, plus mobile
+- **Assets:** `scripts/chrono-assets.mjs` downloads Poly Haven CC0 textures and models, simplifies them (meshopt), resizes textures to 512 px WebP and writes `public/chrono/CREDITS.md`. Every model is under 6k triangles; the whole set is about 10 MB.
+  - Glazed or porcelain pots and a weed "shrub" were tried and dropped: unglazed earthenware only.
+- **Surfaces** (`engine/assets.js`):
+  - Lime plaster (also tinted for the red and blue shrines) over red tezontle rubble footings, stone paving, mud chinampas, weathered planks, willow bark, reed thatch; concrete and block walls in the garage.
+  - World-space mapping means scaled boxes never stretch.
+  - Low-frequency colour variation hides tiling, and only walls get damp footings.
+  - Tiers: Low uses colour only at 512 px, Medium all maps at 512 px, High and Ultra all maps at 1024 px.
+- **Props:** instanced, one draw per part.
+  - Market: baskets, a lidded basket, terracotta pots, black-on-orange ollas, wooden bowls and plates, avocados and sweet potatoes.
+  - Doorways: water jars and ferns.
+  - Plaza: fire pits.
+  - Causeway and platform edges: boulders and stones.
+  - Garage: shelves, tool cart, barrels, tyres, crates, propane tanks, bins, a ladder.
+- **Foliage** (`engine/foliage.js`): ahuejote willows and shrubs built from alpha leaf cards with crown-bent normals.
+  - They sway in the wind, and their shadows respect the cut-outs.
+  - They are kept out of GTAO's normal pass (`userData.noAO`).
+- **People** (`characters/human.js`): skinned skeletons, one continuous body blended at the joints, and the rigid parts merged in. The result is one mesh and one draw call per person.
+  - Clothing for 1500: maxtlatl, tilmatli knotted at the shoulder and sandals; or huipil with an embroidered neckline, cueitl wrap skirt (skinned to the thighs) and the two-horn hairstyle.
+  - The traveller wears a 1986 field jacket, trousers and boots.
+  - Animation is procedural: walk, run, and idle with breathing, weight shift and head turns.
+- **Mobile** (`engine/touch.js`):
+  - Controls: a floating analog stick, drag-to-look, and thumb-sized buttons that send the same key codes as the keyboard.
+  - Input and layout: an analog pad in `motion.js`; phone HUD layouts for landscape and portrait; safe-area insets; no pinch-zoom.
+  - Graphics: touch devices start on Low with a render scale of at least 1:1 and a wider lens in portrait.
+- **Budgets measured here** (software GPU, so these are counts, not speed):
+  - Phone Low at 844x390: 40–63 draw calls and 170–350k triangles.
+  - High: about 200–700 draw calls and 1.1–1.7M triangles. Shadow and GTAO passes re-draw the scene.
+- **Still to do:**
+  - Real-device fps (`?perf=1`).
+  - Maize as leaf cards (the crops still use small sphere leaves, the largest remaining cost).
+  - Better hair and faces.
+  - Hand-authored animation clips (mocap-quality motion needs licensed clips, which we do not have).
+  - Building detail (carved friezes, painted murals), water reflections of buildings, the car model, the GLTF hero vehicle.
+
