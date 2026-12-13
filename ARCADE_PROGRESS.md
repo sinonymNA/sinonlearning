@@ -221,3 +221,8 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Replaced the block figures with skinned, animated people in period dress.
   - Added touch controls with phone HUD layouts. Phone Low tier measures 40–63 draw calls.
   - Real-device fps is not measured yet.
+
+- Rift Runner (`/arcade/rift`): an original arcade racer replacing the CHRONO driving idea.
+  - Includes drift-for-nitro, 5 AI rivals, a time-trial ghost, 8 paints, and touch, gamepad and keyboard controls.
+  - Checked with 12 engine tests and a 33-check browser e2e.
+  - Real-device fps is not measured, and rift gates are not built yet.

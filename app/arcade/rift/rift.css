@@ -1,0 +1,715 @@
+/* RIFT RUNNER — full-bleed racing UI. Broadcast-style HUD: condensed type, hard edges, one hot accent. */
+.rift {
+  --rr-hot: #ff3b1f;
+  --rr-ink: #f6f1ea;
+  --rr-dim: rgba(246, 241, 234, 0.62);
+  --rr-glass: rgba(10, 10, 12, 0.58);
+  --rr-line: rgba(255, 255, 255, 0.14);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #120b08;
+  color: var(--rr-ink);
+  font-family: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rift canvas {
+  display: block;
+}
+.rift > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+.rift [hidden] {
+  display: none !important;
+}
+
+/* ---- Logo + loading ---- */
+.rr-logo {
+  font-weight: 800;
+  font-style: italic;
+  font-size: clamp(44px, 9vw, 112px);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
+}
+.rr-logo b {
+  color: var(--rr-hot);
+  margin-left: 0.12em;
+  font-weight: 800;
+}
+.rr-load {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  gap: 22px;
+  text-align: center;
+  background: radial-gradient(120% 80% at 50% 100%, #4a1d0e 0%, #160c08 55%, #0b0706 100%);
+  transition: opacity 0.6s ease;
+}
+.rr-load.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.rr-load p {
+  margin: 0;
+  color: var(--rr-dim);
+  font-size: 18px;
+  max-width: 420px;
+}
+.rr-bar {
+  width: min(420px, 70vw);
+  height: 4px;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  transform: skewX(-20deg);
+}
+.rr-bar i {
+  display: block;
+  height: 100%;
+  width: 2%;
+  background: var(--rr-hot);
+  transition: width 0.3s ease;
+}
+
+/* ---- HUD ---- */
+.rr-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+.rr-tl {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+.rr-pos b {
+  font-size: 64px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.85;
+}
+.rr-pos small,
+.rr-lap span {
+  font-size: 22px;
+  color: var(--rr-dim);
+}
+.rr-lap {
+  font-size: 18px;
+  color: var(--rr-dim);
+  padding-bottom: 4px;
+}
+.rr-lap b {
+  color: var(--rr-ink);
+  font-size: 30px;
+  font-weight: 800;
+}
+.rr-tc {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.rr-time {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.rr-best {
+  font-size: 15px;
+  color: var(--rr-dim);
+  font-variant-numeric: tabular-nums;
+}
+.rr-map {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  width: 150px;
+  height: 150px;
+  opacity: 0.92;
+}
+.rr-pausebtn {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 158px);
+  right: max(18px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rr-line);
+  background: var(--rr-glass);
+  color: var(--rr-ink);
+  font: 800 18px/1 "Saira Condensed", sans-serif;
+  cursor: pointer;
+}
+.rr-speedo {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 230px;
+  height: 160px;
+}
+.rr-speedo svg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  overflow: visible;
+}
+.rr-speedo path {
+  fill: none;
+  stroke-width: 9;
+}
+.rr-arc-bg {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+.rr-arc {
+  stroke: var(--rr-ink);
+  transition: stroke 0.15s;
+}
+.rr-arc.red {
+  stroke: var(--rr-hot);
+}
+.rr-spd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46px;
+  text-align: center;
+  line-height: 0.8;
+}
+.rr-spd b {
+  display: block;
+  font-size: 72px;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+}
+.rr-spd small {
+  font-size: 15px;
+  color: var(--rr-dim);
+  letter-spacing: 0.2em;
+}
+.rr-gear {
+  position: absolute;
+  right: 2px;
+  top: 98px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--rr-ink);
+  font-size: 22px;
+  font-weight: 800;
+}
+.rr-boost {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  transform: skewX(-20deg);
+}
+.rr-boost i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2b8cff, #7fe3ff);
+  box-shadow: 0 0 14px rgba(110, 200, 255, 0.6);
+}
+.rr-boost span {
+  position: absolute;
+  left: 0;
+  top: -20px;
+  font-size: 13px;
+  letter-spacing: 0.25em;
+  color: var(--rr-dim);
+  transform: skewX(20deg);
+}
+.rr-boost.full span,
+.rr-boost.on span {
+  color: #7fe3ff;
+}
+.rr-boost.on i {
+  background: linear-gradient(90deg, #7fe3ff, #fff);
+}
+.rr-combo {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  transform: translateX(-50%) scale(0.8);
+  opacity: 0;
+  text-align: center;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.rr-combo.on {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.rr-combo b {
+  display: block;
+  font-size: 54px;
+  font-weight: 800;
+  font-style: italic;
+  color: #ffd23f;
+  line-height: 0.9;
+}
+.rr-combo small {
+  letter-spacing: 0.35em;
+  font-size: 14px;
+}
+
+/* ---- Centre messages ---- */
+.rr-center {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+}
+.rr-msg {
+  font-size: 30px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.6);
+  animation: rr-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  text-align: center;
+}
+.rr-msg.big {
+  font-size: clamp(90px, 18vw, 200px);
+  line-height: 1;
+}
+.rr-msg.go {
+  color: #3dff8a;
+}
+.rr-msg.finish {
+  font-size: clamp(60px, 10vw, 120px);
+  color: #ffd23f;
+}
+.rr-msg.drift {
+  color: #ffd23f;
+  margin-top: 28vh;
+}
+.rr-msg.lost {
+  color: var(--rr-hot);
+  margin-top: 28vh;
+}
+.rr-msg.warn {
+  color: var(--rr-hot);
+  font-size: 26px;
+}
+.rr-msg.final {
+  color: var(--rr-hot);
+}
+.rr-msg.lap {
+  font-size: 28px;
+  margin-top: -40vh;
+}
+.rr-msg .good {
+  color: #3dff8a;
+}
+.rr-msg .bad {
+  color: var(--rr-hot);
+}
+.rr-msg em {
+  display: block;
+  font-size: 18px;
+  color: #ffd23f;
+}
+@keyframes rr-pop {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---- Menus ---- */
+.rr-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  align-items: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  overflow: auto;
+}
+.rr-title {
+  max-width: 560px;
+  padding-left: clamp(0px, 4vw, 60px);
+  display: grid;
+  gap: 14px;
+  background: linear-gradient(90deg, rgba(8, 6, 5, 0.65), transparent);
+  margin: -40px;
+  padding: 40px 40px 40px clamp(40px, 6vw, 100px);
+}
+.rr-sub,
+.rr-meta,
+.rr-keys {
+  margin: 0;
+  color: var(--rr-dim);
+  font-size: 17px;
+}
+.rr-keys {
+  font-size: 14px;
+  max-width: 440px;
+}
+.rr-buttons {
+  display: grid;
+  gap: 8px;
+  max-width: 320px;
+  margin: 8px 0;
+}
+.rr-btn {
+  appearance: none;
+  border: 0;
+  text-align: left;
+  padding: 12px 22px;
+  font: 800 italic 24px/1 "Saira Condensed", sans-serif;
+  text-transform: uppercase;
+  color: var(--rr-ink);
+  background: var(--rr-glass);
+  border-left: 4px solid transparent;
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s, border-color 0.12s;
+  backdrop-filter: blur(6px);
+}
+.rr-btn:hover,
+.rr-btn:focus-visible {
+  outline: none;
+  transform: translateX(6px);
+  border-left-color: var(--rr-hot);
+  background: rgba(20, 16, 14, 0.85);
+}
+.rr-btn.primary {
+  background: var(--rr-hot);
+  color: #fff;
+}
+.rr-btn.primary:hover,
+.rr-btn.primary:focus-visible {
+  background: #ff5536;
+  border-left-color: #fff;
+}
+.rr-back {
+  color: var(--rr-dim);
+  text-decoration: none;
+  font-size: 16px;
+  pointer-events: auto;
+}
+.rr-back:hover {
+  color: var(--rr-ink);
+}
+.rr-panel {
+  justify-self: center;
+  width: min(560px, 100%);
+  padding: 26px 30px;
+  background: rgba(10, 9, 9, 0.8);
+  border-top: 4px solid var(--rr-hot);
+  backdrop-filter: blur(10px);
+}
+.rr-panel h2 {
+  margin: 0 0 10px;
+  font-size: 44px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+}
+.rr-panel .rr-buttons {
+  max-width: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.rr-panel:not(.rr-results):not(.rr-garage):not(.rr-settings) .rr-buttons {
+  grid-auto-flow: row;
+}
+.rr-results table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 14px;
+}
+.rr-results th {
+  text-align: left;
+  color: var(--rr-dim);
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 6px;
+}
+.rr-results td {
+  padding: 5px 6px;
+  border-top: 1px solid var(--rr-line);
+}
+.rr-results tr.me td {
+  color: #ffd23f;
+}
+.rr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.rr-stats small {
+  display: block;
+  color: var(--rr-dim);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.rr-stats b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.rr-record {
+  color: #ffd23f;
+  margin: 0 0 8px;
+}
+.rr-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+.rr-swatch {
+  appearance: none;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--rr-ink);
+  padding: 10px 6px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font: 600 15px "Saira Condensed", sans-serif;
+  cursor: pointer;
+}
+.rr-swatch i {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.rr-swatch.on {
+  border-color: var(--rr-hot);
+}
+.rr-settings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rr-line);
+  font-size: 19px;
+}
+.rr-settings select {
+  font: 600 17px "Saira Condensed", sans-serif;
+  background: #1b1716;
+  color: var(--rr-ink);
+  border: 1px solid var(--rr-line);
+  padding: 6px 10px;
+  min-width: 140px;
+}
+.rr-perf {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 40;
+  white-space: pre;
+  font: 12px/1.3 ui-monospace, monospace;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 6px 8px;
+  pointer-events: none;
+}
+
+/* ---- Touch controls ---- */
+.rr-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+.rr-steer {
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 0;
+  width: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.rr-steer span {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  font-size: 13px;
+  color: var(--rr-dim);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.rr-wheel {
+  position: absolute;
+  bottom: 70px;
+  left: 120px;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+.rr-wheel.on {
+  opacity: 0.95;
+}
+.rr-wheel i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(var(--rr-hot), var(--rr-hot)) center 0 / 6px 18px no-repeat;
+}
+.rr-pedals {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 84px 84px;
+  grid-template-rows: 64px 84px;
+  gap: 10px;
+  pointer-events: auto;
+}
+.rr-pedals button {
+  appearance: none;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(10, 10, 12, 0.45);
+  color: var(--rr-ink);
+  font: 800 italic 18px "Saira Condensed", sans-serif;
+  touch-action: none;
+  transform: skewX(-10deg);
+}
+.rr-pedals button.on {
+  background: rgba(255, 255, 255, 0.85);
+  color: #111;
+}
+.rr-pedals .rr-nitro {
+  border-color: #7fe3ff;
+  color: #7fe3ff;
+}
+.rr-pedals .rr-gas {
+  border-color: #3dff8a;
+}
+.rr-pedals .rr-brake {
+  border-color: var(--rr-hot);
+}
+/* Touch layer up: speedo moves above the pedals' left edge. */
+.rift:has(.rr-touch:not([hidden])) .rr-speedo {
+  right: calc(max(14px, env(safe-area-inset-right)) + 190px);
+  transform: scale(0.78);
+  transform-origin: right bottom;
+}
+
+/* ---- Phones ---- */
+@media (max-width: 720px), (max-height: 480px) {
+  .rr-pos b {
+    font-size: 44px;
+  }
+  .rr-time {
+    font-size: 24px;
+  }
+  .rr-map {
+    width: 96px;
+    height: 96px;
+  }
+  .rr-pausebtn {
+    top: calc(max(14px, env(safe-area-inset-top)) + 102px);
+  }
+  .rr-speedo {
+    transform: scale(0.7);
+    transform-origin: right bottom;
+  }
+  .rift:has(.rr-touch:not([hidden])) .rr-speedo {
+    transform: scale(0.6);
+    right: auto;
+    left: 50%;
+    margin-left: -115px;
+    transform-origin: center bottom;
+  }
+  .rr-title {
+    margin: -20px;
+    padding: 20px;
+  }
+  .rr-btn {
+    font-size: 20px;
+    padding: 10px 18px;
+  }
+  .rr-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .rr-panel {
+    padding: 18px;
+  }
+  .rr-panel h2 {
+    font-size: 32px;
+  }
+  .rr-results table {
+    font-size: 15px;
+  }
+}
+@media (max-height: 480px) {
+  .rr-title {
+    gap: 8px;
+  }
+  .rr-logo {
+    font-size: 48px;
+  }
+  .rr-keys {
+    display: none;
+  }
+}
+.rr-rotate {
+  display: none;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .rr-rotate {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-content: center;
+    gap: 12px;
+    text-align: center;
+    background: rgba(10, 7, 6, 0.92);
+    font-size: 22px;
+  }
+  .rr-rotate b {
+    font-size: 64px;
+    color: var(--rr-hot);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-msg {
+    animation: none;
+  }
+}

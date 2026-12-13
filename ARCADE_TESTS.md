@@ -172,3 +172,8 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - `npm run build`: clean.
   - `scripts/chrono-mobile-e2e.mjs`: 17 checks with real CDP touch events on an emulated 844x390 phone (stick drives, brake, Exit, walk, look, pause, portrait layout, no scroll, buttons at least 40 px).
   - `chrono-shots` at low, medium and high: no console errors.
+
+- Rift Runner:
+  - `arcade-server/tests/rift.test.mjs`: 12 tests; `npm run arcade:test` is 532 passing.
+  - `npm run build`: clean.
+  - `scripts/rift-e2e.mjs`: 33 checks covering desktop menus, the keyboard, pause, a full race to the results, the saved ghost and Time Trial, phone touch pedals, steering, auto-gas, the portrait card, and no scroll.

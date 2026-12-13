@@ -1,0 +1,171 @@
+// Sound, synthesized with WebAudio (no audio files): a layered engine that follows RPM and throttle, turbo whistle on boost,
+// tyre squeal from slip, wind with speed, the pack of rivals nearby, impacts, kerb rumble and countdown tones.
+// Honours the arcade-wide mute (localStorage "arcade:prefs".muted) and the game's own sound setting.
+const muted = () => {
+  try {
+    return !!JSON.parse(localStorage.getItem("arcade:prefs") || "{}").muted;
+  } catch {
+    return false;
+  }
+};
+
+export function makeAudio() {
+  let ctx = null,
+    master = null,
+    on = true,
+    nodes = null;
+  function noiseBuffer(c) {
+    const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
+      d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  function loopNoise(c, type, freq, q) {
+    const src = c.createBufferSource();
+    src.buffer = nodes.noise;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.value = 0;
+    src.connect(f).connect(g).connect(master);
+    src.start();
+    return { f, g };
+  }
+  function build() {
+    const c = ctx;
+    master = c.createGain();
+    master.gain.value = 0.55;
+    const comp = c.createDynamicsCompressor();
+    master.connect(comp).connect(c.destination);
+    nodes = { noise: noiseBuffer(c) };
+    // Engine: three detuned harmonics -> soft clip -> low-pass that opens with throttle.
+    const shaper = c.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      const x = (i / 1023) * 2 - 1;
+      curve[i] = Math.tanh(x * 2.4);
+    }
+    shaper.curve = curve;
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.value = 2.5;
+    const eg = c.createGain();
+    eg.gain.value = 0;
+    const oscs = [
+      ["sawtooth", 1, 0.5],
+      ["square", 0.5, 0.35],
+      ["sawtooth", 2.01, 0.18],
+    ].map(([type, mul, gain]) => {
+      const o = c.createOscillator();
+      o.type = type;
+      const g = c.createGain();
+      g.gain.value = gain;
+      o.connect(g).connect(shaper);
+      o.start();
+      return { o, mul };
+    });
+    shaper.connect(lp).connect(eg).connect(master);
+    nodes.engine = { oscs, lp, eg };
+    nodes.squeal = loopNoise(c, "bandpass", 1100, 9);
+    nodes.wind = loopNoise(c, "lowpass", 500, 0.7);
+    nodes.turbo = loopNoise(c, "bandpass", 3200, 14);
+    nodes.rumble = loopNoise(c, "lowpass", 120, 1);
+    // Rival pack: one detuned engine whose loudness follows the nearest rival.
+    const po = c.createOscillator();
+    po.type = "sawtooth";
+    const pl = c.createBiquadFilter();
+    pl.type = "lowpass";
+    pl.frequency.value = 900;
+    const pg = c.createGain();
+    pg.gain.value = 0;
+    po.connect(pl).connect(pg).connect(master);
+    po.start();
+    nodes.pack = { o: po, g: pg };
+  }
+  function ensure() {
+    if (ctx) return ctx.state === "suspended" ? ctx.resume() : null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    build();
+  }
+  const ramp = (p, v, t = 0.06) => ctx && p.setTargetAtTime(v, ctx.currentTime, t);
+  function blip(freq, dur, type = "sine", gain = 0.3) {
+    if (!ctx || !on || muted()) return;
+    const o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+  function thump(power) {
+    if (!ctx || !on || muted()) return;
+    const src = ctx.createBufferSource();
+    src.buffer = nodes.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = 300 + power * 40;
+    const g = ctx.createGain();
+    const t = ctx.currentTime,
+      v = Math.min(1, 0.15 + power / 25);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    src.connect(f).connect(g).connect(master);
+    src.start(t, Math.random());
+    src.stop(t + 0.4);
+  }
+  return {
+    unlock: ensure,
+    set enabled(v) {
+      on = v;
+    },
+    get enabled() {
+      return on;
+    },
+    /** s: { rpm, throttle, slip, speed (m/s), boost, kerb, packDist, packRpm, live } */
+    update(s) {
+      if (!ctx || !nodes) return;
+      const quiet = !on || muted() || !s.live;
+      const e = nodes.engine,
+        f0 = (s.rpm / 60) * 1.5; // firing frequency of a V6 at half order
+      for (const o of e.oscs) ramp(o.o.frequency, f0 * o.mul, 0.03);
+      ramp(e.lp.frequency, 350 + s.throttle * 2600 + s.rpm * 0.15, 0.05);
+      ramp(e.eg.gain, quiet ? 0 : 0.16 + s.throttle * 0.16, 0.05);
+      ramp(nodes.squeal.g.gain, quiet ? 0 : Math.min(0.22, Math.max(0, s.slip - 0.35) * 0.4), 0.05);
+      ramp(nodes.squeal.f.frequency, 950 + Math.sin(performance.now() / 90) * 120, 0.05);
+      ramp(nodes.wind.g.gain, quiet ? 0 : Math.min(0.3, (s.speed / 80) ** 2 * 0.3), 0.2);
+      ramp(nodes.turbo.g.gain, quiet ? 0 : s.boost ? 0.07 : 0, 0.1);
+      ramp(nodes.rumble.g.gain, quiet ? 0 : s.kerb ? 0.5 : 0, 0.03);
+      ramp(nodes.pack.g.gain, quiet ? 0 : Math.max(0, 1 - s.packDist / 40) * 0.08, 0.15);
+      ramp(nodes.pack.o.frequency, (s.packRpm / 60) * 1.5, 0.1);
+    },
+    beep(go) {
+      blip(go ? 1046 : 523, go ? 0.6 : 0.28, "square", 0.18);
+    },
+    hit: thump,
+    lap() {
+      blip(784, 0.12, "triangle", 0.2);
+      setTimeout(() => blip(1175, 0.2, "triangle", 0.2), 110);
+    },
+    drift(points) {
+      blip(660 + Math.min(600, points), 0.14, "triangle", 0.12);
+    },
+    silence() {
+      if (!ctx || !nodes) return;
+      for (const n of [nodes.engine.eg, nodes.squeal.g, nodes.wind.g, nodes.turbo.g, nodes.rumble.g, nodes.pack.g]) ramp(n.gain, 0, 0.05);
+    },
+    dispose() {
+      ctx?.close();
+      ctx = null;
+    },
+  };
+}

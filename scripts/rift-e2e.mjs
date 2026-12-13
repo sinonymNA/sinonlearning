@@ -1,0 +1,155 @@
+// Rift Runner in a real browser: desktop (keyboard) and phone (touch), menus, a full race to the results screen,
+// the saved best lap + ghost, Time Trial with the ghost car, pause, and no page scrolling.
+//   node scripts/rift-e2e.mjs [--url http://localhost:3211] [--out dir]
+// Software GL is far too slow to drive a whole race in real time, so the race is run forward with the dev-only
+// window.__rift.sim() hook (same engine, no rendering); short real-time stretches check the live loop and input.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+
+const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
+const base = arg("--url", process.env.RIFT_BASE || "http://localhost:3211"),
+  out = arg("--out", "/tmp/rift-e2e");
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium",
+  args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"],
+});
+let checks = 0;
+const ok = (cond, msg) => {
+  assert.ok(cond, msg);
+  checks++;
+  console.log("ok", msg);
+};
+
+async function open(opts, q) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage(),
+    errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource|404/.test(m.text()) && errors.push(m.text()));
+  await page.goto(`${base}/arcade/rift${q}`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__rift?.ready(), null, { timeout: 240000 });
+  await page.waitForSelector(".rr-title .rr-btn", { timeout: 30000 });
+  return { ctx, page, errors };
+}
+const noScroll = (page) => page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1);
+const state = (page) =>
+  page.evaluate(() => {
+    const r = window.__rift.race;
+    return r && { phase: r.phase, clock: r.clock, prog: r.player.progress, lap: r.player.lap, laps: r.laps, rivals: r.racers.length - 1, ghost: !!r.ghost, mode: window.__rift.mode };
+  });
+
+/* ---------- Desktop ---------- */
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 1366, height: 768 } }, "?q=1");
+  ok(await page.locator(".rr-logo").first().isVisible(), "title screen shows the logo");
+  ok((await page.locator(".rr-title .rr-btn").allTextContents()).join("|").match(/Race\|Time Trial\|Garage\|Settings/i), "menu has Race, Time Trial, Garage, Settings");
+  ok(await noScroll(page), "desktop page does not scroll");
+  await page.screenshot({ path: `${out}/desktop-menu.png` });
+
+  // Garage: pick a paint, it is saved.
+  await page.locator(".rr-btn", { hasText: /garage/i }).click();
+  await page.locator(".rr-swatch").nth(1).click();
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).prefs.paint === 1), "garage paint is saved");
+  await page.locator(".rr-btn", { hasText: /done/i }).click();
+
+  // Settings: units switch.
+  await page.locator(".rr-btn", { hasText: /settings/i }).click();
+  await page.selectOption('select[data-k="units"]', "kmh");
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).prefs.units === "kmh"), "units setting is saved");
+  await page.locator(".rr-btn", { hasText: /back/i }).click();
+
+  // Race: grid held during countdown, then real-time keyboard driving moves the car.
+  await page.locator(".rr-btn", { hasText: /^race$/i }).click();
+  let s = await state(page);
+  ok(s && s.phase === "countdown" && s.rivals === 5 && s.laps === 2, "race starts with a countdown and five rivals");
+  ok(await page.locator(".rr-hud").isVisible(), "HUD is visible");
+  ok((await page.locator(".rr-spd small").textContent()) === "KM/H", "speedometer uses the chosen units");
+  await page.evaluate(() => window.__rift.sim(3.2, { throttle: 0, brake: 0, steer: 0 }));
+  s = await state(page);
+  ok(s.phase === "racing", "GO after the countdown");
+  const p0 = s.prog;
+  await page.keyboard.down("KeyW");
+  await page.waitForFunction((p) => window.__rift.race.player.progress > p + 3, p0, { timeout: 60000 });
+  await page.keyboard.up("KeyW");
+  ok(true, "holding W drives the car forward in real time");
+
+  // Pause with Escape.
+  await page.keyboard.press("Escape");
+  ok(await page.evaluate(() => window.__rift.paused()), "Escape pauses");
+  ok(await page.locator(".rr-panel h2", { hasText: /paused/i }).isVisible(), "pause menu shows");
+  await page.locator(".rr-btn", { hasText: /resume/i }).click();
+  ok(!(await page.evaluate(() => window.__rift.paused())), "Resume unpauses");
+
+  // Run the rest of the race with the AI driving the player car; results appear.
+  await page.evaluate(() => window.__rift.sim(150, "ai"));
+  await page.screenshot({ path: `${out}/desktop-racing.png` });
+  for (let i = 0; i < 6 && (await state(page)).phase !== "finished"; i++) await page.evaluate(() => window.__rift.sim(30, "ai"));
+  s = await state(page);
+  ok(s.phase === "finished" && s.lap === 2, "player finishes both laps");
+  await page.waitForSelector(".rr-results", { timeout: 60000 });
+  ok(/place/i.test(await page.locator(".rr-results h2").textContent()), "results show the finishing place");
+  ok((await page.locator(".rr-results tr").count()) === 7, "results table lists all six drivers");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")));
+  ok(saved.best?.canyon?.lap > 60 && saved.best.canyon.ghost?.t?.length > 100, "best lap and ghost are saved");
+  ok(saved.best.races?.count === 1, "race count is saved");
+  await page.screenshot({ path: `${out}/desktop-results.png` });
+
+  // Time Trial: the saved ghost races with you.
+  await page.locator(".rr-btn", { hasText: /menu/i }).click();
+  await page.locator(".rr-btn", { hasText: /time trial/i }).click();
+  s = await state(page);
+  ok(s.mode === "trial" && s.rivals === 0 && s.ghost, "time trial loads the saved ghost and no rivals");
+  await page.evaluate(() => window.__rift.sim(8, "ai"));
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => window.__rift.ghostVisible()), "ghost car is visible in time trial");
+  await page.screenshot({ path: `${out}/desktop-trial.png` });
+  ok(errors.length === 0, "no page errors on desktop" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
+/* ---------- Phone (touch, landscape) ---------- */
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, "");
+  ok(/Low/.test(await page.locator(".rr-sub").first().textContent()), "phones default to Low graphics");
+  ok(await noScroll(page), "phone page does not scroll");
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const center = async (sel) => {
+    const b = await page.locator(sel).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  await page.locator(".rr-btn", { hasText: /^race$/i }).tap();
+  ok(await page.locator(".rr-touch").isVisible(), "touch controls show in a race");
+  for (const k of ["gas", "brake", "drift", "nitro"]) {
+    const b = await page.locator(`.rr-pedals .rr-${k}`).boundingBox();
+    ok(b && b.width >= 60 && b.height >= 50 && b.x + b.width <= 844 && b.y + b.height <= 390, `${k.toUpperCase()} pedal is on screen and thumb-sized`);
+  }
+  await page.evaluate(() => window.__rift.sim(3.2, { throttle: 0, brake: 0, steer: 0 }));
+  const p0 = (await state(page)).prog;
+  // Auto-gas is on by default; steer with a drag on the left half.
+  await touch("touchStart", [[150, 300]]);
+  await touch("touchMove", [[200, 300]]);
+  await page.waitForFunction((p) => window.__rift.race.player.progress > p + 3, p0, { timeout: 60000 });
+  const steer = await page.evaluate(() => window.__rift.race.player.car.steer);
+  await touch("touchEnd", []);
+  ok(steer < -0.02, "dragging right on the steering pad steers right");
+  ok(true, "auto-gas drives the car on touch");
+  const g = await center(".rr-pedals .rr-drift");
+  await touch("touchStart", [g]);
+  ok(await page.locator(".rr-pedals .rr-drift.on").count(), "DRIFT pedal reacts to touch");
+  await touch("touchEnd", []);
+  await page.screenshot({ path: `${out}/phone-race.png` });
+  ok(errors.length === 0, "no page errors on phone" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
+/* ---------- Phone portrait ---------- */
+{
+  const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, "");
+  ok(await page.locator(".rr-rotate").isVisible(), "portrait phones are asked to rotate");
+  await ctx.close();
+}
+await browser.close();
+console.log(`\nrift e2e: ${checks} checks passed`);

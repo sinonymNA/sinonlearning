@@ -17,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",
     "@diffusionstudio/piper-wasm": "^1.0.0",
+    "@fontsource/saira-condensed": "^5.3.1",
     "@mintplex-labs/piper-tts-web": "^1.0.5",
     "@react-pdf/renderer": "^4.5.1",
     "@types/canvas-confetti": "^1.9.0",

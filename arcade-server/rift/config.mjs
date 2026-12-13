@@ -1,0 +1,75 @@
+// RIFT RUNNER tunables. Everything the handling, AI and scoring depend on lives here (SI units: m, s, kg, N, W).
+export const STEP = 1 / 120; // fixed physics step
+export const G = 9.81;
+
+export const CAR = {
+  mass: 1250,
+  inertia: 1900, // yaw moment of inertia
+  a: 1.22, // centre of mass -> front axle
+  b: 1.38, // centre of mass -> rear axle
+  cgHeight: 0.42,
+  halfWidth: 0.98,
+  halfLength: 2.2,
+  power: 285000, // rear-wheel drive
+  boostPower: 470000,
+  maxDrive: 10500, // traction-limited launch force cap before tyres
+  drag: 0.58, // F = drag * v^2  -> top speed ~ 78 m/s (280 km/h)
+  boostDrag: 0.44,
+  rolling: 14, // F = rolling * v
+  brake: 15500,
+  reverse: 4200,
+  maxReverse: 9,
+  maxSteer: 0.56, // radians at standstill
+  steerFade: 8, // steering lock fades with speed: maxSteer / (1 + v / steerFade)
+  steerRate: 4.2, // rad/s the wheel can turn
+  grip: 1.32, // tyre friction on asphalt (arcade-high)
+  peakSlip: 0.13, // slip angle (rad) of peak lateral grip
+  shape: 1.32, // > 1 = grip falls after the peak (drifty); 1 = flat
+  rearGrip: 1.1, // wider rear tyres: a touch of understeer at the limit keeps it predictable
+  downforce: 1.1, // N per (m/s)^2
+  esc: 12, // yaw damping (1/s) beyond the steering's intent in normal driving
+  escDrift: 2.2, // ... while a drift is going
+  handbrakeGrip: 0.42, // rear lateral grip while the handbrake is pulled
+  handbrakeForce: 5200,
+  traction: 0.82, // traction control: share of rear grip available for drive (normal driving)
+  driftTraction: 0.97, // while drifting, let the rear spin to hold the slide
+  countersteer: 0.55, // auto countersteer assist (fraction of body slip fed back into the front wheels)
+  spinGuard: 0.62, // body slip (rad) above which a corrective yaw torque kicks in
+  gears: [0, 3.2, 2.2, 1.65, 1.3, 1.06, 0.88], // for sound and HUD only
+  final: 3.7,
+  wheelRadius: 0.34,
+  idleRpm: 950,
+  redline: 7800,
+};
+
+// Surface by lateral band. grip multiplies tyre friction, drag adds rolling resistance (N per m/s).
+export const SURFACES = {
+  asphalt: { grip: 1, drag: 0, id: 0 },
+  kerb: { grip: 0.94, drag: 6, id: 1 },
+  dirt: { grip: 0.7, drag: 260, id: 2 },
+};
+export const KERB = 1.1; // kerb width outside the asphalt edge
+export const KERB_CURVE = 0.006; // kerbs only where |curvature| exceeds this (1/m)
+
+export const DRIFT = {
+  minSlip: 0.16, // body slip angle (rad) that counts as drifting
+  endSlip: 0.08,
+  minSpeed: 13,
+  grace: 0.45, // seconds below endSlip before a drift is banked
+  points: 4.2, // score per (m/s * rad) per second
+  boostGain: 0.0034, // boost meter per point
+};
+export const BOOST = { start: 0.35, burn: 0.3, max: 1, thrust: 5200 };
+
+export const WALL = { restitution: 0.18, scrape: 0.22, spark: 3 };
+export const RACE = { laps: 2, countdown: 3, rivals: 5, ghostHz: 20, wrongWay: 1.6 };
+
+// Rival drivers: pace = share of the track's speed limit they drive at, lane = preferred lateral offset (m).
+export const RIVALS = [
+  { name: "Vega", color: 0x1d6fe0, pace: 0.95, lane: -1.4 },
+  { name: "Okoro", color: 0xf2f2ef, pace: 0.935, lane: 1.6 },
+  { name: "Sato", color: 0x111214, pace: 0.925, lane: 0.2 },
+  { name: "Lindqvist", color: 0xf2b21b, pace: 0.915, lane: -2.2 },
+  { name: "Reyes", color: 0x1e9b5a, pace: 0.9, lane: 2.4 },
+];
+export const AI = { gripUse: 0.84, stuck: 2.2, brakeDecel: 9.5, lookahead: 9, lookSpeed: 0.55, catchup: 0.035, gapRange: 120 };

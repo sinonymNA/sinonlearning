@@ -1,0 +1,739 @@
+// RIFT RUNNER: race loop, cameras, HUD, menus, ghost, saves. Rendering only; the race itself is arcade-server/rift (pure).
+import * as T from "three";
+import { makeRace, stepRace, placeOf, ghostAt, lapClock } from "../../../../arcade-server/rift/race.mjs";
+import { project } from "../../../../arcade-server/rift/track.mjs";
+import { resetCar } from "../../../../arcade-server/rift/car.mjs";
+import { makeDriver, drive } from "../../../../arcade-server/rift/ai.mjs";
+import { TRACKS } from "../../../../arcade-server/rift/tracks.mjs";
+import { RACE, RIVALS, BOOST } from "../../../../arcade-server/rift/config.mjs";
+import { buildWorld } from "./world.js";
+import { makeCarMesh, makeWheels, WHEELS } from "./car.js";
+import { makeFx } from "./fx.js";
+import { makeAudio } from "./audio.js";
+import { makeInput } from "./input.js";
+import { makePost } from "./post.js";
+
+const STORE = "riftrunner:v1";
+export const PAINTS = [
+  { name: "Rosso", color: 0xd8261c, stripe: 0xf3f0ea },
+  { name: "Cobalt", color: 0x1f5fd6, stripe: 0xf3f0ea },
+  { name: "Solar", color: 0xf0ae16, stripe: 0x111214 },
+  { name: "Glacier", color: 0xe9ebec, stripe: 0xd8261c },
+  { name: "Venom", color: 0x38b24a, stripe: 0x111214 },
+  { name: "Midnight", color: 0x15171c, stripe: 0xff6a1a },
+  { name: "Ember", color: 0xff5a1f, stripe: 0x15171c },
+  { name: "Orchid", color: 0x8e3fd0, stripe: 0xf3f0ea },
+];
+const TIERS = ["Low", "Medium", "High", "Ultra"];
+const fmt = (t) => {
+  if (t == null || !isFinite(t)) return "--:--.---";
+  const m = Math.floor(t / 60),
+    s = t - m * 60;
+  return `${m}:${s.toFixed(3).padStart(6, "0")}`;
+};
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
+const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE) || "{}");
+  } catch {
+    return {};
+  }
+}
+function save(data) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(data));
+  } catch {}
+}
+
+export function start(root) {
+  const data = load();
+  data.prefs ??= {};
+  data.best ??= {};
+  const prefs = data.prefs;
+  const touchFirst = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+  const url = new URLSearchParams(location.search);
+  const forced = url.has("q") ? Math.max(0, Math.min(3, Number(url.get("q")) | 0)) : -1;
+  const tier = forced >= 0 ? forced : prefs.quality ?? (touchFirst ? 0 : (navigator.hardwareConcurrency ?? 4) >= 8 ? 2 : 1);
+  prefs.units ??= "mph";
+  prefs.sound ??= true;
+  prefs.paint ??= 0;
+  prefs.cam ??= 0;
+  prefs.autoGas ??= true;
+  const trackId = "canyon",
+    def = TRACKS[trackId];
+
+  root.innerHTML = "";
+  const renderer = new T.WebGLRenderer({ antialias: tier < 2, powerPreference: "high-performance" });
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.info.autoReset = false; // post passes render several times a frame; count the whole frame
+  renderer.shadowMap.enabled = tier >= 1;
+  renderer.shadowMap.type = tier >= 2 ? T.PCFSoftShadowMap : T.PCFShadowMap;
+  root.append(renderer.domElement);
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 4000);
+  const post = tier >= 2 ? makePost(renderer, camera, tier) : null;
+
+  // ---- DOM: loading, HUD, centre messages, menus ----
+  const el = (cls, html = "", tag = "div") => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.innerHTML = html;
+    return e;
+  };
+  const loading = el("rr-load", `<div class="rr-logo">RIFT<b>RUNNER</b></div><div class="rr-bar"><i></i></div><p>Loading Red Mesa Canyon…</p>`);
+  const hud = el(
+    "rr-hud",
+    `<div class="rr-tl"><div class="rr-pos"><b>-</b><small>/6</small></div><div class="rr-lap">LAP <b>1</b>/<span>2</span></div></div>
+     <div class="rr-tc"><div class="rr-time">0:00.000</div><div class="rr-best">BEST <span>--:--.---</span></div><div class="rr-delta"></div></div>
+     <canvas class="rr-map" width="200" height="200"></canvas>
+     <div class="rr-speedo"><svg viewBox="0 0 200 120"><path class="rr-arc-bg" d="M20 110 A90 90 0 0 1 180 110"/><path class="rr-arc" d="M20 110 A90 90 0 0 1 180 110"/></svg>
+       <div class="rr-spd"><b>0</b><small>MPH</small></div><div class="rr-gear">N</div>
+       <div class="rr-boost"><i></i><span>NITRO</span></div></div>
+     <div class="rr-combo"><b>0</b><small>DRIFT</small></div>
+     <button class="rr-pausebtn" aria-label="Pause">II</button>`,
+  );
+  hud.hidden = true;
+  const center = el("rr-center");
+  const menu = el("rr-menu");
+  const perfBox = el("rr-perf");
+  const rotate = el("rr-rotate", `<b>⟳</b><p>Turn your phone sideways to race</p>`);
+  perfBox.hidden = !url.has("perf");
+  root.append(loading, hud, center, menu, perfBox, rotate);
+  const $ = (s) => hud.querySelector(s);
+  const H = {
+    pos: $(".rr-pos b"),
+    of: $(".rr-pos small"),
+    lap: $(".rr-lap b"),
+    laps: $(".rr-lap span"),
+    time: $(".rr-time"),
+    best: $(".rr-best span"),
+    delta: $(".rr-delta"),
+    spd: $(".rr-spd b"),
+    unit: $(".rr-spd small"),
+    gear: $(".rr-gear"),
+    arc: $(".rr-arc"),
+    boost: $(".rr-boost i"),
+    boostBox: $(".rr-boost"),
+    drift: $(".rr-combo"),
+    driftN: $(".rr-combo b"),
+    map: $(".rr-map"),
+  };
+  const arcLen = 283;
+  H.arc.style.strokeDasharray = `${arcLen}`;
+  function flash(text, cls = "", ms = 1400) {
+    const m = el("rr-msg " + cls, text);
+    center.append(m);
+    setTimeout(() => m.remove(), ms);
+  }
+
+  const audio = makeAudio();
+  audio.enabled = prefs.sound;
+  let paused = false,
+    mode = "menu", // menu | race | trial | results
+    race = null,
+    camMode = prefs.cam,
+    alive = true;
+  const input = makeInput(root, {
+    onKey(code) {
+      audio.unlock();
+      if (code === "KeyP") perfBox.hidden = !perfBox.hidden;
+      if (!race || mode === "menu" || mode === "results") return;
+      if (code === "Escape") togglePause();
+      if (paused) return;
+      if (code === "KeyC") camMode = prefs.cam = (camMode + 1) % 3;
+      if (code === "KeyR") resetCar(race.player.car, race.track);
+    },
+  });
+  input.setAutoGas(prefs.autoGas);
+  root.addEventListener("pointerdown", () => audio.unlock());
+  $(".rr-pausebtn").addEventListener("click", () => togglePause());
+
+  // ---- World and cars ----
+  let world = null,
+    track = null;
+  const meshes = [],
+    MAXCARS = RIVALS.length + 1;
+  let wheels = null,
+    fx = null,
+    ghostMesh = null,
+    flames = null;
+  const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
+
+  function paintPlayer() {
+    const p = PAINTS[prefs.paint % PAINTS.length];
+    const m = meshes[MAXCARS - 1];
+    if (!m) return;
+    const paint = m.body.children[0];
+    paint.material.dispose();
+    paint.material = makeCarMesh({ color: p.color, stripe: p.stripe, tier }).body.children[0].material;
+  }
+
+  async function init() {
+    const bar = loading.querySelector("i");
+    track = makeRace({ track: trackId, laps: 1, rivals: 0 }).track;
+    world = await buildWorld(scene, renderer, track, def, tier, (p) => (bar.style.width = Math.round(p * 100) + "%"));
+    if (!alive) return;
+    for (let k = 0; k < MAXCARS; k++) {
+      const isPlayer = k === MAXCARS - 1;
+      const p = PAINTS[prefs.paint % PAINTS.length];
+      const spec = isPlayer ? { color: p.color, stripe: p.stripe } : { color: RIVALS[k].color, stripe: k % 2 ? 0x111214 : 0xf3f0ea };
+      const m = makeCarMesh({ ...spec, tier });
+      scene.add(m.root);
+      meshes.push(m);
+    }
+    wheels = makeWheels(MAXCARS, tier);
+    for (const m of wheels.meshes) scene.add(m);
+    fx = makeFx(scene, tier);
+    flames = fx.flames(meshes[MAXCARS - 1].body);
+    ghostMesh = new T.Mesh(meshes[0].body.children[0].geometry, ghostMat);
+    ghostMesh.visible = false;
+    scene.add(ghostMesh);
+    // Compile shaders up front so the first seconds of racing do not stutter.
+    showroom();
+    resize();
+    renderer.compile(scene, camera);
+    loading.classList.add("done");
+    setTimeout(() => loading.remove(), 600);
+    showMenu();
+  }
+
+  // ---- Race control ----
+  let stats = null,
+    countdownShown = 0;
+  function begin(kind) {
+    audio.unlock();
+    mode = kind;
+    const best = data.best[trackId];
+    race = makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null });
+    stats = { drift: 0, top: 0, walls: 0, best: best?.lap ?? null, newBest: false };
+    fx.clear();
+    menu.innerHTML = "";
+    menu.hidden = true;
+    hud.hidden = false;
+    H.laps.textContent = race.laps;
+    H.of.textContent = "/" + race.racers.length;
+    H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
+    hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" ? "none" : "";
+    H.best.textContent = fmt(stats.best);
+    input.showTouch(true);
+    paused = false;
+    for (let k = 0; k < MAXCARS; k++) meshes[k].root.visible = false;
+    race.racers.forEach((r, i) => (meshes[r.player ? MAXCARS - 1 : i].root.visible = true));
+    for (let k = 0; k < MAXCARS; k++) if (!meshes[k].root.visible) wheels.hide(k);
+    countdownShown = 0;
+    drawMapBase();
+    snapCamera();
+  }
+  const meshOf = (r) => meshes[r.player ? MAXCARS - 1 : r.id];
+  const slotOf = (r) => (r.player ? MAXCARS - 1 : r.id);
+
+  function togglePause(force) {
+    if (!race || mode === "results" || mode === "menu") return;
+    paused = force ?? !paused;
+    if (paused) {
+      audio.silence();
+      input.showTouch(false);
+      menuPanel("PAUSED", [
+        ["Resume", () => togglePause(false)],
+        ["Restart", () => begin(mode)],
+        ["Settings", () => settings(() => togglePause(true))],
+        ["Quit to menu", () => showMenu()],
+      ]);
+    } else {
+      menu.hidden = true;
+      input.showTouch(true);
+    }
+  }
+
+  function handle(events) {
+    for (const e of events) {
+      if (e.type === "beep") {
+        audio.beep(false);
+        const lit = { 3: 2, 2: 4, 1: 5 }[e.n] ?? 0;
+        world.startLights.forEach((m, i) => (m.emissiveIntensity = i < lit ? 6 : 0));
+        flash(String(e.n), "big", 900);
+      } else if (e.type === "go") {
+        audio.beep(true);
+        world.startLights.forEach((m) => (m.emissiveIntensity = 0));
+        flash("GO!", "big go", 900);
+      } else if (e.type === "wall" && e.player) {
+        fx.sparks(e.x, e.y, e.z, e.speed, race.player.car.vx, race.player.car.vz);
+        shake = Math.min(1, shake + e.speed / 20);
+        audio.hit(e.speed);
+        stats.walls++;
+      } else if (e.type === "wall") {
+        if (Math.hypot(e.x - camera.position.x, e.z - camera.position.z) < 80) fx.sparks(e.x, e.y, e.z, e.speed * 0.6);
+      } else if (e.type === "bump") {
+        fx.sparks(e.x, e.y, e.z, e.speed);
+        if (e.player) {
+          shake = Math.min(1, shake + e.speed / 15);
+          audio.hit(e.speed);
+        }
+      } else if (e.type === "driftEnd" && e.player) {
+        stats.drift += e.points;
+        flash(`+${e.points} DRIFT`, "drift", 1200);
+        audio.drift(e.points);
+      } else if (e.type === "driftLost" && e.player) flash("DRIFT LOST", "lost", 900);
+      else if (e.type === "wrongWay") flash("WRONG WAY · press R to reset", "warn", 2200);
+      else if (e.type === "lap" && e.player) {
+        audio.lap();
+        const prev = stats.best;
+        const isBest = prev === null || e.time < prev;
+        if (isBest) {
+          stats.best = e.time;
+          stats.newBest = true;
+        }
+        H.best.textContent = fmt(stats.best);
+        const d = prev === null ? "" : `<span class="${e.time <= prev ? "good" : "bad"}">${e.time <= prev ? "−" : "+"}${Math.abs(e.time - prev).toFixed(3)}</span>`;
+        flash(`LAP ${fmt(e.time)} ${d}${isBest && prev !== null ? "<em>NEW BEST</em>" : ""}`, "lap", 2400);
+        if (e.lap === race.laps - 1) setTimeout(() => flash("FINAL LAP", "final", 1600), 1200);
+      } else if (e.type === "finish" && e.player) {
+        flash(mode === "trial" ? "FINISH" : `FINISH · ${ordinal(e.place)}`, "big finish", 2600);
+      } else if (e.type === "done") {
+        setTimeout(results, 2600);
+      }
+    }
+  }
+
+  function results() {
+    if (!race || !alive) return;
+    const kind = race.racers.length > 1 ? "race" : "trial";
+    lastKind = kind;
+    mode = "results";
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    const p = race.player;
+    // Save the best lap and its ghost.
+    const prev = data.best[trackId];
+    if (race.newBest && (!prev || race.newBest.time < prev.lap)) data.best[trackId] = { lap: race.newBest.time, ghost: race.newBest };
+    if (kind === "race") {
+      const place = placeOf(race, p);
+      const r = (data.best.races ??= { count: 0, wins: 0, podiums: 0 });
+      r.count++;
+      if (place === 1) r.wins++;
+      if (place <= 3) r.podiums++;
+    }
+    save(data);
+    const place = placeOf(race, p);
+    const rows = race.order
+      .map((id, i) => {
+        const r = race.racers[id];
+        return `<tr class="${r.player ? "me" : ""}"><td>${i + 1}</td><td>${r.name}</td><td>${r.finished !== null ? fmt(r.finished) : "+" + (race.laps - r.lap) + " lap"}</td><td>${fmt(r.best)}</td></tr>`;
+      })
+      .join("");
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-results">
+      <h2>${race.racers.length > 1 ? `${ordinal(place)} PLACE` : "TIME TRIAL"}</h2>
+      ${race.racers.length > 1 ? `<table><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table>` : ""}
+      <div class="rr-stats">
+        <div><small>Race time</small><b>${fmt(p.finished)}</b></div>
+        <div><small>Best lap</small><b>${fmt(p.best)}</b></div>
+        <div><small>Drift points</small><b>${stats.drift}</b></div>
+        <div><small>Top speed</small><b>${speedText(stats.top)}</b></div>
+      </div>
+      ${race.newBest && (!prev || race.newBest.time < prev.lap) ? `<p class="rr-record">NEW TRACK RECORD · your ghost is saved for Time Trial</p>` : ""}
+      <div class="rr-buttons"></div></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind), true);
+    addButton(b, "Menu", showMenu);
+  }
+  let lastKind = "race";
+  const speedText = (ms) => (prefs.units === "kmh" ? Math.round(ms * 3.6) + " km/h" : Math.round(ms * 2.237) + " mph");
+
+  // ---- Menus ----
+  function addButton(parent, label, fn, primary = false) {
+    const b = el("rr-btn" + (primary ? " primary" : ""), label, "button");
+    b.addEventListener("click", () => {
+      audio.unlock();
+      fn();
+    });
+    parent.append(b);
+    return b;
+  }
+  function menuPanel(title, items, extra = "") {
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel"><h2>${title}</h2>${extra}<div class="rr-buttons"></div></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    items.forEach(([label, fn], i) => addButton(b, label, fn, i === 0));
+    b.querySelector("button")?.focus();
+  }
+  function showMenu() {
+    mode = "menu";
+    paused = false;
+    race = null;
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    center.innerHTML = "";
+    world.startLights.forEach((m) => (m.emissiveIntensity = 0));
+    ghostMesh.visible = false;
+    for (let k = 0; k < MAXCARS; k++) {
+      meshes[k].root.visible = k === MAXCARS - 1;
+      if (!meshes[k].root.visible) wheels.hide(k);
+    }
+    showroom();
+    const best = data.best[trackId];
+    const rec = data.best.races;
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-title"><div class="rr-logo">RIFT<b>RUNNER</b></div>
+      <p class="rr-sub">Red Mesa Canyon · ${(track.length / 1000).toFixed(1)} km · ${TIERS[tier]} graphics</p>
+      <div class="rr-buttons"></div>
+      <p class="rr-meta">${best ? `Best lap ${fmt(best.lap)}` : "No lap set yet"}${rec ? ` · ${rec.wins} win${rec.wins === 1 ? "" : "s"} · ${rec.podiums} podium${rec.podiums === 1 ? "" : "s"}` : ""}</p>
+      <p class="rr-keys">${input.touch ? "Drag left side to steer · GAS / BRAKE / DRIFT / NITRO on the right" : "W/↑ gas · S/↓ brake · A D / ← → steer · Space drift · Shift nitro · C camera · R reset · Esc pause · gamepad works too"}</p>
+      <a class="rr-back" href="/arcade">← Arcade</a></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, "Race", () => begin("race"), true);
+    addButton(b, "Time Trial", () => begin("trial"));
+    addButton(b, "Garage", garage);
+    addButton(b, "Settings", () => settings(showMenu));
+  }
+  function garage() {
+    menu.innerHTML = `<div class="rr-panel rr-garage"><h2>GARAGE</h2><p class="rr-sub">Pick a paint. Rivals keep their team colours.</p><div class="rr-swatches"></div><div class="rr-buttons"></div></div>`;
+    const sw = menu.querySelector(".rr-swatches");
+    PAINTS.forEach((p, i) => {
+      const s = el("rr-swatch" + (i === prefs.paint ? " on" : ""), `<i style="background:#${p.color.toString(16).padStart(6, "0")};box-shadow:inset 0 0 0 6px #${p.color.toString(16).padStart(6, "0")}, inset 0 0 0 9px #${p.stripe.toString(16).padStart(6, "0")}"></i><span>${p.name}</span>`, "button");
+      s.addEventListener("click", () => {
+        prefs.paint = i;
+        save(data);
+        paintPlayer();
+        sw.querySelectorAll(".rr-swatch").forEach((x, j) => x.classList.toggle("on", j === i));
+      });
+      sw.append(s);
+    });
+    addButton(menu.querySelector(".rr-buttons"), "Done", showMenu, true);
+  }
+  function settings(back) {
+    const opt = (name, value, options) =>
+      `<label><span>${name}</span><select data-k="${value}">${options.map(([v, t]) => `<option value="${v}" ${String(prefs[value] ?? "") === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    if (prefs.quality == null) prefs.quality = tier;
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-settings"><h2>SETTINGS</h2>
+      ${opt("Graphics", "quality", TIERS.map((t, i) => [i, t]))}
+      ${opt("Speed units", "units", [["mph", "MPH"], ["kmh", "km/h"]])}
+      ${opt("Sound", "sound", [["true", "On"], ["false", "Off"]])}
+      ${opt("Camera", "cam", [[0, "Chase"], [1, "Far chase"], [2, "Hood"]])}
+      ${opt("Auto gas (touch)", "autoGas", [["true", "On"], ["false", "Off"]])}
+      <p class="rr-sub">Graphics changes reload the game. Chromebooks and phones: Low.</p><div class="rr-buttons"></div></div>`;
+    for (const s of menu.querySelectorAll("select"))
+      s.addEventListener("change", () => {
+        const k = s.dataset.k;
+        const v = s.value;
+        prefs[k] = k === "quality" || k === "cam" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
+        save(data);
+        if (k === "quality") location.reload();
+        if (k === "sound") audio.enabled = prefs.sound;
+        if (k === "cam") camMode = prefs.cam;
+        if (k === "autoGas") input.setAutoGas(prefs.autoGas);
+        if (k === "units") H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
+      });
+    addButton(menu.querySelector(".rr-buttons"), "Back", back, true);
+  }
+
+  // ---- Showroom (menu backdrop): the player's car on the grid with rivals, slow orbit ----
+  let orbit = 0;
+  const showRace = makeRace({ track: trackId, laps: 1, rivals: 0 });
+  function showroom() {
+    const cars = showRace.racers;
+    cars.forEach((r, i) => {
+      const m = r.player ? meshes[MAXCARS - 1] : meshes[i];
+      if (!m) return;
+      m.root.position.set(r.car.x, r.car.y, r.car.z);
+      m.root.rotation.set(0, r.car.yaw, 0);
+      m.body.rotation.set(0, 0, 0);
+      m.root.updateMatrixWorld(true);
+      wheels?.set(r.player ? MAXCARS - 1 : i, { ...r.car, steer: r.player ? 0.3 : 0, spin: 0 }, m.root);
+    });
+    wheels?.commit();
+  }
+
+  // ---- Camera ----
+  let camYaw = 0,
+    fov = 60,
+    shake = 0;
+  const look = new T.Vector3();
+  function snapCamera() {
+    const c = race.player.car;
+    camYaw = c.yaw;
+    camera.position.set(c.x - Math.sin(c.yaw) * 7, c.y + 2.4, c.z - Math.cos(c.yaw) * 7);
+    look.set(c.x, c.y + 1, c.z);
+  }
+  function chase(dt) {
+    const c = race.player.car,
+      speed = Math.hypot(c.u, c.v);
+    const vh = speed > 4 ? Math.atan2(c.vx, c.vz) : c.yaw;
+    const want = c.yaw + angDiff(c.yaw, vh) * 0.45;
+    camYaw += angDiff(camYaw, want) * (1 - Math.exp(-dt * 5.5));
+    const sy = Math.sin(camYaw),
+      cy = Math.cos(camYaw);
+    let p, t;
+    if (camMode === 2) {
+      // Hood camera.
+      const fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw);
+      p = new T.Vector3(c.x + fx * 0.35, c.y + 1.08, c.z + fz * 0.35);
+      t = new T.Vector3(c.x + fx * 30, c.y + 0.8, c.z + fz * 30);
+      camera.position.copy(p);
+      look.copy(t);
+    } else {
+      const far = camMode === 1;
+      const dist = (far ? 8.6 : 5.9) + speed * 0.028,
+        h = (far ? 3.1 : 1.95) + speed * 0.005;
+      p = new T.Vector3(c.x - sy * dist, c.y + h, c.z - cy * dist);
+      t = new T.Vector3(c.x + sy * 3.5, c.y + 0.95, c.z + cy * 3.5);
+      camera.position.lerp(p, 1 - Math.exp(-dt * 14));
+      look.lerp(t, 1 - Math.exp(-dt * 18));
+      const ground = project(race.track, camera.position.x, camera.position.z, c.hint).y;
+      camera.position.y = Math.max(camera.position.y, ground + 0.9);
+    }
+    const boostK = c.boosting ? 1 : 0;
+    fov += (58 + Math.min(22, speed * 0.24) + boostK * 9 - fov) * (1 - Math.exp(-dt * 4));
+    camera.fov = fov;
+    shake *= Math.exp(-dt * 6);
+    const k = c.surface === "kerb" && speed > 8 ? 0.15 : 0;
+    const s = (shake + k) * 0.12 + (c.boosting ? 0.02 : 0);
+    camera.position.x += (Math.random() - 0.5) * s;
+    camera.position.y += (Math.random() - 0.5) * s;
+    camera.lookAt(look);
+    camera.updateProjectionMatrix();
+  }
+  function orbitCam(dt, target) {
+    orbit += dt * 0.12;
+    const r = 6.4;
+    camera.position.set(target.x + Math.sin(orbit) * r, target.y + 1.25 + Math.sin(orbit * 0.7) * 0.35, target.z + Math.cos(orbit) * r);
+    camera.fov = 38;
+    camera.updateProjectionMatrix();
+    camera.lookAt(target.x, target.y + 0.6, target.z);
+  }
+
+  // ---- Minimap ----
+  const mapBase = document.createElement("canvas");
+  mapBase.width = mapBase.height = 200;
+  let mapXf = null;
+  function drawMapBase() {
+    const S = track.samples;
+    let a = Infinity,
+      b = -Infinity,
+      c = Infinity,
+      d = -Infinity;
+    for (const o of S) (a = Math.min(a, o.x)), (b = Math.max(b, o.x)), (c = Math.min(c, o.z)), (d = Math.max(d, o.z));
+    const sc = 176 / Math.max(b - a, d - c);
+    mapXf = (x, z) => [100 + (x - (a + b) / 2) * sc * -1, 100 - (z - (c + d) / 2) * sc];
+    const g = mapBase.getContext("2d");
+    g.clearRect(0, 0, 200, 200);
+    g.lineJoin = "round";
+    for (const [w, col] of [[9, "rgba(0,0,0,.55)"], [4.5, "rgba(255,255,255,.92)"]]) {
+      g.beginPath();
+      S.forEach((o, i) => {
+        if (i % 4) return;
+        const [x, y] = mapXf(o.x, o.z);
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      });
+      g.closePath();
+      g.lineWidth = w;
+      g.strokeStyle = col;
+      g.stroke();
+    }
+    const [sx, sy] = mapXf(S[0].x, S[0].z);
+    g.fillStyle = "#ff3b1f";
+    g.fillRect(sx - 6, sy - 2, 12, 4);
+  }
+  function drawMap() {
+    const g = H.map.getContext("2d");
+    g.clearRect(0, 0, 200, 200);
+    g.drawImage(mapBase, 0, 0);
+    for (const r of race.racers) {
+      const [x, y] = mapXf(r.car.x, r.car.z);
+      g.beginPath();
+      g.arc(x, y, r.player ? 6 : 4.5, 0, Math.PI * 2);
+      g.fillStyle = r.player ? "#ff3b1f" : "#" + r.color.toString(16).padStart(6, "0");
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = "#000";
+      g.stroke();
+    }
+  }
+
+  // ---- Frame ----
+  const contacts = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
+  function placeCar(r, dt) {
+    const m = meshOf(r),
+      c = r.car;
+    m.root.position.set(c.x, c.y, c.z);
+    m.root.rotation.set(0, c.yaw, 0);
+    m.body.rotation.set(c.pitch, 0, c.roll);
+    m.root.updateMatrixWorld(true);
+    wheels.set(slotOf(r), c, m.root);
+    m.setBrake(c.braking);
+    WHEELS.forEach((w, i) => contacts[i].set(w.x, 0, w.z).applyMatrix4(m.root.matrixWorld));
+    const near = (c.x - camera.position.x) ** 2 + (c.z - camera.position.z) ** 2 < 120 * 120;
+    fx.car(slotOf(r), c, contacts, dt, near);
+  }
+  let hudNext = 0,
+    clock = 0,
+    previous = 0,
+    avg = 1 / 60,
+    ratio = 1;
+  const RATIOS = touchFirst ? [1, 1.2, 1.5, 2] : [1, 1.25, 1.5, 2];
+  const maxRatio = () => Math.min(window.devicePixelRatio || 1, RATIOS[tier]);
+  function resize() {
+    const w = root.clientWidth || innerWidth,
+      h = root.clientHeight || innerHeight;
+    ratio = Math.min(ratio, maxRatio()) || maxRatio();
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h);
+    post?.resize(w, h, ratio);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    fx?.resize(h * ratio);
+  }
+  ratio = maxRatio();
+  const onResize = () => resize();
+  window.addEventListener("resize", onResize);
+
+  function frame(ms) {
+    if (!alive) return;
+    requestAnimationFrame(frame);
+    const real = previous ? (ms - previous) / 1000 : 1 / 60;
+    previous = ms;
+    const dt = Math.min(0.1, real);
+    clock += dt;
+    if (!world) return;
+    renderer.info.reset();
+    let speedFx = 0,
+      fringe = 0;
+    if (race && (mode === "race" || mode === "trial" || mode === "results")) {
+      if (!paused) {
+        const inp = mode === "results" ? { throttle: 0, brake: race.player.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false } : input.read();
+        handle(stepRace(race, inp, dt));
+      }
+      for (const r of race.racers) placeCar(r, dt);
+      wheels.commit();
+      const pc = race.player.car,
+        speed = Math.hypot(pc.u, pc.v);
+      stats.top = Math.max(stats.top, speed);
+      flames.visible = pc.boosting;
+      if (pc.boosting) flames.children.forEach((f, i) => (f.scale.z = (i % 2 ? 0.6 : 1) * (0.8 + Math.random() * 0.5)));
+      // Ghost car.
+      const gp = race.ghost && race.phase !== "countdown" ? ghostAt(race.ghost, lapClock(race)) : null;
+      ghostMesh.visible = !!gp && mode === "trial";
+      if (gp) {
+        const q = project(race.track, gp.x, gp.z);
+        ghostMesh.position.set(gp.x, q.y, gp.z);
+        ghostMesh.rotation.set(0, gp.yaw, 0);
+      }
+      if (mode === "results") orbitCam(dt, meshOf(race.player).root.position);
+      else chase(dt);
+      speedFx = Math.max(0, (speed - 30) / 45) * 0.9 + (pc.boosting ? 0.6 : 0);
+      fringe = pc.boosting ? 1 : 0;
+      // Audio: nearest rival for the pack sound.
+      let nd = 999,
+        nr = 0;
+      for (const r of race.racers)
+        if (!r.player) {
+          const d = Math.hypot(r.car.x - pc.x, r.car.z - pc.z);
+          if (d < nd) (nd = d), (nr = r.car.rpm);
+        }
+      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, live: !paused && mode !== "results" });
+      if (!paused && mode !== "results" && clock >= hudNext) {
+        hudNext = clock + 0.05;
+        hudUpdate(pc, speed);
+      }
+      // Live drift meter.
+      H.drift.classList.toggle("on", pc.drift.on && pc.drift.combo > 2);
+      if (pc.drift.on) H.driftN.textContent = Math.round(pc.drift.combo);
+    } else {
+      orbitCam(dt, meshes[MAXCARS - 1].root.position);
+    }
+    fx.update(dt, scene.fog ? { color: scene.fog.color, density: scene.fog.density } : null);
+    world.cull(camera.position);
+    // Shadows follow the camera target.
+    const focus = race ? race.player.car : meshes[MAXCARS - 1].root.position;
+    world.sun.target.position.set(focus.x, focus.y ?? 0, focus.z);
+    world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 300);
+    if (post) post.render(scene, { speed: speedFx, fringe });
+    else renderer.render(scene, camera);
+    // Dynamic resolution: keep the frame rate up on weak GPUs.
+    avg = avg * 0.95 + real * 0.05;
+    if (forced < 0 && clock > 4) {
+      if (avg > 1 / 40 && ratio > 0.6) {
+        ratio = Math.max(0.6, ratio - 0.05);
+        resize();
+        avg = 1 / 60;
+      } else if (avg < 1 / 58 && ratio < maxRatio() - 0.01 && Math.random() < 0.01) {
+        ratio = Math.min(maxRatio(), ratio + 0.05);
+        resize();
+      }
+    }
+    if (!perfBox.hidden && Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) {
+      const i = renderer.info.render;
+      perfBox.textContent = `${Math.round(1 / avg)} fps  ${(avg * 1000).toFixed(1)} ms\ndraws ${i.calls}  tris ${(i.triangles / 1000).toFixed(0)}k\n${TIERS[tier]} @${ratio.toFixed(2)}x`;
+    }
+  }
+
+  function hudUpdate(c, speed) {
+    const p = race.player;
+    const v = prefs.units === "kmh" ? speed * 3.6 : speed * 2.237;
+    H.spd.textContent = Math.round(v);
+    H.gear.textContent = c.u < -0.5 ? "R" : speed < 0.5 ? "N" : c.gear;
+    const rev = Math.max(0, Math.min(1, (c.rpm - 900) / 6900));
+    H.arc.style.strokeDashoffset = String(arcLen * (1 - rev));
+    H.arc.classList.toggle("red", rev > 0.9);
+    H.boost.style.width = (c.boost / BOOST.max) * 100 + "%";
+    H.boostBox.classList.toggle("on", c.boosting);
+    H.boostBox.classList.toggle("full", c.boost > 0.98);
+    H.pos.textContent = placeOf(race, p);
+    H.lap.textContent = Math.min(race.laps, p.lap + 1);
+    H.time.textContent = fmt(race.phase === "countdown" ? 0 : lapClock(race));
+    drawMap();
+  }
+
+  const raf = requestAnimationFrame(frame);
+  init().catch((err) => {
+    console.error(err);
+    loading.innerHTML = `<div class="rr-logo">RIFT<b>RUNNER</b></div><p>Could not start the 3D engine. Turn on hardware acceleration (WebGL 2) and reload.</p><a class="rr-back" href="/arcade">← Arcade</a>`;
+  });
+
+  if (process.env.NODE_ENV !== "production")
+    window.__rift = {
+      get race() {
+        return race;
+      },
+      get mode() {
+        return mode;
+      },
+      begin,
+      showMenu,
+      stats: () => ({ ...renderer.info.render, ratio, tier }),
+      ready: () => !!world,
+      ghostVisible: () => !!ghostMesh?.visible,
+      paused: () => paused,
+      setCam: (m) => (camMode = m),
+      // Test hook: run the race forward without rendering (software GL is far too slow to drive in real time).
+      sim(seconds, inp = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }) {
+        const ev = [];
+        const bot = inp === "ai" ? makeDriver({ pace: 0.97, lane: 0 }) : null;
+        const p = race.player;
+        for (let t = 0; t < seconds; t += 0.05)
+          ev.push(...stepRace(race, bot ? { ...drive(bot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 } : inp, 0.05));
+        handle(ev);
+        snapCamera();
+        return ev.length;
+      },
+    };
+
+  return () => {
+    alive = false;
+    cancelAnimationFrame(raf);
+    window.removeEventListener("resize", onResize);
+    input.dispose();
+    audio.dispose();
+    post?.dispose();
+    renderer.dispose();
+    if (window.__rift) delete window.__rift;
+  };
+}

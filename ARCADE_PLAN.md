@@ -92,3 +92,11 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
 - [ ] Not done / unverified: real OSM geometry, verified school address, three requested landmarks (substituted), teacher upload UI, host minutes UI, physical-device and audio checks, a full human match in a browser. See ARCADE_DACULA.md.
 
 - [x] Abyss AP World History Time Dive (verified by tests + guest playthrough; content needs teacher review)
+
+## Rift Runner (arcade racer)
+- [x] Pure-ESM physics, track, AI and race engine with 12 tests (handling targets, no spins, clean AI laps, determinism).
+- [x] CC0 asset pipeline (Poly Haven sky, textures, scans) with credits; procedural original GT car.
+- [x] Renderer: IBL sky, sun shadows, road/kerb/terrain shaders, chunked instanced scenery, particles, High/Ultra post.
+- [x] Game: race vs 5 rivals, time trial vs saved ghost, garage paints, settings, pause, results, touch/gamepad/keyboard, hub entry.
+- [x] Browser-verified (SwiftShader): rift-e2e 33 checks at desktop and phone size; build clean.
+- [ ] Not verified: real-device fps, real phone feel, sound on real speakers. Not built: rift gates, more tracks, daily track, class ghosts.
