@@ -9,6 +9,7 @@ import { sites, destinations } from "../data/atlas";
 import { panels } from "../ui/panels";
 import { radio } from "../audio/radio";
 import { openBook, fresh } from "../missions/fieldbook";
+import { touchControls, isTouchDevice } from "./touch";
 
 export function start(root) {
   const renderer = new T.WebGLRenderer({
@@ -35,6 +36,9 @@ export function start(root) {
       quality: 1,
       reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
     };
+  const touchFirst = isTouchDevice();
+  // Phones and tablets start on Low (no post-processing, small shadow map); players can raise it in Settings.
+  if (touchFirst) prefs.quality = 0;
   try {
     const p = JSON.parse(localStorage.getItem("chrono:settings"));
     if (p) {
@@ -57,6 +61,9 @@ export function start(root) {
     held = null,
     pinned = 0;
   renderer.info.autoReset = false;
+  // Render scale per tier (CSS pixels x this). Touch screens are small and dense, so they keep at least 1:1.
+  const RATIOS = touchFirst ? [1, 1.2, 1.5, 2] : [0.7, 0.9, 1.2, 1.6];
+  let touch = null;
   const keys = new Set(),
     camera = new T.PerspectiveCamera(48, 1, 0.07, 600),
     look = new T.Vector3(),
@@ -125,7 +132,7 @@ export function start(root) {
   }
   function quality(q, persist = true) {
     prefs.quality = Math.max(0, Math.min(3, q));
-    ratio = [0.7, 0.9, 1.2, 1.6][prefs.quality];
+    ratio = RATIOS[prefs.quality];
     renderer.shadowMap.enabled = q > 0;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     const light = world.scene.children.find((n) => n.isDirectionalLight);
@@ -154,6 +161,8 @@ export function start(root) {
     const w = root.clientWidth,
       h = root.clientHeight;
     camera.aspect = w / h;
+    // Portrait phones see a narrow slice; widen the lens so the road and the person ahead stay in view.
+    camera.fov = w / h < 1 ? 66 : 48;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(devicePixelRatio, ratio));
     renderer.setSize(w, h, false);
@@ -175,6 +184,8 @@ export function start(root) {
     paused = true;
     keys.clear();
     hud.hidden = meter.hidden = radar.hidden = prompt.hidden = true;
+    touch?.update("", driving, false);
+    touch?.reset();
   }
   function close() {
     paused = false;
@@ -241,7 +252,7 @@ export function start(root) {
       if (world === lab && !s.armed) ui.atlas();
       else
         notify(
-          world === lab ? "Test straight · hold W" : "Tenochtitlan · 1500 CE",
+          world === lab ? "Test straight · " + goHint() : "Tenochtitlan · 1500 CE",
         );
     } catch {
       notify("World loading failed. Retry from the menu.");
@@ -334,13 +345,14 @@ export function start(root) {
         close();
         notify(
           world === lab
-            ? "Coordinates set · hold W"
+            ? "Coordinates set · " + goHint()
             : "Coordinates set · 1500 CE",
         );
       }
     },
     prefs,
     quality,
+    touch: () => !!touch,
     persistPrefs,
     sound,
     state: () => state,
@@ -456,11 +468,22 @@ export function start(root) {
   });
   listen(window, "resize", resize);
   listen(renderer.domElement, "pointermove", (e) => {
-    if (!paused && !driving) {
+    if (e.pointerType === "mouse" && !paused && !driving) {
       angle -= e.movementX * 0.006;
       tilt = T.MathUtils.clamp(tilt + e.movementY * 0.003, -0.12, 0.85);
     }
   });
+  const lookBy = (dx, dy) => {
+    if (paused || driving) return;
+    angle -= dx * 0.008;
+    tilt = T.MathUtils.clamp(tilt + dy * 0.004, -0.12, 0.85);
+  };
+  if (touchFirst) touch = touchControls(root, renderer.domElement, { look: lookBy });
+  // Hybrid laptops: switch the touch layer on the first time a finger is used.
+  listen(renderer.domElement, "pointerdown", (e) => {
+    if (!touch && e.pointerType === "touch") touch = touchControls(root, renderer.domElement, { look: lookBy });
+  });
+  const goHint = () => (touch ? "push the stick forward" : "hold W");
   function hudUpdate() {
     hud.hidden = meter.hidden = radar.hidden = false;
     const speed = Math.round(mph(home.speed)),
@@ -498,7 +521,7 @@ export function start(root) {
         ["N", "E", "S", "W"][
           ((Math.round(-angle / (Math.PI / 2)) % 4) + 4) % 4
         ] +
-        " · TAB Journal";
+        (touch ? "" : " · TAB Journal");
     let hint = driving
       ? speed < 4
         ? "E · Exit vehicle"
@@ -508,8 +531,11 @@ export function start(root) {
         : Math.hypot(p.x - home.x, p.z - home.z) < 4
           ? "E · Enter vehicle"
           : "WASD · Walk　Shift · Run　M · Map";
-    prompt.textContent = hint;
-    prompt.hidden = false;
+    // On touch, "E · …" becomes the label of the action button and keyboard-only hints are dropped.
+    const action = hint.startsWith("E · ") ? hint.slice(4) : "";
+    touch?.update(action, driving, true);
+    prompt.textContent = touch ? (action ? "" : driving ? "" : "Left: move · Right: look") : hint;
+    prompt.hidden = !prompt.textContent;
     drawMap(radar, false);
     guide.visible = !!(next && world === city);
     if (guide.visible)
@@ -547,7 +573,7 @@ export function start(root) {
       return;
     }
     if (driving) {
-      drive(home, keys, dt, world.ground);
+      drive(home, keys, dt, world.ground, touch?.pad);
       if (
         world === lab &&
         state.armed &&
@@ -560,7 +586,7 @@ export function start(root) {
         sound.cue(65, 1500, 1.5);
       }
     } else {
-      walk(walker, keys, angle, dt, world.ground);
+      walk(walker, keys, angle, dt, world.ground, touch?.pad);
       stepClock += walker.speed * dt * 2.2;
     }
   }
@@ -720,7 +746,7 @@ export function start(root) {
       hold: (t) => (held = t),
       res: (r) => {
         pinned = r;
-        ratio = r || [0.7, 0.9, 1.2, 1.6][prefs.quality];
+        ratio = r || RATIOS[prefs.quality];
         resize();
       },
       quality: (q) => quality(q, false),
@@ -761,6 +787,7 @@ export function start(root) {
   return () => {
     alive = false;
     signal.abort();
+    touch?.dispose();
     renderer.setAnimationLoop(null);
     sound.dispose();
     env.dispose();

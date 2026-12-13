@@ -215,3 +215,48 @@
 
 .chrono .perf{position:absolute;top:8px;right:8px;z-index:30;margin:0;padding:6px 8px;background:rgba(6,12,16,.78);color:#bff3e6;font:11px/1.35 ui-monospace,monospace;border-radius:4px;pointer-events:none;white-space:pre}
 .chrono.shot .hud,.chrono.shot .radar,.chrono.shot .meter,.chrono.shot .prompt,.chrono.shot .title,.chrono.shot .perf,.chrono.shot section{display:none!important}
+
+/* ---- Touch controls (phones / tablets) ---- */
+.chrono .touch{position:absolute;inset:0;pointer-events:none;z-index:20;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chrono .touch button{pointer-events:auto;touch-action:none;display:grid;place-items:center;padding:0;text-align:center;color:#f6eedd;background:#0e1a20b8;border:1px solid #f3d3ae55;border-radius:999px;font:600 12px var(--font-inter),Arial,sans-serif;letter-spacing:.02em;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(2px)}
+.chrono .touch button.down{background:#e2a06ad9;color:#1a1007;border-color:#ffd3a6}
+.chrono .touch button:hover{text-decoration:none;color:#f6eedd}
+.chrono .t-top{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}
+.chrono .t-top button{min-width:46px;height:40px;padding:0 10px}
+.chrono .t-pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:190px}
+.chrono .t-pad button{position:absolute}
+.chrono .t-act{right:0;bottom:62px;width:auto!important;min-width:92px;max-width:170px;height:56px;padding:0 16px!important;border-radius:28px!important;background:#e2a06ae6!important;color:#1a1007!important;font-size:14px!important;border-color:#ffd3a6!important}
+.chrono .t-hold{right:0;bottom:0;width:72px;height:56px}
+.chrono .t-run{right:84px;bottom:0;width:64px;height:56px}
+.chrono .t-stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:2px solid #f3d3ae66;background:#0e1a2055;pointer-events:none}
+.chrono .t-stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#f6eeddcc;box-shadow:0 2px 10px #0008}
+.chrono:has(.touch:not([hidden])) .meter{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:max(8px,env(safe-area-inset-top));padding:6px 12px;font-size:11px;text-align:center}
+.chrono:has(.touch:not([hidden])) .meter b{font-size:26px}
+.chrono:has(.touch:not([hidden])) .radar{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 64px);left:max(10px,env(safe-area-inset-left));width:72px;height:72px}
+.chrono:has(.touch:not([hidden])) .prompt{bottom:max(12px,env(safe-area-inset-bottom));font-size:12px}
+.chrono:has(.touch:not([hidden])) .perf{top:auto;bottom:220px}
+
+/* ---- Small screens ---- */
+@media (max-width: 760px), (max-height: 500px) {
+  .chrono{font-size:13px}
+  .chrono .hud{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));padding:6px 10px;max-width:46vw;font-size:12px}
+  .chrono section{left:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:18px 18px}
+  .chrono section.menu{padding:22px 22px}
+  .chrono h1{font-size:clamp(36px,10vw,64px)}
+  .chrono h2{font-size:24px}
+  .chrono button,.chrono section a{padding:11px 0;font-size:15px}
+  .chrono .atlas-list{columns:1}
+  .chrono .title{top:30%}
+}
+.chrono .rotate-hint{display:none;position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 210px);transform:translateX(-50%);z-index:21;padding:6px 12px;background:#0e1a20d0;border-radius:14px;font-size:12px;pointer-events:none;white-space:nowrap}
+@media (orientation: portrait) and (pointer: coarse) {
+  .chrono .rotate-hint{display:block}
+}
+/* Portrait phones: buttons stack down the right edge; objective, gauge and map stack down the left. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .chrono .t-top{flex-direction:column;gap:6px}
+  .chrono .t-top button{min-width:52px}
+  .chrono .hud{max-width:calc(100vw - 90px)}
+  .chrono:has(.touch:not([hidden])) .meter{left:max(10px,env(safe-area-inset-left));transform:none;top:calc(max(8px,env(safe-area-inset-top)) + 58px);text-align:left}
+  .chrono:has(.touch:not([hidden])) .radar{top:calc(max(8px,env(safe-area-inset-top)) + 128px)}
+}

@@ -14,8 +14,10 @@ export function body(x = 0, z = 0) {
     roll: 0,
   };
 }
-export function drive(b, keys, dt, ground) {
-  const f = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
+const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+// `pad` is an optional analog stick { x, y } in -1..1 (touch); keys and stick add together.
+export function drive(b, keys, dt, ground, pad) {
+  const f = clamp1(Number(keys.has("KeyW")) - Number(keys.has("KeyS")) + (pad?.y ?? 0));
   const braking = f * b.speed < 0,
     hand = keys.has("Space");
   const acc =
@@ -23,7 +25,7 @@ export function drive(b, keys, dt, ground) {
     b.speed * (hand ? 1.6 : 0.1) -
     0.001 * b.speed * Math.abs(b.speed);
   b.speed = Math.max(-8, Math.min(55, b.speed + acc * dt));
-  const steer = Number(keys.has("KeyA")) - Number(keys.has("KeyD"));
+  const steer = clamp1(Number(keys.has("KeyA")) - Number(keys.has("KeyD")) - (pad?.x ?? 0));
   b.steer +=
     ((steer * 0.54) / (1 + Math.abs(b.speed) * 0.06) - b.steer) *
     Math.min(1, 8 * dt);
@@ -46,11 +48,12 @@ export function drive(b, keys, dt, ground) {
   b.roll += (-b.steer * b.speed * 0.012 - b.roll) * grip;
   b.pitch += (acc * 0.003 - b.pitch) * grip;
 }
-export function walk(b, keys, angle, dt, ground) {
-  const side = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-    front = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
+export function walk(b, keys, angle, dt, ground, pad) {
+  const side = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + (pad?.x ?? 0),
+    front = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) + (pad?.y ?? 0);
   const length = Math.hypot(side, front),
-    speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 7 : 3.4;
+    // A part-pushed stick walks slower; keys are always full speed.
+    speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 7 : 3.4) * Math.min(1, length);
   if (length) {
     const dx = (side * Math.cos(angle) - front * Math.sin(angle)) / length,
       dz = (-side * Math.sin(angle) - front * Math.cos(angle)) / length;

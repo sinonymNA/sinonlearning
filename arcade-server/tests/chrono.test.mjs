@@ -35,3 +35,19 @@ test("character climbs and lands on the ground surface", () => {
   for (let i = 0; i < 100; i++) walk(b, new Set(), 0, 1 / 60, floor);
   assert.equal(b.y, floor(b.x, b.z));
 });
+test("touch stick drives and walks like the keys, scaled by how far it is pushed", () => {
+  const a = body(),
+    b = body();
+  for (let i = 0; i < 120; i++) {
+    drive(a, new Set(["KeyW"]), 1 / 60, ground);
+    drive(b, new Set(), 1 / 60, ground, { x: 0, y: 1 });
+  }
+  assert.ok(Math.abs(a.speed - b.speed) < 1e-9 && b.speed > 0);
+  const c = body(),
+    open = () => 0;
+  for (let i = 0; i < 60; i++) walk(c, new Set(), 0, 1 / 60, open, { x: 0, y: 0.5 });
+  assert.ok(c.z < 0 && Math.abs(c.speed - 1.7) < 1e-9);
+  const d = body();
+  walk(d, new Set(), 0, 1 / 60, open, { x: 0.05, y: 0 });
+  assert.ok(d.speed < 0.2);
+});

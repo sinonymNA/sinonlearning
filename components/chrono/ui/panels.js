@@ -44,7 +44,9 @@ export function panels(el, api) {
   function atlas() {
     show(
       "Time coordinates",
-      "<p>Choose a destination, then hold W along the garage test straight to reach 90 MPH.</p>",
+      "<p>Choose a destination, then " +
+        (api.touch?.() ? "push the stick forward" : "hold W") +
+        " along the garage test straight to reach 90 MPH.</p>",
     );
     button("Arm coordinates · Tenochtitlan · 1500 CE", api.arm);
     const list = document.createElement("div");
