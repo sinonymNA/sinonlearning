@@ -1,5 +1,7 @@
 # Classroom Arcade progress
 
+- CHRONO adds a standalone `/chrono` route and brain-shelf entry. See `CHRONO.md` for controls, persistence, and the playable destination.
+
 ## Current phase
 Feature-complete against the written spec; in final verification/polish. All five games, party mode, teacher dashboard + projector, coins/characters/packs, content manager, developer lab, load test and e2e tooling are implemented and verified (details in ARCADE_TESTS.md).
 
