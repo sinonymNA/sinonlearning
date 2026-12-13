@@ -212,3 +212,7 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
 - Throw Sync (/sidesync): align two videos, play in sync, record side-by-side file. Verified in Chromium with generated clips (export gave a 1686x720 H.264 file). Real phone and wheel-scrub not verified.
 
 - Throw Sync: per-video speed (B vs A, presets + Fit B to A's length). Recorded a 5s/4s pair and read both on-screen clocks: B advanced 1.24x vs 1.25x expected.
+- CHRONO visual overhaul phases 0–1 (see CHRONO_VISUAL_PLAN.md section 9):
+  - Added a perf overlay, a forced quality tier from the URL and a fixed-camera shot script.
+  - Added a physical sky with image-based lighting, a cloud dome, height fog, a lake wave shader, and the High/Ultra post stack (GTAO, bloom, grade).
+  - Verified by screenshots only. Real-device fps is not measured; chrono-e2e times out under software GL both before and after this work.

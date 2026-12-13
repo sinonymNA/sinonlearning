@@ -42,6 +42,21 @@ export function start(root) {
       Object.assign(sound.level, p.volume);
     }
   } catch {}
+  // ?quality=low|medium|high|ultra forces a tier for testing and is never saved; ?perf=1 opens the perf overlay.
+  const query = new URLSearchParams(location.search),
+    forced = ["low", "medium", "high", "ultra"].indexOf(query.get("quality") || "");
+  if (forced >= 0) prefs.quality = forced;
+  const perf = document.createElement("pre");
+  perf.className = "perf";
+  perf.hidden = query.get("perf") !== "1";
+  root.append(perf);
+  let perfFps = 60,
+    perfMs = 16.7,
+    perfNext = 0,
+    shot = null,
+    held = null,
+    pinned = 0;
+  renderer.info.autoReset = false;
   const keys = new Set(),
     camera = new T.PerspectiveCamera(48, 1, 0.07, 600),
     look = new T.Vector3(),
@@ -103,7 +118,7 @@ export function start(root) {
   guide.add(marker);
   function selectWorld(w) {
     world = w;
-    w.scene.environment = env.texture;
+    w.scene.environment = w.environment || env.texture;
     w.scene.add(car.root, player.root, portal, guide);
     portal.visible = guide.visible = false;
     quality(prefs.quality, false);
@@ -115,24 +130,25 @@ export function start(root) {
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     const light = world.scene.children.find((n) => n.isDirectionalLight);
     if (light) {
-      light.shadow.mapSize.setScalar([256, 512, 1024, 2048][q]);
+      light.shadow.mapSize.setScalar([256, 1024, 2048, 4096][q]);
       light.shadow.map?.dispose();
       light.shadow.map = null;
     }
-    if (q < 2) {
+    if (q < 2 || (post && post.tier !== q)) {
       post?.dispose();
       post = undefined;
-    } else if (!post)
+    }
+    if (q >= 2 && !post)
       import("../optimization/finish")
         .then(({ finish }) => {
-          if (alive && prefs.quality >= 2 && !post) {
-            post = finish(renderer, camera);
+          if (alive && prefs.quality === q && !post) {
+            post = finish(renderer, camera, q);
             resize();
           }
         })
         .catch(() => {});
     resize();
-    if (persist) persistPrefs();
+    if (persist && forced < 0) persistPrefs();
   }
   function resize() {
     const w = root.clientWidth,
@@ -193,7 +209,7 @@ export function start(root) {
     if (!city) {
       const { lakeCity } = await destinations[1500]();
       if (!alive) return;
-      city = lakeCity(prefs.quality);
+      city = lakeCity(prefs.quality, renderer);
     }
     selectWorld(city);
   }
@@ -387,6 +403,7 @@ export function start(root) {
   listen(window, "keydown", (e) => {
     if (e.target.matches("input,textarea,select") && e.code !== "Escape")
       return;
+    if (e.code === "KeyP" && !e.repeat) perf.hidden = !perf.hidden;
     if (!active || loading || transit) return;
     if (paused) {
       if (e.code === "Escape") {
@@ -551,6 +568,7 @@ export function start(root) {
       dt = Math.min(0.11, real);
     previous = ms;
     time += dt;
+    renderer.info.reset();
     if (!paused && !loading) {
       accum += dt;
       while (accum >= 1 / 60) {
@@ -558,7 +576,7 @@ export function start(root) {
         accum -= 1 / 60;
       }
     }
-    world.update(active ? elapsed : time);
+    world.update(held ?? (active ? elapsed : time));
     car.update(
       home,
       dt,
@@ -571,6 +589,7 @@ export function start(root) {
     player.root.position.set(walker.x, walker.y, walker.z);
     player.root.rotation.y = walker.yaw;
     player.animate(stepClock, walker.speed);
+    world.follow?.(shot ? shot.t.x : (driving ? home : walker).x, shot ? shot.t.z : (driving ? home : walker).z);
     const cinematic = !active;
     const p = driving ? home : walker,
       yaw = driving ? home.yaw : angle;
@@ -609,6 +628,10 @@ export function start(root) {
     );
     look.lerp(target, 1 - Math.exp(-dt * 13));
     camera.lookAt(look);
+    if (shot) {
+      camera.position.copy(shot.p);
+      camera.lookAt(shot.t);
+    }
     coil(
       active && world === lab && state.armed ? mph(home.speed) : 0,
       dt,
@@ -649,14 +672,59 @@ export function start(root) {
     );
     if (sessionReady && active && !paused) {
       avg = 0.95 * avg + 0.05 * real;
-      if (avg > 0.046 && ratio > 0.55) {
+      if (!pinned && avg > 0.046 && ratio > 0.55) {
         ratio = Math.max(0.5, ratio - 0.015);
         resize();
       }
     }
     if (post) post.render(world.scene);
     else renderer.render(world.scene, camera);
+    perfFps += (1 / Math.max(real, 1e-3) - perfFps) * 0.05;
+    perfMs += (real * 1000 - perfMs) * 0.05;
+    if (!perf.hidden && time >= perfNext) {
+      perfNext = time + 0.25;
+      const s = stats();
+      perf.textContent =
+        `${s.fps} fps  ${s.ms} ms\n` +
+        `draws ${s.calls}  tris ${(s.triangles / 1000).toFixed(0)}k\n` +
+        `geo ${s.geometries}  tex ${s.textures}  prog ${s.programs}\n` +
+        `${s.width}x${s.height} @${s.pixelRatio}  ${s.tier}${forced >= 0 ? " (url)" : ""}`;
+    }
   }
+  function stats() {
+    const i = renderer.info,
+      size = renderer.getDrawingBufferSize(new T.Vector2());
+    return {
+      fps: Math.round(perfFps),
+      ms: perfMs.toFixed(1),
+      calls: i.render.calls,
+      triangles: i.render.triangles,
+      geometries: i.memory.geometries,
+      textures: i.memory.textures,
+      programs: i.programs?.length ?? 0,
+      width: size.x,
+      height: size.y,
+      pixelRatio: +renderer.getPixelRatio().toFixed(2),
+      tier: ["low", "medium", "high", "ultra"][prefs.quality],
+    };
+  }
+  // Dev and test only (removed from production builds): fixed camera spots for before/after screenshots.
+  if (process.env.NODE_ENV !== "production")
+    window.__chrono = {
+      city: () => enter({ ...fresh(), world: "city", armed: true }),
+      garage: () => enter({ ...fresh(), armed: true }),
+      view: (p, t) =>
+        (shot = p ? { p: new T.Vector3(...p), t: new T.Vector3(...t) } : null),
+      hold: (t) => (held = t),
+      res: (r) => {
+        pinned = r;
+        ratio = r || [0.7, 0.9, 1.2, 1.6][prefs.quality];
+        resize();
+      },
+      quality: (q) => quality(q, false),
+      ui: (on) => root.classList.toggle("shot", !on),
+      stats,
+    };
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   selectWorld(lab);
@@ -700,5 +768,6 @@ export function start(root) {
     post?.dispose();
     renderer.dispose();
     root.replaceChildren();
+    if (window.__chrono) delete window.__chrono;
   };
 }

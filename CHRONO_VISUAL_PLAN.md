@@ -124,3 +124,33 @@ Total ~18 working sessions. Do Phase 0 then Phase 1 first and show before/after;
 - Repo rules are in `AGENTS.md`; keep `ARCADE_PLAN.md`, `ARCADE_PROGRESS.md`, `ARCADE_TESTS.md` current and do not tick anything unverified. Add a CHRONO bullet to `AGENTS.md` once merged.
 - Run `npm run arcade:test`, `npm run build` and `node scripts/chrono-e2e.mjs` after each phase; commit and push at each phase end with the standard trailers.
 - Start by asking the owner the five questions in section 4 if they are not already answered in the conversation.
+
+## 9. Progress log
+
+### Phase 0 (done except the glTF pipeline)
+- `feature/chrono-lake-city` merged and its API routes reviewed (owner-scoped save, AI dialogue off unless `CHRONO_AI=1`).
+- Perf overlay: `?perf=1` or the P key shows fps, frame ms, draw calls, triangles, geometries, textures, shader programs, resolution and tier.
+- `?quality=low|medium|high|ultra` forces a tier for that visit and does not overwrite the saved setting.
+- `scripts/chrono-shots.mjs`: fixed-camera shots plus renderer stats (`stats-<tier>.json`) at seven spots. It uses a dev-only `window.__chrono` hook, which is not present in production builds.
+- **Not done yet:** the glTF/KTX2/meshopt loader and compression script. Phase 1 needed no models, so it moves to the start of Phase 2/3.
+
+### Phase 1 (first pass done)
+- `components/chrono/engine/atmosphere.js`:
+  - physical sky (Preetham) whose environment map lights the scene;
+  - drifting fbm cloud dome;
+  - warm or cool sun colour by elevation;
+  - a shadow box that follows the player, snapped to texels so shadows do not shimmer;
+  - height fog patched into every built-in material, with `FOG_GLSL` for custom shaders.
+- The lake now has a wave shader with fresnel sky reflection, sun glint and fog.
+- Post-processing on High and Ultra (`optimization/finish.js`): MSAA, GTAO ambient occlusion clipped to the city, soft bloom, then a grade (saturation, warm highlights and cool shadows, contrast, vignette, grain). It is rebuilt when the tier changes. Low and Medium skip it.
+- Shadow maps by tier: 256 / 1024 / 2048 / 4096.
+- Before/after shots are in `docs/chrono/visual/` (1280x720; High tier; software GPU).
+- Draw calls are still under 500 at every spot. On High, GTAO's normal pass roughly doubles the triangle count (about 1.1–1.2 M against about 0.6 M before).
+- **Not verified:** real frame rates. The container renders in software (about 4–7 fps on Medium, which means nothing). The owner must measure with `?perf=1` on a Chromebook (Low), a school laptop (Medium) and a gaming PC (High/Ultra).
+- `scripts/chrono-e2e.mjs` times out in this container while walking to the third witness. Codex's unmodified merge times out at the same step, so the cause is the software renderer combined with the 0.11 s frame-step cap, not Phase 1. Run it on a machine with a GPU, and pass `CHROMIUM=/opt/pw-browsers/chromium` in cloud sessions.
+- **Left for Phase 1 polish:**
+  - time-of-day presets;
+  - god rays and dust motes;
+  - contact shadows;
+  - SMAA on the post path for tiers without MSAA;
+  - depth of field in dialogue close-ups.

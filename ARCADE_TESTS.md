@@ -164,3 +164,5 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
 - `scripts/pacer-public-e2e.mjs` (35 checks) and 3 new pdf tests in `pacer.test.mjs`; suite 494.
 
 - `arcade-server/tests/econ.test.mjs` (18 tests: ids, banks, aliases, plurals, typos, multi-answer, blank, expiry, no leak, full course, home, guest sanitise) and `scripts/econ-e2e.mjs`. Suite 512 passing.
+
+- CHRONO phase 1: `npm run arcade:test` 519 passing; `npm run build` clean; `scripts/chrono-shots.mjs` at low/medium/high (no console errors, under 500 draw calls). `scripts/chrono-e2e.mjs` times out walking to Citlali under SwiftShader, and Codex's unmodified merge does the same, so it needs a GPU machine.

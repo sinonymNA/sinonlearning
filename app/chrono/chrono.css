@@ -212,3 +212,6 @@
 .chrono .menu {
   box-shadow: 0 18px 60px #0a111866;
 }
+
+.chrono .perf{position:absolute;top:8px;right:8px;z-index:30;margin:0;padding:6px 8px;background:rgba(6,12,16,.78);color:#bff3e6;font:11px/1.35 ui-monospace,monospace;border-radius:4px;pointer-events:none;white-space:pre}
+.chrono.shot .hud,.chrono.shot .radar,.chrono.shot .meter,.chrono.shot .prompt,.chrono.shot .title,.chrono.shot .perf,.chrono.shot section{display:none!important}

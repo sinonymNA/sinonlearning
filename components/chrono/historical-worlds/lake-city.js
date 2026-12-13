@@ -7,20 +7,24 @@ import {
   paint,
   grain,
   batch,
-  sky,
 } from "../engine/art";
+import { atmosphere, FOG_GLSL } from "../engine/atmosphere";
 import { person } from "../characters/people";
 import { sites } from "../data/atlas";
 
 import { batchCrowd } from "../optimization/crowd";
 import { motes } from "../shaders/particles";
-export function lakeCity(quality) {
+export function lakeCity(quality, renderer) {
   const scene = new T.Scene();
-  const sunlight = sky(scene, true);
-  sunlight.intensity = 2.0;
-  sunlight.position.set(-52, 33, 35);
-  scene.children.find((n) => n.isHemisphereLight).intensity = 0.85;
-  scene.environmentIntensity = 0.36;
+  // Mid-morning over the basin: the sun comes from the left of the arrival causeway, lighting the temple front and raking long shadows across the plazas.
+  const air = atmosphere(scene, renderer, {
+    elevation: 26,
+    azimuth: 302,
+    fogDensity: 0.0026,
+    fogColor: 0x9fb2bb,
+    coverage: 0.56,
+  });
+  scene.userData.aoBox = new T.Box3(new T.Vector3(-130, -3, -140), new T.Vector3(130, 40, 160));
   const town = new T.Group();
   scene.add(town);
   const stone = grain("#a89983", true),
@@ -283,14 +287,7 @@ export function lakeCity(quality) {
       ),
     );
   }
-  const skyMat = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    uniforms: { clock: { value: 0 } },
-    vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 dir;uniform float clock;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}void main(){vec3 d=normalize(dir);float h=max(d.y,0.);vec2 p=d.xz/(h+.12)*2.5+vec2(clock*.007,0.);float clouds=n(p)*.58+n(p*2.)*.28+n(p*4.)*.14;vec3 c=mix(vec3(.81,.8,.70),vec3(.27,.51,.64),pow(h,.52));c=mix(c,vec3(.94,.9,.79),smoothstep(.49,.78,clouds)*smoothstep(.015,.18,h));gl_FragColor=vec4(c,1.);}`,
-  });
-  scene.add(new T.Mesh(new T.SphereGeometry(410, 36, 18), skyMat));
+
   // Willow windbreaks line cultivated banks. Narrow upright crowns leave the central sightline open.
   for (let i = 0; i < 31; i++) {
     const x = i < 9 ? -51 + i * 4.5 : (i % 2 ? 1 : -1) * (57 + 8 * (i % 5)),
@@ -382,10 +379,45 @@ export function lakeCity(quality) {
     oar.rotation.z = 0.47;
   }
   batch(town);
+  // Lake water: layered waves give a moving normal; the surface reflects the sky by angle (Fresnel), catches a hot sun glint
+  // (picked up by bloom on High), shows its own colour when seen from above and fades into the same height fog as the land.
   const water = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
-    vertexShader: `varying vec3 pos;void main(){vec4 w=modelMatrix*vec4(position,1.);pos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 pos;uniform float time;void main(){vec2 p=pos.xz;float wave=sin(p.y*3.+sin(p.x*.9+time*.5)*2.-time*1.5)+.5*sin(p.y*7.+p.x*1.4-time*2.);float glint=pow(max(0.,wave/1.5),9.);float haze=smoothstep(40.,330.,distance(cameraPosition,pos));vec3 water=mix(vec3(.105,.29,.29),vec3(.37,.53,.51),.4+.22*wave)+glint*vec3(.38,.34,.21);gl_FragColor=vec4(mix(water,vec3(.72,.77,.73),haze),1.);}`,
+    fog: true,
+    uniforms: T.UniformsUtils.merge([
+      T.UniformsLib.fog,
+      {
+        time: { value: 0 },
+        sunDir: { value: air.sunDir.clone() },
+        sunColor: { value: air.sunColor.clone() },
+        skyHi: { value: new T.Color(0x5d8fb8) },
+        skyLo: { value: air.horizon.clone() },
+        deep: { value: new T.Color(0x0d2a2c) },
+        shallow: { value: new T.Color(0x2e6b63) },
+      },
+    ]),
+    vertexShader: `varying vec3 vWorld;void main(){vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform float time;uniform vec3 sunDir,sunColor,skyHi,skyLo,deep,shallow,fogColor;uniform float fogDensity;varying vec3 vWorld;
+${FOG_GLSL}
+vec2 wave(vec2 p,vec2 dir,float k,float speed,float amp){float ph=dot(p,dir)*k-time*speed;return dir*cos(ph)*k*amp;}
+void main(){
+  vec2 p=vWorld.xz; vec2 g=vec2(0.);
+  g+=wave(p,normalize(vec2(.8,.6)),.55,1.1,.09);
+  g+=wave(p,normalize(vec2(-.5,.9)),1.25,1.9,.04);
+  g+=wave(p,normalize(vec2(.95,-.3)),2.6,2.7,.018);
+  g+=wave(p,normalize(vec2(-.2,-1.)),5.3,3.6,.008);
+  vec3 n=normalize(vec3(-g.x,1.,-g.y));
+  vec3 v=normalize(cameraPosition-vWorld);
+  float fres=.02+.98*pow(1.-max(dot(n,v),0.),5.);
+  vec3 r=reflect(-v,n);
+  vec3 sky=mix(skyLo,skyHi,smoothstep(0.,.45,r.y));
+  float glint=pow(max(dot(r,sunDir),0.),280.)*24.+pow(max(dot(r,sunDir),0.),24.)*.35;
+  vec3 body=mix(shallow,deep,smoothstep(.15,.9,v.y))*(.55+.45*max(sunDir.y,0.));
+  vec3 col=mix(body,sky,fres)+sunColor*glint;
+  col=mix(col,fogColor,heightFog(vWorld));
+  gl_FragColor=vec4(col,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
   });
   const lake = new T.Mesh(new T.PlaneGeometry(850, 850), water);
   lake.rotation.x = -Math.PI / 2;
@@ -405,6 +437,8 @@ export function lakeCity(quality) {
   scene.add(smoke.mesh);
   return {
     scene,
+    environment: air.environment,
+    follow: (x, z) => air.follow(x, z),
     ground(x, z, r) {
       if (
         !floors.some(
@@ -431,7 +465,7 @@ export function lakeCity(quality) {
     },
     update(t) {
       wind.value = t;
-      skyMat.uniforms.clock.value = t;
+      air.update(t);
       boats.forEach(({ boat, x, z }, i) => {
         boat.position.set(
           x,
