@@ -5,16 +5,22 @@ import {
   orb,
   part,
   paint,
-  grain,
   batch,
 } from "../engine/art";
 import { atmosphere, FOG_GLSL } from "../engine/atmosphere";
+import { surface, kit, scatter } from "../engine/assets";
+import { plantWillows, plantShrubs, foliageTime } from "../engine/foliage";
 import { person } from "../characters/people";
 import { sites } from "../data/atlas";
 
 import { batchCrowd } from "../optimization/crowd";
 import { motes } from "../shaders/particles";
-export function lakeCity(quality, renderer) {
+// Scanned CC0 props used in the city (see public/chrono/CREDITS.md).
+const PROPS = ["planter_pot_clay", "wicker_basket_01", "wicker_basket_02",
+  "wooden_bowl_01", "carved_wooden_plate", "food_avocado_01", "sweet_potato", "stone_fire_pit", "rock_07", "rock_09",
+  "namaqualand_boulder_05", "fern_02"];
+export async function lakeCity(quality, renderer) {
+  const props = await kit(PROPS);
   const scene = new T.Scene();
   // Mid-morning over the basin: the sun comes from the left of the arrival causeway, lighting the temple front and raking long shadows across the plazas.
   const air = atmosphere(scene, renderer, {
@@ -27,25 +33,30 @@ export function lakeCity(quality, renderer) {
   scene.userData.aoBox = new T.Box3(new T.Vector3(-130, -3, -140), new T.Vector3(130, 40, 160));
   const town = new T.Group();
   scene.add(town);
-  const stone = grain("#a89983", true),
-    stucco = grain("#dbcaab"),
-    porphyry = grain("#9f5645"),
-    earth = grain("#796546"),
-    wood = grain("#78573f"),
-    indigo = paint(0x496b79),
+  const tier = quality,
+    stone = surface("paving", { tier, scale: 2.6, tint: [1.5, 1.4, 1.28], grime: 0.45 }),
+    stucco = surface("plaster", { tier, scale: 3, tint: 0xf3e8d6, grime: 0.5, bump: 0.8 }),
+    porphyry = surface("plaster", { tier, scale: 3, tint: 0xb0503b, grime: 0.4 }),
+    tezontle = surface("tezontle", { tier, scale: 1.6, tint: 0xc98c78, grime: 0.3 }),
+    earth = surface("mud", { tier, scale: 3.5, grime: 0.25 }),
+    wood = surface("planks", { tier, scale: 1.6, tint: 0xc9a98a, macro: 0.1 }),
+    bark = surface("bark", { tier, scale: 1.4, macro: 0.1, grime: 0 }),
+    thatch = surface("reed", { tier, scale: 1.6, macro: 0.15, grime: 0 }),
+    indigo = surface("plaster", { tier, scale: 3, tint: 0x55819a, grime: 0.4 }),
     reed = paint(0xb79968),
     leaf = paint(0x687a47),
-    flower = paint(0xd68a42),
     jade = paint(0x517e6d),
-    clay = paint(0xae6846);
+    clay = surface("plaster", { tier, scale: 0.7, tint: 0xc0714c, grime: 0, macro: 0.3 }),
+    glaze = paint(0x2a1f1a, 0, 0.6);
   const cloth = [porphyry, indigo, jade, reed],
     walls = [],
     floors = [],
     actors = [];
   const slab = (mat, x, y, z, w, h, d) =>
     part(town, box, mat, x, y, z, w, h, d);
-  const land = (x, z, w, d, mat = stone) => {
-    slab(mat, x, -0.69, z, w, 1.38, d);
+  // Districts sit 1 cm proud of the avenues so overlapping floors never flicker.
+  const land = (x, z, w, d, mat = stone, lift = 0) => {
+    slab(mat, x, -0.69 + lift, z, w, 1.38, d);
     floors.push([x, z, w / 2, d / 2]);
   };
   const solid = (x, z, w, d) => walls.push([x, z, w / 2, d / 2]);
@@ -68,7 +79,7 @@ export function lakeCity(quality, renderer) {
   land(0, -24, 112, 10);
   for (const s of [-1, 1])
     for (const z of [10, -25])
-      land(s * 33, z, 40, 29, z === 10 && s === -1 ? earth : stucco);
+      land(s * 33, z, 40, 29, z === 10 && s === -1 ? earth : stucco, 0.012);
   land(0, -74, 94, 51);
   // Paired upper shrines and continuous stairways down the front of a stepped platform.
   for (let i = 0; i < 5; i++) {
@@ -77,6 +88,7 @@ export function lakeCity(quality, renderer) {
     slab(stucco, 0, 1.4 + i * 2.8, -77, w, 2.8, d);
     slab(porphyry, 0, 2.76 + i * 2.8, -77, w + 0.3, 0.25, d + 0.3);
   }
+  slab(tezontle, 0, 0.45, -77, 45, 0.9, 30);
   solid(0, -77, 44, 29);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 44; i++)
@@ -102,7 +114,7 @@ export function lakeCity(quality, renderer) {
     const h = 2.7 + (i % 3) * 0.32;
     slab(stucco, x, h / 2, z, w, h, d);
     solid(x, z, w, d);
-    slab(i % 3 ? porphyry : indigo, x, 0.41, z, w + 0.05, 0.66, d + 0.05);
+    slab(i % 3 ? tezontle : i % 2 ? porphyry : indigo, x, 0.41, z, w + 0.05, 0.66, d + 0.05);
     slab(wood, x, h, z, w + 0.5, 0.18, d + 0.55);
     slab(stucco, x, h + 0.22, z, w + 0.3, 0.28, d + 0.32);
     slab(wood, x, 1, z + d / 2 + 0.04, 1.25, 2, 0.1);
@@ -115,24 +127,6 @@ export function lakeCity(quality, renderer) {
   }
   for (const s of [-1, 1])
     for (let i = 0; i < 4; i++) house(s * (28 + i * 7), -88, 5.5, 6, i);
-  const jar = new T.LatheGeometry(
-    [
-      [0.09, 0],
-      [0.16, 0.035],
-      [0.22, 0.13],
-      [0.23, 0.23],
-      [0.19, 0.31],
-      [0.105, 0.36],
-      [0.097, 0.42],
-      [0.122, 0.434],
-      [0.124, 0.462],
-      [0.096, 0.462],
-      [0.086, 0.4],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-    24,
-  );
-  const stripeGeom = new T.TorusGeometry(0.224, 0.011, 6, 24),
-    weave = grain("#a87849");
   const awning = new T.PlaneGeometry(4.8, 3.1, 8, 5).rotateX(-Math.PI / 2);
   const position = awning.attributes.position;
   for (let k = 0; k < position.count; k++) {
@@ -144,6 +138,21 @@ export function lakeCity(quality, renderer) {
     );
   }
   awning.computeVertexNormals();
+  // Black-on-orange earthenware olla, turned on a lathe profile (the scans of glazed pots were anachronistic).
+  const olla = new T.LatheGeometry(
+      [[0.07, 0], [0.15, 0.03], [0.21, 0.12], [0.22, 0.2], [0.18, 0.3], [0.1, 0.36], [0.085, 0.4], [0.11, 0.44], [0.1, 0.45], [0.075, 0.42]].map(
+        ([x, y]) => new T.Vector2(x, y),
+      ),
+      20,
+    ),
+    band = new T.TorusGeometry(0.2, 0.007, 4, 20).rotateX(Math.PI / 2);
+  const jarAt = (x, y, z, h) => {
+    part(town, olla, clay, x, y, z, 1, h, 1);
+    part(town, band, glaze, x, y + 0.24 * h, z, 1.05, 1, 1.05);
+    part(town, band, glaze, x, y + 0.28 * h, z, 0.92, 1, 0.92);
+  };
+  const pots = [], baskets = [[], []], avocados = [], yams = [], bowls = [], plates = [],
+    k0 = (j) => j % 2 === 0;
   for (let i = 0; i < 12; i++) {
     const x = 18 + (i % 4) * 9,
       z = 1 + Math.floor(i / 4) * 9;
@@ -151,7 +160,7 @@ export function lakeCity(quality, renderer) {
       for (const k of [-1, 1])
         slab(wood, x + s * 2, 1.4, z + k, 0.11, 2.8, 0.11);
     cloth[i % 4].side = T.DoubleSide;
-    part(town, awning, cloth[i % 4], x, 2.7, z, 1, 1, 1);
+    part(town, awning, i % 3 === 2 ? thatch : cloth[i % 4], x, 2.7, z, 1, 1, 1);
     for (const sign of [-1, 1]) {
       slab(wood, x + sign * 1.55, 0.29, z, 0.22, 0.58, 0.98);
       slab(wood, x, 2.85 + sign * 0.18, z + sign, 4.5, 0.085, 0.085);
@@ -170,37 +179,19 @@ export function lakeCity(quality, renderer) {
     }
     slab(wood, x, 0.59, z, 4, 0.18, 1.4);
     solid(x, z, 4, 1.4);
+    bowls.push([x + 1.8, 0.68, z + 0.45, i, 1]);
+    plates.push([x - 1.85, 0.68, z - 0.4, i * 2, 1]);
     for (let j = 0; j < 8; j++) {
       const sx = x - 1.5 + (j % 4) * 0.85,
         sz = z + (j < 4 ? -0.3 : 0.3);
       if (i % 3 === 0) {
-        const height = 0.9 + (j % 3) * 0.14;
-        part(town, jar, clay, sx, 0.68, sz, 1, height, 1);
-        part(
-          town,
-          stripeGeom,
-          porphyry,
-          sx,
-          0.68 + 0.2 * height,
-          sz,
-          1,
-          1,
-          1,
-        ).rotation.x = Math.PI / 2;
+        if (j % 2) pots.push([sx, 0.68, sz, j * 1.3, 0.85 + (j % 3) * 0.1]);
+        else jarAt(sx, 0.68, sz, 0.85 + (j % 3) * 0.15);
+        if (j < 4) jarAt(sx + 0.2, 0, z + (k0(j) ? 1.25 : -1.25), 1.6 + (j % 2) * 0.3);
       } else if (i % 3 === 1) {
-        part(town, tube, weave, sx, 0.78, sz, 0.26, 0.2, 0.26);
-        for (let k = 0; k < 7; k++)
-          part(
-            town,
-            orb,
-            i % 2 ? flower : earth,
-            sx + 0.14 * Math.sin(k),
-            0.9 + 0.035 * (k % 2),
-            sz + 0.12 * Math.cos(k),
-            0.066,
-            0.072,
-            0.058,
-          );
+        baskets[j % 2].push([sx, 0.68, sz, j * 0.9, 1.05]);
+        for (let k = 0; k < 5; k++)
+          (i % 2 ? avocados : yams).push([sx + 0.09 * Math.sin(k * 1.3 + j), 0.74, sz + 0.07 * Math.cos(k * 1.3 + j), k * 2.1 + j, 0.95 + 0.1 * (k % 2)]);
       } else {
         for (let k = 0; k < 3; k++)
           slab(
@@ -238,14 +229,15 @@ export function lakeCity(quality, renderer) {
       }
     }
   }
+  const farShrubs = [],
+    willows = [];
   // Extra lake gardens and settlements establish the scale of the basin.
   for (let i = 0; i < 64; i++) {
     const s = i % 2 ? 1 : -1,
       x = s * (65 + (i % 5) * 12),
       z = -110 + Math.floor(i / 2) * 6;
     slab(earth, x, -0.46, z, 9, 1.2, 4);
-    for (let j = 0; j < 3; j++)
-      part(town, orb, leaf, x - 3 + j * 3, 0.7, z, 0.9, 1.1, 1.5);
+    for (let j = 0; j < 3; j++) farShrubs.push([x - 3 + j * 3, 0.1, z, i + j, 1 + ((i + j) % 3) * 0.25]);
     if (i % 5 === 0) house(x, z, 5, 3, i);
   }
   // Continuous ridges, with an irregular profile and a snow line on the highest summit.
@@ -292,22 +284,7 @@ export function lakeCity(quality, renderer) {
   for (let i = 0; i < 31; i++) {
     const x = i < 9 ? -51 + i * 4.5 : (i % 2 ? 1 : -1) * (57 + 8 * (i % 5)),
       z = i < 9 ? 22 : 6 * i - 116;
-    const h = 3.1 + (i % 4) * 0.42;
-    part(town, tube, wood, x, h * 0.44, z, 0.16, h, 0.18);
-    for (let j = 0; j < 5; j++) {
-      const a = j * 2.4 + i;
-      part(
-        town,
-        orb,
-        leaf,
-        x + 0.7 * Math.sin(a),
-        h + j * 0.23,
-        z + 0.7 * Math.cos(a),
-        0.65,
-        1.2 + (i % 3) * 0.25,
-        0.72,
-      );
-    }
+    willows.push([x, 0, z, i * 1.3, 0.85 + (i % 4) * 0.1]);
   }
   for (let i = 0; i < 5; i++) {
     const x = 20 + i * 6.5;
@@ -379,6 +356,49 @@ export function lakeCity(quality, renderer) {
     oar.rotation.z = 0.47;
   }
   batch(town);
+  plantWillows(town, willows, bark, { shadow: quality > 0 });
+  plantShrubs(town, farShrubs);
+  // Scanned props (instanced: one draw call per prop part).
+  const place = (id, spots, o) => scatter(town, props[id], spots, o);
+  place("planter_pot_clay", pots, { height: 0.24, shadow: quality > 1 });
+  place("wicker_basket_01", baskets[0], { height: 0.16, shadow: quality > 1 });
+  place("wicker_basket_02", baskets[1], { height: 0.22, shadow: quality > 1 });
+  place("food_avocado_01", avocados, { height: 0.1, shadow: false });
+  place("sweet_potato", yams, { height: 0.09, shadow: false });
+  place("wooden_bowl_01", bowls, { height: 0.1, shadow: false });
+  place("carved_wooden_plate", plates, { height: 0.04, shadow: false });
+  // Household water jars and planters at doorways.
+  const doors = [];
+  for (let i = 0; i < 8; i++) {
+    doors.push([-48 + i * 4.8 + 1.2, 0, -33.6, i, 1.1]);
+    if (i !== 3) doors.push([14 + i * 5.1 - 1.2, 0, -33.6, i * 2, 1]);
+  }
+  place("planter_pot_clay", doors, { height: 0.42 });
+  // Fire pits on the plaza in front of the stairs.
+  place("stone_fire_pit", [[-15, 0, -45, 0.4, 1], [15, 0, -45, 1.7, 1]], { height: 0.38 });
+  // Boulders and stones along the causeway edges and the shore of the platforms.
+  const shore = [], pebbles = [];
+  for (let i = 0; i < 26; i++) {
+    const s = i % 2 ? 1 : -1, z = 140 - i * 5.3 + (i % 3);
+    shore.push([s * (7.6 + (i % 3) * 0.25), -0.55, z, i * 1.7, 0.9 + (i % 4) * 0.25]);
+    pebbles.push([s * (7.3 + (i % 2) * 0.4), -0.2, z + 2.2, i * 2.3, 3 + (i % 3)]);
+  }
+  for (let i = 0; i < 18; i++) {
+    const s = i % 2 ? 1 : -1;
+    shore.push([s * (56.6 + (i % 3) * 0.3), -0.6, 16.5 - (i >> 1) * 1.6 + (i % 3) * 0.4, i, 0.8 + (i % 3) * 0.3]);
+  }
+  place("namaqualand_boulder_05", shore, { height: 0.75, tilt: true });
+  place("rock_07", pebbles, { fit: 1, shadow: false });
+  place("rock_09", pebbles.map(([x, y, z, r, s]) => [x * 0.98, y, z - 1.1, r + 1, s * 1.6]), { fit: 1, shadow: false });
+  // Ferns and shrubs soften house corners and chinampa banks.
+  const ferns = [];
+  for (let i = 0; i < 8; i++) {
+    ferns.push([-50 + i * 4.8, 0, -33.3, i * 0.8, 0.45 + (i % 3) * 0.08]);
+    ferns.push([16 + i * 5.1, 0, -38.7, i * 1.9, 0.4 + (i % 2) * 0.1]);
+  }
+  for (let i = 0; i < 7; i++)
+    for (const z of [-2.3, 4.3, 16.7, 23.3]) ferns.push([-16 - i * 5.3 + (z % 2), 0.3, z, i + z, 0.4 + (i % 3) * 0.08]);
+  place("fern_02", ferns, { fit: 1, shadow: quality > 1 });
   // Lake water: layered waves give a moving normal; the surface reflects the sky by angle (Fresnel), catches a hot sun glint
   // (picked up by bloom on High), shows its own colour when seen from above and fades into the same height fog as the land.
   const water = new T.ShaderMaterial({
@@ -465,6 +485,7 @@ void main(){
     },
     update(t) {
       wind.value = t;
+      foliageTime(t);
       air.update(t);
       boats.forEach(({ boat, x, z }, i) => {
         boat.position.set(

@@ -62,3 +62,4 @@ public/data/historical/cshapes-raw.geojson
 
 # HD voice runtime copied from node_modules by scripts/copy-hd-assets.mjs
 public/pacer-hd/
+.cache/

@@ -62,7 +62,7 @@ export function start(root) {
     look = new T.Vector3(),
     offset = new T.Vector3(),
     target = new T.Vector3();
-  const lab = garage(),
+  const lab = garage(prefs.quality),
     car = meridian(),
     player = person(1, true),
     home = body(),
@@ -209,7 +209,9 @@ export function start(root) {
     if (!city) {
       const { lakeCity } = await destinations[1500]();
       if (!alive) return;
-      city = lakeCity(prefs.quality, renderer);
+      const built = await lakeCity(prefs.quality, renderer);
+      if (!alive) return;
+      city = built;
     }
     selectWorld(city);
   }
@@ -724,6 +726,17 @@ export function start(root) {
       quality: (q) => quality(q, false),
       ui: (on) => root.classList.toggle("shot", !on),
       stats,
+      // Triangle budget by mesh (geometry tris x instances), heaviest first.
+      census: () => {
+        const rows = [];
+        world.scene.traverse((n) => {
+          if (!n.isMesh) return;
+          const g = n.geometry,
+            tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+          rows.push([n.name || g.type, tris, n.count ?? 1, tris * (n.count ?? 1), n.castShadow]);
+        });
+        return rows.sort((a, b) => b[3] - a[3]).slice(0, 25);
+      },
     };
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;

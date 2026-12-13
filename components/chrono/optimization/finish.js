@@ -32,6 +32,17 @@ export function finish(renderer, camera, tier = 2) {
   const composer = new EffectComposer(renderer, target);
   const view = new RenderPass(null, camera);
   const ao = new GTAOPass(null, camera, size.x, size.y);
+  // Alpha-tested cards (leaves) would occlude as solid squares in the normal pre-pass: hide anything marked noAO.
+  const hide = ao._overrideVisibility.bind(ao);
+  ao._overrideVisibility = () => {
+    hide();
+    ao.scene.traverse((o) => {
+      if (o.userData.noAO && o.visible) {
+        o.visible = false;
+        ao._visibilityCache.push(o);
+      }
+    });
+  };
   ao.updateGtaoMaterial({ radius: tier > 2 ? 0.55 : 0.45, distanceExponent: 1.2, thickness: 1.2, scale: 1, distanceFallOff: 1 });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: tier > 2 ? 6 : 4, rings: 2, samples: tier > 2 ? 16 : 8 });
   ao.blendIntensity = 0.9;
