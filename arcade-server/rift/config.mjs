@@ -80,3 +80,24 @@ export const RIVALS = [
   { name: "Reyes", color: 0x1e9b5a, pace: 0.9, lane: 2.4 },
 ];
 export const AI = { gripUse: 0.84, stuck: 2.2, brakeDecel: 9.5, lookahead: 9, lookSpeed: 0.55, catchup: 0.035, gapRange: 120 };
+
+// Class Grand Prix (arcade room game). Each device drives its own car and uploads samples; the server checks them,
+// owns the start time, laps, finish order and points. Humans are see-through ghosts to each other (no contact).
+export const GP = {
+  track: "canyon",
+  laps: 2,
+  gridMs: 25000, // wait for everyone's 3D scene to load (or until this runs out)
+  countdownMs: 5000, // GO this long after the grid closes (the 3-2-1 beeps are the last 3 s)
+  sendHz: 5, // client uploads per second
+  vmax: 125, // m/s: faster than any car can go (nitro + slipstream); progress beyond this is clamped
+  slack: 1.2, // extra allowance on vmax * time between samples
+  jump: 15, // m: plus a fixed allowance (resets, rounding)
+  clockSlack: 1.5, // s: how far a client's race clock may sit behind the server's
+  graceS: 45, // after the first finisher, everyone else has this long
+  capS: 420, // hard limit for one race
+  lanes: [-2.6, 0, 2.6], // everyone starts on the same line (no contact between humans, so no grid penalty)
+  ghostDelay: 0.35, // s: classmates are drawn this far behind real time, smoothed between samples
+  colors: [0xd8261c, 0x1d6fe0, 0xf2b21b, 0x1e9b5a, 0x8d4fe0, 0xff7a1a, 0x12b5c9, 0xe0407f, 0xf2f2ef, 0x2a2c30, 0x9bd23c, 0x6b4a2e],
+  place: [150, 125, 105, 90, 78, 68, 60, 53, 47, 42], // points by finishing place, then 36 down to 20
+  bestLap: 25,
+};

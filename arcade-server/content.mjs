@@ -176,6 +176,7 @@ export const GAME_NEEDS = {
   imposter: { key: "imposterWords", min: 3, label: "secret words" },
   puffer_party: { key: "pufferCategories", min: 0, optional: true, hidden: true, label: "categories" },
   pencil: { key: "pencilConcepts", min: 0, optional: true, hidden: true, label: "concepts" },
+  rift_gp: { key: "riftTracks", min: 0, optional: true, hidden: true, label: "tracks" },
   dacula_dash: { key: "daculaQuestions", min: 0, optional: true, hidden: true, label: "Dacula Dash questions" },
 };
 

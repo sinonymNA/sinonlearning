@@ -9,6 +9,7 @@ export const GAME_CATALOG = {
   imposter: { id: "imposter", name: "Imposter", icon: "🕵️", color: "#ef476f", min: 3, ref: 230, minutes: "3-4", blurb: "Ask, answer, and spot the one player who doesn't know the secret word." },
   puffer_party: { id: "puffer_party", name: "Puffer Party", icon: "🐡", color: "#ffcf5a", min: 2, ref: 200, minutes: "3-4", blurb: "A category appears and the puffer sits on you. Name something on the list before time runs out, then pass it on. Run out of time and you lose a life." },
   pencil: { id: "pencil", name: "Pass the Pencil", icon: "✏️", color: "#ffd23f", min: 1, ref: 800, minutes: "15-30", teacherLed: true, blurb: "A teacher-led lesson, concept by concept: watch it modelled, work it out together with live answers, then try three on your own." },
+  rift_gp: { id: "rift_gp", name: "Class Grand Prix", icon: "🏎️", color: "#ff3d6e", min: 2, ref: 175, minutes: "4-6", blurb: "Everyone races the same canyon track at once in Rift Runner. Drift for nitro, draft your classmates, and watch the live map on the board." },
   dacula_dash: { id: "dacula_dash", name: "Dacula Dash", icon: "🚗", color: "#3b82f6", min: 2, ref: 700, minutes: "15-20", blurb: "Race around a pixel map of Dacula, Georgia. Roll, pick your route, win a colour wedge at six landmarks, then dash back to school for the final question!" },
 };
 export const GAME_IDS = Object.keys(GAME_CATALOG);

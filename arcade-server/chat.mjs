@@ -45,6 +45,9 @@ export const PHRASES = [
   P("I'm just a regular, normal guy 🙂", "imposter", "game"), P("Not it! ☝️", "imposter", "game"), P("I'm too cute to be an imposter 🥺", "imposter", "game"), P("Impost-her? I hardly know her 😅", "imposter", "game"), P("My answer was 100% real 💯", "imposter", "game"), P("It's giving suspicious… 🤨", "imposter", "game"), P("Everyone looks sus today 👀", "imposter", "game"), P("I smell a rat 🐀", "imposter", "game"), P("Sneaky sneaky 🤫", "imposter", "game"), P("Detective mode: ON 🔎", "imposter", "game"),
   // more piggy_bank
   P("Oink oink, gimme the loot! 🐷", "piggy_bank", "game"), P("Ham-azing! 🥓", "piggy_bank", "game"), P("I'm saving for a rainy day ☔", "piggy_bank", "game"), P("Don't take my coins! 😰", "piggy_bank", "game"), P("Squeal of fortune! 🎡", "piggy_bank", "game"), P("Pig-ture perfect 📸", "piggy_bank", "game"), P("I'm bringing home the bacon 🥓", "piggy_bank", "game"), P("That's a lot of piggy dough 💰", "piggy_bank", "game"), P("Rob me and I'll tell the farmer 👨‍🌾", "piggy_bank", "game"), P("I'm rich! (for now) 🤑", "piggy_bank", "game"),
+  // rift_gp (appended last so earlier phrase ids never shift)
+  P("Catch me if you can! 🏎️", "rift_gp", "game"), P("Drift king! 🌀", "rift_gp", "game"), P("Nitro time! 🔥", "rift_gp", "game"), P("Thanks for the tow! 💨", "rift_gp", "game"),
+  P("Wrong way?! 🙃", "rift_gp", "game"), P("Photo finish! 📸", "rift_gp", "game"), P("I hit every wall 😵", "rift_gp", "game"), P("One more lap! 🏁", "rift_gp", "game"),
 ].map((p, i) => ({ id: `q${i}`, ...p }));
 
 export const PHRASE_BY_ID = new Map(PHRASES.map((p) => [p.id, p]));

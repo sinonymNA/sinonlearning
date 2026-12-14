@@ -13,6 +13,7 @@ import PufferParty from "./games/PufferParty";
 import DaculaDash from "./games/DaculaDash";
 import PencilBoard from "./pencil/PencilBoard";
 import PencilPlayer from "./pencil/PencilPlayer";
+import RiftGP from "./games/RiftGP";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function GameSwitch(props: any) {
@@ -31,6 +32,7 @@ function Game(props: any) {
     case "piggy_bank": return <PiggyBank {...props} />;
     case "puffer_party": return <PufferParty {...props} />;
     case "dacula_dash": return <DaculaDash {...props} />;
+    case "rift_gp": return <RiftGP {...props} />;
     case "pencil": return props.projector ? <PencilBoard view={props.view} /> : <PencilPlayer {...props} />;
     default: return <div className="ar-panel">Loading game…</div>;
   }

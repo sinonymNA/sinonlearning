@@ -805,3 +805,165 @@
     animation: none;
   }
 }
+
+/* ---- Class Grand Prix (inside an arcade room) ---- */
+.rift.rift-gp {
+  z-index: 60; /* over the room shell while racing */
+}
+.rr-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  padding: 2px 8px;
+  background: var(--rr-glass);
+  border-left: 3px solid var(--rr-hot);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+.rr-gpwait .rr-gpstat {
+  font-size: 22px;
+  margin: 10px 0 16px;
+}
+.rr-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.rr-msg.call {
+  font-size: clamp(18px, 3vw, 28px);
+  color: #ffd23d;
+  margin-top: -18vh;
+}
+
+/* Projector board: live map + standings */
+.gp-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 14px;
+  height: min(78vh, 760px);
+  font-family: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+  font-weight: 600;
+  color: #f6f1ea;
+}
+.gp-map {
+  position: relative;
+  background: radial-gradient(circle at 50% 40%, #3a2418, #120b08 75%);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.gp-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gp-big {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(40px, 9vw, 120px);
+  font-weight: 800;
+  font-style: italic;
+  text-shadow: 0 4px 0 #000;
+}
+.gp-calls {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  display: grid;
+  gap: 6px;
+}
+.gp-call {
+  background: rgba(10, 10, 12, 0.72);
+  border-left: 4px solid #ff3b1f;
+  padding: 4px 12px;
+  font-size: clamp(16px, 1.8vw, 24px);
+}
+.gp-call.win {
+  border-color: #ffd23d;
+  color: #ffd23d;
+}
+.gp-side {
+  background: #17110d;
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+.gp-side h2 {
+  font-size: clamp(20px, 2.2vw, 30px);
+  font-weight: 800;
+  font-style: italic;
+  margin: 0 0 8px;
+}
+.gp-side h2 small {
+  display: block;
+  font-size: 0.55em;
+  font-style: normal;
+  font-weight: 600;
+  opacity: 0.65;
+}
+.gp-side ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.gp-side li {
+  display: grid;
+  grid-template-columns: 2.2em 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: clamp(15px, 1.5vw, 21px);
+}
+.gp-side li.fin {
+  background: rgba(255, 210, 61, 0.14);
+}
+.gp-side li b {
+  font-weight: 800;
+  text-align: right;
+}
+.gp-side li i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #000;
+}
+.gp-side li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-side li em {
+  font-style: normal;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.gp-side li u {
+  text-decoration: none;
+  color: #ffb02e;
+  font-size: 0.8em;
+}
+.gp-more {
+  opacity: 0.6;
+  margin: 6px 0 0;
+}
+@media (max-width: 760px) {
+  .gp-board {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .gp-map {
+    height: 56vh;
+  }
+}

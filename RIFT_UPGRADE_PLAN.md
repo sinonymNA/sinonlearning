@@ -22,7 +22,7 @@ Status key: [x] done and verified, [ ] not done.
 - [x] **Scuffs:** scratches and grime build up on each car from wall hits and contact.
 - [ ] **Not verified:** the feel of tilt on a real phone, real iOS permission prompts, and real vibration. These need a person holding a phone, and tuning may follow.
 
-## Phase 2: Class Grand Prix
+## Phase 2: Class Grand Prix (built: see ARCADE_RIFT.md)
 - **Setup:** the teacher opens a room, students join with the usual code, and everyone races the same track at once.
 - **Projector:** a live map with every dot, a standings ticker and overtake call-outs.
 - **How it works:**

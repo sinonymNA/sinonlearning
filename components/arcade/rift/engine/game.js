@@ -13,6 +13,7 @@ import { makeFx } from "./fx.js";
 import { makeAudio } from "./audio.js";
 import { makeInput } from "./input.js";
 import { makePost } from "./post.js";
+import { makeGhosts } from "./gp.js";
 
 const STORE = "riftrunner:v1";
 export const PAINTS = [
@@ -48,7 +49,10 @@ function save(data) {
   } catch {}
 }
 
-export function start(root) {
+/** opts.gp: Class Grand Prix inside an arcade room: { send(action) -> Promise }. The room feeds server views in
+ *  through the returned dispose function's .update(gameView). */
+export function start(root, opts = {}) {
+  const gpNet = opts.gp ?? null;
   const data = load();
   data.prefs ??= {};
   data.best ??= {};
@@ -148,7 +152,7 @@ export function start(root) {
       audio.unlock();
       if (code === "KeyP") perfBox.hidden = !perfBox.hidden;
       if (!race || mode === "menu" || mode === "results") return;
-      if (code === "Escape") togglePause();
+      if (code === "Escape" && !gpNet) togglePause();
       if (paused) return;
       if (code === "KeyC") camMode = prefs.cam = (camMode + 1) % 3;
       if (code === "KeyR") resetCar(race.player.car, race.track);
@@ -168,13 +172,14 @@ export function start(root) {
   const meshes = [],
     MAXCARS = RIVALS.length + 1;
   let wheels = null,
+    ghosts = null,
     fx = null,
     ghostMesh = null,
     flames = null;
   const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 
-  function paintPlayer() {
-    const p = PAINTS[prefs.paint % PAINTS.length];
+  function paintPlayer(override) {
+    const p = override ?? PAINTS[prefs.paint % PAINTS.length];
     const m = meshes[MAXCARS - 1];
     if (!m) return;
     const paint = m.body.children[0];
@@ -205,6 +210,7 @@ export function start(root) {
     flames = fx.flames(meshes[MAXCARS - 1].body);
     if (carTpl) flames.position.set(0, -0.08, carTpl.box.min.z + 2.25); // exhaust at the real body's tail
     ghostMesh = new T.Mesh(meshes[0].body.children[0].geometry, ghostMat);
+    if (gpNet) ghosts = makeGhosts(scene, meshes[0].body.children[0].geometry, root, track);
     ghostMesh.visible = false;
     scene.add(ghostMesh);
     // Compile shaders up front so the first seconds of racing do not stutter.
@@ -213,7 +219,8 @@ export function start(root) {
     renderer.compile(scene, camera);
     loading.classList.add("done");
     setTimeout(() => loading.remove(), 600);
-    showMenu();
+    if (gpNet) gpInit();
+    else showMenu();
   }
 
   // ---- Race control ----
@@ -234,7 +241,10 @@ export function start(root) {
     } else tiltCheck = 0;
     mode = kind;
     const best = data.best[trackId];
-    race = makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null });
+    race =
+      kind === "gp"
+        ? makeRace({ track: trackId, laps: gv.laps, rivals: 0, lane: gv.you?.lane ?? 0, color: gv.you?.color })
+        : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null });
     stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false };
     damage.fill(0);
     H.tow.classList.remove("on");
@@ -246,7 +256,7 @@ export function start(root) {
     menu.hidden = true;
     hud.hidden = false;
     H.laps.textContent = race.laps;
-    H.of.textContent = "/" + race.racers.length;
+    H.of.textContent = "/" + (kind === "gp" ? gv.cars.length : race.racers.length);
     H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
     hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" ? "none" : "";
     H.best.textContent = fmt(stats.best);
@@ -256,6 +266,11 @@ export function start(root) {
     race.racers.forEach((r, i) => (meshes[r.player ? MAXCARS - 1 : i].root.visible = true));
     for (let k = 0; k < MAXCARS; k++) if (!meshes[k].root.visible) wheels.hide(k);
     countdownShown = 0;
+    if (kind === "gp") {
+      if (gv.you?.color != null) paintPlayer({ color: gv.you.color, stripe: 0xf3f0ea }); // the colour classmates see you in
+      gpSync(true);
+      hud.querySelector(".rr-pausebtn").hidden = true;
+    }
     drawMapBase();
     snapCamera();
   }
@@ -278,7 +293,7 @@ export function start(root) {
   const slotOf = (r) => (r.player ? MAXCARS - 1 : r.id);
 
   function togglePause(force) {
-    if (!race || mode === "results" || mode === "menu") return;
+    if (!race || mode === "results" || mode === "menu" || gpNet) return; // a class race never pauses for one player
     paused = force ?? !paused;
     if (paused) {
       audio.silence();
@@ -359,9 +374,10 @@ export function start(root) {
         flash(`LAP ${fmt(e.time)} ${d}${isBest && prev !== null ? "<em>NEW BEST</em>" : ""}`, "lap", 2400);
         if (e.lap === race.laps - 1) setTimeout(() => flash("FINAL LAP", "final", 1600), 1200);
       } else if (e.type === "finish" && e.player) {
-        flash(mode === "trial" ? "FINISH" : `FINISH · ${ordinal(e.place)}`, "big finish", 2600);
+        flash(mode === "trial" ? "FINISH" : `FINISH · ${ordinal(mode === "gp" ? gpPlace() : e.place)}`, "big finish", 2600);
       } else if (e.type === "done") {
-        setTimeout(results, 2600);
+        if (gpNet) setTimeout(gpDone, 2200);
+        else setTimeout(results, 2600);
       }
     }
   }
@@ -411,6 +427,100 @@ export function start(root) {
   }
   let lastKind = "race";
   const speedText = (ms) => (prefs.units === "kmh" ? Math.round(ms * 3.6) + " km/h" : Math.round(ms * 2.237) + " mph");
+
+  // ---- Class Grand Prix ----
+  let gv = null, // latest server view of the race
+    gvAt = 0, // performance.now() when it arrived
+    gpBusy = false,
+    gpNext = 0,
+    gpCall = 0;
+  function gpInit() {
+    mode = "gpwait";
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-gpwait"><h2>CLASS GRAND PRIX</h2>
+      <p class="rr-sub">Red Mesa Canyon · ${gv?.laps ?? 2} laps · everyone at once. Classmates are ghosts: drive through them.</p>
+      <p class="rr-gpstat">Waiting for the class…</p><div class="rr-buttons"></div>
+      <p class="rr-keys">${input.touch ? "Tilt the phone like a wheel · GAS / BRAKE / DRIFT / NITRO buttons" : "W/↑ gas · S/↓ brake · A D steer · Space drift · Shift nitro · C camera · R reset"}</p></div>`;
+    const b = addButton(menu.querySelector(".rr-buttons"), input.touch ? "Start engines" : "Ready", () => {
+      // A tap: unlock sound and (iOS) ask for motion sensors now, while we have a user gesture.
+      audio.unlock();
+      if (input.touch && prefs.steer === "tilt") {
+        input.setSteerMode("tilt");
+        input.enableTilt().then((r) => r !== "on" && fallbackToPad(r === "denied" ? "Motion access was not allowed" : "This device has no tilt sensor"));
+      }
+      b.textContent = "Engines on ✓";
+      b.disabled = true;
+    }, true);
+    gpNet.send({ type: "ready" }).catch(() => {});
+    gpSync();
+  }
+  function gpSync(starting = false) {
+    if (!gv) return;
+    const left = gv.startIn === null ? null : gv.startIn / 1000 - (performance.now() - gvAt) / 1000;
+    if (mode === "gpwait") {
+      const st = menu.querySelector(".rr-gpstat");
+      const ready = gv.cars.filter((c) => c.ready).length;
+      if (st) st.textContent = gv.phase === "grid" ? `${ready} of ${gv.cars.length} ready · starting in ${Math.ceil(gv.gridLeft / 1000)} s at the latest` : "Lining up…";
+      if (gv.phase === "race" && left !== null) {
+        menu.hidden = true;
+        menu.innerHTML = "";
+        begin("gp");
+        return;
+      }
+    }
+    // Hold the countdown on the server's clock (only before GO: never yank a moving car's timeline).
+    if (race && mode === "gp" && race.phase === "countdown" && left !== null && (starting || Math.abs(race.clock + left) > 0.12)) race.clock = -Math.max(0, left);
+    for (const c of gv.calls ?? [])
+      if (c.n > gpCall) {
+        gpCall = c.n;
+        if (mode === "gp" && !starting) flash(c.text, "call", 1800);
+      }
+    if (mode === "gpdone") gpBoard();
+  }
+  function gpUpload() {
+    if (mode !== "gp" && mode !== "gpdone") return;
+    if (gpBusy || clock < gpNext || (gv?.you?.fin ?? null) !== null) return;
+    gpNext = clock + 1 / (gv?.sendHz ?? 5);
+    gpBusy = true;
+    const c = race.player.car;
+    gpNet
+      .send({ type: "pos", t: +race.clock.toFixed(3), p: +race.player.progress.toFixed(2), x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), v: +Math.hypot(c.u, c.v).toFixed(2) })
+      .catch(() => {})
+      .finally(() => (gpBusy = false));
+  }
+  function gpPlace() {
+    if (!race || !gv) return 1;
+    const p = race.player,
+      myFin = p.finished;
+    let ahead = 0;
+    for (const o of ghosts.field) {
+      if (o.fin !== null) ahead += myFin === null || o.fin < myFin ? 1 : 0;
+      else if (myFin === null && o.p > p.progress) ahead++;
+    }
+    return ahead + 1;
+  }
+  function gpDone() {
+    if (!alive || mode !== "gp") return;
+    mode = "gpdone";
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    gpBoard();
+  }
+  function gpBoard() {
+    const p = race.player;
+    const rows = [...gv.cars]
+      .sort((a, b) => a.place - b.place)
+      .slice(0, 12)
+      .map((c) => `<tr class="${c.id === gv.you?.id ? "me" : ""}"><td>${c.place}</td><td><i class="rr-dot" style="background:#${c.color.toString(16).padStart(6, "0")}"></i>${c.name.replace(/[<>&]/g, "")}</td><td>${c.fin !== null ? fmt(c.fin) : `lap ${Math.min(gv.laps, c.lap + 1)}`}</td><td>${fmt(c.best)}</td></tr>`)
+      .join("");
+    const waiting = gv.cars.filter((c) => c.fin === null).length;
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-results"><h2>${ordinal(gv.you?.place ?? gpPlace())} PLACE</h2>
+      <table><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table>
+      <div class="rr-stats"><div><small>Race time</small><b>${fmt(p.finished)}</b></div><div><small>Best lap</small><b>${fmt(p.best)}</b></div><div><small>Style points</small><b>${stats.drift}</b></div><div><small>Top speed</small><b>${speedText(stats.top)}</b></div></div>
+      <p class="rr-sub">${waiting ? `Waiting for ${waiting} more driver${waiting === 1 ? "" : "s"}…` : "Everyone is home!"}</p></div>`;
+  }
 
   // ---- Menus ----
   function addButton(parent, label, fn, primary = false) {
@@ -622,6 +732,16 @@ export function start(root) {
     const g = H.map.getContext("2d");
     g.clearRect(0, 0, 200, 200);
     g.drawImage(mapBase, 0, 0);
+    if (gpNet)
+      for (const o of ghosts.field) {
+        const [x, y] = mapXf(o.x, o.z);
+        g.beginPath();
+        g.arc(x, y, 4, 0, Math.PI * 2);
+        g.fillStyle = "#" + o.color.toString(16).padStart(6, "0");
+        g.globalAlpha = 0.8;
+        g.fill();
+        g.globalAlpha = 1;
+      }
     for (const r of race.racers) {
       const [x, y] = mapXf(r.car.x, r.car.z);
       g.beginPath();
@@ -649,6 +769,7 @@ export function start(root) {
     const near = (c.x - camera.position.x) ** 2 + (c.z - camera.position.z) ** 2 < 120 * 120;
     fx.car(slotOf(r), c, contacts, dt, near);
   }
+  let autopilot = null; // dev/test only: the AI drives the player's car in real time
   let hudNext = 0,
     clock = 0,
     previous = 0,
@@ -682,17 +803,27 @@ export function start(root) {
     renderer.info.reset();
     let speedFx = 0,
       fringe = 0;
-    if (race && (mode === "race" || mode === "trial" || mode === "results")) {
+    if (race && (mode === "race" || mode === "trial" || mode === "results" || mode === "gp" || mode === "gpdone")) {
       if (!paused) {
-        const inp = mode === "results" ? { throttle: 0, brake: race.player.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false } : input.read();
+        const coast = mode === "results" || mode === "gpdone";
+        const p = race.player;
+        const inp = coast
+          ? { throttle: 0, brake: p.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false }
+          : autopilot && race.phase !== "countdown"
+            ? { ...drive(autopilot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }
+            : input.read();
         handle(stepRace(race, inp, dt));
       }
       for (const r of race.racers) placeCar(r, dt);
       wheels.commit();
       const pc = race.player.car,
         speed = Math.hypot(pc.u, pc.v);
+      if (gpNet) {
+        ghosts.render(race.clock - (gv?.ghostDelay ?? 0.35), camera, pc);
+        gpUpload();
+      }
       stats.top = Math.max(stats.top, speed);
-      if (!paused && mode !== "results" && race.phase !== "countdown") {
+      if (!paused && mode !== "results" && mode !== "gpdone" && race.phase !== "countdown") {
         if (pc.gear > lastGear && pc.throttle > 0.5) audio.shift();
         const lift = lastThrottle > 0.8 && pc.throttle < 0.1 && pc.rpm > 5200;
         if (lift && Math.random() < 0.7) {
@@ -721,7 +852,7 @@ export function start(root) {
         ghostMesh.position.set(gp.x, q.y, gp.z);
         ghostMesh.rotation.set(0, gp.yaw, 0);
       }
-      if (mode === "results") orbitCam(dt, meshOf(race.player).root.position);
+      if (mode === "results" || mode === "gpdone") orbitCam(dt, meshOf(race.player).root.position);
       else chase(dt);
       speedFx = Math.max(0, (speed - 30) / 45) * 0.9 + (pc.boosting ? 0.6 : 0);
       fringe = pc.boosting ? 1 : 0;
@@ -733,8 +864,9 @@ export function start(root) {
           const d = Math.hypot(r.car.x - pc.x, r.car.z - pc.z);
           if (d < nd) (nd = d), (nr = r.car.rpm);
         }
-      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, live: !paused && mode !== "results" });
-      if (!paused && mode !== "results" && clock >= hudNext) {
+      if (gpNet) for (const g of ghosts.field) if (g.d < nd * nd) (nd = Math.sqrt(g.d)), (nr = 5200);
+      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, live: !paused && mode !== "results" && mode !== "gpdone" });
+      if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext) {
         hudNext = clock + 0.05;
         hudUpdate(pc, speed);
       }
@@ -743,6 +875,7 @@ export function start(root) {
       if (pc.drift.on) H.driftN.textContent = Math.round(pc.drift.combo);
     } else {
       orbitCam(dt, meshes[MAXCARS - 1].root.position);
+      if (gpNet && ghosts) ghosts.hide();
     }
     fx.update(dt, scene.fog ? { color: scene.fog.color, density: scene.fog.density } : null);
     world.cull(camera.position);
@@ -781,7 +914,7 @@ export function start(root) {
     H.boost.style.width = (c.boost / BOOST.max) * 100 + "%";
     H.boostBox.classList.toggle("on", c.boosting);
     H.boostBox.classList.toggle("full", c.boost > 0.98);
-    H.pos.textContent = placeOf(race, p);
+    H.pos.textContent = gpNet ? gpPlace() : placeOf(race, p);
     H.lap.textContent = Math.min(race.laps, p.lap + 1);
     H.time.textContent = fmt(race.phase === "countdown" ? 0 : lapClock(race));
     drawMap();
@@ -807,8 +940,10 @@ export function start(root) {
       ready: () => !!world,
       ghostVisible: () => !!ghostMesh?.visible,
       tilt: () => input.tiltState(),
+      gp: () => ({ mode, ghosts: ghosts?.field.length ?? 0, place: gpNet && race ? gpPlace() : null, view: gv }),
       paused: () => paused,
       setCam: (m) => (camMode = m),
+      autopilot: (on = true) => (autopilot = on ? makeDriver({ pace: 0.97, lane: 0 }) : null),
       parts: (hide = -1) => meshes[MAXCARS - 1].body.children.map((c, i) => ((c.visible = i !== hide), `${i}:${c.type}:${c.material?.name || c.material?.type}`)),
       // Test hook: run the race forward without rendering (software GL is far too slow to drive in real time).
       sim(seconds, inp = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }) {
@@ -823,8 +958,9 @@ export function start(root) {
       },
     };
 
-  return () => {
+  const dispose = () => {
     alive = false;
+    ghosts?.dispose();
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", onResize);
     input.dispose();
@@ -833,4 +969,13 @@ export function start(root) {
     renderer.dispose();
     if (window.__rift) delete window.__rift;
   };
+  /** Class Grand Prix: the room hands every fresh server view of the race to the game. */
+  dispose.update = (view) => {
+    if (!view || view.kind !== "rift_gp") return;
+    gv = view;
+    gvAt = performance.now();
+    ghosts?.update(view.cars, view.you?.id);
+    if (world) gpSync();
+  };
+  return dispose;
 }

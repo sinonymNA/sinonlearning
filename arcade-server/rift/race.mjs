@@ -12,7 +12,7 @@ export function getTrack(id = "canyon") {
   return trackCache.get(id);
 }
 
-/** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays) } */
+/** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays), lane (player on the start line, Grand Prix) } */
 export function makeRace(opts = {}) {
   const track = getTrack(opts.track ?? "canyon");
   const laps = opts.laps ?? RACE.laps,
@@ -21,8 +21,8 @@ export function makeRace(opts = {}) {
   const grid = (k) => ({ s: track.length - 14 - Math.floor(k / 2) * 9, d: k % 2 ? 2.6 : -2.6 });
   const racers = [];
   for (let k = 0; k <= nRivals; k++) {
-    const g = grid(k),
-      isPlayer = k === nRivals;
+    const isPlayer = k === nRivals,
+      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : grid(k); // Class Grand Prix: everyone on one line
     const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : RIVALS[k];
     const car = makeCar(track, g.s, g.d);
     stepCar(car, { throttle: 0, brake: 0, steer: 0 }, track, STEP); // settle and project

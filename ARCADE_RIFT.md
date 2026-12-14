@@ -92,8 +92,24 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
   - phone touch pedals, steering, auto-gas and the portrait card;
   - no scrolling.
 
+## Class Grand Prix (arcade room game `rift_gp`)
+- The teacher adds **Class Grand Prix** to a room playlist; students join with the usual code and race two laps together.
+- Server (`arcade-server/games/riftGP.mjs`, tunables `GP` in `config.mjs`):
+  - `grid` phase waits until every connected device has loaded its 3D scene (`ready`), or 25 s, then sets one start time for everyone (GO 5 s later).
+  - Each device runs the pure race engine for its own car and uploads `pos` samples (progress, x/z, heading, speed, its race clock) 5 times a second through `act`. Uploads have their own rate-limit bucket.
+  - The referee: before GO nobody may leave the line; after it, progress can grow no faster than `vmax * slack * time + jump` (faster than any car with nitro and slipstream). Excess is clamped and counted. A client clock is never believed when it runs ahead of the server's.
+  - Laps and finish times are derived on the server from accepted progress (the crossing time is interpolated between samples). Order, podium call-outs, points (place, distance for non-finishers, fastest-lap bonus) and awards are all server-side.
+  - The race ends when everyone connected is home, 45 s after the winner, or at 7 minutes. Clamp counts appear only in teacher/dev views.
+- Client (`components/arcade/games/RiftGP.tsx`, `engine/gp.js`, `start(root, { gp })` in `game.js`):
+  - The full 3D game in Grand Prix mode: no menus or pause, countdown held on the server clock, your car painted in the colour classmates see.
+  - Classmates are see-through ghosts drawn 0.35 s behind real time and smoothed between samples. All ghosts are one instanced draw call; the nearest five get name tags. Humans never collide (polling is too coarse to make contact fair).
+  - After the finish, a live standings board shows until the race ends.
+  - The projector and host pages show a live map with every car, the standings and the call-outs (2D canvas, no 3D).
+- Lab bots drive a simple pace line through `room.act`.
+
 ## Not done yet / not verified
-- See `RIFT_UPGRADE_PLAN.md` for the phased plan: Class Grand Prix, modes, then worlds.
+- See `RIFT_UPGRADE_PLAN.md` for the phased plan: modes, then worlds.
+- Class Grand Prix has not been tried with a real class of phones on school Wi-Fi. The browser test drives one real 3D client with lab bots.
 - Tilt feel on a real phone, the iOS permission prompt and real vibration have not been tested on hardware.
 - Real-device frame rates. SwiftShader runs about 1 fps on High at 1366x768. Low at phone size runs 20–60 fps even in software, but that number is not a measurement on real hardware.
 - Rift gates (world switching mid-lap), more tracks, a daily track, class ghosts, and unlockable cosmetics beyond the 8 paints.

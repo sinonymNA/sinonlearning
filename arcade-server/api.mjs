@@ -90,7 +90,8 @@ export async function handle(service, ctx, body) {
       const p = room.authPlayer(body.playerId, body.token);
       const kind = body.action?.type;
       const heavy = kind === "draw" || kind === "draft";
-      limit(service, ctx, `act:${room.code}:${p.id}:${heavy ? kind : "x"}`, heavy ? 2000 : 3000, heavy ? 40 : 18);
+      if (kind === "pos") limit(service, ctx, `act:${room.code}:${p.id}:pos`, 4000, 48); // Class Grand Prix: ~5 uploads a second
+      else limit(service, ctx, `act:${room.code}:${p.id}:${heavy ? kind : "x"}`, heavy ? 2000 : 3000, heavy ? 40 : 18);
       if (JSON.stringify(body.action ?? {}).length > 12000) fail("That message was too large.");
       room.tick();
       const result = room.act(p.id, body.action ?? {});

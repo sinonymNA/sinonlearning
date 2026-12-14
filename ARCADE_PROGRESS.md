@@ -231,4 +231,5 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Added slipstream, near-miss bonus, perfect start, gear-shift pops and backfire, Android vibration, and car scuffs.
   - The plan for the next phases is in `RIFT_UPGRADE_PLAN.md`.
   - Not yet tried on a real phone.
+- Rift Runner Phase 2, Class Grand Prix: a new arcade room game where the whole class races Rift Runner at once. Phones drive their own car and upload positions; the server referees (start time, speed clamps, laps, finish order, points). Classmates are ghost cars with name tags; the projector shows a live map and standings.
 - Rift Runner real cars: every car is now the Khronos Car Concept model (CC-BY, logos removed) in team paint with a contrasting roof, with hi/lo versions per tier, plus CC0 pit-lane props. The tilt-denied case no longer shows two stacked messages.

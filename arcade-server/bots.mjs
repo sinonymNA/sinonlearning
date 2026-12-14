@@ -107,6 +107,12 @@ export class Bots {
         q.push({ delay: at, run: () => { const text = g.botPick(grp, bot.accuracy); return text ? { type: "answer", text, turn: grp.turn } : null; } });
         return { key, queue: q };
       }
+      case "rift_gp": {
+        // the key changes after every accepted upload (c.rc moves), so the next one is queued 200 ms later: 5 Hz like a phone
+        const c = g.cars.get(pid);
+        if (!c || c.fin !== null) return null;
+        return { key: `gp:${pid}:${g.phase}:${c.rc}`, queue: [{ delay: 200 / bot.speed, run: () => g.botAction(pid, bot.accuracy) }] };
+      }
       case "dacula_dash": {
         const m = g.byPlayer.get(pid);
         if (!m || m.over || m.cur !== pid) return null;
