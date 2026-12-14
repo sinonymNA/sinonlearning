@@ -123,8 +123,51 @@ export function makeAudio() {
     src.start(t, Math.random());
     src.stop(t + 0.4);
   }
+  // Short filtered noise crack: gear-shift pops and lift-off backfire (a few crackles in a row).
+  function crack(at, gain, freq) {
+    const src = ctx.createBufferSource();
+    src.buffer = nodes.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.07);
+    src.connect(f).connect(g).connect(master);
+    src.start(at, Math.random());
+    src.stop(at + 0.09);
+  }
+  function backfire(n = 3) {
+    if (!ctx || !on || muted()) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < n; i++) crack(t + i * (0.05 + Math.random() * 0.06), 0.35 + Math.random() * 0.25, 500 + Math.random() * 500);
+  }
   return {
     unlock: ensure,
+    shift() {
+      if (!ctx || !on || muted()) return;
+      crack(ctx.currentTime, 0.3, 900);
+    },
+    backfire,
+    whoosh() {
+      if (!ctx || !on || muted()) return;
+      const src = ctx.createBufferSource();
+      src.buffer = nodes.noise;
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 2;
+      const g = ctx.createGain(),
+        t = ctx.currentTime;
+      f.frequency.setValueAtTime(2400, t);
+      f.frequency.exponentialRampToValueAtTime(500, t + 0.4);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.4, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, Math.random());
+      src.stop(t + 0.5);
+    },
     set enabled(v) {
       on = v;
     },

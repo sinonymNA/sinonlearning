@@ -177,3 +177,6 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - `arcade-server/tests/rift.test.mjs`: 12 tests; `npm run arcade:test` is 532 passing.
   - `npm run build`: clean.
   - `scripts/rift-e2e.mjs`: 33 checks covering desktop menus, the keyboard, pause, a full race to the results, the saved ghost and Time Trial, phone touch pedals, steering, auto-gas, the portrait card, and no scroll.
+- Rift Phase 1:
+  - `rift.test.mjs` 16 tests, `npm run arcade:test` 536 passing, build clean.
+  - `rift-e2e.mjs` 47 checks, including tilt via emulated motion sensors and the fallback to the drag pad.

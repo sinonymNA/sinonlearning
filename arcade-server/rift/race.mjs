@@ -1,6 +1,6 @@
 // A race: player + rivals on one track. Countdown, laps, positions, car-to-car contact, ghost recording, events.
 // Pure and deterministic: time only moves through stepRace(race, input, dt).
-import { STEP, RACE, RIVALS, CAR, AI } from "./config.mjs";
+import { STEP, RACE, RIVALS, CAR, AI, DRAFT, NEAR, LAUNCH, BOOST } from "./config.mjs";
 import { buildTrack, project } from "./track.mjs";
 import { makeCar, stepCar, resetCar } from "./car.mjs";
 import { makeDriver, drive } from "./ai.mjs";
@@ -42,6 +42,7 @@ export function makeRace(opts = {}) {
       finished: null,
       slow: 0,
       wrong: 0,
+      touched: -9, // race clock of the last car-to-car contact
     });
   }
   return {
@@ -58,6 +59,10 @@ export function makeRace(opts = {}) {
     rec: { t: [], x: [], z: [], yaw: [], next: 0 },
     lastBeep: Math.ceil(RACE.countdown) + 1,
     newBest: null, // fastest lap of this race (ghost data), set as laps complete
+    revAt: null, // countdown: clock when the player started holding the gas (launch timing)
+    passSide: new Map(), // near misses: rival id -> which side of the player it was on last step (ahead/behind)
+    drafting: false,
+    nearMisses: 0,
   };
 }
 
@@ -81,13 +86,16 @@ function tick(race, input, ev) {
     const beep = Math.ceil(-race.clock);
     if (beep < race.lastBeep && beep > 0) ev.push({ type: "beep", n: beep });
     race.lastBeep = beep;
+    race.revAt = input.throttle > 0.5 ? race.revAt ?? race.clock : null;
     if (race.clock >= 0) {
       race.phase = "racing";
       ev.push({ type: "go" });
+      launch(race, ev);
     }
   }
   const live = race.phase !== "countdown";
   const pp = race.player.progress;
+  if (live) slipstream(race, ev);
   for (const r of race.racers) {
     let inp = IDLE;
     if (live && !r.finished) {
@@ -141,6 +149,7 @@ function tick(race, input, ev) {
     }
   }
   contacts(race, ev);
+  if (live) nearMisses(race, ev);
   // Order: finished first by time, then by progress.
   race.order = [...race.racers]
     .sort((a, b) => (a.finished !== null && b.finished !== null ? a.finished - b.finished : a.finished !== null ? -1 : b.finished !== null ? 1 : b.progress - a.progress))
@@ -198,11 +207,79 @@ function contacts(race, ev) {
             }
             a.r += fa * j2 * 0.02;
             b.r -= fb * j2 * 0.02;
+            rs[i].touched = rs[j].touched = race.clock;
             if (-rel > 2) ev.push({ type: "bump", speed: -rel, x: (ax + bx) / 2, z: (az + bz) / 2, y: a.y, player: rs[i].player || rs[j].player });
             if (a.drift.on && rs[i].player && -rel > 5) (a.drift.on = false), (a.drift.combo = 0), ev.push({ type: "driftLost" });
           }
         }
     }
+}
+
+// Perfect start: gas pressed in the last LAUNCH.window s of the countdown. Held from too early = a bogged start.
+function launch(race, ev) {
+  const c = race.player.car,
+    at = race.revAt;
+  if (at === null) return;
+  const early = -at; // seconds before GO the gas went down
+  if (early <= LAUNCH.window) {
+    c.boost = Math.min(BOOST.max, c.boost + LAUNCH.boost);
+    c.vx += Math.sin(c.yaw) * LAUNCH.kick;
+    c.vz += Math.cos(c.yaw) * LAUNCH.kick;
+    c.u += LAUNCH.kick;
+    ev.push({ type: "launch", grade: "perfect", player: true });
+  } else if (early >= LAUNCH.early) ev.push({ type: "launch", grade: "bogged", player: true });
+  else ev.push({ type: "launch", grade: "good", player: true });
+}
+
+// Slipstream for every car: the strongest tow from any car ahead, close to its line.
+function slipstream(race, ev) {
+  for (const r of race.racers) {
+    const c = r.car,
+      fx = Math.sin(c.yaw),
+      fz = Math.cos(c.yaw);
+    let best = 0;
+    if (c.u > 15)
+      for (const o of race.racers) {
+        if (o === r) continue;
+        const dx = o.car.x - c.x,
+          dz = o.car.z - c.z;
+        const ahead = dx * fx + dz * fz,
+          side = Math.abs(dx * fz - dz * fx);
+        if (ahead < DRAFT.min || ahead > DRAFT.range || side > DRAFT.lane) continue;
+        best = Math.max(best, (1 - (ahead - DRAFT.min) / (DRAFT.range - DRAFT.min)) * (1 - side / DRAFT.lane / 2));
+      }
+    c.draft = best;
+    if (best > 0.15) c.boost = Math.min(BOOST.max, c.boost + DRAFT.charge * best * STEP);
+    if (r.player) {
+      const on = best > 0.2;
+      if (on !== race.drafting) ev.push({ type: "draft", on, player: true });
+      race.drafting = on;
+    }
+  }
+}
+
+// Near miss: a rival crosses from ahead of the player to behind (or back) while close beside it, untouched.
+function nearMisses(race, ev) {
+  const p = race.player,
+    c = p.car,
+    fx = Math.sin(c.yaw),
+    fz = Math.cos(c.yaw);
+  for (const r of race.racers) {
+    if (r === p) continue;
+    const dx = r.car.x - c.x,
+      dz = r.car.z - c.z;
+    const along = dx * fx + dz * fz,
+      side = Math.abs(dx * fz - dz * fx);
+    const sign = along >= 0 ? 1 : -1,
+      was = race.passSide.get(r.id);
+    race.passSide.set(r.id, sign);
+    if (was === undefined || was === sign || side > NEAR.lateral || Math.abs(along) > 4) continue;
+    const rel = Math.abs((r.car.vx - c.vx) * fx + (r.car.vz - c.vz) * fz);
+    if (rel < NEAR.minRel || race.clock - p.touched < NEAR.clean || race.clock - r.touched < NEAR.clean) continue;
+    c.boost = Math.min(BOOST.max, c.boost + NEAR.boost);
+    race.nearMisses++;
+    ev.push({ type: "nearMiss", player: true, racer: r.id, pass: sign < 0, points: NEAR.points });
+  }
 }
 
 // Ghost: the player's car pose at RACE.ghostHz, kept per lap; the best lap becomes the ghost.

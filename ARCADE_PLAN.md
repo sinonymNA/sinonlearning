@@ -100,3 +100,4 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
 - [x] Game: race vs 5 rivals, time trial vs saved ghost, garage paints, settings, pause, results, touch/gamepad/keyboard, hub entry.
 - [x] Browser-verified (SwiftShader): rift-e2e 33 checks at desktop and phone size; build clean.
 - [ ] Not verified: real-device fps, real phone feel, sound on real speakers. Not built: rift gates, more tracks, daily track, class ghosts.
+- [x] Rift Phase 1 (tilt steering, slipstream, near miss, perfect start, shift/backfire sound, vibration, scuffs): 16 engine tests, 47-check e2e. [ ] Real-phone tilt feel not verified.

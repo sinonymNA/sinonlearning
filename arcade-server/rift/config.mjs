@@ -61,6 +61,13 @@ export const DRIFT = {
 };
 export const BOOST = { start: 0.35, burn: 0.3, max: 1, thrust: 5200 };
 
+// Slipstream: tucked in behind a car (within range, close to its line) cuts drag and slowly charges nitro.
+export const DRAFT = { min: 2.5, range: 30, lane: 1.8, drag: 0.4, charge: 0.06 };
+// Near miss: passing a car (or being passed) this close without touching it.
+export const NEAR = { lateral: 2.7, minRel: 3, boost: 0.08, points: 50, clean: 0.6 };
+// Launch: press the gas in the last `window` seconds of the countdown for a perfect start; holding it from early bogs.
+export const LAUNCH = { window: 0.45, boost: 0.25, kick: 5, early: 1.2 };
+
 export const WALL = { restitution: 0.18, scrape: 0.22, spark: 3 };
 export const RACE = { laps: 2, countdown: 3, rivals: 5, ghostHz: 20, wrongWay: 1.6 };
 

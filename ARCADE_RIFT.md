@@ -13,7 +13,8 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 | `arcade-server/rift/tracks.mjs` | Track definitions (control points, elevation, canyon depth) |
 | `arcade-server/rift/car.mjs` | Car physics: bicycle model, slip-angle tyres, load transfer, ABS, handbrake, assists, wall slide |
 | `arcade-server/rift/ai.mjs` | Rival drivers: pure pursuit, overtaking lane changes, light catch-up |
-| `arcade-server/rift/race.mjs` | Race: grid, countdown, laps, order, car contacts, wrong way, stuck reset, ghost recording |
+| `arcade-server/rift/race.mjs` | Race: grid, countdown, laps, order, car contacts, wrong way, stuck reset, ghost recording, slipstream, near misses, launch |
+| `arcade-server/rift/tilt.mjs` | Tilt steering math (wheel angle from DeviceOrientation, dead zone, curve) |
 | `components/arcade/rift/engine/world.js` | Sky and lighting, track meshes and shaders, terrain, scenery, start gantry |
 | `components/arcade/rift/engine/car.js` | Procedural GT car body and instanced wheels |
 | `components/arcade/rift/engine/fx.js` | Smoke, sparks, skid marks, nitro flames |
@@ -54,11 +55,23 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - Controls:
   - Keyboard: W/S/A/D or the arrows; Space to drift (handbrake); Shift to boost; C camera; R reset; Esc pause.
   - Gamepad: RT/LT, the stick, A/RB to drift, X/B to boost, Start to pause.
-  - Touch: drag on the left half to steer; GAS, BRAKE, DRIFT and NITRO on the right; auto-gas is on by default.
+  - Touch, tilt (the default): hold the phone like a wheel. Straight is set at GO, and the CENTER button recalibrates.
+    - Pedals: BRAKE/GAS on the left, NITRO/DRIFT on the right.
+    - iOS asks for motion access from the Race tap.
+    - Tilt needs https on real phones.
+    - With no readings, the game falls back to the drag pad and says so.
+  - Touch, drag pad (Settings > Steering): drag on the left half to steer; all pedals on the right.
+  - Auto-gas is on by default on touch.
+  - Vibration (Android only) fires on hits, kerbs and pedal presses.
+- Feel mechanics (tunables in `config.mjs`):
+  - `DRAFT`: slipstream.
+  - `NEAR`: near miss.
+  - `LAUNCH`: perfect or bogged start.
+  - Scuffs are a per-car `damage` uniform in the paint shader.
 - Phones play in landscape. Portrait shows a "turn your phone" card. The page never scrolls.
 
 ## Tests
-- `node --test arcade-server/tests/rift.test.mjs`: 12 tests covering:
+- `node --test arcade-server/tests/rift.test.mjs`: 16 tests. Beyond the list below they cover slipstream, near miss, launch timing and tilt math. The original 12 covered:
   - purity;
   - track sanity;
   - 0–100 km/h and top speed;
@@ -66,7 +79,7 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
   - drift, boost and wall slide;
   - clean AI laps;
   - determinism, the grid hold and the ghost.
-- `node scripts/rift-e2e.mjs --url <dev server>`: 33 checks covering:
+- `node scripts/rift-e2e.mjs --url <dev server>`: 47 checks. They now also cover tilt steering through emulated motion sensors (level, both turn directions, CENTER), the tilt pedal layout, and fallback to the drag pad. They cover:
   - menus, garage and settings;
   - countdown and keyboard driving;
   - pause;
@@ -76,6 +89,8 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
   - no scrolling.
 
 ## Not done yet / not verified
+- See `RIFT_UPGRADE_PLAN.md` for the phased plan: Class Grand Prix, modes, then worlds.
+- Tilt feel on a real phone, the iOS permission prompt and real vibration have not been tested on hardware.
 - Real-device frame rates. SwiftShader runs about 1 fps on High at 1366x768. Low at phone size runs 20–60 fps even in software, but that number is not a measurement on real hardware.
 - Rift gates (world switching mid-lap), more tracks, a daily track, class ghosts, and unlockable cosmetics beyond the 8 paints.
 - The car is detailed for a procedural build but is not a AAA hero model. There is no interior and no damage.

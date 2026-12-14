@@ -192,3 +192,104 @@ test("ghost interpolation", () => {
   assert.equal(ghostAt(g, 1.5).z, 5);
   assert.equal(ghostAt(g, 3), null);
 });
+
+// ---- Phase 1 feel: slipstream, near misses, launch ----
+const place = (track, s, d) => {
+  const c = makeCar(track, s, d);
+  stepCar(c, { throttle: 0, brake: 0, steer: 0 }, track, STEP);
+  return c;
+};
+const racing = (race) => {
+  race.clock = 0.001;
+  race.phase = "racing";
+  race.lastBeep = 0;
+};
+
+test("slipstream cuts drag: a drafting car tops out faster, and the race reports the tow", () => {
+  const top = (draft) => {
+    const car = makeCar(pad, 0, 0);
+    const steer = cruise();
+    run(car, pad, 50, (t, c) => {
+      c.draft = draft;
+      return steer(t, c);
+    });
+    return Math.hypot(car.u, car.v);
+  };
+  assert.ok(top(1) > top(0) + 4, "drafting raises top speed");
+  const race = makeRace({ rivals: 1 });
+  racing(race);
+  const L = race.track.length,
+    rival = race.racers[0];
+  rival.car = place(race.track, 20, -2.6);
+  race.player.car = place(race.track, 9, -2.6);
+  for (const r of race.racers) (r.car.u = r.car.vz = 0), (r.lastS = r.car.track.s);
+  rival.car.vx = Math.sin(rival.car.yaw) * 30;
+  rival.car.vz = Math.cos(rival.car.yaw) * 30;
+  race.player.car.vx = Math.sin(race.player.car.yaw) * 30;
+  race.player.car.vz = Math.cos(race.player.car.yaw) * 30;
+  rival.car.u = race.player.car.u = 30;
+  const boost0 = race.player.car.boost;
+  const ev = stepRace(race, { throttle: 1, brake: 0, steer: 0 }, 0.5);
+  assert.ok(ev.some((e) => e.type === "draft" && e.on), "draft event");
+  assert.ok(race.player.car.boost > boost0, "the tow charges nitro");
+  assert.ok(L > 0);
+});
+
+test("near miss: blasting past a car close beside it, untouched, scores and charges nitro", () => {
+  const race = makeRace({ rivals: 1 });
+  racing(race);
+  const rival = race.racers[0],
+    p = race.player;
+  rival.car = place(race.track, 30, -2.4);
+  p.car = place(race.track, 18, 0.2);
+  const set = (c, v) => ((c.vx = Math.sin(c.yaw) * v), (c.vz = Math.cos(c.yaw) * v), (c.u = v));
+  set(rival.car, 12);
+  set(p.car, 42);
+  for (const r of race.racers) r.lastS = r.car.track.s;
+  const boost0 = p.car.boost;
+  const ev = [];
+  for (let i = 0; i < 12; i++) ev.push(...stepRace(race, { throttle: 1, brake: 0, steer: 0 }, 0.1));
+  const nm = ev.find((e) => e.type === "nearMiss");
+  assert.ok(nm && nm.pass, "near miss on the pass");
+  assert.ok(!ev.some((e) => e.type === "bump"), "no contact");
+  assert.ok(p.car.boost > boost0 && race.nearMisses === 1);
+});
+
+test("launch: gas in the last moment of the countdown is a perfect start; holding it from the start bogs", () => {
+  const go = (from) => {
+    const race = makeRace({ rivals: 0 });
+    const ev = [];
+    for (let t = -3; t < 0.3; t += 0.05) ev.push(...stepRace(race, { throttle: t >= from ? 1 : 0, brake: 0, steer: 0 }, 0.05));
+    return { e: ev.find((x) => x.type === "launch"), race };
+  };
+  const perfect = go(-0.3);
+  assert.equal(perfect.e?.grade, "perfect");
+  assert.ok(perfect.race.player.car.boost > 0.5, "perfect start tops up nitro");
+  assert.equal(go(-3).e?.grade, "bogged");
+  assert.equal(go(-0.8).e?.grade, "good");
+});
+
+test("tilt steering: wheel angle in both landscape directions, dead zone, full lock, sign", async () => {
+  const { wheelAngle, tiltSteer, TILT } = await import("../rift/tilt.mjs");
+  // Portrait upright, level: 0. Landscape (screen 90 = top of phone to the left) held upright: beta ~0, gamma ~ -90.
+  assert.ok(Math.abs(wheelAngle(90, 0, 0)) < 1e-6);
+  assert.ok(Math.abs(wheelAngle(0, -90, 90)) < 1e-6, "landscape 90 level");
+  assert.ok(Math.abs(wheelAngle(0, 90, 270)) < 1e-6, "landscape 270 level");
+  // Landscape 90, leaned back 40 degrees, level: still 0.
+  assert.ok(Math.abs(wheelAngle(0, -50, 90)) < 1e-6, "leaning back is not steering");
+  // Turning the wheel: in landscape 90 the phone's beta changes; the two directions give opposite signs.
+  const r = wheelAngle(15, -88, 90),
+    l = wheelAngle(-15, -88, 90);
+  assert.ok(r > 0, "clockwise (top end up in landscape 90) is a right turn");
+  assert.ok(Math.sign(r) === -Math.sign(l) && Math.abs(r) > 10 && Math.abs(r) < 20, `turn ${r} ${l}`);
+  // The other landscape direction mirrors the same physical turn.
+  assert.ok(Math.abs(wheelAngle(-15, 88, 270) - r) < 1, "both landscape directions agree");
+  // Flat on a desk: unknown.
+  assert.equal(wheelAngle(2, 3, 90), null);
+  assert.equal(tiltSteer(1, 0), 0, "dead zone");
+  assert.equal(tiltSteer(TILT.full + 10, 0), -1, "clockwise past full lock = full right");
+  assert.equal(tiltSteer(-(TILT.full + 10), 0), 1, "full left");
+  assert.ok(Math.abs(tiltSteer(12, 0)) < 0.5, "small tilts are gentle");
+  assert.equal(tiltSteer(20, 20), 0, "neutral is calibrated");
+  assert.equal(tiltSteer(null, 0), 0);
+});

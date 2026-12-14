@@ -1,7 +1,7 @@
 // Car handling: a dynamic bicycle model with slip-angle tyres, load transfer, a friction circle on the driven rear axle,
 // handbrake, boost and arcade assists (auto countersteer, spin guard, traction control). Pure and deterministic.
 // Body frame: u = forward speed, v = lateral speed toward local +x, r = yaw rate (positive turns toward local +x).
-import { CAR, SURFACES, DRIFT, BOOST, WALL, G } from "./config.mjs";
+import { CAR, SURFACES, DRIFT, BOOST, WALL, G, DRAFT } from "./config.mjs";
 import { project, surfaceAt, pointAt } from "./track.mjs";
 
 export function makeCar(track, s = 0, lane = 0, opts = {}) {
@@ -25,6 +25,7 @@ export function makeCar(track, s = 0, lane = 0, opts = {}) {
     boost: opts.boost ?? BOOST.start,
     boosting: false,
     drift: { on: false, slip: 0, combo: 0, grace: 0, time: 0 },
+    draft: 0, // 0..1 slipstream strength, set by the race each step
     ax: 0,
     ay: 0,
     pitch: 0,
@@ -121,7 +122,7 @@ export function stepCar(car, input, track, dt) {
 
   const cs = Math.cos(car.steer),
     sn = Math.sin(car.steer);
-  const dragK = car.boosting ? CAR.boostDrag : CAR.drag;
+  const dragK = (car.boosting ? CAR.boostDrag : CAR.drag) * (1 - DRAFT.drag * (car.draft || 0));
   const resist = dragK * car.u * Math.abs(car.u) + (CAR.rolling + surf.drag) * car.u;
   const slope = m * G * Math.sin(Math.atan(p.grade)) * (Math.sin(car.yaw) * p.tx + Math.cos(car.yaw) * p.tz); // uphill pulls back
   const thrust = car.boosting ? BOOST.thrust : 0; // nitrous-style push that does not go through the tyres

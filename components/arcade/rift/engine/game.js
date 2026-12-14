@@ -61,6 +61,9 @@ export function start(root) {
   prefs.paint ??= 0;
   prefs.cam ??= 0;
   prefs.autoGas ??= true;
+  prefs.steer ??= "tilt"; // touch steering: "tilt" (hold the phone like a wheel) or "pad" (drag)
+  prefs.tiltSens ??= 1;
+  prefs.haptics ??= true;
   const trackId = "canyon",
     def = TRACKS[trackId];
 
@@ -94,6 +97,7 @@ export function start(root) {
        <div class="rr-spd"><b>0</b><small>MPH</small></div><div class="rr-gear">N</div>
        <div class="rr-boost"><i></i><span>NITRO</span></div></div>
      <div class="rr-combo"><b>0</b><small>DRIFT</small></div>
+     <div class="rr-tow">SLIPSTREAM</div>
      <button class="rr-pausebtn" aria-label="Pause">II</button>`,
   );
   hud.hidden = true;
@@ -121,6 +125,7 @@ export function start(root) {
     drift: $(".rr-combo"),
     driftN: $(".rr-combo b"),
     map: $(".rr-map"),
+    tow: $(".rr-tow"),
   };
   const arcLen = 283;
   H.arc.style.strokeDasharray = `${arcLen}`;
@@ -149,6 +154,9 @@ export function start(root) {
     },
   });
   input.setAutoGas(prefs.autoGas);
+  input.setHaptics(prefs.haptics);
+  input.setTiltSensitivity(prefs.tiltSens);
+  input.setSteerMode(prefs.steer);
   root.addEventListener("pointerdown", () => audio.unlock());
   $(".rr-pausebtn").addEventListener("click", () => togglePause());
 
@@ -204,12 +212,26 @@ export function start(root) {
   // ---- Race control ----
   let stats = null,
     countdownShown = 0;
+  let tiltCheck = 0; // race clock at which to confirm tilt readings are arriving
   function begin(kind) {
     audio.unlock();
+    if (input.touch && prefs.steer === "tilt") {
+      // Called straight from the Race tap: iOS only grants motion sensors inside a user gesture.
+      input.setSteerMode("tilt");
+      input.enableTilt().then((r) => {
+        if (r !== "on") fallbackToPad(r === "denied" ? "Motion access was not allowed" : "This device has no tilt sensor");
+      });
+      tiltCheck = 1.5;
+    } else tiltCheck = 0;
     mode = kind;
     const best = data.best[trackId];
     race = makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null });
-    stats = { drift: 0, top: 0, walls: 0, best: best?.lap ?? null, newBest: false };
+    stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false };
+    damage.fill(0);
+    H.tow.classList.remove("on");
+    meshes.forEach((m) => m.setDamage(0));
+    lastGear = 1;
+    lastThrottle = 0;
     fx.clear();
     menu.innerHTML = "";
     menu.hidden = true;
@@ -228,6 +250,21 @@ export function start(root) {
     drawMapBase();
     snapCamera();
   }
+  function fallbackToPad(why) {
+    if (prefs.steer !== "tilt") return;
+    input.setSteerMode("pad");
+    flash(`${why} · switched to drag steering`, "warn", 3200);
+  }
+  // Scuffs build up per car from wall hits and contact.
+  const damage = new Array(MAXCARS).fill(0);
+  function scuff(slot, speed) {
+    damage[slot] = Math.min(1, damage[slot] + Math.max(0, speed - 3) * 0.012);
+    meshes[slot].setDamage(damage[slot]);
+  }
+  let lastGear = 1,
+    lastThrottle = 0,
+    kerbBuzz = 0,
+    backfireFlash = 0;
   const meshOf = (r) => meshes[r.player ? MAXCARS - 1 : r.id];
   const slotOf = (r) => (r.player ? MAXCARS - 1 : r.id);
 
@@ -258,21 +295,42 @@ export function start(root) {
         flash(String(e.n), "big", 900);
       } else if (e.type === "go") {
         audio.beep(true);
+        input.recenter(); // tilt: "straight" is however the phone is held at GO
         world.startLights.forEach((m) => (m.emissiveIntensity = 0));
         flash("GO!", "big go", 900);
       } else if (e.type === "wall" && e.player) {
         fx.sparks(e.x, e.y, e.z, e.speed, race.player.car.vx, race.player.car.vz);
         shake = Math.min(1, shake + e.speed / 20);
         audio.hit(e.speed);
+        input.buzz(Math.min(80, 20 + e.speed * 3));
+        scuff(MAXCARS - 1, e.speed);
         stats.walls++;
       } else if (e.type === "wall") {
+        scuff(e.racer, e.speed);
         if (Math.hypot(e.x - camera.position.x, e.z - camera.position.z) < 80) fx.sparks(e.x, e.y, e.z, e.speed * 0.6);
       } else if (e.type === "bump") {
         fx.sparks(e.x, e.y, e.z, e.speed);
         if (e.player) {
           shake = Math.min(1, shake + e.speed / 15);
           audio.hit(e.speed);
+          input.buzz(40);
+          scuff(MAXCARS - 1, e.speed * 0.7);
         }
+      } else if (e.type === "nearMiss") {
+        stats.near++;
+        stats.drift += e.points;
+        flash(`NEAR MISS +${e.points}`, "near", 1100);
+        audio.whoosh();
+        input.buzz(15);
+      } else if (e.type === "draft") {
+        H.tow.classList.toggle("on", e.on);
+      } else if (e.type === "launch") {
+        if (e.grade === "perfect") {
+          flash("PERFECT START!", "launch", 1500);
+          backfireFlash = 0.25;
+          audio.backfire(2);
+          input.buzz(60);
+        } else if (e.grade === "bogged") flash("TOO EARLY · BOGGED START", "bogged", 1500);
       } else if (e.type === "driftEnd" && e.player) {
         stats.drift += e.points;
         flash(`+${e.points} DRIFT`, "drift", 1200);
@@ -333,7 +391,7 @@ export function start(root) {
       <div class="rr-stats">
         <div><small>Race time</small><b>${fmt(p.finished)}</b></div>
         <div><small>Best lap</small><b>${fmt(p.best)}</b></div>
-        <div><small>Drift points</small><b>${stats.drift}</b></div>
+        <div><small>Style points</small><b>${stats.drift}</b></div>
         <div><small>Top speed</small><b>${speedText(stats.top)}</b></div>
       </div>
       ${race.newBest && (!prev || race.newBest.time < prev.lap) ? `<p class="rr-record">NEW TRACK RECORD · your ghost is saved for Time Trial</p>` : ""}
@@ -417,18 +475,27 @@ export function start(root) {
       ${opt("Speed units", "units", [["mph", "MPH"], ["kmh", "km/h"]])}
       ${opt("Sound", "sound", [["true", "On"], ["false", "Off"]])}
       ${opt("Camera", "cam", [[0, "Chase"], [1, "Far chase"], [2, "Hood"]])}
+      ${opt("Steering (touch)", "steer", [["tilt", "Tilt phone"], ["pad", "Drag pad"]])}
+      ${opt("Tilt sensitivity", "tiltSens", [[0.75, "Low"], [1, "Normal"], [1.35, "High"]])}
       ${opt("Auto gas (touch)", "autoGas", [["true", "On"], ["false", "Off"]])}
+      ${opt("Vibration (Android)", "haptics", [["true", "On"], ["false", "Off"]])}
       <p class="rr-sub">Graphics changes reload the game. Chromebooks and phones: Low.</p><div class="rr-buttons"></div></div>`;
     for (const s of menu.querySelectorAll("select"))
       s.addEventListener("change", () => {
         const k = s.dataset.k;
         const v = s.value;
-        prefs[k] = k === "quality" || k === "cam" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
+        prefs[k] = k === "quality" || k === "cam" || k === "tiltSens" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
         save(data);
         if (k === "quality") location.reload();
         if (k === "sound") audio.enabled = prefs.sound;
         if (k === "cam") camMode = prefs.cam;
         if (k === "autoGas") input.setAutoGas(prefs.autoGas);
+        if (k === "haptics") input.setHaptics(prefs.haptics);
+        if (k === "tiltSens") input.setTiltSensitivity(prefs.tiltSens);
+        if (k === "steer") {
+          input.setSteerMode(prefs.steer);
+          if (prefs.steer === "tilt") input.enableTilt(); // the select change is a user gesture: ask for motion access now
+        }
         if (k === "units") H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
       });
     addButton(menu.querySelector(".rr-buttons"), "Back", back, true);
@@ -616,7 +683,26 @@ export function start(root) {
       const pc = race.player.car,
         speed = Math.hypot(pc.u, pc.v);
       stats.top = Math.max(stats.top, speed);
-      flames.visible = pc.boosting;
+      if (!paused && mode !== "results" && race.phase !== "countdown") {
+        if (pc.gear > lastGear && pc.throttle > 0.5) audio.shift();
+        const lift = lastThrottle > 0.8 && pc.throttle < 0.1 && pc.rpm > 5200;
+        if (lift && Math.random() < 0.7) {
+          audio.backfire(2 + ((Math.random() * 3) | 0));
+          backfireFlash = 0.12;
+        }
+        if (pc.surface === "kerb" && speed > 8 && clock > kerbBuzz) {
+          input.buzz(10);
+          kerbBuzz = clock + 0.12;
+        }
+        if (tiltCheck && race.clock > tiltCheck) {
+          tiltCheck = 0;
+          if (prefs.steer === "tilt" && input.touch && !input.tiltState().seen) fallbackToPad("No tilt readings");
+        }
+      }
+      lastGear = pc.gear;
+      lastThrottle = pc.throttle;
+      backfireFlash = Math.max(0, backfireFlash - dt);
+      flames.visible = pc.boosting || backfireFlash > 0;
       if (pc.boosting) flames.children.forEach((f, i) => (f.scale.z = (i % 2 ? 0.6 : 1) * (0.8 + Math.random() * 0.5)));
       // Ghost car.
       const gp = race.ghost && race.phase !== "countdown" ? ghostAt(race.ghost, lapClock(race)) : null;
@@ -711,6 +797,7 @@ export function start(root) {
       stats: () => ({ ...renderer.info.render, ratio, tier }),
       ready: () => !!world,
       ghostVisible: () => !!ghostMesh?.visible,
+      tilt: () => input.tiltState(),
       paused: () => paused,
       setCam: (m) => (camMode = m),
       // Test hook: run the race forward without rendering (software GL is far too slow to drive in real time).

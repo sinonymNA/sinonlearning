@@ -226,3 +226,8 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Includes drift-for-nitro, 5 AI rivals, a time-trial ghost, 8 paints, and touch, gamepad and keyboard controls.
   - Checked with 12 engine tests and a 33-check browser e2e.
   - Real-device fps is not measured, and rift gates are not built yet.
+- Rift Runner Phase 1:
+  - Added tilt steering (the default on phones) with a CENTER recalibrate button and a fallback to the drag pad.
+  - Added slipstream, near-miss bonus, perfect start, gear-shift pops and backfire, Android vibration, and car scuffs.
+  - The plan for the next phases is in `RIFT_UPGRADE_PLAN.md`.
+  - Not yet tried on a real phone.

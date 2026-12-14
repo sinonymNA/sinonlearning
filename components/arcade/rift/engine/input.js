@@ -1,3 +1,4 @@
+import { wheelAngle, tiltSteer, TILT } from "../../../../arcade-server/rift/tilt.mjs";
 // Controls -> { throttle, brake, steer (+ = left), handbrake, boost }. Keyboard, gamepad and touch are merged.
 // Touch: drag anywhere on the left half to steer (analog, from where the thumb lands); GAS / BRAKE / DRIFT / NITRO on
 // the right. Auto-gas (on by default on touch) holds the throttle unless BRAKE is pressed.
@@ -15,23 +16,28 @@ export function makeInput(root, { onKey } = {}) {
   window.addEventListener("keyup", up);
   window.addEventListener("blur", blur);
 
-  // Touch layer.
+  // Touch layer. Steering is either "pad" (drag on the left half) or "tilt" (hold the phone like a wheel).
   const touchy = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
-  const pad = { steer: 0, gas: false, brake: false, drift: false, nitro: false, auto: true };
+  const pad = { steer: 0, gas: false, brake: false, drift: false, nitro: false, auto: true, mode: "pad" };
   const layer = document.createElement("div");
   layer.className = "rr-touch";
   layer.hidden = true;
   layer.innerHTML = `
     <div class="rr-steer"><div class="rr-wheel"><i></i></div><span>Drag to steer</span></div>
-    <div class="rr-pedals">
-      <button class="rr-nitro" data-k="nitro" aria-label="Nitro">NITRO</button>
-      <button class="rr-drift" data-k="drift" aria-label="Drift">DRIFT</button>
+    <div class="rr-tiltbar" aria-hidden="true"><i></i></div>
+    <button class="rr-recenter" aria-label="Recenter tilt">CENTER</button>
+    <div class="rr-pedals rr-pl">
       <button class="rr-brake" data-k="brake" aria-label="Brake">BRAKE</button>
       <button class="rr-gas" data-k="gas" aria-label="Gas">GAS</button>
+    </div>
+    <div class="rr-pedals rr-pr">
+      <button class="rr-nitro" data-k="nitro" aria-label="Nitro">NITRO</button>
+      <button class="rr-drift" data-k="drift" aria-label="Drift">DRIFT</button>
     </div>`;
   root.append(layer);
   const zone = layer.querySelector(".rr-steer"),
-    wheel = layer.querySelector(".rr-wheel");
+    wheel = layer.querySelector(".rr-wheel"),
+    tiltBar = layer.querySelector(".rr-tiltbar i");
   let steerId = null,
     sx = 0;
   zone.addEventListener("pointerdown", (e) => {
@@ -57,10 +63,11 @@ export function makeInput(root, { onKey } = {}) {
   };
   zone.addEventListener("pointerup", endSteer);
   zone.addEventListener("pointercancel", endSteer);
-  for (const b of layer.querySelectorAll("button")) {
+  for (const b of layer.querySelectorAll("[data-k]")) {
     const k = b.dataset.k;
     const set = (v) => (e) => {
       e.preventDefault();
+      if (v && !pad[k]) buzz(8);
       pad[k] = v;
       b.classList.toggle("on", v);
     };
@@ -75,6 +82,51 @@ export function makeInput(root, { onKey } = {}) {
     if (e.pointerType === "touch") touchUsed = true;
   };
   window.addEventListener("pointerdown", sawTouch);
+
+  // Tilt: DeviceOrientation -> wheel angle -> steering, calibrated to how the phone is held at the start.
+  const tilt = { angle: null, neutral: null, steer: 0, last: 0, listening: false, sens: 1 };
+  const screenAngle = () => (screen.orientation?.angle ?? window.orientation ?? 0) % 360;
+  const onOrient = (e) => {
+    if (e.beta === null || e.gamma === null) return;
+    tilt.angle = wheelAngle(e.beta, e.gamma, (screenAngle() + 360) % 360);
+    tilt.last = performance.now();
+    if (tilt.neutral === null && tilt.angle !== null) tilt.neutral = clampNeutral(tilt.angle);
+  };
+  // A small lean at calibration is fine; a big one is almost certainly a mid-turn grab, so cap it.
+  // A deliberate CENTER press may set any comfortable hold (up to 40 degrees).
+  const clampNeutral = (a, lim = 12) => Math.max(-lim, Math.min(lim, a));
+  layer.querySelector(".rr-recenter").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    recenter(true);
+  });
+  function recenter(manual = false) {
+    if (tilt.angle !== null) tilt.neutral = clampNeutral(tilt.angle, manual ? 40 : 12);
+    if (manual) buzz(15);
+  }
+  function listenTilt() {
+    if (tilt.listening) return;
+    tilt.listening = true;
+    window.addEventListener("deviceorientation", onOrient);
+  }
+  /** Must be called from a tap (iOS asks for permission). Resolves "on", "denied" or "unsupported". */
+  function enableTilt() {
+    if (typeof window.DeviceOrientationEvent === "undefined") return Promise.resolve("unsupported");
+    const ask = window.DeviceOrientationEvent.requestPermission;
+    if (typeof ask === "function")
+      return ask()
+        .then((r) => (r === "granted" ? (listenTilt(), "on") : "denied"))
+        .catch(() => "denied");
+    listenTilt();
+    return Promise.resolve("on");
+  }
+  function setMode(m) {
+    pad.mode = m;
+    layer.classList.toggle("tilt", m === "tilt");
+    if (m === "tilt") listenTilt();
+  }
+  function buzz(ms) {
+    if (pad.haptics && touchUsed) navigator.vibrate?.(ms);
+  }
 
   let prevPadButtons = [];
   function gamepad() {
@@ -99,6 +151,20 @@ export function makeInput(root, { onKey } = {}) {
     setAutoGas(v) {
       pad.auto = v;
     },
+    setHaptics(v) {
+      pad.haptics = v;
+    },
+    setSteerMode: setMode,
+    setTiltSensitivity(v) {
+      tilt.sens = v;
+    },
+    enableTilt,
+    recenter,
+    /** Tilt status for the UI: is it on, and has the phone sent any readings recently? */
+    tiltState() {
+      return { mode: pad.mode, seen: tilt.last > 0, live: performance.now() - tilt.last < 1000, angle: tilt.angle, neutral: tilt.neutral, steer: tilt.steer };
+    },
+    buzz,
     read() {
       const k = (...c) => c.some((x) => keys.has(x));
       let steer = (k("ArrowLeft", "KeyA") ? 1 : 0) - (k("ArrowRight", "KeyD") ? 1 : 0);
@@ -115,7 +181,13 @@ export function makeInput(root, { onKey } = {}) {
         boost ||= g.boost;
       }
       if (!layer.hidden) {
-        if (Math.abs(pad.steer) > Math.abs(steer)) steer = pad.steer;
+        if (pad.mode === "tilt") {
+          const full = TILT.full / tilt.sens;
+          const target = tiltSteer(tilt.angle, tilt.neutral ?? 0, { ...TILT, full: Math.max(TILT.dead + 4, full) });
+          tilt.steer += (target - tilt.steer) * 0.45; // light smoothing: sensors jitter, steering should not
+          tiltBar.style.transform = `translateX(${-tilt.steer * 50}%)`;
+          if (Math.abs(tilt.steer) > Math.abs(steer)) steer = tilt.steer;
+        } else if (Math.abs(pad.steer) > Math.abs(steer)) steer = pad.steer;
         if (pad.gas || (pad.auto && !pad.brake)) throttle = 1;
         if (pad.brake) brake = 1;
         handbrake ||= pad.drift;
@@ -128,6 +200,7 @@ export function makeInput(root, { onKey } = {}) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       window.removeEventListener("pointerdown", sawTouch);
+      window.removeEventListener("deviceorientation", onOrient);
       layer.remove();
     },
   };

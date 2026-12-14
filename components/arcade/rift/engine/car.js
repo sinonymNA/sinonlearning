@@ -292,14 +292,17 @@ function paintMaterial(color, stripe, tier) {
     tier >= 1
       ? new T.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 })
       : new T.MeshStandardMaterial({ color, metalness: 0.25, roughness: 0.32, envMapIntensity: 1 });
+  const damage = { value: 0 }; // 0 clean .. 1 battered: scuffs and grime from wall hits and contact
+  m.userData.damage = damage;
   m.onBeforeCompile = (s) => {
     s.uniforms.stripe = { value: new T.Color(stripe) };
+    s.uniforms.damage = damage;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocal = position; vUp = normal.y;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; uniform vec3 stripe;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; uniform vec3 stripe; uniform float damage;\nfloat dh(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}")
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\nfloat ax = abs(vLocal.x); float st = step(0.09, ax) * step(ax, 0.2) * smoothstep(0.35, 0.5, vUp);\ndiffuseColor.rgb = mix(diffuseColor.rgb, stripe, st);",
+        "#include <color_fragment>\nfloat ax = abs(vLocal.x); float st = step(0.09, ax) * step(ax, 0.2) * smoothstep(0.35, 0.5, vUp);\ndiffuseColor.rgb = mix(diffuseColor.rgb, stripe, st);\n// scuffs: horizontal scratch streaks on the flanks and nose, plus grime low down\nfloat side = 1.0 - abs(vUp);\nfloat sc = step(1.0 - damage * 0.42, dh(floor(vLocal * vec3(9.0, 70.0, 2.2)))) * side;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), sc * 0.75);\ndiffuseColor.rgb *= 1.0 - damage * 0.35 * smoothstep(0.75, 0.2, vLocal.y) * side;",
       );
   };
   m.customProgramCacheKey = () => "riftpaint" + tier;
@@ -358,6 +361,9 @@ export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2 } = 
     body: bodyG,
     shadow,
     tailMat,
+    setDamage(v) {
+      meshes[0].material.userData.damage.value = v;
+    },
     setBrake(on) {
       tailMat.color.setRGB(on ? 5 : 1.6, on ? 0.12 : 0.05, on ? 0.08 : 0.03);
     },

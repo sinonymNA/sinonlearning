@@ -596,9 +596,101 @@
   bottom: max(14px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: 84px 84px;
-  grid-template-rows: 64px 84px;
+  grid-template-rows: 84px;
   gap: 10px;
   pointer-events: auto;
+}
+/* Drag-pad steering: all four pedals on the right (NITRO/DRIFT above BRAKE/GAS). */
+.rr-pedals.rr-pr {
+  grid-template-rows: 64px;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 94px);
+}
+/* Tilt steering: both thumbs are free, so BRAKE/GAS go left and NITRO/DRIFT right, all full size. */
+.rr-touch.tilt .rr-steer {
+  display: none;
+}
+.rr-touch.tilt .rr-pl {
+  right: auto;
+  left: max(14px, env(safe-area-inset-left));
+}
+.rr-touch.tilt .rr-pr {
+  grid-template-rows: 84px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+.rr-tiltbar,
+.rr-recenter {
+  display: none;
+}
+.rr-touch.tilt .rr-tiltbar {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: calc(max(14px, env(safe-area-inset-top)) + 62px);
+  width: 160px;
+  margin-left: -80px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.rr-tiltbar i {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 4px;
+  height: 12px;
+  margin-left: -2px;
+  background: var(--rr-hot);
+  box-shadow: 0 0 8px var(--rr-hot);
+}
+.rr-touch.tilt .rr-recenter {
+  display: block;
+  pointer-events: auto;
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  top: calc(max(14px, env(safe-area-inset-top)) + 212px);
+  padding: 8px 10px;
+  border: 1px solid var(--rr-line);
+  background: var(--rr-glass);
+  color: var(--rr-ink);
+  font: 800 13px/1 "Saira Condensed", sans-serif;
+  letter-spacing: 0.1em;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  .rr-touch.tilt .rr-recenter {
+    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
+  }
+  .rr-touch.tilt .rr-tiltbar {
+    top: calc(max(14px, env(safe-area-inset-top)) + 46px);
+  }
+}
+/* HUD callouts for the new mechanics. */
+.rr-tow {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.3em;
+  color: #7fe3ff;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.rr-tow.on {
+  opacity: 1;
+}
+.rr-msg.near {
+  color: #7fe3ff;
+  margin-top: 18vh;
+}
+.rr-msg.launch {
+  color: #3dff8a;
+  font-size: 34px;
+  margin-top: 30vh;
+}
+.rr-msg.bogged {
+  color: var(--rr-hot);
+  margin-top: 30vh;
 }
 .rr-pedals button {
   appearance: none;

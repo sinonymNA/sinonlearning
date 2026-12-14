@@ -22,8 +22,9 @@ const ok = (cond, msg) => {
   console.log("ok", msg);
 };
 
-async function open(opts, q) {
+async function open(opts, q, perms) {
   const ctx = await browser.newContext(opts);
+  if (perms) await ctx.grantPermissions(perms); // motion sensors for the tilt test (real phones grant these on https)
   const page = await ctx.newPage(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -109,11 +110,75 @@ const state = (page) =>
   await ctx.close();
 }
 
-/* ---------- Phone (touch, landscape) ---------- */
+/* ---------- Phone (touch, landscape): tilt steering ---------- */
+const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 {
-  const { ctx, page, errors } = await open({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, "");
+  const { ctx, page, errors } = await open(phone, "", ["accelerometer", "gyroscope", "magnetometer"]);
   ok(/Low/.test(await page.locator(".rr-sub").first().textContent()), "phones default to Low graphics");
   ok(await noScroll(page), "phone page does not scroll");
+  const cdp = await ctx.newCDPSession(page);
+  const angle = await page.evaluate(() => screen.orientation?.angle ?? 0);
+  // Hold the phone like a wheel in landscape; "turn" = beta in landscape 90 (mirrored in 270).
+  const hold = (turn) => {
+    const s = angle === 270 ? -1 : 1;
+    return cdp.send("DeviceOrientation.setDeviceOrientationOverride", { alpha: 0, beta: turn * s, gamma: -88 * s });
+  };
+  await hold(0);
+  await page.locator(".rr-btn", { hasText: /^race$/i }).tap();
+  ok(await page.locator(".rr-touch.tilt").isVisible(), "tilt steering is the default on phones");
+  ok(!(await page.locator(".rr-steer").isVisible()), "no drag pad in tilt mode");
+  for (const k of ["gas", "brake", "drift", "nitro"]) {
+    const b = await page.locator(`.rr-pedals .rr-${k}`).boundingBox();
+    ok(b && b.width >= 60 && b.height >= 60 && b.x >= 0 && b.x + b.width <= 844 && b.y + b.height <= 390, `${k.toUpperCase()} pedal is on screen and thumb-sized (tilt layout)`);
+  }
+  const gas = await page.locator(".rr-pedals .rr-gas").boundingBox(),
+    nitro = await page.locator(".rr-pedals .rr-nitro").boundingBox();
+  ok(gas.x < 422 && nitro.x > 422, "tilt layout: GAS/BRAKE on the left thumb, NITRO/DRIFT on the right");
+  await page.waitForFunction(() => window.__rift.race && document.querySelector(".rr-recenter")?.offsetParent, null, { timeout: 20000 });
+  await page.evaluate(() => window.__rift.sim(3.2, { throttle: 0, brake: 0, steer: 0 }));
+  await page.waitForTimeout(600);
+  const p0 = (await state(page)).prog;
+  await page.waitForFunction((p) => window.__rift.race.player.progress > p + 2, p0, { timeout: 60000 });
+  ok(Math.abs(await page.evaluate(() => window.__rift.race.player.car.steer)) < 0.05, "held level: car goes straight");
+  await hold(22); // turn clockwise
+  await page.waitForFunction(() => window.__rift.tilt().steer < -0.5, null, { timeout: 30000 });
+  ok((await page.evaluate(() => window.__rift.race.player.car.steer)) < -0.02, "turning the phone clockwise steers right");
+  await hold(-22);
+  await page.waitForFunction(() => window.__rift.tilt().steer > 0.5 && window.__rift.race.player.car.steer > 0.02, null, { timeout: 30000 });
+  ok(true, "turning it anticlockwise steers left");
+  // Recenter: hold it tilted and press CENTER -> that becomes straight.
+  await page.locator(".rr-recenter").tap();
+  await page.waitForFunction(() => Math.abs(window.__rift.tilt().steer) < 0.05, null, { timeout: 30000 });
+  ok(true, "CENTER recalibrates straight to the current hold");
+  await hold(0);
+  await page.screenshot({ path: `${out}/phone-tilt.png` });
+  ok(errors.length === 0, "no page errors on phone (tilt)" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
+/* ---------- Phone without tilt readings falls back to the drag pad ---------- */
+{
+  const { ctx, page } = await open(phone, "");
+  await page.locator(".rr-btn", { hasText: /^race$/i }).tap();
+  await page.evaluate(() => window.__rift.sim(5, { throttle: 0, brake: 0, steer: 0 }));
+  await page.waitForTimeout(800);
+  ok(await page.locator(".rr-steer").isVisible(), "no tilt readings: switches to drag steering");
+  ok(/drag steering/i.test(await page.locator(".rr-center").textContent()), "and says so");
+  await ctx.close();
+}
+
+/* ---------- Phone, drag-pad steering ---------- */
+{
+  const ctx0 = { ...phone };
+  const { ctx, page, errors } = await open(ctx0, "");
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem("riftrunner:v1") || "{}");
+    d.prefs = { ...(d.prefs || {}), steer: "pad" };
+    localStorage.setItem("riftrunner:v1", JSON.stringify(d));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__rift?.ready(), null, { timeout: 240000 });
+  await page.waitForSelector(".rr-title .rr-btn", { timeout: 30000 });
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const center = async (sel) => {
@@ -121,14 +186,13 @@ const state = (page) =>
     return [b.x + b.width / 2, b.y + b.height / 2];
   };
   await page.locator(".rr-btn", { hasText: /^race$/i }).tap();
-  ok(await page.locator(".rr-touch").isVisible(), "touch controls show in a race");
+  ok(await page.locator(".rr-touch").isVisible() && (await page.locator(".rr-steer").isVisible()), "drag-pad mode shows the steering pad");
   for (const k of ["gas", "brake", "drift", "nitro"]) {
     const b = await page.locator(`.rr-pedals .rr-${k}`).boundingBox();
-    ok(b && b.width >= 60 && b.height >= 50 && b.x + b.width <= 844 && b.y + b.height <= 390, `${k.toUpperCase()} pedal is on screen and thumb-sized`);
+    ok(b && b.width >= 60 && b.height >= 50 && b.x > 422 && b.x + b.width <= 844 && b.y + b.height <= 390, `${k.toUpperCase()} pedal on the right (drag layout)`);
   }
   await page.evaluate(() => window.__rift.sim(3.2, { throttle: 0, brake: 0, steer: 0 }));
   const p0 = (await state(page)).prog;
-  // Auto-gas is on by default; steer with a drag on the left half.
   await touch("touchStart", [[150, 300]]);
   await touch("touchMove", [[200, 300]]);
   await page.waitForFunction((p) => window.__rift.race.player.progress > p + 3, p0, { timeout: 60000 });
@@ -141,7 +205,7 @@ const state = (page) =>
   ok(await page.locator(".rr-pedals .rr-drift.on").count(), "DRIFT pedal reacts to touch");
   await touch("touchEnd", []);
   await page.screenshot({ path: `${out}/phone-race.png` });
-  ok(errors.length === 0, "no page errors on phone" + (errors.length ? ": " + errors.join(" / ") : ""));
+  ok(errors.length === 0, "no page errors on phone (pad)" + (errors.length ? ": " + errors.join(" / ") : ""));
   await ctx.close();
 }
 
