@@ -4,9 +4,16 @@ import { wheelAngle, tiltSteer, TILT } from "../../../../arcade-server/rift/tilt
 // the right. Auto-gas (on by default on touch) holds the throttle unless BRAKE is pressed.
 export function makeInput(root, { onKey } = {}) {
   const keys = new Set();
+  const DRIVE = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"];
   const down = (e) => {
     if (e.target?.matches?.("input,select,textarea")) return;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+    // Driving with the keyboard hands control back from the touch layer (a touchscreen laptop someone tapped once):
+    // no auto-gas, no tilt steering while you are on the keys.
+    if (touchUsed && DRIVE.includes(e.code)) {
+      touchUsed = false;
+      layer.hidden = true;
+    }
     if (!e.repeat) onKey?.(e.code);
     keys.add(e.code);
   };
@@ -17,7 +24,11 @@ export function makeInput(root, { onKey } = {}) {
   window.addEventListener("blur", blur);
 
   // Touch layer. Steering is either "pad" (drag on the left half) or "tilt" (hold the phone like a wheel).
-  const touchy = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+  // Only a phone or tablet (coarse primary pointer) starts with touch controls. A laptop or Chromebook with a touchscreen
+  // reports maxTouchPoints > 1 too, but is driven with the keyboard: it gets touch controls only once the screen is
+  // actually touched (otherwise auto-gas and the lid's motion sensor would drive the car on their own).
+  const touchy = matchMedia("(pointer: coarse)").matches;
+  let wantTouch = false; // the game wants touch controls on screen (racing)
   const pad = { steer: 0, gas: false, brake: false, drift: false, nitro: false, auto: true, mode: "pad" };
   const layer = document.createElement("div");
   layer.className = "rr-touch";
@@ -79,7 +90,9 @@ export function makeInput(root, { onKey } = {}) {
   }
   let touchUsed = touchy;
   const sawTouch = (e) => {
-    if (e.pointerType === "touch") touchUsed = true;
+    if (e.pointerType !== "touch" || touchUsed) return;
+    touchUsed = true;
+    if (wantTouch) layer.hidden = false;
   };
   window.addEventListener("pointerdown", sawTouch);
 
@@ -129,9 +142,18 @@ export function makeInput(root, { onKey } = {}) {
   }
 
   let prevPadButtons = [];
+  // A pad only counts once it has been used: some devices show up as gamepads with an axis or trigger stuck off-centre
+  // (a phantom "steer left, full gas"). Until a button changes or a stick moves from where it sat, it is ignored.
+  const padSeen = new Map();
   function gamepad() {
-    const gp = navigator.getGamepads?.()?.find((g) => g && g.connected);
+    const gp = navigator.getGamepads?.()?.find((g) => g && g.connected && g.mapping === "standard");
     if (!gp) return null;
+    let st = padSeen.get(gp.index);
+    if (!st || st.id !== gp.id) padSeen.set(gp.index, (st = { id: gp.id, axes: [...gp.axes], buttons: gp.buttons.map((x) => x.value), live: false }));
+    if (!st.live) {
+      st.live = gp.axes.some((a, i) => Math.abs(a - (st.axes[i] ?? 0)) > 0.35) || gp.buttons.some((x, i) => Math.abs(x.value - (st.buttons[i] ?? 0)) > 0.5);
+      if (!st.live) return null;
+    }
     const b = (i) => gp.buttons[i]?.value ?? 0;
     const pressed = gp.buttons.map((x) => x.pressed);
     // Start (9) pauses, Y (3) camera, Back (8) reset.
@@ -146,6 +168,7 @@ export function makeInput(root, { onKey } = {}) {
       return touchUsed;
     },
     showTouch(v) {
+      wantTouch = v;
       layer.hidden = !(v && touchUsed);
     },
     setAutoGas(v) {

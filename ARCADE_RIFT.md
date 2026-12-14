@@ -144,6 +144,13 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - **Rear-view mirror**: a second small render (HDR target, tone-mapped and flipped like a mirror) in a frame at the top centre. Settings > Rear mirror: *Getaway (Medium+)* (default), *Always*, *Off*. Medium redraws it every other frame; Low never shows it unless forced on.
 - Replays record nearby traffic too (30 Hz) and play it back. `/arcade/rift?track=metro` opens straight into Downtown (if the layout is open).
 
+## Computers: input and graphics defaults
+- **Touch controls only on phones and tablets** (`(pointer: coarse)`). A touchscreen laptop or Chromebook reports `maxTouchPoints > 1` but is driven with the keyboard. It used to get the phone layer, so auto-gas held full throttle and the lid's motion sensor steered through tilt. Now touch controls appear only once the screen is really touched, and pressing a driving key hands control back to the keyboard. `rift-e2e.mjs` checks this with an emulated touchscreen laptop with a lid sensor.
+- **Gamepads** count only with the standard mapping, and only once a button or stick has moved from where it sat when first seen. This guards against devices that show up with an axis or trigger stuck off-centre.
+- **Starting graphics** (`guessTier` in `game.js`): `?q=` > the player's choice in Settings > `prefs.autoTier` > the GPU's name. Phones, Chromebooks (`CrOS`) and software GL get Low; integrated graphics (most school laptops) get Medium; only a known discrete or Apple-silicon GPU gets High. Opening Settings no longer saves the auto-picked tier as a choice. `prefs.qv = 2` re-detects once for players whose old auto tier was pinned that way.
+- **Running slow mid-race** (`lighten()`): when dynamic resolution is at its floor (0.6x) and a race still runs under ~36 fps for 2.5 s, the game drops one thing at a time: the rear mirror, then post-processing, then shadows, then far traffic. It says so once ("GRAPHICS LOWERED TO KEEP IT SMOOTH"). If the tier was auto-picked, the next session starts one tier lower.
+- The mirror now refreshes every 3rd frame on Medium and every 2nd on High and up, with a 600 m far plane.
+
 ## Not done yet / not verified
 - See `RIFT_UPGRADE_PLAN.md` for the phased plan. Phases 1–4 and the Downtown city are built.
 - Downtown: real-device frame rates, and how city Getaway feels to real players, are not verified. It was balanced with AI drivers only. The mirror costs a second render on Medium and up. Civilian cars are simple procedural shapes (no detail models) and there are no pedestrians.

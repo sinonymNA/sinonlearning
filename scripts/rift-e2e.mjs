@@ -366,6 +366,37 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   await ctx.close();
 }
 
+/* ---------- Touchscreen laptop: keyboard driving, no phantom gas or steering ---------- */
+{
+  // A laptop/Chromebook with a touchscreen (maxTouchPoints > 1, mouse/trackpad primary) and a lid motion sensor.
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 10 });
+    setInterval(() => {
+      const e = new Event("deviceorientation");
+      Object.assign(e, { alpha: 0, beta: 35, gamma: -25 });
+      window.dispatchEvent(e);
+    }, 50);
+  });
+  const page = await ctx.newPage(),
+    errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${base}/arcade/rift`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__rift?.ready(), null, { timeout: 240000 });
+  ok((await page.evaluate(() => window.__rift.stats().tier)) === 0, "software GL is detected and starts on Low graphics");
+  await page.locator(".rr-btn", { hasText: /^race$/i }).click();
+  await page.evaluate(() => window.__rift.sim(3.3, { throttle: 0, brake: 0, steer: 0 })); // past the countdown
+  await page.waitForTimeout(1500); // real frames read the real inputs
+  const idle = await page.evaluate(() => ({ t: window.__rift.race.player.car.throttle, s: window.__rift.race.player.car.steer, layer: !document.querySelector(".rr-touch").hidden }));
+  ok(!idle.layer && idle.t === 0 && Math.abs(idle.s) < 0.01, `touchscreen laptop: no touch controls, no auto-gas, no tilt steering (${JSON.stringify(idle)})`);
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(1200);
+  ok((await page.evaluate(() => window.__rift.race.player.car.throttle)) > 0.9, "the keyboard drives it");
+  await page.keyboard.up("KeyW");
+  ok(errors.length === 0, "no page errors on the touchscreen laptop" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
 /* ---------- Phone in the city: look back by tap, no mirror on Low ---------- */
 {
   const { ctx, page, errors } = await open(phone, "?track=metro");

@@ -72,6 +72,24 @@ export function start(root, opts = {}) {
 const ALL_PAINTS = [...PAINTS.map((p) => ({ ...p, finish: "gloss" })), ...UNLOCKS.filter((u) => u.kind === "paint").map((u) => ({ name: u.name, ...u.paint, unlock: u.id }))];
 const hex = (c) => "#" + c.toString(16).padStart(6, "0");
 
+/** Starting graphics tier from the device: phones, Chromebooks and software GL get Low; laptops with integrated
+ *  graphics (most school machines) get Medium; only a known discrete or Apple-silicon GPU starts on High. */
+function guessTier(touchFirst) {
+  if (touchFirst || /CrOS/.test(navigator.userAgent)) return 0;
+  let gpu = "";
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    gpu = String((ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) ?? "");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    return 1;
+  }
+  if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return 0;
+  if (/nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|apple m\d|apple gpu/i.test(gpu)) return 2;
+  return 1;
+}
+
 function boot(root, opts, reboot) {
   const gpNet = opts.gp ?? null;
   const data = load();
@@ -79,10 +97,20 @@ function boot(root, opts, reboot) {
   data.best ??= {};
   data.stats = { ...emptyStats(), ...data.stats };
   const prefs = data.prefs;
-  const touchFirst = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+  // v2 of the graphics default: older builds saved the auto-picked tier as if the player had chosen it (just by opening
+  // Settings), which pinned many school laptops on High. Re-detect once.
+  if (prefs.qv !== 2) {
+    delete prefs.quality;
+    delete prefs.autoTier;
+    prefs.qv = 2;
+    save(data);
+  }
+  const touchFirst = matchMedia("(pointer: coarse)").matches; // a phone or tablet (a touchscreen laptop is not)
   const url = new URLSearchParams(location.search);
   const forced = url.has("q") ? Math.max(0, Math.min(3, Number(url.get("q")) | 0)) : -1;
-  const tier = forced >= 0 ? forced : prefs.quality ?? (touchFirst ? 0 : (navigator.hardwareConcurrency ?? 4) >= 8 ? 2 : 1);
+  // Graphics: a ?q= override, then the player's choice in Settings, then what an earlier slow race taught us
+  // (prefs.autoTier), then a guess from the GPU's name.
+  const tier = forced >= 0 ? forced : prefs.quality ?? prefs.autoTier ?? guessTier(touchFirst);
   prefs.units ??= "mph";
   prefs.sound ??= true;
   prefs.paint ??= 0;
@@ -121,7 +149,7 @@ function boot(root, opts, reboot) {
   root.append(renderer.domElement);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(60, 1, 0.1, 4000);
-  const post = tier >= 2 ? makePost(renderer, camera, tier) : null;
+  let post = tier >= 2 ? makePost(renderer, camera, tier) : null;
 
   // ---- DOM: loading, HUD, centre messages, menus ----
   const el = (cls, html = "", tag = "div") => {
@@ -1004,9 +1032,10 @@ function boot(root, opts, reboot) {
     addButton(menu.querySelector(".rr-buttons"), "Done", showMenu, true);
   }
   function settings(back) {
+    // (Graphics shows the tier in use; it is only saved as a choice when the player changes it.)
+    const now = (k) => (k === "quality" ? prefs.quality ?? tier : prefs[k]);
     const opt = (name, value, options) =>
-      `<label><span>${name}</span><select data-k="${value}">${options.map(([v, t]) => `<option value="${v}" ${String(prefs[value] ?? "") === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
-    if (prefs.quality == null) prefs.quality = tier;
+      `<label><span>${name}</span><select data-k="${value}">${options.map(([v, t]) => `<option value="${v}" ${String(now(value) ?? "") === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-panel rr-settings"><h2>SETTINGS</h2>
       ${opt("Graphics", "quality", TIERS.map((t, i) => [i, t]))}
@@ -1025,7 +1054,11 @@ function boot(root, opts, reboot) {
         const v = s.value;
         prefs[k] = k === "quality" || k === "cam" || k === "tiltSens" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
         save(data);
-        if (k === "quality") location.reload();
+        if (k === "quality") {
+          delete prefs.autoTier;
+          save(data);
+          location.reload();
+        }
         if (k === "sound") audio.enabled = prefs.sound;
         if (k === "cam") camMode = prefs.cam;
         if (k === "autoGas") input.setAutoGas(prefs.autoGas);
@@ -1321,7 +1354,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   // A second, small render of what is behind the car, drawn into the HUD frame (.rr-mirror) and flipped like a real mirror.
   // HDR target + a tone-mapped quad, so it matches the main picture. Medium and up (or forced on in Settings).
   function makeMirror() {
-    const cam = new T.PerspectiveCamera(52, 4, 0.5, 1400);
+    const cam = new T.PerspectiveCamera(52, 4, 0.5, 600);
     const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: true });
     const map = target.texture;
     map.repeat.x = -1;
@@ -1350,8 +1383,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       draw(c) {
         if (rect.w < 8) this.measure();
         if (rect.w < 8) return;
-        // Medium refreshes the mirror every other frame; High and Ultra every frame.
-        if (tier < 2 && n++ % 2) return this.blit();
+        // The mirror is a second render of the scene: Medium refreshes it every third frame, High and Ultra every other.
+        if (n++ % (tier < 2 ? 3 : 2)) return this.blit();
         const fx = Math.sin(c.yaw),
           fz = Math.cos(c.yaw);
         // Clear of the tail (the real car body runs past 2.7 m behind its centre), so the mirror shows the road and
@@ -1388,7 +1421,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     (mode === "race" || mode === "trial") &&
     race.phase !== "countdown" &&
     !lookingBack() &&
-    (prefs.mirror === "on" || (prefs.mirror === "auto" && modeKind === "getaway" && tier >= 1));
+    (prefs.mirror === "on" || (prefs.mirror === "auto" && modeKind === "getaway" && tier >= 1 && !slow.noMirror));
 
   // ---- Camera ----
   let camYaw = 0,
@@ -1587,6 +1620,37 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   const onResize = () => resize();
   window.addEventListener("resize", onResize);
 
+  // ---- Running slow: lighten the load mid-race, one step at a time, and remember it for next time ----
+  const slow = { t: 0, step: 0, noMirror: false, civFar: 420, told: false };
+  const racing = () => !!race && (mode === "race" || mode === "trial" || mode === "gp") && race.phase !== "countdown";
+  function lighten() {
+    slow.t = 0;
+    avg = 1 / 60;
+    const steps = [
+      () => mirrorWanted() && (slow.noMirror = true), // the rear mirror (a second render of the scene)
+      () => !!post && (post.dispose(), (post = null), true), // bloom, speed blur, grade
+      () => {
+        if (!renderer.shadowMap.enabled) return false; // shadows (materials rebuild once)
+        renderer.shadowMap.enabled = false;
+        scene.traverse((o) => {
+          if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
+        });
+        return true;
+      },
+      () => slow.civFar > 220 && !!(slow.civFar = 220), // fewer far-away traffic cars
+    ];
+    let did = false;
+    while (!did && slow.step < steps.length) did = steps[slow.step++]();
+    if (!did) return;
+    if (!slow.told) flash("GRAPHICS LOWERED TO KEEP IT SMOOTH", "warn", 1800);
+    slow.told = true;
+    // Start the next session one tier lower (only when the player has not picked a quality in Settings).
+    if (prefs.quality === undefined && prefs.autoTier === undefined && tier > 0 && slow.step >= 2) {
+      prefs.autoTier = tier - 1;
+      save(data);
+    }
+  }
+
   function frame(ms) {
     if (!alive) return;
     requestAnimationFrame(frame);
@@ -1690,7 +1754,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       if (gpNet && ghosts) ghosts.hide();
     }
     // City: civilian cars and traffic lights (replays play back the recorded traffic).
-    if (civ) civ.update(mode === "replay" ? replayTraffic(replay.t) : race && mode !== "menu" ? race.traffic : null, camera);
+    if (civ) civ.update(mode === "replay" ? replayTraffic(replay.t) : race && mode !== "menu" ? race.traffic : null, camera, slow.civFar);
     world.city?.update(race && mode !== "replay" && mode !== "menu" ? race.clock : clock);
     // Police light bars: red and blue alternate in quick double flashes.
     if (modeKind === "getaway" && bars.length) {
@@ -1722,13 +1786,17 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       if (showMirror) mirror.measure();
     }
     if (showMirror) mirror.draw(race.player.car);
-    // Dynamic resolution: keep the frame rate up on weak GPUs.
+    // Dynamic resolution: keep the frame rate up on weak GPUs. When even the lowest resolution is too slow in a race,
+    // step the graphics down (see lighten()).
     avg = avg * 0.95 + real * 0.05;
     if (forced < 0 && clock > 4) {
       if (avg > 1 / 40 && ratio > 0.6) {
         ratio = Math.max(0.6, ratio - 0.05);
         resize();
         avg = 1 / 60;
+      } else if (avg > 1 / 36 && ratio <= 0.61 && racing() && !paused) {
+        slow.t += real;
+        if (slow.t > 2.5) lighten();
       } else if (avg < 1 / 58 && ratio < maxRatio() - 0.01 && Math.random() < 0.01) {
         ratio = Math.min(maxRatio(), ratio + 0.05);
         resize();
@@ -1773,7 +1841,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       },
       begin,
       showMenu,
-      stats: () => ({ ...renderer.info.render, ratio, tier }),
+      stats: () => ({ ...renderer.info.render, ratio, tier, slow: slow.step, post: !!post, shadows: renderer.shadowMap.enabled }),
       ready: () => !!world,
       ghostVisible: () => !!ghostMesh?.visible,
       tilt: () => input.tiltState(),
