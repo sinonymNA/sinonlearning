@@ -101,3 +101,9 @@ export const GP = {
   place: [150, 125, 105, 90, 78, 68, 60, 53, 47, 42], // points by finishing place, then 36 down to 20
   bestLap: 25,
 };
+
+// Solo modes (arcade-server/rift/modes.mjs).
+export const BOMB = { arm: 3, fuse: 20, shrink: 2, minFuse: 11, grace: 3, immune: 1.5, chasePace: 1.06, waitPace: 0.78 };
+export const ELIM = { first: 0.5, every: 0.5 }; // first gate after `first` laps of the leader, then every `every` laps
+export const DRIFTX = { time: 60, curve: 0.009, minZone: 30, zone: 2, chainGap: 2.5, chainMax: 5 };
+export const GETAWAY = { time: 90, pursuers: 3, start: 45, near: 9, heatSlow: 0.55, heatFast: 0.22, cool: 0.3, bump: 0.15, slowSpeed: 25, pace: 1.05, closePace: 0.99 };

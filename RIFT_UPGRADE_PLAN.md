@@ -34,7 +34,7 @@ Status key: [x] done and verified, [ ] not done.
   - Lap times and speeds get sanity checks.
   - Chat is presets only.
 
-## Phase 3: Modes
+## Phase 3: Modes (built except Answer Gates and a class Daily leaderboard: see ARCADE_RIFT.md)
 1. **Bomb:** one car carries a ticking bomb, and a bump passes it on.
 2. **Elimination:** last place is out at every sector gate.
 3. **Drift Attack:** 60 seconds of scored drift zones with multipliers.

@@ -5,6 +5,7 @@ import { buildTrack, project } from "./track.mjs";
 import { makeCar, stepCar, resetCar } from "./car.mjs";
 import { makeDriver, drive } from "./ai.mjs";
 import { TRACKS } from "./tracks.mjs";
+import { setupMode, stepMode, modeGrid, PURSUERS } from "./modes.mjs";
 
 const trackCache = new Map();
 export function getTrack(id = "canyon") {
@@ -12,7 +13,8 @@ export function getTrack(id = "canyon") {
   return trackCache.get(id);
 }
 
-/** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays), lane (player on the start line, Grand Prix) } */
+/** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays), lane (player on the start line, Grand Prix),
+ *  mode ("bomb" | "elimination" | "drift" | "getaway", see modes.mjs), rivalPace (multiplier, Daily Run) } */
 export function makeRace(opts = {}) {
   const track = getTrack(opts.track ?? "canyon");
   const laps = opts.laps ?? RACE.laps,
@@ -22,8 +24,9 @@ export function makeRace(opts = {}) {
   const racers = [];
   for (let k = 0; k <= nRivals; k++) {
     const isPlayer = k === nRivals,
-      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : grid(k); // Class Grand Prix: everyone on one line
-    const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : RIVALS[k];
+      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length) ?? grid(k); // Grand Prix: everyone on one line
+    const base = opts.mode === "getaway" ? PURSUERS[k % PURSUERS.length] : RIVALS[k];
+    const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : { ...base, pace: base.pace * (opts.rivalPace ?? 1) };
     const car = makeCar(track, g.s, g.d);
     stepCar(car, { throttle: 0, brake: 0, steer: 0 }, track, STEP); // settle and project
     racers.push({
@@ -43,9 +46,11 @@ export function makeRace(opts = {}) {
       slow: 0,
       wrong: 0,
       touched: -9, // race clock of the last car-to-car contact
+      out: null, // knockout modes: race clock when this car was eliminated
+      chase: null, // modes: id of the car this AI is hunting (it won't dodge it)
     });
   }
-  return {
+  const out = {
     track,
     laps,
     racers,
@@ -63,7 +68,11 @@ export function makeRace(opts = {}) {
     passSide: new Map(), // near misses: rival id -> which side of the player it was on last step (ahead/behind)
     drafting: false,
     nearMisses: 0,
+    touches: [], // car pairs [id, id] in contact during the last step
+    mode: null,
   };
+  if (opts.mode && opts.mode !== "race") out.mode = setupMode(out, opts.mode);
+  return out;
 }
 
 const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
@@ -81,6 +90,8 @@ export function stepRace(race, input, dt) {
 
 function tick(race, input, ev) {
   const T = race.track;
+  const from = ev.length;
+  race.touches.length = 0;
   race.clock += STEP;
   if (race.phase === "countdown") {
     const beep = Math.ceil(-race.clock);
@@ -97,11 +108,12 @@ function tick(race, input, ev) {
   const pp = race.player.progress;
   if (live) slipstream(race, ev);
   for (const r of race.racers) {
+    if (r.out !== null) continue; // knocked out: parked where it stopped
     let inp = IDLE;
     if (live && !r.finished) {
       if (r.player) inp = input;
       else {
-        const others = race.racers.filter((o) => o !== r).map((o) => ({ car: o.car, progress: o.progress }));
+        const others = race.racers.filter((o) => o !== r && o.out === null && o.id !== r.chase).map((o) => ({ car: o.car, progress: o.progress }));
         inp = drive(r.driver, r.car, r.progress, T, others, pp - r.progress);
       }
     } else if (r.finished && !r.player) inp = drive(r.driver, r.car, r.progress, T, [], 0);
@@ -152,8 +164,13 @@ function tick(race, input, ev) {
   if (live) nearMisses(race, ev);
   // Order: finished first by time, then by progress.
   race.order = [...race.racers]
-    .sort((a, b) => (a.finished !== null && b.finished !== null ? a.finished - b.finished : a.finished !== null ? -1 : b.finished !== null ? 1 : b.progress - a.progress))
+    .sort((a, b) =>
+      a.out !== null || b.out !== null
+        ? a.out === null ? -1 : b.out === null ? 1 : b.out - a.out // knocked out: later is better
+        : a.finished !== null && b.finished !== null ? a.finished - b.finished : a.finished !== null ? -1 : b.finished !== null ? 1 : b.progress - a.progress,
+    )
     .map((r) => r.id);
+  if (race.mode) stepMode(race, ev, from);
   if (race.phase === "racing" && race.player.finished !== null) {
     race.phase = "finished";
     ev.push({ type: "done", place: placeOf(race, race.player) });
@@ -174,7 +191,8 @@ function contacts(race, ev) {
     for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i].car,
         b = rs[j].car;
-      if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 36) continue;
+      if (rs[i].out !== null || rs[j].out !== null || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 36) continue;
+      let touched = false;
       for (const fa of [-off, off])
         for (const fb of [-off, off]) {
           const ax = a.x + Math.sin(a.yaw) * fa,
@@ -185,6 +203,8 @@ function contacts(race, ev) {
             dz = bz - az,
             d = Math.hypot(dx, dz);
           if (d >= 2 * R || d < 1e-4) continue;
+          if (!touched) race.touches.push([rs[i].id, rs[j].id]);
+          touched = true;
           const nx = dx / d,
             nz = dz / d,
             push = (2 * R - d) / 2;
@@ -238,9 +258,9 @@ function slipstream(race, ev) {
       fx = Math.sin(c.yaw),
       fz = Math.cos(c.yaw);
     let best = 0;
-    if (c.u > 15)
+    if (c.u > 15 && r.out === null)
       for (const o of race.racers) {
-        if (o === r) continue;
+        if (o === r || o.out !== null) continue;
         const dx = o.car.x - c.x,
           dz = o.car.z - c.z;
         const ahead = dx * fx + dz * fz,
@@ -265,7 +285,7 @@ function nearMisses(race, ev) {
     fx = Math.sin(c.yaw),
     fz = Math.cos(c.yaw);
   for (const r of race.racers) {
-    if (r === p) continue;
+    if (r === p || r.out !== null) continue;
     const dx = r.car.x - c.x,
       dz = r.car.z - c.z;
     const along = dx * fx + dz * fz,

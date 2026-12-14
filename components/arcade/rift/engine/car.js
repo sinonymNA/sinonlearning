@@ -19,7 +19,7 @@ export const WHEELS = [
 // The real car model (carModel.js), when loaded. Without it every car falls back to the procedural body below.
 let template = null;
 export const hasRealCar = () => !!template;
-export function useCarTemplate(t) {
+export function applyCarTemplate(t) {
   template = t;
   if (!t) return;
   WR = t.radius;

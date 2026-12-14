@@ -92,6 +92,15 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
   - phone touch pedals, steering, auto-gas and the portrait card;
   - no scrolling.
 
+## Solo modes (`arcade-server/rift/modes.mjs`, tunables `BOMB`, `ELIM`, `DRIFTX`, `GETAWAY` in `config.mjs`)
+- Menu > **Modes**. Rules are pure and run inside every fixed race step (`stepMode`), so they are deterministic and tested without a browser (`riftModes.test.mjs`).
+- **Bomb Tag** (5 rivals): 3 s after GO the leader gets a bomb. Any touch passes it on; the last holder is immune for 1.5 s. When the fuse runs out the carrier is knocked out and the bomb re-arms on the car nearest the blast with a shorter fuse (20 s, then -2 s down to 11 s). AI carriers hunt the nearest car and ease off when it is behind them. Last car running wins.
+- **Elimination** (5 rivals): each time the leader passes another half lap, the car in last place is knocked out.
+- **Drift Attack** (alone, 60 s): drift zones are the real corners (curvature, at least 30 m, gold on the minimap). Zone drifts score ×2; drifts that end within 2.5 s of each other chain up to ×5; a wall or a lost drift resets the chain.
+- **Getaway** (3 interceptors, head start): heat builds while an interceptor is within 9 m (fast if you are slow) and with each bump, and cools when clear. Full heat = busted; survive 90 s = escaped (+1000).
+- **Daily Run**: `dailyRun(day)` picks one challenge per UTC date (a mode or a time trial, rival pace 0.97–1.03, a score goal), the same for everyone. Your best of the day is saved locally (14 days).
+- Knocked-out cars stop, leave contact, slipstream and the order, and are hidden.
+
 ## Class Grand Prix (arcade room game `rift_gp`)
 - The teacher adds **Class Grand Prix** to a room playlist; students join with the usual code and race two laps together.
 - Server (`arcade-server/games/riftGP.mjs`, tunables `GP` in `config.mjs`):
@@ -108,7 +117,9 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - Lab bots drive a simple pace line through `room.act`.
 
 ## Not done yet / not verified
-- See `RIFT_UPGRADE_PLAN.md` for the phased plan: modes, then worlds.
+- See `RIFT_UPGRADE_PLAN.md` for the phased plan; next is Phase 4 (worlds and progression).
+- Daily Run has no class leaderboard yet: bests stay on each device (a class board would need backend state). Answer Gates (optional in the plan) are not built.
+- Mode balance was tuned with AI drivers only (a 0.9-pace driver is caught in Getaway at about 24 s, a 1.02-pace driver escapes). Real players may find it harder or easier.
 - Class Grand Prix has not been tried with a real class of phones on school Wi-Fi. The browser test drives one real 3D client with lab bots.
 - Tilt feel on a real phone, the iOS permission prompt and real vibration have not been tested on hardware.
 - Real-device frame rates. SwiftShader runs about 1 fps on High at 1366x768. Low at phone size runs 20–60 fps even in software, but that number is not a measurement on real hardware.

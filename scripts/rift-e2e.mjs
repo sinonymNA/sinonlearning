@@ -45,7 +45,7 @@ const state = (page) =>
 {
   const { ctx, page, errors } = await open({ viewport: { width: 1366, height: 768 } }, "?q=1");
   ok(await page.locator(".rr-logo").first().isVisible(), "title screen shows the logo");
-  ok((await page.locator(".rr-title .rr-btn").allTextContents()).join("|").match(/Race\|Time Trial\|Garage\|Settings/i), "menu has Race, Time Trial, Garage, Settings");
+  ok((await page.locator(".rr-title .rr-btn").allTextContents()).join("|").match(/Race\|Time Trial\|Modes\|Garage\|Settings/i), "menu has Race, Time Trial, Modes, Garage, Settings");
   ok(await noScroll(page), "desktop page does not scroll");
   await page.screenshot({ path: `${out}/desktop-menu.png` });
 
@@ -106,6 +106,60 @@ const state = (page) =>
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => window.__rift.ghostVisible()), "ghost car is visible in time trial");
   await page.screenshot({ path: `${out}/desktop-trial.png` });
+
+  // Modes: the menu, then each mode played out with the AI (or idle) and its results.
+  const mstate = () => page.evaluate(() => window.__rift.modeState());
+  const toModes = async () => {
+    await page.evaluate(() => window.__rift.showMenu());
+    await page.locator(".rr-btn", { hasText: /^modes$/i }).click();
+  };
+  const playOut = async (inp = "ai", chunk = 30, max = 12) => {
+    for (let i = 0; i < max && !(await mstate())?.over; i++) await page.evaluate(([c, x]) => window.__rift.sim(c, x === "idle" ? { throttle: 0, brake: 0, steer: 0 } : x), [chunk, inp]);
+    await page.waitForSelector(".rr-results", { timeout: 30000 });
+    return mstate();
+  };
+  await toModes();
+  ok((await page.locator(".rr-modecard").count()) === 5, "Modes menu lists the Daily Run and four modes");
+  ok(await noScroll(page), "modes menu does not scroll");
+  await page.screenshot({ path: `${out}/desktop-modes.png` });
+
+  await page.locator('.rr-modecard[data-mode="drift"]').click();
+  s = await state(page);
+  ok(s.rivals === 0 && (await mstate()).kind === "drift", "Drift Attack starts alone");
+  ok(await page.locator(".rr-mode").isVisible(), "mode HUD shows");
+  let m = await playOut("ai", 20, 5);
+  ok(m.over && /TIME/.test(await page.locator(".rr-results h2").textContent()), "Drift Attack ends on the clock with a score screen");
+  ok((await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).best.modes.drift)) === m.score, "Drift Attack best score is saved");
+
+  await toModes();
+  await page.locator('.rr-modecard[data-mode="bomb"]').click();
+  await page.evaluate(() => window.__rift.sim(3.2 + 3.5, "ai"));
+  m = await mstate();
+  ok(m.kind === "bomb" && m.holder !== null, "Bomb Tag arms the bomb on a car");
+  await page.waitForTimeout(600);
+  ok(/BOMB/.test(await page.locator(".rr-mode").textContent()), "the HUD names the bomb carrier and the fuse");
+  await page.screenshot({ path: `${out}/desktop-bomb.png` });
+  m = await playOut("ai", 30, 12);
+  ok(m.over && m.out >= 1 && /BOOM|LAST CAR/.test(await page.locator(".rr-results h2").textContent()), `Bomb Tag plays out (${m.out} cars blown up, ${m.win ? "won" : "lost"})`);
+
+  await toModes();
+  await page.locator('.rr-modecard[data-mode="elimination"]').click();
+  m = await playOut("ai", 30, 14);
+  ok(m.over && m.out >= 1 && /ELIMINATED|LAST ONE/.test(await page.locator(".rr-results h2").textContent()), `Elimination knocks cars out (${m.out}) and ends`);
+  const hiddenOut = await page.evaluate(() => window.__rift.race.racers.filter((r) => r.out !== null && !r.player).length);
+  ok(hiddenOut >= 1, "knocked-out cars leave the race");
+
+  await toModes();
+  await page.locator('.rr-modecard[data-mode="getaway"]').click();
+  s = await state(page);
+  ok(s.rivals === 3, "Getaway starts with three interceptors");
+  m = await playOut("idle", 15, 6);
+  ok(!m.win && /BUSTED/.test(await page.locator(".rr-results h2").textContent()), "sitting still in Getaway gets you busted");
+
+  await toModes();
+  await page.locator('.rr-modecard[data-mode="daily"]').click();
+  const dk = await page.evaluate(() => ({ mode: window.__rift.modeState()?.kind ?? window.__rift.mode }));
+  ok(["drift", "getaway", "bomb", "elimination", "trial"].includes(dk.mode), `Daily Run starts today's challenge (${dk.mode})`);
   ok(errors.length === 0, "no page errors on desktop" + (errors.length ? ": " + errors.join(" / ") : ""));
   await ctx.close();
 }

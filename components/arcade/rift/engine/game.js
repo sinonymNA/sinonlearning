@@ -7,13 +7,14 @@ import { makeDriver, drive } from "../../../../arcade-server/rift/ai.mjs";
 import { TRACKS } from "../../../../arcade-server/rift/tracks.mjs";
 import { RACE, RIVALS, BOOST } from "../../../../arcade-server/rift/config.mjs";
 import { buildWorld } from "./world.js";
-import { makeCarMesh, makeWheels, WHEELS, useCarTemplate } from "./car.js";
+import { makeCarMesh, makeWheels, WHEELS, applyCarTemplate } from "./car.js";
 import { loadCarTemplate } from "./carModel.js";
 import { makeFx } from "./fx.js";
 import { makeAudio } from "./audio.js";
 import { makeInput } from "./input.js";
 import { makePost } from "./post.js";
 import { makeGhosts } from "./gp.js";
+import { MODES, dailyRun, modePlace, inZone } from "../../../../arcade-server/rift/modes.mjs";
 
 const STORE = "riftrunner:v1";
 export const PAINTS = [
@@ -103,6 +104,7 @@ export function start(root, opts = {}) {
        <div class="rr-boost"><i></i><span>NITRO</span></div></div>
      <div class="rr-combo"><b>0</b><small>DRIFT</small></div>
      <div class="rr-tow">SLIPSTREAM</div>
+     <div class="rr-mode" hidden></div>
      <button class="rr-pausebtn" aria-label="Pause">II</button>`,
   );
   hud.hidden = true;
@@ -131,6 +133,7 @@ export function start(root, opts = {}) {
     driftN: $(".rr-combo b"),
     map: $(".rr-map"),
     tow: $(".rr-tow"),
+    mode: $(".rr-mode"),
   };
   const arcLen = 283;
   H.arc.style.strokeDasharray = `${arcLen}`;
@@ -176,8 +179,17 @@ export function start(root, opts = {}) {
     fx = null,
     ghostMesh = null,
     flames = null;
+  let bombMark = null;
+  const bombMat = new T.MeshBasicMaterial({ color: new T.Color(4, 0.25, 0.1), toneMapped: false });
   const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 
+  const rivalPaint = RIVALS.map((r) => r.color);
+  function paintSlot(i, p) {
+    const m = meshes[i],
+      paint = m.body.children[0];
+    paint.material = makeCarMesh({ color: p.color, stripe: p.stripe, tier }).body.children[0].material;
+    m.setRoof?.(p.stripe);
+  }
   function paintPlayer(override) {
     const p = override ?? PAINTS[prefs.paint % PAINTS.length];
     const m = meshes[MAXCARS - 1];
@@ -193,7 +205,7 @@ export function start(root, opts = {}) {
     track = makeRace({ track: trackId, laps: 1, rivals: 0 }).track;
     const [w, car] = await Promise.all([buildWorld(scene, renderer, track, def, tier, (p) => (bar.style.width = Math.round(p * 100) + "%")), loadCarTemplate(tier)]);
     world = w;
-    useCarTemplate(car); // null -> procedural cars
+    applyCarTemplate(car); // null -> procedural cars
     carTpl = car;
     if (!alive) return;
     for (let k = 0; k < MAXCARS; k++) {
@@ -211,6 +223,9 @@ export function start(root, opts = {}) {
     if (carTpl) flames.position.set(0, -0.08, carTpl.box.min.z + 2.25); // exhaust at the real body's tail
     ghostMesh = new T.Mesh(meshes[0].body.children[0].geometry, ghostMat);
     if (gpNet) ghosts = makeGhosts(scene, meshes[0].body.children[0].geometry, root, track);
+    bombMark = new T.Mesh(new T.IcosahedronGeometry(0.32, 1), bombMat);
+    bombMark.visible = false;
+    scene.add(bombMark);
     ghostMesh.visible = false;
     scene.add(ghostMesh);
     // Compile shaders up front so the first seconds of racing do not stutter.
@@ -227,8 +242,13 @@ export function start(root, opts = {}) {
   let stats = null,
     countdownShown = 0;
   let tiltCheck = 0; // race clock at which to confirm tilt readings are arriving
-  function begin(kind) {
+  let modeKind = null, // solo mode (bomb | elimination | drift | getaway) while mode === "race"
+    daily = null; // today's Daily Run spec when playing it
+  function begin(kind, opt = {}) {
     audio.unlock();
+    daily = opt.daily ?? null;
+    modeKind = MODES[kind] && kind !== "race" ? kind : null;
+    if (modeKind) kind = "race";
     if (input.touch && prefs.steer === "tilt") {
       // Called straight from the Race tap: iOS only grants motion sensors inside a user gesture.
       input.setSteerMode("tilt");
@@ -244,7 +264,9 @@ export function start(root, opts = {}) {
     race =
       kind === "gp"
         ? makeRace({ track: trackId, laps: gv.laps, rivals: 0, lane: gv.you?.lane ?? 0, color: gv.you?.color })
-        : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null });
+        : modeKind
+          ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: daily?.rivalPace ?? 1 })
+          : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: daily?.rivalPace ?? 1 });
     stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false };
     damage.fill(0);
     H.tow.classList.remove("on");
@@ -258,7 +280,20 @@ export function start(root, opts = {}) {
     H.laps.textContent = race.laps;
     H.of.textContent = "/" + (kind === "gp" ? gv.cars.length : race.racers.length);
     H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
-    hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" ? "none" : "";
+    hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" || modeKind === "drift" || modeKind === "getaway" ? "none" : "";
+    hud.querySelector(".rr-tl .rr-lap").style.display = modeKind ? "none" : "";
+    hud.querySelector(".rr-best").style.display = modeKind ? "none" : "";
+    H.mode.hidden = !modeKind;
+    H.mode.className = "rr-mode " + (modeKind ?? "");
+    if (bombMark) bombMark.visible = false;
+    // Rivals in Getaway are interceptors (black with a blue roof); everywhere else they wear their team colours.
+    race.racers.forEach((r, i) => {
+      if (r.player) return;
+      const want = modeKind === "getaway" ? [0x14161a, 0x2a6dff] : [RIVALS[i].color, i % 2 ? 0x111214 : 0xf3f0ea];
+      if (rivalPaint[i] === want[0]) return;
+      rivalPaint[i] = want[0];
+      paintSlot(i, { color: want[0], stripe: want[1] });
+    });
     H.best.textContent = fmt(stats.best);
     input.showTouch(true);
     paused = false;
@@ -300,7 +335,7 @@ export function start(root, opts = {}) {
       input.showTouch(false);
       menuPanel("PAUSED", [
         ["Resume", () => togglePause(false)],
-        ["Restart", () => begin(mode)],
+        ["Restart", () => begin(modeKind ?? mode, { daily })],
         ["Settings", () => settings(() => togglePause(true))],
         ["Quit to menu", () => showMenu()],
       ]);
@@ -355,13 +390,45 @@ export function start(root, opts = {}) {
           audio.backfire(2);
           input.buzz(60);
         } else if (e.grade === "bogged") flash("TOO EARLY · BOGGED START", "bogged", 1500);
+      } else if (e.type === "driftScore") {
+        flash(`+${e.points}${e.mult > 1 ? ` <em>×${e.mult}</em>` : ""}${e.zone ? " ZONE" : ""}`, "drift", 1200);
+        audio.drift(e.points);
+      } else if (e.type === "bomb") {
+        if (race.racers[e.racer].player) {
+          flash("YOU HAVE THE BOMB · bump someone!", "warn", 1800);
+          input.buzz(80);
+        } else if (e.from !== undefined && race.racers[e.from].player) flash("PASSED IT ON!", "near", 1200);
+        audio.beep(false);
+      } else if (e.type === "boom") {
+        fx.sparks(e.x, e.y + 0.6, e.z, 40);
+        fx.sparks(e.x, e.y + 0.6, e.z, 30);
+        audio.hit(30);
+        audio.backfire(4);
+        if (Math.hypot(e.x - race.player.car.x, e.z - race.player.car.z) < 60) shake = 1;
+        if (!e.player) flash(`${race.racers[e.racer].name} BLEW UP`, "lost", 1500);
+      } else if (e.type === "out") {
+        const r = race.racers[e.racer];
+        meshes[slotOf(r)].root.visible = false;
+        wheels.hide(slotOf(r));
+        if (!e.player && e.why === "last") flash(`${r.name} IS OUT · ${e.left} left`, "lost", 1500);
+      } else if (e.type === "busted") {
+        flash("BUSTED", "big finish", 2400);
+        input.buzz(120);
+      } else if (e.type === "escaped") flash("ESCAPED!", "big finish", 2400);
+      else if (e.type === "modeEnd") {
+        if (e.win && (modeKind === "bomb" || modeKind === "elimination")) flash("WINNER", "big finish", 2400);
+        if (modeKind === "drift") flash(`TIME · ${race.mode.score}`, "big finish", 2400);
+        if (!e.win && modeKind === "bomb") flash("BOOM", "big finish", 2400);
+        if (!e.win && modeKind === "elimination") flash("ELIMINATED", "big finish", 2400);
+      } else if (e.type === "driftEnd" && e.player && modeKind === "drift") {
+        stats.drift += e.points; // the scored version is flashed by driftScore
       } else if (e.type === "driftEnd" && e.player) {
         stats.drift += e.points;
         flash(`+${e.points} DRIFT`, "drift", 1200);
         audio.drift(e.points);
       } else if (e.type === "driftLost" && e.player) flash("DRIFT LOST", "lost", 900);
       else if (e.type === "wrongWay") flash("WRONG WAY · press R to reset", "warn", 2200);
-      else if (e.type === "lap" && e.player) {
+      else if (e.type === "lap" && e.player && !modeKind) {
         audio.lap();
         const prev = stats.best;
         const isBest = prev === null || e.time < prev;
@@ -384,6 +451,7 @@ export function start(root, opts = {}) {
 
   function results() {
     if (!race || !alive) return;
+    if (modeKind) return modeResults();
     const kind = race.racers.length > 1 ? "race" : "trial";
     lastKind = kind;
     mode = "results";
@@ -422,9 +490,97 @@ export function start(root, opts = {}) {
       ${race.newBest && (!prev || race.newBest.time < prev.lap) ? `<p class="rr-record">NEW TRACK RECORD · your ghost is saved for Time Trial</p>` : ""}
       <div class="rr-buttons"></div></div>`;
     const b = menu.querySelector(".rr-buttons");
-    addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind), true);
+    addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind, { daily }), true);
+    addButton(b, "Menu", showMenu);
+    if (daily) saveDaily(kind === "trial" ? -(p.finished ?? 9999) : 4 - place, kind === "trial" ? fmt(p.finished) : ordinal(place));
+  }
+  // ---- Modes ----
+  const today = () => new Date().toISOString().slice(0, 10);
+  function saveDaily(value, label) {
+    const d = (data.daily ??= {});
+    const prev = d[daily.day];
+    if (!prev || value > prev.value) d[daily.day] = { value, label, kind: daily.kind };
+    for (const k of Object.keys(d).sort().slice(0, -14)) delete d[k]; // keep two weeks
+    save(data);
+  }
+  function modeResults() {
+    lastKind = "race";
+    mode = "results";
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    const m = race.mode,
+      k = modeKind,
+      place = modePlace(race);
+    const bests = (data.best.modes ??= {});
+    const prev = bests[k] ?? null;
+    const isBest = prev === null || m.score > prev;
+    if (isBest) bests[k] = m.score;
+    if (daily) saveDaily(k === "bomb" || k === "elimination" ? (m.win ? 1000 : 0) + m.score - place : m.score, k === "bomb" || k === "elimination" ? ordinal(place) : String(m.score));
+    save(data);
+    const title = { bomb: m.win ? "LAST CAR RUNNING" : "BOOM · " + ordinal(place), elimination: m.win ? "LAST ONE STANDING" : "ELIMINATED · " + ordinal(place), drift: "TIME!", getaway: m.win ? "ESCAPED" : "BUSTED" }[k];
+    const extra = {
+      bomb: `<div><small>Bomb passes</small><b>${m.passes}</b></div><div><small>Place</small><b>${ordinal(place)}</b></div>`,
+      elimination: `<div><small>Knocked out</small><b>${m.knocked}</b></div><div><small>Place</small><b>${ordinal(place)}</b></div>`,
+      drift: `<div><small>Drifts</small><b>${m.drifts}</b></div><div><small>Best drift</small><b>${m.best}</b></div>`,
+      getaway: `<div><small>Survived</small><b>${Math.min(90, race.clock).toFixed(1)} s</b></div><div><small>Distance</small><b>${(Math.max(0, race.player.progress) / 1000).toFixed(2)} km</b></div>`,
+    }[k];
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-results"><h2>${title}</h2><p class="rr-sub">${daily ? `Daily Run · ${daily.day}` : MODES[k].name}</p>
+      <div class="rr-stats"><div><small>Score</small><b>${m.score}</b></div>${extra}<div><small>Best</small><b>${bests[k]}</b></div></div>
+      ${isBest && prev !== null ? `<p class="rr-record">NEW BEST ${MODES[k].name.toUpperCase()} SCORE</p>` : ""}
+      ${daily && daily.goal > 1 ? `<p class="rr-sub">Today's goal: ${daily.goal}${m.score >= daily.goal ? " · REACHED" : ""}</p>` : ""}
+      <div class="rr-buttons"></div></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, "Again", () => begin(k, { daily }), true);
+    addButton(b, "Modes", modesMenu);
     addButton(b, "Menu", showMenu);
   }
+  function modesMenu() {
+    const d = dailyRun(today());
+    const dname = d.kind === "trial" ? "Time Trial" : MODES[d.kind].name;
+    const mine = data.daily?.[d.day];
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-modes"><h2>MODES</h2>
+      <div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
+    const list = menu.querySelector(".rr-modelist");
+    const card = (id, title, blurb, meta, fn, cls = "") => {
+      const c = el("rr-modecard " + cls, `<b>${title}</b><span>${blurb}</span><small>${meta}</small>`, "button");
+      c.dataset.mode = id;
+      c.addEventListener("click", () => {
+        audio.unlock();
+        fn();
+      });
+      list.append(c);
+    };
+    card("daily", `DAILY RUN · ${dname}`, `Today's challenge (${d.day}), the same for everyone. ${d.rivalPace > 1 ? "The pack is quick today." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => begin(d.kind === "trial" ? "trial" : d.kind, { daily: d }), "daily");
+    for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase(), MODES[k].blurb, data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => begin(k));
+    addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
+  }
+  function modeHud() {
+    const m = race.mode;
+    if (!m) return;
+    let html = "";
+    if (modeKind === "bomb") {
+      const h = m.holder === null ? null : race.racers[m.holder];
+      const live = race.racers.filter((r) => r.out === null).length;
+      html = h === null ? `<b>BOMB ARMING…</b><small>${live} cars left</small>` : h.player ? `<b class="hot">YOU HAVE THE BOMB ${m.fuse.toFixed(1)}</b><small>Bump a car to pass it on</small>` : `<b>BOMB: ${h.name} ${m.fuse.toFixed(1)}</b><small>${live} cars left · keep away</small>`;
+    } else if (modeKind === "elimination") {
+      const live = race.racers.filter((r) => r.out === null);
+      const lead = Math.max(...live.map((r) => r.progress));
+      const last = live.slice().sort((a, b) => a.progress - b.progress)[0];
+      const gateIn = Math.max(0, m.gate * race.track.length - lead);
+      html = `<b class="${last?.player ? "hot" : ""}">${last?.player ? "YOU'RE LAST" : "LAST: " + (last?.name ?? "-")}</b><small>Knockout in ${Math.round(gateIn)} m · ${live.length} left</small>`;
+    } else if (modeKind === "drift") {
+      const zone = inZone(m.zones, race.player.car.track?.s ?? -1);
+      html = `<b>${m.score.toLocaleString()}</b><small>${m.left.toFixed(1)} s · chain ×${m.chain}${zone ? ' · <em>ZONE ×2</em>' : ""}</small>`;
+    } else if (modeKind === "getaway") {
+      html = `<b>${m.left.toFixed(1)} s</b><small>HEAT</small><i class="rr-heat"><u style="width:${Math.round(m.heat * 100)}%"></u></i>`;
+    }
+    if (H.mode.innerHTML !== html) H.mode.innerHTML = html;
+  }
+
+
   let lastKind = "race";
   const speedText = (ms) => (prefs.units === "kmh" ? Math.round(ms * 3.6) + " km/h" : Math.round(ms * 2.237) + " mph");
 
@@ -549,6 +705,8 @@ export function start(root, opts = {}) {
     center.innerHTML = "";
     world.startLights.forEach((m) => (m.emissiveIntensity = 0));
     ghostMesh.visible = false;
+    if (bombMark) bombMark.visible = false;
+    modeKind = daily = null;
     for (let k = 0; k < MAXCARS; k++) {
       meshes[k].root.visible = k === MAXCARS - 1;
       if (!meshes[k].root.visible) wheels.hide(k);
@@ -566,6 +724,7 @@ export function start(root, opts = {}) {
     const b = menu.querySelector(".rr-buttons");
     addButton(b, "Race", () => begin("race"), true);
     addButton(b, "Time Trial", () => begin("trial"));
+    addButton(b, "Modes", modesMenu);
     addButton(b, "Garage", garage);
     addButton(b, "Settings", () => settings(showMenu));
   }
@@ -724,6 +883,19 @@ export function start(root, opts = {}) {
       g.strokeStyle = col;
       g.stroke();
     }
+    if (race?.mode?.zones) {
+      g.lineWidth = 5;
+      g.strokeStyle = "#ffd23d";
+      for (const z of race.mode.zones) {
+        g.beginPath();
+        for (let s = z.s0; s <= z.s1; s += track.step * 2) {
+          const o = S[Math.floor(s / track.step) % S.length];
+          const [x, y] = mapXf(o.x, o.z);
+          s === z.s0 ? g.moveTo(x, y) : g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }
     const [sx, sy] = mapXf(S[0].x, S[0].z);
     g.fillStyle = "#ff3b1f";
     g.fillRect(sx - 6, sy - 2, 12, 4);
@@ -743,6 +915,7 @@ export function start(root, opts = {}) {
         g.globalAlpha = 1;
       }
     for (const r of race.racers) {
+      if (r.out !== null) continue;
       const [x, y] = mapXf(r.car.x, r.car.z);
       g.beginPath();
       g.arc(x, y, r.player ? 6 : 4.5, 0, Math.PI * 2);
@@ -814,7 +987,16 @@ export function start(root, opts = {}) {
             : input.read();
         handle(stepRace(race, inp, dt));
       }
-      for (const r of race.racers) placeCar(r, dt);
+      for (const r of race.racers) if (r.out === null) placeCar(r, dt);
+      if (modeKind === "bomb") {
+        const h = race.mode.holder === null ? null : race.racers[race.mode.holder];
+        bombMark.visible = !!h;
+        if (h) {
+          bombMark.position.set(h.car.x, h.car.y + 1.9 + Math.sin(clock * 6) * 0.08, h.car.z);
+          const blink = race.mode.fuse < 5 ? (Math.sin(clock * (30 - race.mode.fuse * 4)) > 0 ? 1 : 0.2) : 1;
+          bombMat.color.setRGB(4 * blink, 0.25 * blink, 0.1 * blink);
+        }
+      }
       wheels.commit();
       const pc = race.player.car,
         speed = Math.hypot(pc.u, pc.v);
@@ -866,6 +1048,7 @@ export function start(root, opts = {}) {
         }
       if (gpNet) for (const g of ghosts.field) if (g.d < nd * nd) (nd = Math.sqrt(g.d)), (nr = 5200);
       audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, live: !paused && mode !== "results" && mode !== "gpdone" });
+      if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext && modeKind) modeHud();
       if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext) {
         hudNext = clock + 0.05;
         hudUpdate(pc, speed);
@@ -916,7 +1099,7 @@ export function start(root, opts = {}) {
     H.boostBox.classList.toggle("full", c.boost > 0.98);
     H.pos.textContent = gpNet ? gpPlace() : placeOf(race, p);
     H.lap.textContent = Math.min(race.laps, p.lap + 1);
-    H.time.textContent = fmt(race.phase === "countdown" ? 0 : lapClock(race));
+    H.time.textContent = fmt(race.phase === "countdown" ? 0 : modeKind ? Math.max(0, race.clock) : lapClock(race));
     drawMap();
   }
 
@@ -940,6 +1123,8 @@ export function start(root, opts = {}) {
       ready: () => !!world,
       ghostVisible: () => !!ghostMesh?.visible,
       tilt: () => input.tiltState(),
+      modeState: () => (race?.mode ? { kind: race.mode.kind, over: race.mode.over, win: race.mode.win, score: race.mode.score, holder: race.mode.holder ?? null, heat: race.mode.heat ?? null, out: race.racers.filter((r) => r.out !== null).length } : null),
+      modes: modesMenu,
       gp: () => ({ mode, ghosts: ghosts?.field.length ?? 0, place: gpNet && race ? gpPlace() : null, view: gv }),
       paused: () => paused,
       setCam: (m) => (camMode = m),

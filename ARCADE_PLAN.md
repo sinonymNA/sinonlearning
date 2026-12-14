@@ -103,3 +103,4 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
 - [x] Rift Phase 1 (tilt steering, slipstream, near miss, perfect start, shift/backfire sound, vibration, scuffs): 16 engine tests, 47-check e2e. [ ] Real-phone tilt feel not verified.
 - [x] Real car model (Khronos Car Concept, CC-BY, logos stripped) with hi/lo LODs, plus CC0 pit-lane props; e2e 47/47.
 - [x] Rift Phase 2: Class Grand Prix room game (server referee, ghosts, projector map): 6 server tests, 13-check browser e2e. [ ] Not tried with a real class on school Wi-Fi.
+- [x] Rift Phase 3: Bomb Tag, Elimination, Drift Attack, Getaway, Daily Run (pure `modes.mjs`, 7 tests, e2e plays each mode). [ ] Daily Run class leaderboard and Answer Gates not built; balance only tuned with AI drivers.
