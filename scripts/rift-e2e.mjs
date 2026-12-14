@@ -140,7 +140,7 @@ const state = (page) =>
     return mstate();
   };
   await toModes();
-  ok((await page.locator(".rr-modecard").count()) === 5, "Modes menu lists the Daily Run and four modes");
+  ok((await page.locator(".rr-modecard").count()) === 6, "Modes menu lists the Daily Run, four modes and Long Haul");
   ok(await noScroll(page), "modes menu does not scroll");
   await page.screenshot({ path: `${out}/desktop-modes.png` });
 
