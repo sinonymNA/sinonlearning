@@ -7,14 +7,24 @@ import { CAR } from "../../../../arcade-server/rift/config.mjs";
 
 const L = 4.5,
   HL = L / 2,
-  WR = 0.34, // wheel radius
   TRACKW = 0.84; // wheel centre x
+let WR = 0.34; // wheel radius (the real car model sets its own)
 export const WHEELS = [
   { x: TRACKW, z: CAR.a, front: true },
   { x: -TRACKW, z: CAR.a, front: true },
   { x: TRACKW + 0.02, z: -CAR.b, front: false },
   { x: -TRACKW - 0.02, z: -CAR.b, front: false },
 ];
+
+// The real car model (carModel.js), when loaded. Without it every car falls back to the procedural body below.
+let template = null;
+export const hasRealCar = () => !!template;
+export function useCarTemplate(t) {
+  template = t;
+  if (!t) return;
+  WR = t.radius;
+  t.wheels.forEach((w, i) => Object.assign(WHEELS[i], w));
+}
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => {
@@ -287,7 +297,7 @@ function plain(g) {
 }
 
 // Livery: a pair of racing stripes over hood, roof and tail, painted in the shader (no extra geometry).
-function paintMaterial(color, stripe, tier) {
+function paintMaterial(color, stripe, tier, stripes = true) {
   const m =
     tier >= 1
       ? new T.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 })
@@ -302,10 +312,10 @@ function paintMaterial(color, stripe, tier) {
       .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; uniform vec3 stripe; uniform float damage;\nfloat dh(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}")
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\nfloat ax = abs(vLocal.x); float st = step(0.09, ax) * step(ax, 0.2) * smoothstep(0.35, 0.5, vUp);\ndiffuseColor.rgb = mix(diffuseColor.rgb, stripe, st);\n// scuffs: horizontal scratch streaks on the flanks and nose, plus grime low down\nfloat side = 1.0 - abs(vUp);\nfloat sc = step(1.0 - damage * 0.42, dh(floor(vLocal * vec3(9.0, 70.0, 2.2)))) * side;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), sc * 0.75);\ndiffuseColor.rgb *= 1.0 - damage * 0.35 * smoothstep(0.75, 0.2, vLocal.y) * side;",
+        "#include <color_fragment>\nfloat ax = abs(vLocal.x); float st = " + (stripes ? "step(0.09, ax) * step(ax, 0.2) * smoothstep(0.35, 0.5, vUp)" : "0.0") + ";\ndiffuseColor.rgb = mix(diffuseColor.rgb, stripe, st);\n// scuffs: horizontal scratch streaks on the flanks and nose, plus grime low down\nfloat side = 1.0 - abs(vUp);\nfloat sc = step(1.0 - damage * 0.42, dh(floor(vLocal * vec3(9.0, 70.0, 2.2)))) * side;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), sc * 0.75);\ndiffuseColor.rgb *= 1.0 - damage * 0.35 * smoothstep(0.75, 0.2, vLocal.y) * side;",
       );
   };
-  m.customProgramCacheKey = () => "riftpaint" + tier;
+  m.customProgramCacheKey = () => "riftpaint" + tier + stripes;
   return m;
 }
 
@@ -336,7 +346,56 @@ function blob() {
 }
 
 /** A car: { root (world placement), body (pitch/roll), tail material (brake lights), update(state) }. */
+// Real model: shared merged geometry per material, per-car paint / roof / tail-light materials.
+const accentMat = (tier) =>
+  tier >= 1 ? new T.MeshPhysicalMaterial({ color: 0x111214, metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06 }) : new T.MeshStandardMaterial({ color: 0x111214, metalness: 0.3, roughness: 0.35 });
+let sharedAccent = null,
+  sharedSignal = null,
+  sharedGlass = null;
+function makeRealCar(color, stripe, tier) {
+  const root = new T.Group(),
+    bodyG = new T.Group();
+  root.add(bodyG);
+  const tailMat = new T.MeshBasicMaterial({ color: new T.Color(1.6, 0.05, 0.03), toneMapped: false });
+  sharedAccent ??= accentMat(tier);
+  sharedSignal ??= new T.MeshBasicMaterial({ color: new T.Color(1.4, 0.55, 0.05), toneMapped: false });
+  sharedGlass ??=
+    tier >= 2
+      ? new T.MeshPhysicalMaterial({ color: 0x0b0f13, roughness: 0.04, metalness: 0, clearcoat: 1, envMapIntensity: 1.5, transparent: true, opacity: 0.82 })
+      : glassMat(tier);
+  const roofMat = paintMaterial(stripe, stripe, tier, false);
+  for (const part of template.body) {
+    const mat = { paint: null, accent: sharedAccent, roof: roofMat, glass: sharedGlass, head: headMat, tail: tailMat, signal: sharedSignal }[part.role] ?? part.mat;
+    const mesh = new T.Mesh(part.geo, part.role === "paint" ? paintMaterial(color, stripe, tier, false) : mat);
+    if (part.role === "paint" || part.role === "accent" || part.role === "roof") {
+      mesh.castShadow = tier >= 1;
+      mesh.receiveShadow = tier >= 2;
+    }
+    if (part.role === "glass") mesh.renderOrder = 1;
+    bodyG.add(mesh);
+  }
+  const meshes = bodyG.children;
+  const shadow = blob();
+  root.add(shadow);
+  return {
+    root,
+    body: bodyG,
+    shadow,
+    tailMat,
+    setDamage(v) {
+      meshes[0].material.userData.damage.value = v;
+    },
+    setBrake(on) {
+      tailMat.color.setRGB(on ? 5 : 1.6, on ? 0.12 : 0.05, on ? 0.08 : 0.03);
+    },
+    setRoof(c) {
+      roofMat.color.setHex(c);
+    },
+  };
+}
+
 export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2 } = {}) {
+  if (template) return makeRealCar(color, stripe, tier);
   const geo = sharedGeometry();
   const root = new T.Group(),
     bodyG = new T.Group();
@@ -416,7 +475,49 @@ function rimGeometry() {
   }));
 }
 
+function realWheels(count, tier) {
+  const n = count * 4;
+  const parts = template.wheel.map((p) => {
+    const m = new T.InstancedMesh(p.geo, p.mat, n);
+    m.castShadow = tier >= 2;
+    m.frustumCulled = false;
+    return { m, spin: p.spin };
+  });
+  const m4 = new T.Matrix4(),
+    q = new T.Quaternion(),
+    qs = new T.Quaternion(),
+    ax = new T.Vector3(1, 0, 0),
+    up = new T.Vector3(0, 1, 0),
+    v = new T.Vector3(),
+    one = new T.Vector3(1, 1, 1),
+    flip = new T.Quaternion().setFromAxisAngle(up, Math.PI),
+    still = new T.Quaternion();
+  return {
+    meshes: parts.map((p) => p.m),
+    set(k, car, root) {
+      WHEELS.forEach((w, i) => {
+        const id = k * 4 + i;
+        v.set(w.x, WR + Math.min(0.05, Math.max(-0.05, car.y - root.position.y)), w.z).applyMatrix4(root.matrixWorld);
+        q.copy(root.quaternion);
+        if (w.front) q.multiply(qs.setFromAxisAngle(up, car.steer));
+        if (w.x < 0) q.multiply(flip);
+        still.copy(q);
+        q.multiply(qs.setFromAxisAngle(ax, w.x < 0 ? -car.spin : car.spin));
+        for (const p of parts) p.m.setMatrixAt(id, m4.compose(v, p.spin ? q : still, one));
+      });
+    },
+    commit() {
+      for (const p of parts) p.m.instanceMatrix.needsUpdate = true;
+    },
+    hide(k) {
+      m4.makeScale(0, 0, 0);
+      for (let i = 0; i < 4; i++) for (const p of parts) p.m.setMatrixAt(k * 4 + i, m4);
+    },
+  };
+}
+
 export function makeWheels(count, tier) {
+  if (template) return realWheels(count, tier);
   const rubber = new T.MeshStandardMaterial({ color: 0x121212, roughness: 0.85, metalness: 0 });
   const alloy = new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.28, metalness: 1, envMapIntensity: 1.3 });
   const discM = new T.MeshStandardMaterial({ color: 0x6d6a66, roughness: 0.35, metalness: 1 });

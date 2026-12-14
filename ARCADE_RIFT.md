@@ -16,7 +16,8 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 | `arcade-server/rift/race.mjs` | Race: grid, countdown, laps, order, car contacts, wrong way, stuck reset, ghost recording, slipstream, near misses, launch |
 | `arcade-server/rift/tilt.mjs` | Tilt steering math (wheel angle from DeviceOrientation, dead zone, curve) |
 | `components/arcade/rift/engine/world.js` | Sky and lighting, track meshes and shaders, terrain, scenery, start gantry |
-| `components/arcade/rift/engine/car.js` | Procedural GT car body and instanced wheels |
+| `components/arcade/rift/engine/car.js` | Car bodies (the real Car Concept model, or the procedural GT fallback) and instanced wheels |
+| `components/arcade/rift/engine/carModel.js` | Loads `public/rift/cars/concept-{hi,lo}.glb`, fits its axles to the physics wheelbase, merges it per material, splits out one template wheel |
 | `components/arcade/rift/engine/fx.js` | Smoke, sparks, skid marks, nitro flames |
 | `components/arcade/rift/engine/audio.js` | Synthesized engine, tyres, wind, turbo, kerb and pack sounds; honours the arcade mute |
 | `components/arcade/rift/engine/input.js` | Keyboard, gamepad and touch input |
@@ -47,7 +48,10 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - Assets come only through `scripts/rift-assets.mjs`:
   - Poly Haven CC0, run with `NODE_USE_ENV_PROXY=1`.
   - It writes `public/rift/CREDITS.md`.
-  - The car is procedural and original. Never import or imitate a real car brand or model.
+  - Cars: the only imported car is Khronos "Car Concept" (CC-BY 4.0, an original concept design, no real brand). The script trims hidden parts, strips every logo (plate, emblem, tyre sidewall art; the licence excludes them) and turns off the glow the plate map was driving. Never import a real car brand or model, and keep the credit in `CREDITS.md`.
+  - If the car file fails to load, the procedural GT body is used instead.
+  - High/Ultra use `concept-hi` (~70k tris, interior kept); Low/Medium use `concept-lo` (~15k tris) and bake the small trim parts into one vertex-coloured mesh (about 8 draws per car).
+  - Pit-lane dressing (covered cars, drums, tool cart, toolbox, rims, tyre pump) is Poly Haven CC0, beside the start straight.
 - Quality tiers are Low, Medium, High and Ultra. The tier can be forced with `?q=0..3` and is saved in Settings.
   - Touch devices default to Low.
   - Low has no post and must stay Chromebook-friendly.
@@ -93,4 +97,4 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - Tilt feel on a real phone, the iOS permission prompt and real vibration have not been tested on hardware.
 - Real-device frame rates. SwiftShader runs about 1 fps on High at 1366x768. Low at phone size runs 20–60 fps even in software, but that number is not a measurement on real hardware.
 - Rift gates (world switching mid-lap), more tracks, a daily track, class ghosts, and unlockable cosmetics beyond the 8 paints.
-- The car is detailed for a procedural build but is not a AAA hero model. There is no interior and no damage.
+- Every car uses the same body, repainted. A second body with its own handling is planned for Phase 4. Scuffs are a shader effect; there is no dented geometry.

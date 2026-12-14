@@ -231,3 +231,4 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Added slipstream, near-miss bonus, perfect start, gear-shift pops and backfire, Android vibration, and car scuffs.
   - The plan for the next phases is in `RIFT_UPGRADE_PLAN.md`.
   - Not yet tried on a real phone.
+- Rift Runner real cars: every car is now the Khronos Car Concept model (CC-BY, logos removed) in team paint with a contrasting roof, with hi/lo versions per tier, plus CC0 pit-lane props. The tilt-denied case no longer shows two stacked messages.

@@ -1,8 +1,10 @@
-// Downloads RIFT RUNNER's CC0 assets from Poly Haven and makes them light enough for school laptops and phones.
+// Downloads RIFT RUNNER's assets (CC0 from Poly Haven, plus one CC-BY car from the Khronos glTF sample library) and
+// makes them light enough for school laptops and phones.
 //   NODE_USE_ENV_PROXY=1 node scripts/rift-assets.mjs [--only id,id]   (needs api.polyhaven.com + dl.polyhaven.org)
 // Sky      -> public/rift/sky/<id>.hdr (1k, lighting + reflections) and sky.webp / sky-1k.webp (background)
 // Textures -> public/rift/tex/<role>/{d,n,a}.webp (1024) and {d,n,a}-512.webp   (a = AO / roughness / metal)
 // Models   -> public/rift/models/<id>.glb (welded, simplified, webp textures, meshopt)
+// Car      -> public/rift/cars/<id>-hi.glb and <id>-lo.glb (logos stripped, hidden parts dropped, two levels of detail)
 // Credits  -> public/rift/CREDITS.md
 // Downloads are cached in .cache/rift-assets so re-runs are offline.
 import fs from "node:fs/promises";
@@ -33,6 +35,29 @@ export const MODELS = {
   concrete_road_barrier_02: [700, 512],
   old_tyre: [600, 256],
   flood_lights: [2500, 512],
+  // pit lane dressing
+  covered_car: [3000, 512],
+  barrel_03: [600, 256],
+  tool_cart: [1500, 512],
+  metal_toolbox: [800, 256],
+  rusted_wheel_rim_01: [600, 256],
+  tire_pump: [600, 256],
+};
+
+// Cars: the Khronos "Car Concept" (CC-BY 4.0, Eric Chadwick / Darmstadt Graphics Group, from a CC0 model by
+// "Unity Fan"). It carries Khronos and 3D Commerce logos, which its licence excludes: every logo is removed below.
+export const CARS = {
+  concept: {
+    url: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb",
+    name: "Car Concept",
+    license: "CC-BY 4.0",
+    authors: "Eric Chadwick, Darmstadt Graphics Group GmbH (2024); based on a CC0 model by Unity Fan",
+    source: "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+    // never shown at race distance (and the plate/emblem carry logos)
+    drop: [/^License Plate$/, /^InteriorSteeringEmblem$/, /^InteriorPedal/, /^InteriorDoor[LR]0[2-6]$/, /^InteriorFloormats$/, /^BodyHoodInterior/, /^BodyHoodUnder$/, /^Engine$/, /^BodyWindshieldWipersBase$/],
+    dropLo: [/^Interior/, /^BodyWindshieldWipers$/, /^BodyWindshieldGasket$/, /^Body.*Gasket$/, /^BodyDoor[LR]Handle/, /BrakePad$/, /^Axles$/],
+    lod: { hi: [70000, 1024], lo: [18000, 512] },
+  },
 };
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), ".."),
@@ -119,6 +144,63 @@ async function model(id, [maxTris, size], io) {
   await credit(id, "model");
 }
 
+const triCount = (doc) => {
+  let n = 0;
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) n += (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3;
+  return n;
+};
+async function car(id, spec, io) {
+  const src = await get(spec.url, path.join(cache, "cars", id + ".glb"));
+  for (const [lod, [maxTris, size]] of Object.entries(spec.lod)) {
+    const doc = await io.read(src);
+    const r = doc.getRoot();
+    // 1. Drop hidden or logo-bearing parts.
+    const drop = [...spec.drop, ...(lod === "lo" ? spec.dropLo : [])];
+    for (const n of r.listNodes()) if (drop.some((re) => re.test(n.getName()))) n.dispose();
+    // 2. Logos: the plate texture (also reused as decals on rims, calipers and mirrors) and the tyre sidewall art.
+    const plate = r.listMaterials().find((m) => m.getName() === "License")?.getBaseColorTexture();
+    const tyre = r.listMaterials().find((m) => m.getName() === "Tireside");
+    const logos = new Set([plate, tyre?.getBaseColorTexture(), tyre?.getNormalTexture()].filter(Boolean));
+    for (const m of r.listMaterials()) {
+      for (const [get_, set_] of [
+        ["getBaseColorTexture", "setBaseColorTexture"],
+        ["getEmissiveTexture", "setEmissiveTexture"],
+        ["getNormalTexture", "setNormalTexture"],
+        ["getMetallicRoughnessTexture", "setMetallicRoughnessTexture"],
+        ["getOcclusionTexture", "setOcclusionTexture"],
+      ])
+        if (logos.has(m[get_]())) {
+          m[set_](null);
+          // The plate art doubled as an emissive decal map (factor 1,1,1): without it the whole part would glow white.
+          if (set_ === "setEmissiveTexture") m.setEmissiveFactor([0, 0, 0]);
+        }
+      for (const ext of m.listExtensions()) for (const t of ext.listChildren?.() ?? []) if (logos.has(t)) ext.dispose?.();
+    }
+    if (tyre) tyre.setBaseColorFactor([0.045, 0.045, 0.045, 1]).setRoughnessFactor(0.85);
+    for (const t of logos) t.dispose();
+    // 3. Material variants, transmission and iridescence: the game swaps in its own paint and glass.
+    for (const e of r.listExtensionsUsed()) if (/variants|transmission|iridescence/.test(e.extensionName)) e.dispose();
+    // 4. Weld, simplify to the LOD budget, compress.
+    const tris = triCount(doc);
+    const ratio = Math.min(1, maxTris / tris);
+    await doc.transform(
+      prune(),
+      dedup(),
+      weld(),
+      ...(ratio < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio, error: lod === "hi" ? 0.004 : 0.012 })] : []),
+      prune(),
+      textureCompress({ encoder: sharp, targetFormat: "webp", resize: [size, size], quality: 84 }),
+      meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+    );
+    await fs.mkdir(path.join(pub, "cars"), { recursive: true });
+    const file = path.join(pub, "cars", `${id}-${lod}.glb`);
+    await io.write(file, doc);
+    console.log(`car ${id}-${lod}`.padEnd(26), String(Math.round(tris)).padStart(7) + " -> " + String(Math.round(triCount(doc))).padStart(6) + " tris", ((await fs.stat(file)).size / 1024).toFixed(0).padStart(5) + " KB");
+  }
+  carCredits.push(spec);
+}
+const carCredits = [];
+
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
@@ -127,13 +209,16 @@ const want = (k) => !only || only.includes(k);
 if (want("sky")) await sky(SKY);
 for (const [role, id] of Object.entries(TEXTURES)) if (want(role)) await texture(role, id);
 for (const [id, spec] of Object.entries(MODELS)) if (want(id)) await model(id, spec, io);
+for (const [id, spec] of Object.entries(CARS)) if (want(id) || want("cars")) await car(id, spec, io);
 if (!only) {
   credits.sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
   await fs.writeFile(
     path.join(pub, "CREDITS.md"),
-    "# RIFT RUNNER asset credits\n\nThe sky, textures and models below are from [Poly Haven](https://polyhaven.com) and released under **CC0** (public domain). Attribution is not required; we give it anyway. Files were resized, simplified and recompressed by `scripts/rift-assets.mjs`. The car, track, kerbs, particles, sound and interface are made in code for this game.\n\n| Kind | Asset | Poly Haven id | Authors |\n| --- | --- | --- | --- |\n" +
+    "# RIFT RUNNER asset credits\n\nThe sky, textures and models below are from [Poly Haven](https://polyhaven.com) and released under **CC0** (public domain). Attribution is not required; we give it anyway. Files were resized, simplified and recompressed by `scripts/rift-assets.mjs`. The track, kerbs, particles, sound and interface are made in code for this game.\n\n| Kind | Asset | Poly Haven id | Authors |\n| --- | --- | --- | --- |\n" +
       credits.map((c) => `| ${c.kind} | ${c.name} | [${c.id}](https://polyhaven.com/a/${c.id}) | ${c.authors} |`).join("\n") +
-      "\n",
+      "\n\n## Cars\n\n| Car | Licence | Source | Authors |\n| --- | --- | --- | --- |\n" +
+      carCredits.map((c) => `| ${c.name} | ${c.license} | [Khronos glTF Sample Assets](${c.source}) | ${c.authors} |`).join("\n") +
+      "\n\nThe car model was simplified, its interior and hidden parts trimmed, and **all Khronos and 3D Commerce logos removed** (the licence excludes them). In the game it is repainted with team liveries. The procedural GT body is made in code for this game.\n",
   );
 }
 let total = 0;

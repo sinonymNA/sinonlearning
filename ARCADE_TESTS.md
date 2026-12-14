@@ -180,3 +180,4 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
 - Rift Phase 1:
   - `rift.test.mjs` 16 tests, `npm run arcade:test` 536 passing, build clean.
   - `rift-e2e.mjs` 47 checks, including tilt via emulated motion sensors and the fallback to the drag pad.
+- Rift real cars: `rift-e2e.mjs` 47/47 and `npm run arcade:test` 536 passing with the real car loaded; build clean. Screenshots checked at High 1366x768 and Low 844x390 (no page errors; the logo-free GLB was checked for leftover logo textures and plate/emblem nodes).

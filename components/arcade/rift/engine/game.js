@@ -7,7 +7,8 @@ import { makeDriver, drive } from "../../../../arcade-server/rift/ai.mjs";
 import { TRACKS } from "../../../../arcade-server/rift/tracks.mjs";
 import { RACE, RIVALS, BOOST } from "../../../../arcade-server/rift/config.mjs";
 import { buildWorld } from "./world.js";
-import { makeCarMesh, makeWheels, WHEELS } from "./car.js";
+import { makeCarMesh, makeWheels, WHEELS, useCarTemplate } from "./car.js";
+import { loadCarTemplate } from "./carModel.js";
 import { makeFx } from "./fx.js";
 import { makeAudio } from "./audio.js";
 import { makeInput } from "./input.js";
@@ -162,7 +163,8 @@ export function start(root) {
 
   // ---- World and cars ----
   let world = null,
-    track = null;
+    track = null,
+    carTpl = null;
   const meshes = [],
     MAXCARS = RIVALS.length + 1;
   let wheels = null,
@@ -178,12 +180,16 @@ export function start(root) {
     const paint = m.body.children[0];
     paint.material.dispose();
     paint.material = makeCarMesh({ color: p.color, stripe: p.stripe, tier }).body.children[0].material;
+    m.setRoof?.(p.stripe);
   }
 
   async function init() {
     const bar = loading.querySelector("i");
     track = makeRace({ track: trackId, laps: 1, rivals: 0 }).track;
-    world = await buildWorld(scene, renderer, track, def, tier, (p) => (bar.style.width = Math.round(p * 100) + "%"));
+    const [w, car] = await Promise.all([buildWorld(scene, renderer, track, def, tier, (p) => (bar.style.width = Math.round(p * 100) + "%")), loadCarTemplate(tier)]);
+    world = w;
+    useCarTemplate(car); // null -> procedural cars
+    carTpl = car;
     if (!alive) return;
     for (let k = 0; k < MAXCARS; k++) {
       const isPlayer = k === MAXCARS - 1;
@@ -197,6 +203,7 @@ export function start(root) {
     for (const m of wheels.meshes) scene.add(m);
     fx = makeFx(scene, tier);
     flames = fx.flames(meshes[MAXCARS - 1].body);
+    if (carTpl) flames.position.set(0, -0.08, carTpl.box.min.z + 2.25); // exhaust at the real body's tail
     ghostMesh = new T.Mesh(meshes[0].body.children[0].geometry, ghostMat);
     ghostMesh.visible = false;
     scene.add(ghostMesh);
@@ -219,7 +226,9 @@ export function start(root) {
       // Called straight from the Race tap: iOS only grants motion sensors inside a user gesture.
       input.setSteerMode("tilt");
       input.enableTilt().then((r) => {
-        if (r !== "on") fallbackToPad(r === "denied" ? "Motion access was not allowed" : "This device has no tilt sensor");
+        if (r === "on") return;
+        tiltCheck = 0; // already explained; don't stack a second "no readings" message
+        fallbackToPad(r === "denied" ? "Motion access was not allowed" : "This device has no tilt sensor");
       });
       tiltCheck = 1.5;
     } else tiltCheck = 0;
@@ -800,6 +809,7 @@ export function start(root) {
       tilt: () => input.tiltState(),
       paused: () => paused,
       setCam: (m) => (camMode = m),
+      parts: (hide = -1) => meshes[MAXCARS - 1].body.children.map((c, i) => ((c.visible = i !== hide), `${i}:${c.type}:${c.material?.name || c.material?.type}`)),
       // Test hook: run the race forward without rendering (software GL is far too slow to drive in real time).
       sim(seconds, inp = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }) {
         const ev = [];

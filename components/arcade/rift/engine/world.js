@@ -430,7 +430,10 @@ async function loadModel(id) {
     g.scene.traverse((o) => {
       if (o.isMesh) {
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
-        parts.push({ geo, mat: o.material });
+        geo.morphAttributes = {}; // shape keys (e.g. the car cover's cloth) can't be used by instanced scenery
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (geo.groups.length > 1) for (const g of geo.groups) { const sub = geo.clone(); sub.clearGroups(); sub.addGroup(g.start, g.count, 0); sub.setDrawRange(g.start, g.count); parts.push({ geo: sub, mat: mats[g.materialIndex ?? 0] }); }
+        else parts.push({ geo, mat: mats[0] });
       }
     });
     const box = new T.Box3();
@@ -589,7 +592,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
 
   // Scanned scenery (counts scale with tier).
   const k = [0.35, 0.6, 1, 1.4][tier];
-  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights"];
+  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump"];
   const models = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadModel(id)])));
   onProgress(0.85);
   const rnd = rng(1729);
@@ -624,6 +627,24 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
     flood.push([p.x + p.nx * side * off, p.y - 0.5, p.z + p.nz * side * off, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 1.6]);
   }
   instance(props, models.flood_lights, flood, { sink: 0 });
+  // Paddock dressing beside the start straight: covered cars, fuel drums and work benches (outside the barrier).
+  const pit = { covered_car: [], barrel_03: [], tool_cart: [], metal_toolbox: [], rusted_wheel_rim_01: [], tire_pump: [] };
+  const at = (s, out, along = 0) => {
+    const p = pointAt(track, s + along, 0),
+      o = track.samples[p.i],
+      d = o.w + o.r + out;
+    return [p.x - p.nx * d, p.y - 0.5, p.z - p.nz * d, p.yaw];
+  };
+  for (const [n, s] of [[0, 40], [1, 75], [2, 150]]) {
+    const [x, y, z, yaw] = at(s, 9);
+    pit.covered_car.push([x, y, z, yaw + 0.25 * (n - 1) + Math.PI / 2, 1]);
+    pit.barrel_03.push(...[0, 1, 2].map((b) => { const q = at(s + 4 + b * 0.75, 6.5); return [q[0], q[1], q[2], b * 1.7, 1]; }));
+    pit.tool_cart.push((() => { const q = at(s - 4, 6.2); return [q[0], q[1], q[2], q[3] + 0.4, 1]; })());
+    pit.metal_toolbox.push((() => { const q = at(s - 6, 5.6); return [q[0], q[1], q[2], q[3] - 0.3 + n, 1]; })());
+    pit.rusted_wheel_rim_01.push(...[0, 1].map((b) => { const q = at(s + 8 + b * 0.5, 5.8); return [q[0], q[1] + 0.02 + b * 0.13, q[2], b, 1, Math.PI / 2]; }));
+    pit.tire_pump.push((() => { const q = at(s + 9.5, 6.4); return [q[0], q[1], q[2], q[3] + 2, 1]; })());
+  }
+  for (const [id, spots] of Object.entries(pit)) if (tier >= 1 || id === "covered_car" || id === "barrel_03") instance(props, models[id], spots, { sink: 0, shadow: tier >= 1, far: 380 });
   scene.add(props);
   onProgress(1);
 
