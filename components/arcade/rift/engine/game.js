@@ -4,8 +4,10 @@ import { makeRace, stepRace, placeOf, ghostAt, lapClock } from "../../../../arca
 import { project, pointAt } from "../../../../arcade-server/rift/track.mjs";
 import { resetCar } from "../../../../arcade-server/rift/car.mjs";
 import { makeDriver, drive } from "../../../../arcade-server/rift/ai.mjs";
-import { trackDef, LAYOUTS } from "../../../../arcade-server/rift/tracks.mjs";
-import { RACE, RIVALS, BOOST, BODIES, GP } from "../../../../arcade-server/rift/config.mjs";
+import { trackDef, LAYOUTS, TRACKS } from "../../../../arcade-server/rift/tracks.mjs";
+import { buildTrack } from "../../../../arcade-server/rift/track.mjs";
+import { CUPS, EVENTS, MAX_STARS, goalText, goalMet, totalStars, cupOpen, eventOpen, recordRun, nextEvent, eventById } from "../../../../arcade-server/rift/career.mjs";
+import { RACE, RIVALS, BOOST, BODIES, GP, GETAWAY } from "../../../../arcade-server/rift/config.mjs";
 import { UNLOCKS, LIVERIES, emptyStats, addRun, isOpen, newlyOpen, layoutOpen, nextUp, progressOf, howTo } from "../../../../arcade-server/rift/unlocks.mjs";
 import { buildWorld } from "./world.js";
 import { makeCarMesh, makeWheels, WHEELS, applyCarTemplate, repaint, FINISHES } from "./car.js";
@@ -71,6 +73,46 @@ export function start(root, opts = {}) {
 // Every paint: the eight starters, then the ones earned in the garage (unlocks.mjs).
 const ALL_PAINTS = [...PAINTS.map((p) => ({ ...p, finish: "gloss" })), ...UNLOCKS.filter((u) => u.kind === "paint").map((u) => ({ name: u.name, ...u.paint, unlock: u.id }))];
 const hex = (c) => "#" + c.toString(16).padStart(6, "0");
+// Small inline icons (no emoji, crisp at any size).
+const ICON = {
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.6 7.2.7-5.4 4.8 1.6 7.1L12 17.7l-6.3 3.7 1.6-7.1L1.9 9.5l7.2-.7z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z"/></svg>',
+  bomb: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><path d="M14 8l3-3m0 0l2 2m-2-2l1.5-1.5" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+  elimination: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3l4 6 4-6h3l-5.5 9 5.5 9h-3l-4-6-4 6H5l5.5-9z"/></svg>',
+  drift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c0-8 5-13 13-13h-3l4-4 4 4h-3c-6 0-10 4-10 13z"/></svg>',
+  getaway: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18v-6a6 6 0 0 1 12 0v6h2v3H4v-3zM11 2h2v3h-2zM3.5 5l1.4-1.4 2 2L5.5 7zm17 0l-2 2-1.4-1.4 2-2z"/></svg>',
+  daily: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 9h16M8 3v4m8-4v4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 12h3v3H8z"/></svg>',
+  race: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h12l-2.5-3.5L19 7H7V3z"/></svg>',
+  trial: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2H9zM12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v5l3.5 2-1 1.7L11 15V9z"/></svg>',
+};
+const stars = (n, of = 3, cls = "") => `<i class="rr-stars ${cls}">${Array.from({ length: of }, (_, i) => `<b class="${i < n ? "on" : ""}" style="--i:${i}">${ICON.star}</b>`).join("")}</i>`;
+const KIND_NAME = { race: "Race", trial: "Time Trial", bomb: "Bomb Tag", elimination: "Elimination", drift: "Drift Attack", getaway: "Getaway" };
+// Track outlines for the menus (built once per base track, mirrored layouts flip x).
+const outlines = new Map();
+function trackOutline(id, w = 100, h = 64) {
+  const [base, v = ""] = String(id).split(":");
+  if (!outlines.has(base)) {
+    const t = buildTrack(trackDef(base));
+    const step = Math.max(1, Math.floor(t.count / 160));
+    const pts = [];
+    for (let i = 0; i < t.count; i += step) pts.push([t.samples[i].x, t.samples[i].z]);
+    outlines.set(base, pts);
+  }
+  const m = v.includes("m") ? -1 : 1;
+  const pts = outlines.get(base).map(([x, z]) => [x * m, z]);
+  const xs = pts.map((p) => p[0]),
+    zs = pts.map((p) => p[1]);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const k = Math.min((w - 8) / (x1 - x0 || 1), (h - 8) / (z1 - z0 || 1)),
+    ox = (w - (x1 - x0) * k) / 2,
+    oz = (h - (z1 - z0) * k) / 2;
+  const P = pts.map(([x, z]) => [(ox + (x - x0) * k).toFixed(1), (oz + (z - z0) * k).toFixed(1)]);
+  const d = "M" + P.map((q) => q.join(" ")).join("L") + "Z";
+  const s0 = P[0],
+    s1 = P[v.includes("r") ? P.length - 3 : 3];
+  return `<svg class="rr-tmap" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="rr-tmap-under" d="${d}"/><path class="rr-tmap-line" d="${d}"/><circle cx="${s0[0]}" cy="${s0[1]}" r="2.6"/><path class="rr-tmap-dir" d="M${s0[0]} ${s0[1]}L${s1[0]} ${s1[1]}"/></svg>`;
+}
+const TRACK_TAG = { canyon: "Golden-hour canyon · 2 rift gates", harbor: "Night city · 2 rift gates", metro: "Traffic · red lights · highway" };
 
 /** Starting graphics tier from the device: phones, Chromebooks and software GL get Low; laptops with integrated
  *  graphics (most school machines) get Medium; only a known discrete or Apple-silicon GPU starts on High. */
@@ -123,10 +165,13 @@ function boot(root, opts, reboot) {
   prefs.livery ??= 0;
   prefs.track ??= "canyon";
   const own = (id) => isOpen(id, data.stats);
+  data.tour ??= {}; // Career: best stars per event id
   prefs.mirror ??= "auto"; // rear-view mirror: auto (Getaway, Medium graphics and up) | on | off
   const ask = opts.track; // a layout to load (Getaway's city switch, or a ?track= link on first load); only if open
-  const wanted = ask && trackDef(ask) && layoutOpen(ask, data.stats) ? ask : prefs.track;
-  const trackId = gpNet ? GP.track : layoutOpen(wanted, data.stats) && trackDef(wanted) ? trackDef(wanted).id : "canyon",
+  // A Career event loads its own layout even when the Track menu has not opened it yet (the tour is its own ladder).
+  const tourLoad = !!(ask && opts.then?.career && trackDef(ask));
+  const wanted = ask && trackDef(ask) && (tourLoad || layoutOpen(ask, data.stats)) ? ask : prefs.track;
+  const trackId = gpNet ? GP.track : trackDef(wanted) && ((tourLoad && wanted === ask) || layoutOpen(wanted, data.stats)) ? trackDef(wanted).id : "canyon",
     def = trackDef(trackId);
   const body = () => (gpNet || !own("body:" + prefs.body) ? "gt" : BODIES[prefs.body] ? prefs.body : "gt");
   const paintNow = () => {
@@ -390,6 +435,7 @@ function boot(root, opts, reboot) {
   // After loading Downtown for a mode: a start card (a tap, so phones can grant tilt steering again).
   function offer(then) {
     showMenu();
+    if (then.career && eventById(then.career)) return tourBrief(then.career);
     const name = then.kind === "getaway" ? "GETAWAY" : MODES[then.kind]?.name.toUpperCase() ?? "RACE";
     menuPanel(`${name} · ${def.name.toUpperCase()}`, [
       ["Start", () => begin(then.kind, { daily: then.daily ? dailyRun(today()) : null })],
@@ -409,10 +455,13 @@ function boot(root, opts, reboot) {
     countdownShown = 0;
   let tiltCheck = 0; // race clock at which to confirm tilt readings are arriving
   let modeKind = null, // solo mode (bomb | elimination | drift | getaway) while mode === "race"
-    daily = null; // today's Daily Run spec when playing it
+    daily = null, // today's Daily Run spec when playing it
+    tourEv = null; // the Career event being driven
   function begin(kind, opt = {}) {
     audio.unlock();
     daily = opt.daily ?? null;
+    tourEv = opt.career ? eventById(opt.career) : null;
+    stopFinishCine();
     modeKind = MODES[kind] && kind !== "race" ? kind : null;
     if (modeKind) kind = "race";
     if (input.touch && prefs.steer === "tilt") {
@@ -433,8 +482,8 @@ function boot(root, opts, reboot) {
       kind === "gp"
         ? makeRace({ track: trackId, laps: gv.laps, rivals: 0, lane: gv.you?.lane ?? 0, color: gv.you?.color })
         : modeKind
-          ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: daily?.rivalPace ?? 1, body: body() })
-          : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: daily?.rivalPace ?? 1, body: body() });
+          ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: tourEv?.pace ?? daily?.rivalPace ?? 1, body: body() })
+          : makeRace({ track: trackId, laps: kind === "trial" ? 3 : tourEv?.laps ?? RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: tourEv?.pace ?? daily?.rivalPace ?? 1, body: body() });
     stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false, career: { ...data.stats } };
     damage.fill(0);
     H.tow.classList.remove("on");
@@ -465,6 +514,14 @@ function boot(root, opts, reboot) {
       paintSlot(i, { color: want[0], stripe: want[1] });
     });
     H.best.textContent = fmt(stats.best);
+    if (kind !== "gp") {
+      // Lower-third title card for the countdown (what this race is, where, how long).
+      const what = tourEv ? `${CUPS.find((c) => c.id === tourEv.cup).name} · ${tourEv.name}` : daily ? `Daily Run · ${daily.day}` : KIND_NAME[modeKind ?? kind];
+      const len = modeKind ? MODES[modeKind].name : kind === "trial" ? "3 laps · best lap counts" : `${race.laps} laps · ${race.racers.length - 1} rivals`;
+      const card = el("rr-lower", `<small>${what}</small><b>${def.name}</b><span>${len}</span>`);
+      center.append(card);
+      setTimeout(() => card.remove(), 3200);
+    }
     input.showTouch(true);
     paused = false;
     for (let k = 0; k < MAXCARS; k++) meshes[k].root.visible = false;
@@ -642,7 +699,10 @@ function boot(root, opts, reboot) {
         flash(`LAP ${fmt(e.time)} ${d}${isBest && prev !== null ? "<em>NEW BEST</em>" : ""}`, "lap", 2400);
         if (e.lap === race.laps - 1) setTimeout(() => flash("FINAL LAP", "final", 1600), 1200);
       } else if (e.type === "finish" && e.player) {
-        flash(mode === "trial" ? "FINISH" : `FINISH · ${ordinal(mode === "gp" ? gpPlace() : e.place)}`, "big finish", 2600);
+        const pl = mode === "gp" ? gpPlace() : e.place;
+        if (mode === "trial") flash("FINISH", "big finish", 2600);
+        else flash(`<b>${pl}</b><sup>${ordinal(pl).replace(/\d+/, "")}</sup><small>${pl === 1 ? "WINNER" : "FINISH"}</small>`, `big finish place p${pl}`, 2600);
+        if (!gpNet) startFinishCine();
       } else if (e.type === "done") {
         if (gpNet) setTimeout(gpDone, 2200);
         else setTimeout(results, 2600);
@@ -656,6 +716,7 @@ function boot(root, opts, reboot) {
     const kind = race.racers.length > 1 ? "race" : "trial";
     lastKind = kind;
     mode = "results";
+    stopFinishCine();
     hud.hidden = true;
     input.showTouch(false);
     audio.silence();
@@ -675,28 +736,32 @@ function boot(root, opts, reboot) {
       race.saved.fresh = career({ kind, place: kind === "race" ? place : 0, laps: p.lap });
       if (daily) saveDaily(kind === "trial" ? -(p.finished ?? 9999) : 4 - place, kind === "trial" ? fmt(p.finished) : ordinal(place));
     }
+    if (tourEv && !race.saved.tour) race.saved.tour = tourRecord({ place: kind === "race" ? place : 0, lap: p.best });
     const { prev, fresh } = race.saved;
     const rows = race.order
       .map((id, i) => {
         const r = race.racers[id];
-        return `<tr class="${r.player ? "me" : ""}"><td>${i + 1}</td><td>${r.name}</td><td>${r.finished !== null ? fmt(r.finished) : "+" + (race.laps - r.lap) + " lap"}</td><td>${fmt(r.best)}</td></tr>`;
+        return `<tr class="${r.player ? "me" : ""}"><td class="pl${i < 3 ? " p" + (i + 1) : ""}">${i + 1}</td><td>${r.name}</td><td>${r.finished !== null ? fmt(r.finished) : "+" + (race.laps - r.lap) + " lap"}</td><td>${fmt(r.best)}</td></tr>`;
       })
       .join("");
+    const multi = race.racers.length > 1;
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-panel rr-results">
-      <h2>${race.racers.length > 1 ? `${ordinal(place)} PLACE` : "TIME TRIAL"}</h2>
-      ${race.racers.length > 1 ? `<table><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table>` : ""}
+      <h2 class="rr-place ${multi && place <= 3 ? "p" + place : ""}">${multi ? `<b>${place}</b><sup>${ordinal(place).replace(/\d+/, "")}</sup> PLACE` : "TIME TRIAL"}</h2>
+      ${tourHtml(race.saved.tour)}
+      ${multi ? `<table><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table>` : ""}
       <div class="rr-stats">
-        <div><small>Race time</small><b>${fmt(p.finished)}</b></div>
+        <div><small>${multi ? "Race time" : "Total"}</small><b>${fmt(p.finished)}</b></div>
         <div><small>Best lap</small><b>${fmt(p.best)}</b></div>
-        <div><small>Style points</small><b>${stats.drift}</b></div>
         <div><small>Top speed</small><b>${speedText(stats.top)}</b></div>
+        <div><small>${stats.drift > 0 ? "Drift points" : "Near misses"}</small><b>${(stats.drift > 0 ? stats.drift : stats.near).toLocaleString("en-US")}</b></div>
       </div>
       ${race.newBest && (!prev || race.newBest.time < prev.lap) ? `<p class="rr-record">NEW TRACK RECORD · your ghost is saved for Time Trial</p>` : ""}
       ${unlockHtml(fresh)}
       <div class="rr-buttons"></div></div>`;
     const b = menu.querySelector(".rr-buttons");
-    addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind, { daily }), true);
+    if (tourEv) tourButtons(b, () => results());
+    else addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind, { daily }), true);
     if (bestLapWindow()) addButton(b, "Replay", () => startReplay());
     addButton(b, "Photo", () => photoMode(results));
     addButton(b, "Menu", showMenu);
@@ -713,11 +778,73 @@ function boot(root, opts, reboot) {
       const next = nextUp(data.stats, 1)[0];
       if (!next) return "";
       const pr = progressOf(next, data.stats);
-      return `<p class="rr-next">Next unlock: <b>${next.name}</b> · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")} ${howTo(next).replace(/^[\d,]+ /, "")}</p>`;
+      return `<div class="rr-next"><span>Next unlock <b>${next.name}</b></span><small>${howTo(next)} · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")}</small><i class="rr-prog"><u style="width:${Math.round((100 * pr.have) / pr.need)}%"></u></i></div>`;
     }
     return `<div class="rr-unlocked"><b>UNLOCKED</b>${fresh.map((u) => `<span>${u.name}</span>`).join("")}<small>Find it in the ${u0(fresh[0].kind)}.</small></div>`;
   }
   const u0 = (k) => (k === "track" || k === "layout" ? "Track menu" : "Garage");
+
+  // ---- Career tour: four cups of hand-made events, three star goals each (career.mjs) ----
+  function tourRecord(result) {
+    const r = recordRun(data.tour, tourEv.id, result);
+    data.tour = r.tour;
+    save(data);
+    return { ...r, result };
+  }
+  function tourHtml(t) {
+    if (!tourEv || !t) return "";
+    const cup = CUPS.find((c) => c.id === tourEv.cup);
+    const goals = tourEv.goals.map((g) => `<li class="${goalMet(g, t.result) ? "got" : ""}">${ICON.star}<span>${goalText(g)}</span></li>`).join("");
+    const opened = t.opened.map((id) => CUPS.find((c) => c.id === id).name);
+    return `<div class="rr-tourres"><small>CAREER · ${cup.name} · ${tourEv.name}</small>${stars(t.stars, 3, "big pop")}<ul class="rr-goals">${goals}</ul>
+      <p>${t.gained ? `+${t.gained} star${t.gained === 1 ? "" : "s"} · ` : ""}${totalStars(data.tour)}/${MAX_STARS} stars${opened.length ? ` · <b>NEW CUP OPEN: ${opened.join(", ").toUpperCase()}</b>` : ""}</p></div>`;
+  }
+  function tourButtons(b, back) {
+    const id = tourEv.id;
+    const next = nextEvent(data.tour);
+    addButton(b, (data.tour[id] ?? 0) >= 3 && next && next.id !== id ? "Next event" : "Retry", () => ((data.tour[id] ?? 0) >= 3 && next && next.id !== id ? tourBrief(next.id) : tourGo(id)), true);
+    if ((data.tour[id] ?? 0) >= 3 && next && next.id !== id) addButton(b, "Retry", () => tourGo(id));
+    addButton(b, "Career", () => tourMenu());
+  }
+  /** Start an event: load its track first if it is not the one in memory (then the briefing comes back with Start). */
+  function tourGo(id) {
+    const e = eventById(id);
+    if (!e || !eventOpen(id, data.tour)) return tourMenu();
+    if (trackDef(e.track).id !== trackId) return reboot({ track: e.track, then: { kind: e.kind, career: e.id } });
+    begin(e.kind, { career: e.id });
+  }
+  function tourMenu() {
+    mode = "menu";
+    menu.hidden = false;
+    const have = totalStars(data.tour);
+    menu.innerHTML = `<div class="rr-panel rr-wide rr-tour"><h2>CAREER</h2>
+      <p class="rr-sub">${stars(1, 1)} <b>${have}</b> / ${MAX_STARS} · stars open the next cup</p>
+      <div class="rr-cups">${CUPS.map((c) => {
+        const open = cupOpen(c.id, data.tour),
+          evs = EVENTS.filter((e) => e.cup === c.id),
+          got = evs.reduce((n, e) => n + (data.tour[e.id] ?? 0), 0);
+        return `<section class="rr-cup${open ? "" : " locked"}"><header><b>${c.name.toUpperCase()}</b><small>${open ? `${got}/${evs.length * 3}` : `${ICON.lock} ${c.need} stars`}</small></header>
+          ${evs.map((e) => `<button class="rr-event" data-event="${e.id}" ${open ? "" : "disabled"}><i class="rr-kind">${ICON[e.kind] ?? ICON.race}</i><b>${e.name}</b><span>${trackDef(e.track).name} · ${KIND_NAME[e.kind]}</span>${stars(data.tour[e.id] ?? 0)}</button>`).join("")}</section>`;
+      }).join("")}</div><div class="rr-buttons"></div></div>`;
+    menu.querySelectorAll(".rr-event").forEach((b) => b.addEventListener("click", () => tourBrief(b.dataset.event)));
+    addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
+    const nx = nextEvent(data.tour);
+    (nx && menu.querySelector(`.rr-event[data-event="${nx.id}"]`))?.classList.add("next");
+  }
+  function tourBrief(id) {
+    const e = eventById(id);
+    if (!e) return tourMenu();
+    const d = trackDef(e.track),
+      best = data.tour[id] ?? 0;
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-brief"><small class="rr-kicker">${CUPS.find((c) => c.id === e.cup).name.toUpperCase()} · EVENT ${EVENTS.filter((x) => x.cup === e.cup).indexOf(e) + 1}</small><h2>${e.name.toUpperCase()}</h2>
+      <div class="rr-briefrow">${trackOutline(e.track)}<div><b>${d.name}</b><span>${KIND_NAME[e.kind]}${e.kind === "race" ? ` · ${e.laps} laps · ${RIVALS.length} rivals` : e.kind === "trial" ? " · 3 laps, best lap counts" : ""}</span>${e.pace > 1 ? `<span class="hot">Fast rivals</span>` : ""}</div></div>
+      <ul class="rr-goals">${e.goals.map((g, i) => `<li class="${i < best ? "got" : ""}">${ICON.star}<span>${goalText(g)}</span></li>`).join("")}</ul>
+      <div class="rr-buttons"></div></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, "Start", () => tourGo(id), true).focus();
+    addButton(b, "Back", tourMenu);
+  }
 
   // ---- Modes ----
   const today = () => new Date().toISOString().slice(0, 10);
@@ -743,6 +870,7 @@ function boot(root, opts, reboot) {
       if (race.saved.prev === null || m.score > race.saved.prev) bests[k] = m.score;
       if (daily) saveDaily(k === "bomb" || k === "elimination" ? (m.win ? 1000 : 0) + m.score - place : m.score, k === "bomb" || k === "elimination" ? ordinal(place) : String(m.score));
       race.saved.fresh = career({ kind: k, win: !!m.win, laps: Math.max(0, Math.floor(race.player.progress / race.track.length)) });
+      if (tourEv) race.saved.tour = tourRecord({ place, score: m.score, win: !!m.win, clock: Math.min(GETAWAY.time, race.clock) });
     }
     const { prev, fresh } = race.saved;
     const isBest = prev === null || m.score > prev;
@@ -754,16 +882,17 @@ function boot(root, opts, reboot) {
       getaway: `<div><small>Survived</small><b>${Math.min(90, race.clock).toFixed(1)} s</b></div><div><small>Distance</small><b>${(Math.max(0, race.player.progress) / 1000).toFixed(2)} km</b></div>${race.traffic ? `<div><small>Red lights run</small><b>${race.traffic.redRuns}</b></div><div><small>Crashes</small><b>${race.traffic.crashes}</b></div>` : ""}`,
     }[k];
     menu.hidden = false;
-    menu.innerHTML = `<div class="rr-panel rr-results"><h2>${title}</h2><p class="rr-sub">${daily ? `Daily Run · ${daily.day}` : MODES[k].name}</p>
+    menu.innerHTML = `<div class="rr-panel rr-results"><h2>${title}</h2><p class="rr-sub">${daily ? `Daily Run · ${daily.day}` : MODES[k].name}</p>${tourHtml(race.saved.tour)}
       <div class="rr-stats"><div><small>Score</small><b>${m.score}</b></div>${extra}<div><small>Best</small><b>${bests[k]}</b></div></div>
       ${isBest && prev !== null ? `<p class="rr-record">NEW BEST ${MODES[k].name.toUpperCase()} SCORE</p>` : ""}
       ${daily && daily.goal > 1 ? `<p class="rr-sub">Today's goal: ${daily.goal}${m.score >= daily.goal ? " · REACHED" : ""}</p>` : ""}
       ${unlockHtml(fresh)}
       <div class="rr-buttons"></div></div>`;
     const b = menu.querySelector(".rr-buttons");
-    addButton(b, "Again", () => begin(k, { daily }), true);
+    if (tourEv) tourButtons(b, () => modeResults());
+    else addButton(b, "Again", () => begin(k, { daily }), true);
     addButton(b, "Photo", () => photoMode(modeResults));
-    addButton(b, "Modes", modesMenu);
+    if (!tourEv) addButton(b, "Modes", modesMenu);
     addButton(b, "Menu", showMenu);
   }
   function modesMenu() {
@@ -775,7 +904,7 @@ function boot(root, opts, reboot) {
       <div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
     const list = menu.querySelector(".rr-modelist");
     const card = (id, title, blurb, meta, fn, cls = "") => {
-      const c = el("rr-modecard " + cls, `<b>${title}</b><span>${blurb}</span><small>${meta}</small>`, "button");
+      const c = el("rr-modecard " + cls, `<i class="rr-kind">${ICON[id] ?? ICON.race}</i><b>${title}</b><span>${blurb}</span><small>${meta}</small>`, "button");
       c.dataset.mode = id;
       c.addEventListener("click", () => {
         audio.unlock();
@@ -783,8 +912,9 @@ function boot(root, opts, reboot) {
       });
       list.append(c);
     };
-    card("daily", `DAILY RUN · ${dname}`, `Today's challenge (${d.day}), the same for everyone. ${d.rivalPace > 1 ? "The pack is quick today." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => (d.kind === "getaway" ? cityGo("getaway", { daily: d }) : begin(d.kind === "trial" ? "trial" : d.kind, { daily: d })), "daily");
-    for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase() + (k === "getaway" ? " · DOWNTOWN" : ""), MODES[k].blurb, data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => (k === "getaway" ? cityGo(k) : begin(k)));
+    const SHORT = { bomb: "Bump a car to pass the ticking bomb. Last car running wins.", elimination: "Last place is knocked out every half lap.", drift: "60 seconds. Chain drifts; marked corners score double.", getaway: "Lose three interceptors in Downtown traffic. Every red light +100. The pavement is fair game." };
+    card("daily", `DAILY RUN · ${dname}`, `Same challenge for everyone today.${d.rivalPace > 1 ? " The pack is quick." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => (d.kind === "getaway" ? cityGo("getaway", { daily: d }) : begin(d.kind === "trial" ? "trial" : d.kind, { daily: d })), "daily");
+    for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase() + (k === "getaway" ? " · DOWNTOWN" : ""), SHORT[k], data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => (k === "getaway" ? cityGo(k) : begin(k)));
     addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
   }
   function modeHud() {
@@ -926,6 +1056,7 @@ function boot(root, opts, reboot) {
     b.querySelector("button")?.focus();
   }
   function showMenu() {
+    stopFinishCine();
     mode = "menu";
     paused = false;
     race = null;
@@ -936,7 +1067,7 @@ function boot(root, opts, reboot) {
     world.startLights.forEach((m) => (m.emissiveIntensity = 0));
     ghostMesh.visible = false;
     if (bombMark) bombMark.visible = false;
-    modeKind = daily = null;
+    modeKind = daily = tourEv = null;
     bars.forEach((b) => (b.g.visible = false));
     for (let k = 0; k < MAXCARS; k++) {
       meshes[k].root.visible = k === MAXCARS - 1;
@@ -946,15 +1077,26 @@ function boot(root, opts, reboot) {
     setWorld(world.home);
     const best = data.best[trackId];
     const rec = data.best.races;
+    const nx = nextEvent(data.tour),
+      have = totalStars(data.tour);
+    const up = nextUp(data.stats, 1)[0],
+      upPr = up && progressOf(up, data.stats);
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-title"><div class="rr-logo">RIFT<b>RUNNER</b></div>
       <p class="rr-sub">${def.name} · ${(track.length / 1000).toFixed(1)} km · ${BODIES[body()].name} · ${TIERS[tier]} graphics</p>
       <div class="rr-buttons"></div>
-      <p class="rr-meta">${best ? `Best lap ${fmt(best.lap)}` : "No lap set yet"}${rec ? ` · ${rec.wins} win${rec.wins === 1 ? "" : "s"} · ${rec.podiums} podium${rec.podiums === 1 ? "" : "s"}` : ""}</p>
-      <p class="rr-keys">${input.touch ? "Drag left side to steer · GAS / BRAKE / DRIFT / NITRO on the right" : "W/↑ gas · S/↓ brake · A D / ← → steer · Space drift · Shift nitro · C camera · R reset · Esc pause · gamepad works too"}</p>
-      <a class="rr-back" href="/arcade">← Arcade</a></div>`;
+      <a class="rr-back" href="/arcade">← Arcade</a></div>
+      <aside class="rr-side">
+        <button class="rr-card rr-tourcard"><small>CAREER ${stars(1, 1)} ${have}/${MAX_STARS}</small><b>${nx ? nx.name : "Tour complete"}</b><span>${nx ? `${CUPS.find((c) => c.id === nx.cup).name} · ${goalText(nx.goals[Math.min(2, data.tour[nx.id] ?? 0)])}` : "Every star earned. Legend."}</span><i class="rr-prog"><u style="width:${Math.round((100 * have) / MAX_STARS)}%"></u></i></button>
+        <button class="rr-card rr-trackcard">${trackOutline(trackId)}<div><small>TRACK</small><b>${def.name}</b><span>${best ? `Best lap ${fmt(best.lap)}` : "No lap set yet"}${rec ? ` · ${rec.wins} win${rec.wins === 1 ? "" : "s"}` : ""}</span></div></button>
+        ${up ? `<div class="rr-card rr-upcard"><small>NEXT UNLOCK</small><b>${up.name}</b><span>${howTo(up)} · ${upPr.have.toLocaleString("en-US")}/${upPr.need.toLocaleString("en-US")}</span><i class="rr-prog"><u style="width:${Math.round((100 * upPr.have) / upPr.need)}%"></u></i></div>` : ""}
+      </aside>
+      <p class="rr-keys">${input.touch ? "Tilt or drag to steer · GAS / BRAKE / DRIFT / NITRO on screen" : "<kbd>W</kbd> gas <kbd>S</kbd> brake <kbd>A</kbd><kbd>D</kbd> steer <kbd>Space</kbd> drift <kbd>Shift</kbd> nitro <kbd>C</kbd> camera <kbd>B</kbd> look back <kbd>Esc</kbd> pause"}</p>`;
+    menu.querySelector(".rr-tourcard").addEventListener("click", () => (nx ? tourBrief(nx.id) : tourMenu()));
+    menu.querySelector(".rr-trackcard").addEventListener("click", trackMenu);
     const b = menu.querySelector(".rr-buttons");
-    addButton(b, "Race", () => begin("race"), true);
+    addButton(b, "Career", tourMenu, true);
+    addButton(b, "Race", () => begin("race"));
     addButton(b, "Time Trial", () => begin("trial"));
     addButton(b, "Modes", modesMenu);
     addButton(b, "Track", trackMenu);
@@ -966,32 +1108,49 @@ function boot(root, opts, reboot) {
     const u = UNLOCKS.find((x) => x.id === id);
     if (!u) return "";
     const pr = progressOf(u, data.stats);
-    return `🔒 ${howTo(u)} · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")}`;
+    return `${ICON.lock} ${howTo(u)} · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")}`;
   }
   function trackMenu() {
     menu.hidden = false;
-    menu.innerHTML = `<div class="rr-panel rr-modes rr-tracks"><h2>TRACK</h2><p class="rr-sub">Canyon and Harbor have two rift gates into the other world. Downtown has traffic instead.</p><div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
-    const list = menu.querySelector(".rr-modelist");
-    for (const id of LAYOUTS) {
-      const d = trackDef(id),
-        open = layoutOpen(id, data.stats),
-        best = data.best[d.id];
-      const lock = !open ? (d.base && d.base !== "canyon" && !own("track:" + d.base) ? lockNote("track:" + d.base) : lockNote("layout:" + id.split(":")[1])) : "";
-      const c = el(
-        "rr-modecard" + (d.id === trackId ? " on" : "") + (open ? "" : " locked"),
-        `<b>${d.name.toUpperCase()}</b><span>${d.traffic ? "City traffic, red lights and an elevated highway" : d.world === "neon" ? "Night city streets · rift to the desert" : "Sunlit canyon · rift to the neon city"}</span><small>${open ? (best ? `Best ${fmt(best.lap)}` : "No lap yet") : lock}</small>`,
-        "button",
-      );
-      c.dataset.track = d.id;
-      c.disabled = !open;
-      c.addEventListener("click", () => {
-        if (!open) return;
-        prefs.track = d.id;
-        save(data);
-        if (d.id !== trackId) reboot();
-        else showMenu();
-      });
-      list.append(c);
+    menu.innerHTML = `<div class="rr-panel rr-wide rr-tracks"><h2>TRACK</h2><div class="rr-trackgrid"></div><p class="rr-locknote">Pick a layout. Mirror and reverse layouts are earned by racing.</p><div class="rr-buttons"></div></div>`;
+    const grid = menu.querySelector(".rr-trackgrid"),
+      note = menu.querySelector(".rr-locknote");
+    const V = { "": "Normal", m: "Mirror", r: "Reverse", mr: "Mirror Rev" };
+    for (const base of Object.keys(TRACKS)) {
+      const d = trackDef(base),
+        cur = trackId.split(":")[0] === base,
+        best = data.best[base];
+      const card = el("rr-trackpick" + (cur ? " on" : "") + (layoutOpen(base, data.stats) ? "" : " locked"), `<div class="rr-tmapbox">${trackOutline(cur ? trackId : base, 120, 76)}</div><b>${d.name}</b><span>${TRACK_TAG[base] ?? ""}</span><small>${best ? `Best ${fmt(best.lap)}` : layoutOpen(base, data.stats) ? "No lap yet" : lockNote("track:" + base).replace(/<svg.*?<\/svg>/, "")}</small><div class="rr-variants"></div>`);
+      const vs = card.querySelector(".rr-variants");
+      for (const id of LAYOUTS.filter((l) => l.split(":")[0] === base)) {
+        const dv = trackDef(id),
+          open = layoutOpen(id, data.stats),
+          v = id.split(":")[1] ?? "";
+        const lock = !open ? (base !== "canyon" && !own("track:" + base) ? lockNote("track:" + base) : lockNote("layout:" + v)) : "";
+        const c = el("rr-variant" + (dv.id === trackId ? " on" : "") + (open ? "" : " locked"), `${open ? "" : ICON.lock}${V[v]}`, "button");
+        c.dataset.track = dv.id;
+        const tell = () => {
+          note.innerHTML = open ? `<b>${dv.name}</b> · ${data.best[dv.id] ? `best lap ${fmt(data.best[dv.id].lap)}` : "no lap yet"}` : `<b>${dv.name}</b> · ${lock}`;
+          card.querySelector(".rr-tmapbox").innerHTML = trackOutline(dv.id, 120, 76);
+        };
+        c.addEventListener("pointerenter", tell);
+        c.addEventListener("focus", tell);
+        c.addEventListener("click", () => {
+          tell();
+          if (!open) {
+            c.classList.remove("nope");
+            void c.offsetWidth;
+            c.classList.add("nope");
+            return;
+          }
+          prefs.track = dv.id;
+          save(data);
+          if (dv.id !== trackId) reboot();
+          else showMenu();
+        });
+        vs.append(c);
+      }
+      grid.append(card);
     }
     addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
   }
@@ -999,7 +1158,7 @@ function boot(root, opts, reboot) {
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-panel rr-garage"><h2>GARAGE</h2>
       <div class="rr-tabs">${[["body", "Car"], ["paint", "Paint"], ["livery", "Livery"]].map(([k, t]) => `<button class="rr-tab${k === tab ? " on" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>
-      <div class="rr-swatches"></div><p class="rr-sub rr-earn">Everything here is earned by racing. No shop, no random boxes.</p><div class="rr-buttons"></div></div>`;
+      <div class="rr-swatches ${tab}"></div><p class="rr-sub rr-earn">Earned by racing. No shop, no random boxes.</p><div class="rr-buttons"></div></div>`;
     menu.querySelectorAll(".rr-tab").forEach((t) => t.addEventListener("click", () => garage(t.dataset.tab)));
     const sw = menu.querySelector(".rr-swatches");
     const item = (html, on, open, lock, pick) => {
@@ -1017,7 +1176,9 @@ function boot(root, opts, reboot) {
     if (tab === "body")
       for (const b of Object.values(BODIES)) {
         const id = "body:" + b.id;
-        item(`<i class="rr-bodyicon ${b.id}"></i><span>${b.name}</span><em>${b.blurb}</em>`, body() === b.id, own(id), lockNote(id), () => (prefs.body = b.id));
+        const R = b.rating ?? {};
+        const bars = [["Speed", R.speed], ["Accel", R.accel], ["Grip", R.grip], ["Drift", R.drift]].map(([n, v]) => `<label>${n}<i><u style="width:${(v ?? 5) * 10}%"></u></i></label>`).join("");
+        item(`<span>${b.name}</span><em>${b.blurb}</em><div class="rr-bars">${bars}</div>`, body() === b.id, own(id), lockNote(id), () => (prefs.body = b.id));
       }
     if (tab === "paint")
       ALL_PAINTS.forEach((p, i) => {
@@ -1435,9 +1596,64 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     look.set(c.x, c.y + 1, c.z);
   }
   let wasBack = false;
+  // ---- Presentation: a sweep around the car during the countdown, a trackside shot in slow motion at the finish.
+  // Camera and real-time pacing only: the race itself is stepped exactly the same (finish times are race clock).
+  const cine = { on: false, t: 0, pos: new T.Vector3(), drv: null };
+  function startFinishCine() {
+    const c = race.player.car,
+      fx = Math.sin(c.yaw),
+      fz = Math.cos(c.yaw);
+    const side = (race.player.car.track?.d ?? 0) > 0 ? -1 : 1; // stand on the roomier side of the road
+    cine.on = true;
+    cine.t = 0;
+    cine.pos.set(c.x + fx * 26 + fz * side * 7.5, c.y + 1.3, c.z + fz * 26 - fx * side * 7.5);
+    cine.drv ??= makeDriver({ pace: 0.7, lane: 0 });
+    root.classList.add("rr-cine");
+  }
+  function stopFinishCine() {
+    if (!cine.on) return;
+    cine.on = false;
+    root.classList.remove("rr-cine");
+  }
+  /** Real-time multiplier for the race step (slow motion right after the finish line, back to full speed in ~2 s). */
+  const timeScale = () => (cine.on ? 0.28 + 0.72 * Math.min(1, Math.max(0, (cine.t - 0.9) / 1.4)) : 1);
+  function introCam(dt, c) {
+    // Countdown runs from -RACE.countdown to 0: swing from a low front three-quarter to the chase position.
+    const k = Math.min(1, Math.max(0, (race.clock + RACE.countdown) / RACE.countdown));
+    if (k >= 0.97) return false;
+    const e = k * k * (3 - 2 * k);
+    const a = c.yaw + Math.PI * (0.8 - 0.8 * e) + Math.sin(k * 3) * 0.05,
+      dist = 6.8 - 0.9 * e,
+      h = 0.7 + 1.25 * e;
+    camera.position.set(c.x - Math.sin(a) * dist, c.y + h, c.z - Math.cos(a) * dist);
+    look.set(c.x, c.y + 0.75, c.z);
+    camYaw = c.yaw;
+    fov = 46 + 12 * e;
+    camera.fov = fov;
+    camera.lookAt(look);
+    if (camera.view?.enabled) (viewShift = 0), camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    return true;
+  }
+  function finishCam(dt, c) {
+    camera.position.copy(cine.pos);
+    look.lerp(new T.Vector3(c.x, c.y + 0.7, c.z), 1 - Math.exp(-dt * 12));
+    fov += (34 - fov) * (1 - Math.exp(-dt * 3));
+    camera.fov = fov;
+    camera.lookAt(look);
+    camera.updateProjectionMatrix();
+  }
   function chase(dt) {
     const c = race.player.car,
       speed = Math.hypot(c.u, c.v);
+    if (race.phase === "countdown" && !gpNet && introCam(dt, c)) return;
+    if (cine.on) {
+      cine.t += dt;
+      if (cine.t > 2.5) {
+        stopFinishCine();
+        snapCamera();
+      } else return finishCam(dt, c);
+    }
     const back = lookingBack();
     H.rear.hidden = !back;
     H.look.classList.toggle("on", back);
@@ -1498,13 +1714,24 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     camera.position.x += (Math.random() - 0.5) * s;
     camera.position.y += (Math.random() - 0.5) * s;
     camera.lookAt(look);
+    if (camera.view?.enabled) (viewShift = 0), camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
+  // Menu framing: the garage docks on the right, so the car slides left of centre (a projection offset, so the
+  // orbit itself is unchanged); everywhere else the car stays centred.
+  let viewShift = 0;
   function orbitCam(dt, target) {
     orbit += dt * 0.12;
+    const panel = menu.hidden ? null : menu.firstElementChild;
+    const docked = !!panel?.classList.contains("rr-garage") && innerWidth >= 760;
     const r = 6.4;
     camera.position.set(target.x + Math.sin(orbit) * r, target.y + 1.25 + Math.sin(orbit * 0.7) * 0.35, target.z + Math.cos(orbit) * r);
     camera.fov = 38;
+    viewShift += ((docked ? 0.15 : 0) - viewShift) * Math.min(1, dt * 6);
+    const w = root.clientWidth || innerWidth,
+      h = root.clientHeight || innerHeight;
+    if (Math.abs(viewShift) > 0.002) camera.setViewOffset(w, h, viewShift * w, 0, w, h);
+    else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.lookAt(target.x, target.y + 0.6, target.z);
   }
@@ -1676,8 +1903,10 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
           ? { throttle: 0, brake: p.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false }
           : autopilot && race.phase !== "countdown"
             ? { ...drive(autopilot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }
-            : input.read();
-        handle(stepRace(race, inp, dt));
+            : cine.on
+              ? { ...drive(cine.drv, p.car, p.progress, race.track, [], 0), boost: false }
+              : input.read();
+        handle(stepRace(race, inp, dt * timeScale()));
         if (mode !== "results" && mode !== "gpdone") recordFrame();
       }
       for (const r of race.racers) if (r.out === null) placeCar(r, dt);
@@ -1880,6 +2109,11 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       photoMode,
       snap,
       career: () => ({ ...data.stats }),
+      tour: () => ({ stars: { ...data.tour }, event: tourEv?.id ?? null, laps: race?.laps ?? null, cine: cine.on, track: trackId }),
+      setTour(t) {
+        data.tour = { ...t };
+        save(data);
+      },
       setCareer(st) {
         data.stats = { ...emptyStats(), ...st };
         save(data);

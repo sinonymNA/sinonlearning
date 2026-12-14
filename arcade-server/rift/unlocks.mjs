@@ -59,7 +59,9 @@ export const LIVERIES = [
   ...UNLOCKS.filter((u) => u.kind === "livery"),
 ];
 
-export const howTo = (u) => `${u.need[0] === "drift" ? u.need[1].toLocaleString("en-US") : u.need[1]} ${STATS[u.need[0]]}`;
+/** One of each stat, for "1 race finished" (not "1 races finished"). */
+export const STAT_ONE = { races: "race finished", wins: "win", podiums: "podium finish", laps: "lap driven", drift: "drift point", near: "near miss", rifts: "rift gate passed", trials: "time trial run", modeWins: "mode win" };
+export const howTo = (u) => `${u.need[1].toLocaleString("en-US")} ${u.need[1] === 1 ? STAT_ONE[u.need[0]] : STATS[u.need[0]]}`;
 export const progressOf = (u, stats) => ({ have: Math.min(stats?.[u.need[0]] ?? 0, u.need[1]), need: u.need[1] });
 export const isOpen = (id, stats) => {
   const u = UNLOCKS.find((x) => x.id === id);

@@ -15,6 +15,8 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 | `arcade-server/rift/ai.mjs` | Rival drivers: pure pursuit, overtaking lane changes, light catch-up |
 | `arcade-server/rift/race.mjs` | Race: grid, countdown, laps, order, car contacts, wrong way, stuck reset, ghost recording, slipstream, near misses, launch |
 | `arcade-server/rift/tilt.mjs` | Tilt steering math (wheel angle from DeviceOrientation, dead zone, curve) |
+| `arcade-server/rift/career.mjs` | Career tour: 4 cups x 3 events, star goals, cup gating (pure) |
+| `components/arcade/rift/engine/formations.js` | Procedural sandstone buttes, hoodoos and boulders (merged, terrain material) |
 | `components/arcade/rift/engine/world.js` | Sky and lighting, track meshes and shaders, terrain, scenery, start gantry |
 | `components/arcade/rift/engine/car.js` | Car bodies (the real Car Concept model, or the procedural GT fallback) and instanced wheels |
 | `components/arcade/rift/engine/carModel.js` | Loads `public/rift/cars/concept-{hi,lo}.glb`, fits its axles to the physics wheelbase, merges it per material, splits out one template wheel |
@@ -150,6 +152,20 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
 - **Starting graphics** (`guessTier` in `game.js`): `?q=` > the player's choice in Settings > `prefs.autoTier` > the GPU's name. Phones, Chromebooks (`CrOS`) and software GL get Low; integrated graphics (most school laptops) get Medium; only a known discrete or Apple-silicon GPU gets High. Opening Settings no longer saves the auto-picked tier as a choice. `prefs.qv = 2` re-detects once for players whose old auto tier was pinned that way.
 - **Running slow mid-race** (`lighten()`): when dynamic resolution is at its floor (0.6x) and a race still runs under ~36 fps for 2.5 s, the game drops one thing at a time: the rear mirror, then post-processing, then shadows, then far traffic. It says so once ("GRAPHICS LOWERED TO KEEP IT SMOOTH"). If the tier was auto-picked, the next session starts one tier lower.
 - The mirror now refreshes every 3rd frame on Medium and every 2nd on High and up, with a 600 m far plane.
+
+## Full upgrade: world art, menus, Career, race presentation
+- **Rock formations** (`formations.js`): flat-topped buttes with terraced ledges, waisted hoodoos with a cap rock and half-buried boulders, built in code and drawn with the terrain material, so the same world-space strata and sand/rock blend run through them. They replace the 3-9x scaled boulder scans, which looked like faceted crates. Geometry is merged per 600 m chunk with the transform baked in, because the terrain shader works in world space and ignores instancing. Counts barely drop on Low (a few draw calls in all), so even Low has a skyline. The small scans stay near the road.
+- **Contact shadow** (`car.js` `blob()`): a rounded-box falloff under the whole footprint, replacing the radial smudge. It is on every tier, so cars sit on the road even with no shadow maps.
+- **Title**: a button rail (Career first), cards on the right (next Career event with its goal, the track with a drawn map and best lap, the next unlock with a progress bar) and key caps along the bottom.
+- **Track menu**: one card per track with a drawn outline (`trackOutline`, built from the real spline; mirrored layouts flip it), plus four layout chips. A locked chip shakes and says how to earn it.
+- **Garage** docks on the right and the camera shifts the car left (a projection offset, so the orbit is unchanged). Bodies show Speed / Accel / Grip / Drift bars from `rating` in `BODIES`. These are authored to match the tuning; they are for display only and the physics never reads them.
+- **Results**: a big place number in medal colour, top-3 rows coloured, drift points (or near misses) instead of "Style points 0", the next unlock with a progress bar, and the Career block when it applies. Unlock wording uses the singular when the count is 1 (`STAT_ONE`): "1 race finished".
+- **Career** (`career.mjs`, saved as `tour` in `riftrunner:v1`): 12 events in 4 cups (Dust Devils open; Neon Nights 5 stars, Rift Masters 12, Legends 20). Each event has three goals, easiest first: finish place, best lap, mode score, or Getaway survive/escape. The best stars per event are kept. An event loads its own layout through `reboot({ track, then: { career } })`, even one the Track menu has not opened, and the briefing comes back with Start. Event rival pace and laps come from the event. Targets were set from bot runs: a 0.92-0.97 pace bot wins First Light; canyon trial laps run 102-115 s at bot pace 0.85-1.0; a crude handbrake bot scores 300-1,000 in Drift Attack, so 600 / 1,500 / 3,000 are guesses that need real players. Tests: `riftCareer.test.mjs`.
+- **Race presentation** (camera and real-time pacing only; the race is stepped the same way and finish times are race clock):
+  - A lower-third title card during the countdown.
+  - The camera sweeps from a low front three-quarter to the chase position by GO.
+  - Punchier 3-2-1-GO.
+  - At the finish (solo only, never in the Grand Prix): a trackside shot in letterbox, with slow motion (0.28x easing back to 1x over about 2 s) while an AI driver takes the car. Then a sliding place card, then results.
 
 ## Not done yet / not verified
 - See `RIFT_UPGRADE_PLAN.md` for the phased plan. Phases 1–4 and the Downtown city are built.

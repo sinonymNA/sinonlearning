@@ -237,3 +237,13 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
 - Rift Runner Phase 3, modes: Bomb Tag, Elimination, Drift Attack, Getaway and a seeded Daily Run, from a new Modes menu with a HUD panel and results for each. Daily Run bests are local only.
 - Rift Runner Phase 2, Class Grand Prix: a new arcade room game where the whole class races Rift Runner at once. Phones drive their own car and upload positions; the server referees (start time, speed clamps, laps, finish order, points). Classmates are ghost cars with name tags; the projector shows a live map and standings.
 - Rift Runner real cars: every car is now the Khronos Car Concept model (CC-BY, logos removed) in team paint with a contrasting roof, with hi/lo versions per tier, plus CC0 pit-lane props. The tilt-denied case no longer shows two stacked messages.
+- Rift Runner full upgrade ("feels unfinished"):
+  - The canyon has real formations: flat-topped buttes, hoodoos with cap rocks and boulders, built in code with the terrain's strata. They replace the oversized boulder scans that looked like crates.
+  - Cars have a proper contact shadow on every tier.
+  - New title screen: Career first, cards for the next event, the track (with a drawn map) and the next unlock, and key caps.
+  - Track picker shows a drawn map per track and layout chips that say how to earn locked ones.
+  - The garage docks right with the car in view and stat bars.
+  - Results show a big medal-coloured place, drift points, and unlock progress. "1 races finished" is fixed.
+  - New Career tour: 12 events in 4 cups with 1-3 star goals; stars open the next cup.
+  - Races open with a title card and a camera sweep, and end with a slow-motion trackside shot and a place card.
+

@@ -45,11 +45,12 @@ export const CAR = {
 // Car bodies: each one overrides a few CAR values. Earned in the garage (unlocks.mjs); the Grand Prix always uses "gt".
 // rally: light and agile, the best on dirt, lower top speed. muscle: big power and weight, loose rear, slower to turn in.
 export const BODIES = {
-  gt: { id: "gt", name: "Rift GT", blurb: "Balanced. Fast and planted." },
+  gt: { id: "gt", name: "Rift GT", blurb: "Balanced. Fast and planted.", rating: { speed: 7, accel: 7, grip: 8, drift: 5 } },
   rally: {
     id: "rally",
     name: "Dust Hatch",
     blurb: "Light and nimble. Keeps its speed on dirt.",
+    rating: { speed: 5, accel: 8, grip: 9, drift: 6 }, // garage bars only (1-10), authored to match the tuning below
     mass: 1080,
     inertia: 1500,
     a: 1.12,
@@ -69,6 +70,7 @@ export const BODIES = {
     id: "muscle",
     name: "Iron Comet",
     blurb: "Top speed and a huge boost. Loose rear, built to slide.",
+    rating: { speed: 9, accel: 8, grip: 5, drift: 9 },
     mass: 1460,
     inertia: 2350,
     a: 1.3,

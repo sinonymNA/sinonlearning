@@ -9,6 +9,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { pointAt, nearestIndex } from "../../../../arcade-server/rift/track.mjs";
 import { KERB, TRAFFIC } from "../../../../arcade-server/rift/config.mjs";
 import { buildCity, CITY_U } from "./city.js";
+import { buildFormations } from "./formations.js";
 
 const BASE = "/rift";
 const texLoader = new T.TextureLoader();
@@ -885,7 +886,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
 
   // Scanned scenery (counts scale with tier).
   const k = [0.35, 0.6, 1, 1.4][tier];
-  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump", "street_lamp_02", "metal_trash_can", "fire_hydrant", "utility_box_01", "exterior_aircon_unit", "modular_street_seating"];
+  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump", "street_lamp_02", "metal_trash_can", "fire_hydrant", "utility_box_01", "exterior_aircon_unit", "modular_street_seating"];
   const models = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadModel(id)])));
   onProgress(0.85);
   const rnd = rng(1729);
@@ -895,10 +896,17 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   props.add(rocks, flora);
   const rockTint = 0xd9997a;
   const C = tier >= 2 ? 240 : 400; // chunk size: fewer, bigger chunks on weak GPUs (draw calls)
-  // Rock formations: big solid boulder scans (the facade cliff scans read as pasted-on blocks, so they stay out).
-  instance(rocks, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(60 * k), rnd, { min: 9, max: 70, scale: [3.5, 9] }), { tint: rockTint, sink: 0.3, chunk: C });
-  instance(rocks, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(40 * k), rnd, { min: 9, max: 60, scale: [3, 7] }), { tint: rockTint, sink: 0.3, chunk: C });
-  instance(rocks, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 30, scale: [0.8, 2] }), { tint: rockTint, chunk: C, far: 450 });
+  // Rock formations: sandstone buttes and hoodoos built in code with the terrain material, so the strata run through
+  // them (scanned boulders blown up 5-9x read as faceted crates). Mid-size scans stay as rubble near their feet.
+  if (!cityHome) {
+    const form = [],
+      kf = [0.7, 0.85, 1, 1.25][tier]; // merged into a few meshes, so even Low can afford the skyline
+    const add = (list, kind, s) => list.forEach(([x, y, z, yaw, sc]) => form.push({ x, y, z, yaw, kind, s: sc * s }));
+    add(scatterSpots(track, canyon, Math.round(16 * kf), rnd, { min: 48, max: 170, scale: [0.7, 1.2] }), "butte", 1);
+    add(scatterSpots(track, canyon, Math.round(34 * kf), rnd, { min: 11, max: 70, scale: [0.7, 1.3] }), "hoodoo", 1);
+    add(scatterSpots(track, canyon, Math.round(70 * k), rnd, { min: 3, max: 60, scale: [0.6, 1.6] }), "boulder", 1);
+    rocks.add(buildFormations(form, mats.terrain, rnd, tier));
+  }
   instance(rocks, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 40, scale: [0.8, 2.4] }), { tint: rockTint, chunk: C, far: 450 });
   instance(rocks, models.namaqualand_boulder_05, scatterSpots(track, canyon, Math.round(80 * k), rnd, { min: 1.5, max: 18, scale: [0.6, 1.4] }), { tint: rockTint, shadow: tier >= 2, chunk: C, far: 260 });
   instance(flora, models.quiver_tree_01, scatterSpots(track, canyon, Math.round(55 * k), rnd, { min: 4, max: 60, where: (c) => c < 0.75, scale: [1.6, 2.6] }), { sink: 0.02, chunk: C, far: 600 });

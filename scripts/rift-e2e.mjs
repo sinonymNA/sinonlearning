@@ -221,13 +221,65 @@ const state = (page) =>
   await ctx.close();
 }
 
+/* ---------- Career tour: cups, briefing, a run with stars, an event on a layout the Track menu has not opened ---------- */
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 1366, height: 768 } }, "?q=1");
+  ok(await page.locator(".rr-side .rr-tourcard").isVisible(), "title shows the Career card");
+  await page.locator(".rr-btn", { hasText: /^career$/i }).click();
+  ok((await page.locator(".rr-cup").count()) === 4 && (await page.locator(".rr-event").count()) === 12, "Career lists 4 cups and 12 events");
+  ok((await page.locator(".rr-event:disabled").count()) === 9, "a new player has the first cup open");
+  ok(await noScroll(page), "career menu does not scroll the page");
+  await page.screenshot({ path: `${out}/career-menu.png` });
+  await page.locator('.rr-event[data-event="first-light"]').click();
+  ok((await page.locator(".rr-brief .rr-goals li").count()) === 3, "the briefing lists three star goals");
+  await page.screenshot({ path: `${out}/career-brief.png` });
+  await page.locator(".rr-brief .rr-btn", { hasText: /^start$/i }).click();
+  let t = await page.evaluate(() => window.__rift.tour());
+  ok(t.event === "first-light" && t.laps === 2, "Start runs the event (2 laps)");
+  ok(await page.locator(".rr-lower").isVisible(), "a title card names the event during the countdown");
+  await page.evaluate(() => window.__rift.sim(1.2, { throttle: 0, brake: 0, steer: 0 }));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/career-intro.png` });
+  for (let i = 0; i < 12 && (await state(page)).phase !== "finished"; i++) await page.evaluate(() => window.__rift.sim(30, "ai"));
+  await page.waitForTimeout(300);
+  t = await page.evaluate(() => window.__rift.tour());
+  ok(t.cine, "crossing the line starts the slow-motion finish shot");
+  await page.screenshot({ path: `${out}/career-finish.png` });
+  await page.waitForSelector(".rr-results .rr-tourres", { timeout: 30000 });
+  t = await page.evaluate(() => window.__rift.tour());
+  const got = (await page.locator(".rr-tourres .rr-stars b.on").count());
+  ok(got === t.stars["first-light"] && got >= 1, `results show the stars earned (${got}) and they are saved`);
+  ok(!t.cine && !(await page.evaluate(() => document.querySelector(".rift").classList.contains("rr-cine"))), "the finish shot ends before the results");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${out}/career-results.png` });
+  // Rift Masters opens with 12 stars; Mirror Mesa loads its mirrored layout even though the Track menu has not opened it.
+  await page.evaluate(() => window.__rift.setTour({ "first-light": 3, "hot-lap": 3, sideways: 3, "harbor-lights": 3 }));
+  await page.evaluate(() => window.__rift.showMenu());
+  await page.locator(".rr-btn", { hasText: /^career$/i }).click();
+  ok((await page.locator(".rr-event:disabled").count()) === 3, "12 stars open three cups");
+  await page.locator('.rr-event[data-event="mirror-mesa"]').click();
+  await page.locator(".rr-brief .rr-btn", { hasText: /^start$/i }).click();
+  await page.waitForFunction(() => window.__rift?.ready() && document.querySelector(".rr-brief .rr-btn"), null, { timeout: 240000 });
+  ok((await page.evaluate(() => window.__rift.tour().track)) === "canyon:m", "the event loads Red Mesa Canyon Mirror");
+  await page.locator(".rr-brief .rr-btn", { hasText: /^start$/i }).click();
+  t = await page.evaluate(() => window.__rift.tour());
+  ok(t.event === "mirror-mesa" && t.laps === 3, "and starts it (3 laps)");
+  await page.evaluate(() => window.__rift.showMenu());
+  ok((await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).prefs.track)) === "canyon", "the Track menu choice is left alone");
+  ok(errors.length === 0, "no page errors in Career" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
 /* ---------- Phase 4: tracks, rift gates, bodies, unlocks ---------- */
 {
   const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 720 } }, "?q=1");
   // A fresh player: only Red Mesa Canyon is open.
   await page.locator(".rr-btn", { hasText: /^track$/i }).click();
-  ok((await page.locator(".rr-tracks .rr-modecard").count()) === 12, "Track menu lists 12 layouts (3 tracks x normal/mirror/reverse/both)");
-  ok((await page.locator(".rr-tracks .rr-modecard.locked").count()) === 10, "a new player has Red Mesa Canyon and Downtown open");
+  ok((await page.locator(".rr-tracks .rr-trackpick").count()) === 3 && (await page.locator(".rr-tracks .rr-tmap").count()) === 3, "Track menu shows three tracks, each with a drawn map");
+  ok((await page.locator(".rr-tracks .rr-variant").count()) === 12, "Track menu lists 12 layouts (3 tracks x normal/mirror/reverse/both)");
+  ok((await page.locator(".rr-tracks .rr-variant.locked").count()) === 10, "a new player has Red Mesa Canyon and Downtown open");
+  await page.locator('.rr-variant[data-track="canyon:r"]').click();
+  ok(/2 wins/.test(await page.locator(".rr-locknote").textContent()) && (await page.evaluate(() => window.__rift.world().track)) === "canyon", "a locked layout says how to earn it and does not load");
   ok(await noScroll(page), "track menu does not scroll the page");
   // Rift gates on the canyon: through gate 1 into the neon city, gate 2 back.
   await page.locator(".rr-btn", { hasText: /back/i }).click();
@@ -251,7 +303,7 @@ const state = (page) =>
   await page.locator(".rr-swatch", { hasText: /flames/i }).click();
   await page.locator(".rr-btn", { hasText: /done/i }).click();
   await page.locator(".rr-btn", { hasText: /^track$/i }).click();
-  await page.locator('.rr-modecard[data-track="harbor:r"]').click();
+  await page.locator('.rr-variant[data-track="harbor:r"]').click();
   await page.waitForFunction(() => window.__rift?.ready() && document.querySelector(".rr-title .rr-btn"), null, { timeout: 240000 });
   w = await page.evaluate(() => window.__rift.world());
   ok(w.track === "harbor:r" && w.home === "neon" && w.world === "neon", "picking Neon Harbor Reverse rebuilds the game in the night city");

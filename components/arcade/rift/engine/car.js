@@ -426,15 +426,23 @@ function blob() {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d");
-    const grd = g.createRadialGradient(64, 64, 8, 64, 64, 64);
-    grd.addColorStop(0, "rgba(0,0,0,0.75)");
-    grd.addColorStop(0.55, "rgba(0,0,0,0.45)");
-    grd.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
+    // Rounded-box falloff (not a radial blob): dark under the whole footprint, soft just past the edges, so the
+    // car sits on the road instead of hovering over a smudge.
+    const img = g.createImageData(128, 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const u = Math.abs((x + 0.5) / 64 - 1),
+          v = Math.abs((y + 0.5) / 64 - 1);
+        const dx = Math.max(u - 0.6, 0),
+          dy = Math.max(v - 0.72, 0);
+        const d = Math.hypot(dx, dy) - 0.06 + Math.min(Math.max(u - 0.6, v - 0.72), 0);
+        const t = Math.min(1, Math.max(0, (d + 0.12) / 0.4));
+        img.data[(y * 128 + x) * 4 + 3] = Math.round(235 * (1 - t * t * (3 - 2 * t)) * (0.85 + 0.15 * (1 - v)));
+      }
+    g.putImageData(img, 0, 0);
     blobTex = new T.CanvasTexture(c);
   }
-  const m = new T.Mesh(new T.PlaneGeometry(2.6, 5.4), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const m = new T.Mesh(new T.PlaneGeometry(3.1, 6.2), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
   m.rotation.x = -Math.PI / 2;
   m.renderOrder = 1;
   return m;
