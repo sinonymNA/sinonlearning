@@ -40,7 +40,8 @@ test("every track is a clean loop: no overlapping stretches, sane length, kerbs 
         worst = Math.min(worst, Math.hypot(a.x - b.x, a.z - b.z) - (a.w + a.r + b.w + b.r));
       }
     assert.ok(worst > 20, def.id + " stretches too close: " + worst);
-    assert.ok(t.samples.some((s) => s.kerb) && t.samples.some((s) => !s.kerb));
+    if (def.kerbs === false) assert.ok(t.samples.every((s) => !s.kerb), def.id + " city corners have pavements, not kerbs");
+    else assert.ok(t.samples.some((s) => s.kerb) && t.samples.some((s) => !s.kerb));
     assert.equal(def.canyon.length, def.points.length);
   }
 });

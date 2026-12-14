@@ -51,6 +51,12 @@ Status key: [x] done and verified, [ ] not done.
 - [x] Built: Neon Harbor + mirror/reverse layouts (8), rift gates switching between the sunlit canyon and a neon night city, three bodies with their own handling, six liveries and three finishes, earn-only unlocks, best-lap replay with camera cuts, and photo mode with PNG snaps. Covered by `riftWorld.test.mjs` (7 tests) and the Phase 4 section of `rift-e2e.mjs`.
 - [ ] Not verified: real-device frame rates in the neon world, and how the bodies feel to real players.
 
+## Phase 5: Downtown (built: see ARCADE_RIFT.md)
+- A city track with skyscrapers, a street grid, an elevated highway, traffic lights and civilian traffic; Getaway always runs there.
+- LOOK BACK button (click toggles, hold or B for a quick look) and a rear-view mirror.
+- [x] Built and covered by `riftTraffic.test.mjs` and the city sections of `rift-e2e.mjs`.
+- [ ] Not verified: real-device fps downtown, real players' feel of city Getaway.
+
 ## Deliberately skipped for now
 - More graphics polish before multiplayer exists.
 - Solid real-time human-to-human collisions (would need WebSockets).

@@ -93,6 +93,7 @@ export const SURFACES = {
   asphalt: { grip: 1, drag: 0, id: 0 },
   kerb: { grip: 0.94, drag: 6, id: 1 },
   dirt: { grip: 0.7, drag: 260, id: 2 },
+  sidewalk: { grip: 0.92, drag: 45, id: 3 }, // city tracks: the run-off is a pavement, not sand
 };
 export const KERB = 1.1; // kerb width outside the asphalt edge
 export const KERB_CURVE = 0.006; // kerbs only where |curvature| exceeds this (1/m)
@@ -155,3 +156,51 @@ export const BOMB = { arm: 3, fuse: 20, shrink: 2, minFuse: 11, grace: 3, immune
 export const ELIM = { first: 0.5, every: 0.5 }; // first gate after `first` laps of the leader, then every `every` laps
 export const DRIFTX = { time: 60, curve: 0.009, minZone: 30, zone: 2, chainGap: 2.5, chainMax: 5 };
 export const GETAWAY = { time: 90, pursuers: 3, start: 45, near: 9, heatSlow: 0.55, heatFast: 0.22, cool: 0.3, bump: 0.15, slowSpeed: 25, pace: 1.05, closePace: 0.99 };
+// Getaway on a city track (traffic on): city streets cap you near the traffic's own speed, so "slow" means slower than
+// the traffic, the cops start further back and close in a little more gently (they are stuck behind the same cars).
+export const GETAWAY_CITY = { start: 70, slowSpeed: 12, heatSlow: 0.4, heatFast: 0.16, pace: 1.03, closePace: 0.99, lockOn: 30 };
+
+// City traffic (arcade-server/rift/traffic.mjs): civilian cars along the route and across it at signalised junctions.
+// Speeds in m/s, distances in m, times in s. The light cycle is the same everywhere, offset as a green wave.
+export const TRAFFIC = {
+  flow: 30, // civilian cars along the route
+  ahead: 680, // recycle cars further ahead of the player than this...
+  behind: 230, // ...or further behind
+  laneW: 3.75,
+  queueLook: 140, // civilians this close to a red light queue in their lane instead of changing lanes round a stopped car
+  passLane: 0.06, // share of civilians that start in the leftmost (passing) lane on 3+ lane roads; they keep right after
+  street: 13.5, // speed limits (each driver adds their own mood, 0.85-1.1)
+  highway: 25,
+  latAcc: 3.2, // comfortable cornering (m/s^2)
+  accel: 2.4, // IDM: max acceleration, comfortable braking, hard limit
+  decel: 3.6,
+  maxDecel: 9,
+  gapT: 1.2, // time headway
+  gap0: 2.4, // standstill gap (bumper to bumper)
+  laneMove: 1.9, // lateral speed of a lane change
+  cycle: { green: 11, yellow: 2.5, allRed: 1.2, cross: 8, crossYellow: 2 },
+  wave: 14, // the green wave runs at this speed (drive the limit, catch the greens)
+  crossW: 7.5, // cross streets: half width (4 lanes), plus a pavement
+  crossWalk: 3.5,
+  crossSpeed: 12,
+  crossEvery: [3.2, 8], // seconds between cross cars per lane
+  crossReach: 115, // cross cars appear this far before the junction...
+  crossGone: 95, // ...and vanish this far past it (round the next corner)
+  crossNear: 320, // junctions further ahead of the player than this make no new cross traffic
+  crossQueue: 3, // cars waiting per lane
+  crossMax: 26, // cross cars in the whole town at once
+  hitRacer: 0.33, // share of the closing speed a racer loses in a crash with a civilian car
+  hitCar: 0.95, // and the share the civilian car is knocked away with
+  hitWreck: 1.6, // closing speed (m/s) that turns a civilian car into a sliding wreck
+  wreckDrag: 6.5, // m/s^2 while a wreck slides
+  wreckTime: 5, // seconds a stopped wreck stays before it is towed (when the player is away)
+};
+// Civilian bodies: length and width (m) for contact, and how common each one is.
+export const VEHICLES = [
+  { id: "sedan", len: 4.7, wid: 1.85, w: 30 },
+  { id: "hatch", len: 4.1, wid: 1.8, w: 20 },
+  { id: "suv", len: 4.85, wid: 1.95, w: 20 },
+  { id: "van", len: 5.3, wid: 2.0, w: 9 },
+  { id: "pickup", len: 5.4, wid: 2.0, w: 8 },
+  { id: "taxi", len: 4.7, wid: 1.85, w: 13 },
+];

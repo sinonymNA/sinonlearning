@@ -6,19 +6,21 @@ import { makeCar, stepCar, resetCar } from "./car.mjs";
 import { makeDriver, drive } from "./ai.mjs";
 import { trackDef } from "./tracks.mjs";
 import { setupMode, stepMode, modeGrid, PURSUERS } from "./modes.mjs";
+import { makeTraffic, stepTraffic, trafficContacts, trafficOthers } from "./traffic.mjs";
 
 const trackCache = new Map();
 export function getTrack(id = "canyon") {
   if (!trackCache.has(id)) {
     const def = trackDef(id) ?? trackDef("canyon");
-    trackCache.set(id, Object.assign(buildTrack(def), { id: def.id, world: def.world ?? "mesa", rifts: def.rifts ?? [] }));
+    trackCache.set(id, Object.assign(buildTrack(def), { id: def.id, world: def.world ?? "mesa", rifts: def.rifts ?? [], def }));
   }
   return trackCache.get(id);
 }
 
 /** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays), lane (player on the start line, Grand Prix),
  *  mode ("bomb" | "elimination" | "drift" | "getaway", see modes.mjs), rivalPace (multiplier, Daily Run),
- *  body (the player's car body, see BODIES), rifts (false = no rift gates) } */
+ *  body (the player's car body, see BODIES), rifts (false = no rift gates), traffic (false = no civilian cars on a
+ *  city track), seed (traffic) } */
 export function makeRace(opts = {}) {
   const track = getTrack(opts.track ?? "canyon");
   const laps = opts.laps ?? RACE.laps,
@@ -28,7 +30,7 @@ export function makeRace(opts = {}) {
   const racers = [];
   for (let k = 0; k <= nRivals; k++) {
     const isPlayer = k === nRivals,
-      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length) ?? grid(k); // Grand Prix: everyone on one line
+      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length, !!track.def?.traffic && opts.traffic !== false) ?? grid(k); // Grand Prix: everyone on one line
     const base = opts.mode === "getaway" ? PURSUERS[k % PURSUERS.length] : RIVALS[k];
     const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : { ...base, pace: base.pace * (opts.rivalPace ?? 1) };
     const car = makeCar(track, g.s, g.d, isPlayer ? { body: opts.body } : {});
@@ -80,6 +82,7 @@ export function makeRace(opts = {}) {
     riftCount: 0, // gates passed (net), for the world and the unlocks
   };
   if (opts.mode && opts.mode !== "race") out.mode = setupMode(out, opts.mode);
+  out.traffic = opts.traffic === false ? null : makeTraffic(track, track.def, out, opts.seed ?? 7);
   return out;
 }
 
@@ -122,6 +125,7 @@ function tick(race, input, ev) {
       if (r.player) inp = input;
       else {
         const others = race.racers.filter((o) => o !== r && o.out === null && o.id !== r.chase).map((o) => ({ car: o.car, progress: o.progress }));
+        if (race.traffic) others.push(...trafficOthers(race, r));
         inp = drive(r.driver, r.car, r.progress, T, others, pp - r.progress);
       }
     } else if (r.finished && !r.player) inp = drive(r.driver, r.car, r.progress, T, [], 0);
@@ -168,7 +172,9 @@ function tick(race, input, ev) {
       }
     }
   }
+  if (race.traffic) stepTraffic(race, ev);
   contacts(race, ev);
+  if (race.traffic) trafficContacts(race, ev);
   if (live) nearMisses(race, ev);
   // Order: finished first by time, then by progress.
   race.order = [...race.racers]
@@ -332,6 +338,29 @@ function nearMisses(race, ev) {
     c.boost = Math.min(BOOST.max, c.boost + NEAR.boost);
     race.nearMisses++;
     ev.push({ type: "nearMiss", player: true, racer: r.id, pass: sign < 0, points: NEAR.points });
+  }
+  // Threading through city traffic counts too.
+  if (!race.traffic) return;
+  for (const t of race.traffic.cars) {
+    if (t.gone || t.wreck) continue;
+    const dx = t.x - c.x,
+      dz = t.z - c.z;
+    if (dx * dx + dz * dz > 100) {
+      race.passSide.delete("t" + t.id);
+      continue;
+    }
+    const along = dx * fx + dz * fz,
+      side = Math.abs(dx * fz - dz * fx);
+    const sign = along >= 0 ? 1 : -1,
+      key = "t" + t.id,
+      was = race.passSide.get(key);
+    race.passSide.set(key, sign);
+    if (was === undefined || was === sign || side > NEAR.lateral + 0.3 || Math.abs(along) > 4) continue;
+    const rel = Math.abs((t.vx - c.vx) * fx + (t.vz - c.vz) * fz);
+    if (rel < NEAR.minRel * 2 || race.clock - p.touched < NEAR.clean) continue;
+    c.boost = Math.min(BOOST.max, c.boost + NEAR.boost);
+    race.nearMisses++;
+    ev.push({ type: "nearMiss", player: true, traffic: true, pass: sign < 0, points: NEAR.points });
   }
 }
 

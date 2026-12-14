@@ -85,6 +85,10 @@ test("layouts: mirror and reverse are clean loops of the same length; reverse dr
   for (const id of LAYOUTS) {
     const def = trackDef(id);
     assert.equal(def.points.length, def.canyon.length, id);
+    if (def.traffic) {
+      assert.equal(def.rifts.length, 0, id + ": the city has no rift gates (traffic instead)");
+      continue;
+    }
     assert.equal(def.rifts.length, 2, id);
     assert.ok(def.rifts[0] > 0.1 && def.rifts[1] < 0.9 && def.rifts[0] < def.rifts[1], id);
   }

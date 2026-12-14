@@ -165,6 +165,8 @@ export function makeInput(root, { onKey } = {}) {
       return { mode: pad.mode, seen: tilt.last > 0, live: performance.now() - tilt.last < 1000, angle: tilt.angle, neutral: tilt.neutral, steer: tilt.steer };
     },
     buzz,
+    /** Is this key held right now? (e.g. "KeyB" to look back) */
+    held: (code) => keys.has(code),
     read() {
       const k = (...c) => c.some((x) => keys.has(x));
       let steer = (k("ArrowLeft", "KeyA") ? 1 : 0) - (k("ArrowRight", "KeyD") ? 1 : 0);

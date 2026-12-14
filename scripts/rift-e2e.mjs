@@ -172,8 +172,44 @@ const state = (page) =>
 
   await toModes();
   await page.locator('.rr-modecard[data-mode="getaway"]').click();
+  // Getaway happens in Downtown: the game reloads the city, then offers the start.
+  await page.waitForFunction(() => window.__rift?.ready() && window.__rift.world().track === "metro" && document.querySelector(".rr-panel .rr-btn"), null, { timeout: 240000 });
+  ok(/GETAWAY · DOWNTOWN/.test(await page.locator(".rr-panel h2").textContent()), "Getaway loads the Downtown city and offers the start");
+  await page.locator(".rr-panel .rr-btn", { hasText: /^start$/i }).click();
   s = await state(page);
   ok(s.rivals === 3, "Getaway starts with three interceptors");
+  await page.evaluate(() => window.__rift.sim(5, "ai"));
+  await page.waitForTimeout(900);
+  const tr = await page.evaluate(() => window.__rift.traffic());
+  ok(tr.city && tr.cars >= 20 && tr.moving >= 10, `civilian traffic is driving (${tr.cars} cars, ${tr.moving} moving)`);
+  ok(tr.junctions === 11 && tr.signals === 11, "11 junctions with traffic lights");
+  ok(tr.buildings > 200 && tr.parked > 20, `skyscrapers and parked cars (${tr.buildings} buildings, ${tr.parked} parked)`);
+  const mir = await page.evaluate(() => window.__rift.mirror());
+  ok(mir.shown && (await page.locator(".rr-mirror").isVisible()), "the rear-view mirror shows in Getaway on Medium graphics");
+  await page.screenshot({ path: `${out}/city-getaway.png` });
+  await page.locator(".rr-lookbtn").click();
+  await page.waitForTimeout(400);
+  let lk = await page.evaluate(() => window.__rift.look());
+  ok(lk.on && (await page.locator(".rr-rearview").isVisible()) && !(await page.locator(".rr-mirror").isVisible()), "a click on LOOK BACK turns the camera round (mirror hidden meanwhile)");
+  await page.screenshot({ path: `${out}/city-lookback.png` });
+  await page.locator(".rr-lookbtn").click();
+  await page.waitForTimeout(300);
+  ok(!(await page.evaluate(() => window.__rift.look())).on, "a second click looks forward again");
+  const lb = await page.locator(".rr-lookbtn").boundingBox();
+  await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  const held = (await page.evaluate(() => window.__rift.look())).on;
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  ok(held && !(await page.evaluate(() => window.__rift.look())).on, "holding LOOK BACK looks back only while held");
+  await page.keyboard.down("KeyB");
+  await page.waitForTimeout(250);
+  const keyHeld = (await page.evaluate(() => window.__rift.look())).on;
+  await page.keyboard.up("KeyB");
+  await page.waitForTimeout(150);
+  ok(keyHeld && !(await page.evaluate(() => window.__rift.look())).on, "holding B looks back");
+  ok(await noScroll(page), "no scrolling in the city");
   m = await playOut("idle", 15, 6);
   ok(!m.win && /BUSTED/.test(await page.locator(".rr-results h2").textContent()), "sitting still in Getaway gets you busted");
 
@@ -190,8 +226,8 @@ const state = (page) =>
   const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 720 } }, "?q=1");
   // A fresh player: only Red Mesa Canyon is open.
   await page.locator(".rr-btn", { hasText: /^track$/i }).click();
-  ok((await page.locator(".rr-tracks .rr-modecard").count()) === 8, "Track menu lists 8 layouts (2 tracks x normal/mirror/reverse/both)");
-  ok((await page.locator(".rr-tracks .rr-modecard.locked").count()) === 7, "a new player has only Red Mesa Canyon open");
+  ok((await page.locator(".rr-tracks .rr-modecard").count()) === 12, "Track menu lists 12 layouts (3 tracks x normal/mirror/reverse/both)");
+  ok((await page.locator(".rr-tracks .rr-modecard.locked").count()) === 10, "a new player has Red Mesa Canyon and Downtown open");
   ok(await noScroll(page), "track menu does not scroll the page");
   // Rift gates on the canyon: through gate 1 into the neon city, gate 2 back.
   await page.locator(".rr-btn", { hasText: /back/i }).click();
@@ -327,6 +363,27 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   await touch("touchEnd", []);
   await page.screenshot({ path: `${out}/phone-race.png` });
   ok(errors.length === 0, "no page errors on phone (pad)" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
+/* ---------- Phone in the city: look back by tap, no mirror on Low ---------- */
+{
+  const { ctx, page, errors } = await open(phone, "?track=metro");
+  await page.evaluate(() => window.__rift.begin("getaway"));
+  await page.evaluate(() => window.__rift.sim(4, "ai"));
+  await page.waitForTimeout(800);
+  const b = await page.locator(".rr-lookbtn").boundingBox();
+  ok(b && b.width >= 44 && b.height >= 44 && b.x + b.width <= 844 && b.y + b.height <= 390, "LOOK BACK is on screen and thumb-sized on a phone");
+  await page.locator(".rr-lookbtn").tap();
+  await page.waitForTimeout(400);
+  ok((await page.evaluate(() => window.__rift.look())).on, "a tap on LOOK BACK turns the camera round");
+  await page.screenshot({ path: `${out}/phone-city-lookback.png` });
+  await page.locator(".rr-lookbtn").tap();
+  ok(!(await page.evaluate(() => window.__rift.mirror())).shown, "no mirror on Low graphics (one render per frame on phones)");
+  const st = await page.evaluate(() => window.__rift.stats());
+  ok(st.calls < 150, `Downtown on Low stays light (${st.calls} draw calls)`);
+  ok(await noScroll(page), "phone city page does not scroll");
+  ok(errors.length === 0, "no page errors on the phone in the city" + (errors.length ? ": " + errors.join(" / ") : ""));
   await ctx.close();
 }
 

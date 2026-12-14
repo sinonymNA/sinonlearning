@@ -88,7 +88,80 @@ export const TRACKS = {
     // the city stays flat: low walls (0) are kerbside blocks, the renderer raises buildings instead of rock
     canyon: [0, 0, 0, 0.2, 0.2, 0, 0, 0.2, 0.2, 0, 0.3, 0.3, 0.3, 0, 0, 0.2, 0.2, 0, 0, 0.2, 0.2, 0, 0.2, 0.2, 0, 0.2, 0.2, 0, 0, 0.2, 0],
   },
+  metro: {
+    id: "metro",
+    name: "Downtown",
+    time: "Late afternoon",
+    width: 7.5,
+    runoff: 3.5,
+    scale: 1,
+    world: "metro",
+    rifts: [],
+    kerbs: false, // city corners have pavements, not racing kerbs
+    offroad: "sidewalk",
+    traffic: true, // civilian cars and signalised junctions (traffic.mjs)
+    // The street grid (lines every 120 m) the city is built on; junctions are found where the route crosses a line.
+    city: { xs: [-240, -120, 0, 120, 240, 360, 480, 600], zs: [-80, 40, 160, 280, 400, 520, 640], spacing: 120 },
+    get points() {
+      return METRO;
+    },
+    get canyon() {
+      return METRO.map(() => 0);
+    },
+  },
 };
+
+// Downtown: a street grid (blocks every 120 m) with signalised junctions, up a ramp onto an elevated highway that
+// sweeps round the south side of town, and back down into the grid. Built from corners so the streets stay straight.
+function downtown() {
+  const ST = [7.5, 3.5], // street: half width (4 lanes), pavement
+    HW = [9.4, 1.6]; // highway: 5 lanes, a hard shoulder
+  const pts = [];
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const add = (x, z, y = 0, k = ST) => pts.push([r1(x), r1(z), y, k[0], k[1]]);
+  // A 90 degree corner at (cx, cz) from direction i to direction o, radius R: straight lead-in, arc, lead-out.
+  const corner = (cx, cz, i, o, R, ys = [0, 0, 0, 0, 0], ks = [ST, ST, ST, ST, ST]) => {
+    const ox = cx - i[0] * R + o[0] * R,
+      oz = cz - i[1] * R + o[1] * R; // arc centre
+    const at = [
+      [cx - i[0] * (R + 14), cz - i[1] * (R + 14)],
+      [cx - i[0] * R, cz - i[1] * R],
+      [ox + ((i[0] - o[0]) / Math.SQRT2) * R, oz + ((i[1] - o[1]) / Math.SQRT2) * R],
+      [cx + o[0] * R, cz + o[1] * R],
+      [cx + o[0] * (R + 14), cz + o[1] * (R + 14)],
+    ];
+    at.forEach(([x, z], k) => add(x, z, ys[k], ks[k]));
+  };
+  const N = [0, 1],
+    E = [1, 0],
+    S = [0, -1],
+    W = [-1, 0];
+  add(0, 130);
+  add(0, 300);
+  add(0, 470);
+  corner(0, 640, N, E, 24);
+  add(240, 640);
+  corner(480, 640, E, S, 24);
+  add(480, 520);
+  add(480, 430);
+  add(480, 385, 0, HW); // the on-ramp
+  add(480, 305, 6, HW);
+  add(480, 230, 12, HW);
+  add(480, 100, 12, HW);
+  add(480, -30, 12, HW);
+  corner(480, -260, S, W, 110, [12, 12, 12, 12, 12], [HW, HW, HW, HW, HW]);
+  add(200, -260, 12, HW);
+  add(40, -260, 12, HW);
+  add(-60, -260, 11, HW);
+  corner(-240, -260, W, N, 90, [9.5, 8.5, 4.6, 1.2, 0.5], [HW, HW, HW, HW, ST]); // the off-ramp, down into town
+  add(-240, -130);
+  corner(-240, -80, N, E, 24);
+  add(-120, -80);
+  corner(0, -80, E, N, 24);
+  add(0, 40);
+  return pts;
+}
+const METRO = downtown();
 
 const flipBank = (p) => (p[5] ? [...p.slice(0, 5), -p[5]] : p);
 /** A track definition by id. Variants: "<id>:m" mirrored, "<id>:r" reversed, "<id>:mr" both. */
@@ -110,7 +183,8 @@ export function trackDef(id = "canyon") {
     rifts = rifts.map((f) => 1 - f).sort((a, b) => a - b);
   }
   const tag = [m && "Mirror", r && "Reverse"].filter(Boolean).join(" ");
-  return { ...d, id: base + ":" + (m ? "m" : "") + (r ? "r" : ""), base, name: `${d.name} ${tag}`, variant: tag, points, canyon, rifts };
+  const city = d.city && m ? { ...d.city, xs: d.city.xs.map((x) => -x).sort((a, b) => a - b) } : d.city;
+  return { ...d, city, id: base + ":" + (m ? "m" : "") + (r ? "r" : ""), base, name: `${d.name} ${tag}`, variant: tag, points, canyon, rifts };
 }
 /** Every playable layout: each base track, mirrored, reversed and both. */
 export const LAYOUTS = Object.keys(TRACKS).flatMap((id) => [id, id + ":m", id + ":r", id + ":mr"]);

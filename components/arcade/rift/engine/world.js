@@ -7,7 +7,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { pointAt, nearestIndex } from "../../../../arcade-server/rift/track.mjs";
-import { KERB } from "../../../../arcade-server/rift/config.mjs";
+import { KERB, TRAFFIC } from "../../../../arcade-server/rift/config.mjs";
+import { buildCity, CITY_U } from "./city.js";
 
 const BASE = "/rift";
 const texLoader = new T.TextureLoader();
@@ -57,7 +58,7 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-function tex(role, k, tier, repeat = 1, color = false) {
+export function tex(role, k, tier, repeat = 1, color = false) {
   const t = texLoader.load(`${BASE}/tex/${role}/${k}${tier >= 2 ? "" : "-512"}.webp`);
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.repeat.set(repeat, repeat);
@@ -65,7 +66,7 @@ function tex(role, k, tier, repeat = 1, color = false) {
   if (color) t.colorSpace = T.SRGBColorSpace;
   return t;
 }
-function surfaceMat(role, tier, opts = {}) {
+export function surfaceMat(role, tier, opts = {}) {
   const m = new T.MeshStandardMaterial({ map: tex(role, "d", tier, 1, true), color: opts.color ?? 0xffffff, roughness: 1, metalness: 0 });
   if (opts.gain) m.color.multiplyScalar(opts.gain); // some scans are far darker than the real surface
   if (tier >= 1) {
@@ -143,7 +144,7 @@ function horizon(bg, row = 15) {
 }
 
 // Two looks the world can flip between at a rift gate: "mesa" (golden-hour canyon) and "neon" (night city).
-async function skyAndLight(scene, renderer, tier) {
+async function skyAndLight(scene, renderer, tier, city = false) {
   const pmrem = new T.PMREMGenerator(renderer);
   const hdr = await loadSky();
   // Find the sun: the brightest pixel of the HDR gives the light direction, so shadows match the sky.
@@ -163,7 +164,8 @@ async function skyAndLight(scene, renderer, tier) {
     lat = Math.max(0.12, (v - 0.5) * Math.PI); // keep the sun a little above the horizon for readable shadows
   const sunDir = new T.Vector3(Math.cos(phi) * Math.cos(lat), Math.sin(lat), Math.sin(phi) * Math.cos(lat)).normalize();
   hdr.mapping = T.EquirectangularReflectionMapping;
-  groundEnv(hdr);
+  // the city reflects grey streets and buildings below the horizon, the canyon warm sand
+  groundEnv(hdr, city ? [0.075, 0.072, 0.068] : undefined);
   const env = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();
   const size = tier >= 2 ? "" : "-1k";
@@ -172,13 +174,16 @@ async function skyAndLight(scene, renderer, tier) {
   bg.colorSpace = T.SRGBColorSpace;
   const haze = horizon(bg);
   // Night city: a real skyline at night (lights reflect in the paint); the ground below the horizon is covered by terrain.
-  const nhdr = await loadHdr("shanghai_bund");
-  nhdr.mapping = T.EquirectangularReflectionMapping;
-  groundEnv(nhdr, [0.03, 0.025, 0.04]);
-  const nenv = pmrem.fromEquirectangular(nhdr).texture;
-  nhdr.dispose();
+  let nenv = env;
+  if (!city) {
+    const nhdr = await loadHdr("shanghai_bund");
+    nhdr.mapping = T.EquirectangularReflectionMapping;
+    groundEnv(nhdr, [0.03, 0.025, 0.04]);
+    nenv = pmrem.fromEquirectangular(nhdr).texture;
+    nhdr.dispose();
+  }
   pmrem.dispose();
-  const nbg = nightSky();
+  const nbg = city ? bg : nightSky();
 
   const sun = new T.DirectionalLight(0xffd4a8, 3.1);
   sun.position.copy(sunDir).multiplyScalar(400);
@@ -202,6 +207,7 @@ async function skyAndLight(scene, renderer, tier) {
   scene.add(hemi);
   const themes = {
     mesa: { night: 0, env, bg, envI: 0.85, bgI: 1, fog: haze.clone().multiplyScalar(1.05), fogD: 0.00042, sun: 0xffd4a8, sunI: 3.1, sky: 0xbfd6ff, ground: 0x8a5a3a, hemiI: 0.35, exposure: 1 },
+    metro: { night: 0, city: 1, env, bg, envI: 0.95, bgI: 1, fog: haze.clone().lerp(new T.Color(0.42, 0.47, 0.53), 0.45), fogD: 0.00075, sun: 0xffdcbc, sunI: 3.0, sky: 0xc4d8f0, ground: 0x6b6660, hemiI: 0.5, exposure: 1 },
     neon: { night: 1, env: nenv, bg: nbg, envI: 1.1, bgI: 1, fog: new T.Color(0x120c22), fogD: 0.0017, sun: 0x8ea6ff, sunI: 0.45, sky: 0x4a3fa8, ground: 0x120a16, hemiI: 0.3, exposure: 0.98 },
   };
   scene.fog = new T.FogExp2(themes.mesa.fog.clone(), themes.mesa.fogD);
@@ -210,7 +216,7 @@ async function skyAndLight(scene, renderer, tier) {
 
 /* ---------- Track meshes ---------- */
 // A ribbon along the track between two lateral offsets. across: list of [lateral, heightOffset]. Adds attribute `road` = (lateral, s).
-function ribbon(track, across, { every = 1, uScale = 0.25, vScale = 0.25, flip = false } = {}) {
+export function ribbon(track, across, { every = 1, uScale = 0.25, vScale = 0.25, flip = false } = {}) {
   const S = track.samples,
     n = track.count,
     rows = Math.ceil(n / every) + 1;
@@ -247,11 +253,18 @@ function ribbon(track, across, { every = 1, uScale = 0.25, vScale = 0.25, flip =
 }
 
 // Painted lines, start/finish checker, grid boxes and rubbered-in racing line, drawn in the asphalt shader.
-function paintRoad(m) {
+function paintRoad(m, junc = null) {
+  const J = junc ? junc.slice(0, 16).map((j) => j.s) : [];
+  while (J.length < 16) J.push(-1e5);
+  if (junc) {
+    m.defines = { CITY: 1 };
+    m.customProgramCacheKey = () => "riftroadcity";
+  }
   m.onBeforeCompile = (s) => {
+    s.uniforms.uJ = { value: J };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 road;\nvarying vec3 vRoad;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvRoad = road;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRoad;\nfloat rh(float x){return fract(sin(x*91.7)*43758.5);}")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRoad; uniform float uJ[16];\nfloat rh(float x){return fract(sin(x*91.7)*43758.5);}")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -263,6 +276,17 @@ function paintRoad(m) {
         float edge = smoothstep(halfW - 0.55 - aa, halfW - 0.55, al) * (1.0 - smoothstep(halfW - 0.3, halfW - 0.3 + aa, al));
         float dash = step(fract(s / 14.0), 0.42) * (1.0 - smoothstep(0.1, 0.1 + aa, al));
         float paint = max(edge, dash * step(14.0, s) );
+        #ifdef CITY
+        // city: lane lines every lane, open junctions with crosswalks and stop lines
+        float lanes = floor(2.0 * halfW / ${TRAFFIC.laneW.toFixed(2)} + 0.05), lw = 2.0 * halfW / lanes;
+        float lp = (lat + halfW) / lw, lf = abs(fract(lp + 0.5) - 0.5) * lw;
+        float laneDash = (1.0 - smoothstep(0.09, 0.09 + aa, lf)) * step(0.5, lp) * step(lp, lanes - 0.5) * step(fract(s / 12.0), 0.25);
+        float jd = 1e4, stop = 0.0;
+        for (int i = 0; i < 16; i++) { float sd = s - uJ[i]; jd = min(jd, abs(sd)); stop = max(stop, step(-${(TRAFFIC.crossW + TRAFFIC.crossWalk + 1.4).toFixed(1)}, sd) * step(sd, -${(TRAFFIC.crossW + TRAFFIC.crossWalk + 0.9).toFixed(1)})); }
+        float open = 1.0 - step(${(TRAFFIC.crossW + TRAFFIC.crossWalk).toFixed(1)}, jd);
+        float zebra = step(${TRAFFIC.crossW.toFixed(1)}, jd) * open * step(0.5, fract(lat / 1.2)) * (1.0 - step(halfW - 0.25, al));
+        paint = max(max(edge, laneDash) * (1.0 - open), max(zebra, stop * (1.0 - step(halfW - 0.3, al))));
+        #endif
         // start/finish: chequered band across the road, plus grid boxes behind it
         float sl = s;
         float chk = step(sl, 2.4) * step(0.0, sl);
@@ -283,9 +307,13 @@ function kerbShader(m) {
   };
 }
 
-function buildTrack(track, tier, mats) {
+function buildTrack(track, tier, mats, junc = null) {
   const g = new T.Group();
   const W = (o) => o.w;
+  // City: raised pavements (dropped where a cross street opens onto the route), barriers only on the highway.
+  const L = track.length;
+  const open = (o) => !!junc && junc.some((j) => Math.abs(((o.s - j.s + L * 1.5) % L) - L / 2) < TRAFFIC.crossW);
+  const street = (o) => !!junc && o.w < 8.5 && o.y < 0.6;
   // Asphalt (slight crown so it catches the light).
   const road = ribbon(track, [(o) => [-W(o), 0], (o) => [-W(o) * 0.5, 0.04], (o) => [0, 0.06], (o) => [W(o) * 0.5, 0.04], (o) => [W(o), 0]], { uScale: 1 / 6, vScale: 1 / 6 });
   const roadMesh = new T.Mesh(road, mats.asphalt);
@@ -316,13 +344,20 @@ function buildTrack(track, tier, mats) {
     m.receiveShadow = true;
     g.add(m);
   }
-  // Run-off dirt.
+  // Run-off dirt (city: a pavement with a kerb, out to the building line; a flat shoulder on the highway).
   for (const side of [-1, 1]) {
-    const ro = ribbon(
-      track,
-      [(o) => [side * (W(o) + 0.2), -0.04], (o) => [side * (W(o) + o.r * 0.5), -0.1], (o) => [side * (W(o) + o.r + 0.4), -0.12]],
-      { uScale: 1 / 5, vScale: 1 / 5, flip: side < 0 },
-    );
+    const curb = (o) => (open(o) ? -0.5 : o.w < 8.5 && o.y < 1.5 ? 0.13 : 0.01);
+    const ro = junc
+      ? ribbon(
+          track,
+          [(o) => [side * W(o), open(o) ? -0.5 : -0.01], (o) => [side * (W(o) + 0.06), curb(o)], (o) => [side * (W(o) + o.r + (street(o) ? 2.1 : 0.4)), curb(o)]],
+          { uScale: 1 / 3, vScale: 1 / 3, flip: side < 0 },
+        )
+      : ribbon(
+          track,
+          [(o) => [side * (W(o) + 0.2), -0.04], (o) => [side * (W(o) + o.r * 0.5), -0.1], (o) => [side * (W(o) + o.r + 0.4), -0.12]],
+          { uScale: 1 / 5, vScale: 1 / 5, flip: side < 0 },
+        );
     const m = new T.Mesh(ro, mats.dirt);
     m.receiveShadow = true;
     g.add(m);
@@ -332,7 +367,10 @@ function buildTrack(track, tier, mats) {
     const e = (o, d) => side * (o.w + o.r + d);
     const wall = ribbon(
       track,
-      [(o) => [e(o, 0.0), -0.12], (o) => [e(o, 0.02), 0.25], (o) => [e(o, 0.2), 0.45], (o) => [e(o, 0.26), 1.0], (o) => [e(o, 0.5), 1.0], (o) => [e(o, 0.62), -0.4]],
+      [(o) => [e(o, 0.0), -0.12], (o) => [e(o, 0.02), 0.25], (o) => [e(o, 0.2), 0.45], (o) => [e(o, 0.26), 1.0], (o) => [e(o, 0.5), 1.0], (o) => [e(o, 0.62), -0.4]].map((f) => (o) => {
+        const [lat, dy] = f(o);
+        return [lat, street(o) ? -4 : dy]; // city streets: bollards and buildings instead of barriers
+      }),
       { uScale: 0.5, vScale: 0.25, flip: side > 0, every: 2 },
     );
     const m = new T.Mesh(wall, mats.concrete);
@@ -496,7 +534,7 @@ async function loadModel(id) {
 // Instanced scenery, split into square chunks so the camera and shadow frusta can cull what is off screen.
 // far (m): chunks of small props further than this from the camera are hidden by cull().
 const culled = [];
-function instance(parent, model, spots, { shadow = true, receive = true, sink = 0.15, tint, far = Infinity, chunk = 240 } = {}) {
+export function instance(parent, model, spots, { shadow = true, receive = true, sink = 0.15, tint, far = Infinity, chunk = 240 } = {}) {
   if (!model || !spots.length) return;
   const m4 = new T.Matrix4(),
     q = new T.Quaternion(),
@@ -729,7 +767,7 @@ function neonStrips(track) {
 }
 
 // Street light poles over the run-off (built in code), with glowing heads and pools of light on the road.
-function streetLights(track, tier, every = 46) {
+function streetLights(track, tier, every = 46, skip = () => false, edge = (o) => o.w + o.r + 0.9) {
   const parts = [];
   const pole = new T.CylinderGeometry(0.09, 0.14, 8, 8);
   pole.translate(0, 4, 0);
@@ -747,10 +785,11 @@ function streetLights(track, tier, every = 46) {
     pools = [];
   let k = 0;
   for (let s = 20; s < track.length - 10; s += every, k++) {
+    if (skip(s)) continue;
     const p = pointAt(track, s, 0),
       o = track.samples[p.i],
       side = k % 2 ? 1 : -1,
-      off = o.w + o.r + 0.9;
+      off = edge(o);
     const x = p.x + p.nx * side * off,
       z = p.z + p.nz * side * off;
     const yaw = Math.atan2(-p.nx * side, -p.nz * side); // arm reaches over the road
@@ -822,8 +861,9 @@ function riftGates(track, rifts) {
 /* ---------- Public ---------- */
 export async function buildWorld(scene, renderer, track, def, tier, onProgress = () => {}) {
   culled.length = 0;
-  const light = await skyAndLight(scene, renderer, tier);
+  const light = await skyAndLight(scene, renderer, tier, !!def.city);
   onProgress(0.25);
+  if (def.city) return buildMetro(scene, renderer, track, def, tier, light, onProgress);
   const mats = {
     asphalt: surfaceMat("asphalt", tier, { color: 0xf2eee8, bump: 0.8, gain: 3.4 }),
     kerb: new T.MeshStandardMaterial({ map: tex("concrete", "d", tier, 1, true), roughness: 0.7 }),
@@ -977,6 +1017,77 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
     },
     heightAt: (x, z, hint) => terrainHeight(track, canyon, x, z, hint),
     /** Hide far chunks of small props (call once a frame with the camera position). */
+    cull(pos) {
+      for (const o of culled) o.im.visible = (o.c.x - pos.x) ** 2 + (o.c.z - pos.z) ** 2 < o.far * o.far;
+    },
+  };
+}
+
+/* ---------- Downtown (a city track: def.city) ---------- */
+async function buildMetro(scene, renderer, track, def, tier, light, onProgress) {
+  const mats = {
+    asphalt: surfaceMat("asphalt", tier, { color: 0xd9d5cf, bump: 0.7, gain: 3.0 }),
+    kerb: new T.MeshStandardMaterial({ map: tex("concrete", "d", tier, 1, true), roughness: 0.7 }),
+    dirt: surfaceMat("concrete", tier, { color: 0xc4beb4, bump: 0.4 }), // the pavements
+    concrete: surfaceMat("concrete", tier, { color: 0xc9c4ba, bump: 0.6 }),
+  };
+  const ids = ["metal_trash_can", "fire_hydrant", "utility_box_01", "modular_street_seating", "flood_lights"];
+  const models = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadModel(id)])));
+  onProgress(0.5);
+  const city = buildCity(track, def, tier, { models, concrete: mats.concrete, asphaltMap: mats.asphalt.map });
+  paintRoad(mats.asphalt, city.junctions);
+  scene.add(buildTrack(track, tier, mats, city.junctions));
+  scene.add(city.group);
+  onProgress(0.8);
+  const gate = gantry(track);
+  scene.add(gate.group);
+  // street lights on the pavement strip (on the barrier along the highway), never in a junction's mouth
+  const L = track.length;
+  const skip = (s) => city.junctions.some((j) => Math.abs(((s - j.s + L * 1.5) % L) - L / 2) < TRAFFIC.crossW + TRAFFIC.crossWalk + 3);
+  const lights = streetLights(track, tier, 38, skip, (o) => (o.y > 1 ? o.w + o.r + 0.32 : o.w + o.r + 0.9));
+  lights[1].visible = lights[2].visible = false; // daytime: lamp heads and light pools are off
+  scene.add(...lights);
+  onProgress(1);
+  let current = null;
+  function setWorld(name) {
+    const th = light.themes.metro;
+    current = "metro";
+    scene.environment = th.env;
+    scene.environmentIntensity = th.envI;
+    scene.background = th.bg;
+    scene.backgroundIntensity = th.bgI;
+    scene.fog.color.copy(th.fog);
+    scene.fog.density = th.fogD;
+    light.sun.color.setHex(th.sun);
+    light.sun.intensity = th.sunI;
+    light.hemi.color.setHex(th.sky);
+    light.hemi.groundColor.setHex(th.ground);
+    light.hemi.intensity = th.hemiI;
+    renderer.toneMappingExposure = th.exposure;
+    nightU.value = 0;
+    CITY_U.dusk.value = 0.35;
+    void name;
+  }
+  setWorld("metro");
+  return {
+    sun: light.sun,
+    sunDir: light.sunDir,
+    haze: light.haze,
+    startLights: gate.lights,
+    canyon: null,
+    home: "metro",
+    other: "metro",
+    setWorld,
+    get world() {
+      return current;
+    },
+    night: 0,
+    buildings: city.buildings,
+    city,
+    update(dt) {
+      gateU.value += dt;
+    },
+    heightAt: () => -0.09,
     cull(pos) {
       for (const o of culled) o.im.visible = (o.c.x - pos.x) ** 2 + (o.c.z - pos.z) ** 2 < o.far * o.far;
     },

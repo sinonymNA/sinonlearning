@@ -223,6 +223,33 @@ export function makeAudio() {
       ramp(nodes.rumble.g.gain, quiet ? 0 : s.kerb ? 0.5 : 0, 0.03);
       ramp(nodes.pack.g.gain, quiet ? 0 : Math.max(0, 1 - s.packDist / 40) * 0.08, 0.15);
       ramp(nodes.pack.o.frequency, (s.packRpm / 60) * 1.5, 0.1);
+      // Police siren (Getaway): a wailing tone, louder the closer the nearest interceptor is.
+      if (s.siren > 0 && !nodes.siren) {
+        const o = ctx.createOscillator(),
+          lfo = ctx.createOscillator(),
+          depth = ctx.createGain(),
+          f = ctx.createBiquadFilter(),
+          g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.value = 900;
+        lfo.frequency.value = 0.32;
+        depth.gain.value = 330;
+        lfo.connect(depth).connect(o.frequency);
+        f.type = "bandpass";
+        f.frequency.value = 1100;
+        f.Q.value = 0.9;
+        g.gain.value = 0;
+        o.connect(f).connect(g).connect(master);
+        o.start();
+        lfo.start();
+        nodes.siren = { g };
+      }
+      if (nodes.siren) ramp(nodes.siren.g.gain, quiet ? 0 : (s.siren ?? 0) * 0.07, 0.2);
+    },
+    /** A civilian's horn (two-tone). */
+    horn() {
+      blip(392, 0.32, "square", 0.06);
+      blip(494, 0.32, "square", 0.05);
     },
     beep(go) {
       blip(go ? 1046 : 523, go ? 0.6 : 0.28, "square", 0.18);
@@ -237,7 +264,7 @@ export function makeAudio() {
     },
     silence() {
       if (!ctx || !nodes) return;
-      for (const n of [nodes.engine.eg, nodes.squeal.g, nodes.wind.g, nodes.turbo.g, nodes.rumble.g, nodes.pack.g]) ramp(n.gain, 0, 0.05);
+      for (const n of [nodes.engine.eg, nodes.squeal.g, nodes.wind.g, nodes.turbo.g, nodes.rumble.g, nodes.pack.g, nodes.siren?.g].filter(Boolean)) ramp(n.gain, 0, 0.05);
     },
     dispose() {
       ctx?.close();

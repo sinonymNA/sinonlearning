@@ -1,13 +1,13 @@
 // Solo race modes on top of the race engine: Bomb, Elimination, Drift Attack, Getaway, plus the seeded Daily Run.
 // Pure and deterministic like race.mjs: stepMode runs inside every fixed race step and only reads race state.
-import { STEP, BOMB, ELIM, DRIFTX, GETAWAY } from "./config.mjs";
+import { STEP, BOMB, ELIM, DRIFTX, GETAWAY, GETAWAY_CITY } from "./config.mjs";
 
 export const MODES = {
   race: { name: "Race", blurb: "Two laps against five rivals." },
   bomb: { name: "Bomb Tag", blurb: "Someone carries a ticking bomb. Bump a car to pass it on. Last car running wins.", rivals: 5, laps: 99 },
   elimination: { name: "Elimination", blurb: "Every half lap the car in last place is knocked out. Be the last one left.", rivals: 5, laps: 99 },
   drift: { name: "Drift Attack", blurb: "60 seconds. Drift through the marked corners for double points and chain drifts for a multiplier.", rivals: 0, laps: 99 },
-  getaway: { name: "Getaway", blurb: "Three interceptors chase you. Stay clear for 90 seconds; let them box you in and you're busted.", rivals: GETAWAY.pursuers, laps: 99 },
+  getaway: { name: "Getaway", blurb: "Downtown, rush hour. Three police interceptors chase you through traffic. Stay clear for 90 seconds; every red light you run is +100. Jammed at a light? Hop the curb and use the pavement. Let them box you in and you're busted.", rivals: GETAWAY.pursuers, laps: 99 },
 };
 
 /** Corners worth double in Drift Attack: stretches of real curvature at least DRIFTX.minZone metres long. */
@@ -30,10 +30,10 @@ export function driftZones(track) {
 export const inZone = (zones, s) => zones.some((z) => s >= z.s0 && s <= z.s1);
 
 /** Grid slot for racer k of n (k === n is the player) in this mode, or null for the normal grid. */
-export function modeGrid(kind, k, n, L) {
+export function modeGrid(kind, k, n, L, city = false) {
   if (kind !== "getaway") return null;
   if (k === n) return { s: L - 14, d: 0 }; // the player gets a head start
-  return { s: L - 14 - GETAWAY.start - k * 8, d: [-2.4, 2.4, 0][k % 3] };
+  return { s: L - 14 - (city ? GETAWAY_CITY.start : GETAWAY.start) - k * 8, d: [-2.4, 2.4, 0][k % 3] };
 }
 
 /** Pursuer specs for Getaway (dark interceptors, a little faster than the rivals). */
@@ -176,8 +176,11 @@ export function stepMode(race, ev, from) {
       if (r.player || !r.driver) continue;
       r.chase = p.id;
       const behind = p.progress - r.progress;
-      r.driver.home = r.driver.lane = p.car.track?.d ?? 0;
-      r.driver.pace = behind > 25 ? GETAWAY.pace : GETAWAY.closePace;
+      // Cops aim for the player's line. In city traffic they only lock on once close; further back they pick their own way
+      // through the civilians (otherwise they ride the gap the player just cleared and never meet traffic).
+      r.driver.home = p.car.track?.d ?? 0;
+      if (!race.traffic || behind < GETAWAY_CITY.lockOn || r.driver.laneT <= 0) r.driver.lane = r.driver.home;
+      r.driver.pace = behind > 25 ? (race.traffic ? GETAWAY_CITY.pace : GETAWAY.pace) : race.traffic ? GETAWAY_CITY.closePace : GETAWAY.closePace;
       if (dist2(r, p) < GETAWAY.near ** 2) near = true;
     }
     for (const [i, j] of race.touches) {
@@ -186,10 +189,11 @@ export function stepMode(race, ev, from) {
       if (race.clock - (m.bumpAt.get(o) ?? -9) > 0.6) m.heat += GETAWAY.bump;
       m.bumpAt.set(o, race.clock);
     }
-    m.heat += near ? (speed < GETAWAY.slowSpeed ? GETAWAY.heatSlow : GETAWAY.heatFast) * STEP : -GETAWAY.cool * STEP;
+    const G = race.traffic ? { ...GETAWAY, ...GETAWAY_CITY } : GETAWAY;
+    m.heat += near ? (speed < G.slowSpeed ? G.heatSlow : G.heatFast) * STEP : -GETAWAY.cool * STEP;
     m.heat = Math.max(0, Math.min(1, m.heat));
     m.peak = Math.max(m.peak, m.heat);
-    m.score = Math.round(Math.max(0, p.progress) / 10) * 10;
+    m.score = Math.round(Math.max(0, p.progress) / 10) * 10 + (race.traffic?.redRuns ?? 0) * 100; // city: +100 per red light run
     if (m.heat >= 1) {
       ev.push({ type: "busted", player: true });
       end(race, ev, false);

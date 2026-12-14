@@ -15,6 +15,7 @@ import { makeAudio } from "./audio.js";
 import { makeInput } from "./input.js";
 import { makePost } from "./post.js";
 import { makeGhosts } from "./gp.js";
+import { makeCivilians } from "./civilians.js";
 import { MODES, dailyRun, modePlace, inZone } from "../../../../arcade-server/rift/modes.mjs";
 
 const STORE = "riftrunner:v1";
@@ -55,11 +56,13 @@ function save(data) {
  *  through the returned dispose function's .update(gameView). Picking another track rebuilds the game in place. */
 export function start(root, opts = {}) {
   let cur = null;
-  const reboot = () => {
+  // extra: { track (a layout to load instead of the saved one), then: { kind, daily } (offer this right after loading) }
+  const reboot = (extra = {}) => {
     cur?.();
-    cur = boot(root, opts, reboot);
+    cur = boot(root, { ...opts, ...extra }, reboot);
   };
-  reboot();
+  const link = opts.gp ? null : new URLSearchParams(location.search).get("track"); // e.g. /arcade/rift?track=metro
+  reboot(link ? { track: link } : {});
   const dispose = () => cur?.();
   dispose.update = (view) => cur?.update(view);
   return dispose;
@@ -92,7 +95,10 @@ function boot(root, opts, reboot) {
   prefs.livery ??= 0;
   prefs.track ??= "canyon";
   const own = (id) => isOpen(id, data.stats);
-  const trackId = gpNet ? GP.track : layoutOpen(prefs.track, data.stats) && trackDef(prefs.track) ? trackDef(prefs.track).id : "canyon",
+  prefs.mirror ??= "auto"; // rear-view mirror: auto (Getaway, Medium graphics and up) | on | off
+  const ask = opts.track; // a layout to load (Getaway's city switch, or a ?track= link on first load); only if open
+  const wanted = ask && trackDef(ask) && layoutOpen(ask, data.stats) ? ask : prefs.track;
+  const trackId = gpNet ? GP.track : layoutOpen(wanted, data.stats) && trackDef(wanted) ? trackDef(wanted).id : "canyon",
     def = trackDef(trackId);
   const body = () => (gpNet || !own("body:" + prefs.body) ? "gt" : BODIES[prefs.body] ? prefs.body : "gt");
   const paintNow = () => {
@@ -136,7 +142,10 @@ function boot(root, opts, reboot) {
      <div class="rr-combo"><b>0</b><small>DRIFT</small></div>
      <div class="rr-tow">SLIPSTREAM</div>
      <div class="rr-mode" hidden></div>
-     <button class="rr-pausebtn" aria-label="Pause">II</button>`,
+     <button class="rr-pausebtn" aria-label="Pause">II</button>
+     <button class="rr-lookbtn" aria-label="Look back" title="Look back (hold B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h13M8 7l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>LOOK BACK</span></button>
+     <div class="rr-mirror" hidden><span>REAR</span></div>
+     <div class="rr-rearview" hidden>REAR VIEW</div>`,
   );
   hud.hidden = true;
   const center = el("rr-center");
@@ -167,6 +176,9 @@ function boot(root, opts, reboot) {
     map: $(".rr-map"),
     tow: $(".rr-tow"),
     mode: $(".rr-mode"),
+    look: $(".rr-lookbtn"),
+    mirror: $(".rr-mirror"),
+    rear: $(".rr-rearview"),
   };
   const arcLen = 283;
   H.arc.style.strokeDasharray = `${arcLen}`;
@@ -200,6 +212,27 @@ function boot(root, opts, reboot) {
   input.setSteerMode(prefs.steer);
   root.addEventListener("pointerdown", () => audio.unlock());
   $(".rr-pausebtn").addEventListener("click", () => togglePause());
+  // Look back: a click toggles it, holding the button (or B) looks back only while held.
+  let lookToggle = false,
+    lookHeld = false,
+    lookDownAt = 0;
+  H.look.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lookDownAt = performance.now();
+    lookHeld = true;
+    input.buzz(10);
+  });
+  const lookUp = () => {
+    if (!lookHeld) return;
+    lookHeld = false;
+    if (performance.now() - lookDownAt < 300) lookToggle = !lookToggle;
+  };
+  H.look.addEventListener("pointerup", lookUp);
+  H.look.addEventListener("pointercancel", () => (lookHeld = false));
+  H.look.addEventListener("pointerleave", () => lookHeld && performance.now() - lookDownAt >= 300 && (lookHeld = false));
+  H.look.addEventListener("contextmenu", (e) => e.preventDefault());
+  const lookingBack = () => !!race && !paused && (mode === "race" || mode === "trial" || mode === "gp") && (lookToggle || (lookHeld && performance.now() - lookDownAt >= 120) || input.held("KeyB"));
 
   // ---- World and cars ----
   let world = null,
@@ -213,6 +246,9 @@ function boot(root, opts, reboot) {
     ghostMesh = null,
     flames = null;
   let bombMark = null;
+  let civ = null; // civilian traffic renderer (city tracks)
+  const bars = []; // police light bars on the rival cars (Getaway)
+  let mirror = null; // rear-view mirror: render target + overlay quad
   const bombMat = new T.MeshBasicMaterial({ color: new T.Color(4, 0.25, 0.1), toneMapped: false });
   const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 
@@ -269,7 +305,7 @@ function boot(root, opts, reboot) {
 
   async function init() {
     const bar = loading.querySelector("i");
-    track = makeRace({ track: trackId, laps: 1, rivals: 0 }).track;
+    track = makeRace({ track: trackId, laps: 1, rivals: 0, traffic: false }).track;
     const [w, car] = await Promise.all([buildWorld(scene, renderer, track, def, tier, (p) => (bar.style.width = Math.round(p * 100) + "%")), loadCarTemplate(tier)]);
     world = w;
     applyCarTemplate(car); // null -> procedural cars
@@ -292,6 +328,22 @@ function boot(root, opts, reboot) {
     if (carTpl) flames.position.set(0, -0.08, carTpl.box.min.z + 2.25); // exhaust at the real body's tail
     ghostMesh = new T.Mesh(meshes[0].body.children[0].geometry, ghostMat);
     if (gpNet) ghosts = makeGhosts(scene, meshes[0].body.children[0].geometry, root, track);
+    if (world.city) civ = makeCivilians(scene, tier, world.city.parked);
+    // Police light bars (shown on the interceptors in Getaway): red and blue halves that flash in turn.
+    const roof = carTpl ? carTpl.box.max.y : 1.3;
+    for (let k = 0; k < MAXCARS - 1; k++) {
+      const g = new T.Group();
+      const base = new T.Mesh(new T.BoxGeometry(1.1, 0.1, 0.28), new T.MeshStandardMaterial({ color: 0x111214, roughness: 0.4 }));
+      const red = new T.Mesh(new T.BoxGeometry(0.48, 0.13, 0.24), new T.MeshBasicMaterial({ color: new T.Color(5, 0.2, 0.15), toneMapped: false }));
+      const blue = new T.Mesh(new T.BoxGeometry(0.48, 0.13, 0.24), new T.MeshBasicMaterial({ color: new T.Color(0.2, 0.6, 6), toneMapped: false }));
+      red.position.set(-0.27, 0.1, 0);
+      blue.position.set(0.27, 0.1, 0);
+      g.add(base, red, blue);
+      g.position.set(0, roof + 0.02, -0.25);
+      g.visible = false;
+      meshes[k].body.add(g);
+      bars.push({ g, red, blue });
+    }
     bombMark = new T.Mesh(new T.IcosahedronGeometry(0.32, 1), bombMat);
     bombMark.visible = false;
     scene.add(bombMark);
@@ -304,7 +356,24 @@ function boot(root, opts, reboot) {
     loading.classList.add("done");
     setTimeout(() => loading.remove(), 600);
     if (gpNet) gpInit();
+    else if (opts.then) offer(opts.then);
     else showMenu();
+  }
+  // After loading Downtown for a mode: a start card (a tap, so phones can grant tilt steering again).
+  function offer(then) {
+    showMenu();
+    const name = then.kind === "getaway" ? "GETAWAY" : MODES[then.kind]?.name.toUpperCase() ?? "RACE";
+    menuPanel(`${name} · ${def.name.toUpperCase()}`, [
+      ["Start", () => begin(then.kind, { daily: then.daily ? dailyRun(today()) : null })],
+      ["Menu", showMenu],
+    ], `<p class="rr-sub">${then.kind === "getaway" ? "Police interceptors, city traffic and red lights. Run a red for +100. Hit LOOK BACK (or hold B) to check your six." : ""}</p>`);
+  }
+  /** Getaway (and its Daily Run) happens in the city: load Downtown first if we're elsewhere. */
+  function cityGo(kind, opt = {}) {
+    if (def.traffic) return begin(kind, opt);
+    const p = trackDef(prefs.track);
+    const id = p?.traffic && layoutOpen(prefs.track, data.stats) ? p.id : "metro";
+    reboot({ track: id, then: { kind, daily: !!opt.daily } });
   }
 
   // ---- Race control ----
@@ -357,6 +426,8 @@ function boot(root, opts, reboot) {
     H.mode.hidden = !modeKind;
     H.mode.className = "rr-mode " + (modeKind ?? "");
     if (bombMark) bombMark.visible = false;
+    bars.forEach((b) => (b.g.visible = modeKind === "getaway"));
+    lookToggle = lookHeld = false;
     // Rivals in Getaway are interceptors (black with a blue roof); everywhere else they wear their team colours.
     race.racers.forEach((r, i) => {
       if (r.player) return;
@@ -471,9 +542,18 @@ function boot(root, opts, reboot) {
       } else if (e.type === "nearMiss") {
         stats.near++;
         stats.drift += e.points;
-        flash(`NEAR MISS +${e.points}`, "near", 1100);
+        flash(`${e.traffic ? "CLOSE CALL" : "NEAR MISS"} +${e.points}`, "near", 1100);
         audio.whoosh();
+        if (e.traffic && Math.random() < 0.35) setTimeout(() => audio.horn(), 140);
         input.buzz(15);
+      } else if (e.type === "redLight") {
+        stats.reds = (stats.reds ?? 0) + 1;
+        flash(modeKind === "getaway" ? "RAN A RED · +100" : "RAN A RED LIGHT", "warn", 1300);
+      } else if (e.type === "crash") {
+        stats.crashes = (stats.crashes ?? 0) + 1;
+        shake = 1;
+        input.buzz(90);
+        flash("CRASH", "lost", 900);
       } else if (e.type === "draft") {
         H.tow.classList.toggle("on", e.on);
       } else if (e.type === "launch") {
@@ -643,7 +723,7 @@ function boot(root, opts, reboot) {
       bomb: `<div><small>Bomb passes</small><b>${m.passes}</b></div><div><small>Place</small><b>${ordinal(place)}</b></div>`,
       elimination: `<div><small>Knocked out</small><b>${m.knocked}</b></div><div><small>Place</small><b>${ordinal(place)}</b></div>`,
       drift: `<div><small>Drifts</small><b>${m.drifts}</b></div><div><small>Best drift</small><b>${m.best}</b></div>`,
-      getaway: `<div><small>Survived</small><b>${Math.min(90, race.clock).toFixed(1)} s</b></div><div><small>Distance</small><b>${(Math.max(0, race.player.progress) / 1000).toFixed(2)} km</b></div>`,
+      getaway: `<div><small>Survived</small><b>${Math.min(90, race.clock).toFixed(1)} s</b></div><div><small>Distance</small><b>${(Math.max(0, race.player.progress) / 1000).toFixed(2)} km</b></div>${race.traffic ? `<div><small>Red lights run</small><b>${race.traffic.redRuns}</b></div><div><small>Crashes</small><b>${race.traffic.crashes}</b></div>` : ""}`,
     }[k];
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-panel rr-results"><h2>${title}</h2><p class="rr-sub">${daily ? `Daily Run · ${daily.day}` : MODES[k].name}</p>
@@ -675,8 +755,8 @@ function boot(root, opts, reboot) {
       });
       list.append(c);
     };
-    card("daily", `DAILY RUN · ${dname}`, `Today's challenge (${d.day}), the same for everyone. ${d.rivalPace > 1 ? "The pack is quick today." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => begin(d.kind === "trial" ? "trial" : d.kind, { daily: d }), "daily");
-    for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase(), MODES[k].blurb, data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => begin(k));
+    card("daily", `DAILY RUN · ${dname}`, `Today's challenge (${d.day}), the same for everyone. ${d.rivalPace > 1 ? "The pack is quick today." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => (d.kind === "getaway" ? cityGo("getaway", { daily: d }) : begin(d.kind === "trial" ? "trial" : d.kind, { daily: d })), "daily");
+    for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase() + (k === "getaway" ? " · DOWNTOWN" : ""), MODES[k].blurb, data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => (k === "getaway" ? cityGo(k) : begin(k)));
     addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
   }
   function modeHud() {
@@ -697,7 +777,7 @@ function boot(root, opts, reboot) {
       const zone = inZone(m.zones, race.player.car.track?.s ?? -1);
       html = `<b>${m.score.toLocaleString()}</b><small>${m.left.toFixed(1)} s · chain ×${m.chain}${zone ? ' · <em>ZONE ×2</em>' : ""}</small>`;
     } else if (modeKind === "getaway") {
-      html = `<b>${m.left.toFixed(1)} s</b><small>HEAT</small><i class="rr-heat"><u style="width:${Math.round(m.heat * 100)}%"></u></i>`;
+      html = `<b>${m.left.toFixed(1)} s</b><small>HEAT</small><i class="rr-heat"><u style="width:${Math.round(m.heat * 100)}%"></u></i>${race.traffic ? `<small class="rr-reds">REDS ${race.traffic.redRuns} · +100 EACH</small>` : ""}`;
     }
     if (H.mode.innerHTML !== html) H.mode.innerHTML = html;
   }
@@ -829,6 +909,7 @@ function boot(root, opts, reboot) {
     ghostMesh.visible = false;
     if (bombMark) bombMark.visible = false;
     modeKind = daily = null;
+    bars.forEach((b) => (b.g.visible = false));
     for (let k = 0; k < MAXCARS; k++) {
       meshes[k].root.visible = k === MAXCARS - 1;
       if (!meshes[k].root.visible) wheels.hide(k);
@@ -861,7 +942,7 @@ function boot(root, opts, reboot) {
   }
   function trackMenu() {
     menu.hidden = false;
-    menu.innerHTML = `<div class="rr-panel rr-modes rr-tracks"><h2>TRACK</h2><p class="rr-sub">Each track has two rift gates: drive through one to cross into the other world.</p><div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
+    menu.innerHTML = `<div class="rr-panel rr-modes rr-tracks"><h2>TRACK</h2><p class="rr-sub">Canyon and Harbor have two rift gates into the other world. Downtown has traffic instead.</p><div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
     const list = menu.querySelector(".rr-modelist");
     for (const id of LAYOUTS) {
       const d = trackDef(id),
@@ -870,7 +951,7 @@ function boot(root, opts, reboot) {
       const lock = !open ? (d.base && d.base !== "canyon" && !own("track:" + d.base) ? lockNote("track:" + d.base) : lockNote("layout:" + id.split(":")[1])) : "";
       const c = el(
         "rr-modecard" + (d.id === trackId ? " on" : "") + (open ? "" : " locked"),
-        `<b>${d.name.toUpperCase()}</b><span>${d.world === "neon" ? "Night city streets · rift to the desert" : "Sunlit canyon · rift to the neon city"}</span><small>${open ? (best ? `Best ${fmt(best.lap)}` : "No lap yet") : lock}</small>`,
+        `<b>${d.name.toUpperCase()}</b><span>${d.traffic ? "City traffic, red lights and an elevated highway" : d.world === "neon" ? "Night city streets · rift to the desert" : "Sunlit canyon · rift to the neon city"}</span><small>${open ? (best ? `Best ${fmt(best.lap)}` : "No lap yet") : lock}</small>`,
         "button",
       );
       c.dataset.track = d.id;
@@ -936,6 +1017,7 @@ function boot(root, opts, reboot) {
       ${opt("Tilt sensitivity", "tiltSens", [[0.75, "Low"], [1, "Normal"], [1.35, "High"]])}
       ${opt("Auto gas (touch)", "autoGas", [["true", "On"], ["false", "Off"]])}
       ${opt("Vibration (Android)", "haptics", [["true", "On"], ["false", "Off"]])}
+      ${opt("Rear mirror", "mirror", [["auto", "Getaway (Medium+)"], ["on", "Always"], ["off", "Off"]])}
       <p class="rr-sub">Graphics changes reload the game. Chromebooks and phones: Low.</p><div class="rr-buttons"></div></div>`;
     for (const s of menu.querySelectorAll("select"))
       s.addEventListener("change", () => {
@@ -960,7 +1042,7 @@ function boot(root, opts, reboot) {
 
   // ---- Showroom (menu backdrop): the player's car on the grid with rivals, slow orbit ----
   let orbit = 0;
-  const showRace = makeRace({ track: trackId, laps: 1, rivals: 0 });
+  const showRace = makeRace({ track: trackId, laps: 1, rivals: 0, traffic: false });
   function showroom() {
     const cars = showRace.racers;
     cars.forEach((r, i) => {
@@ -986,7 +1068,41 @@ function boot(root, opts, reboot) {
       const c = r.car;
       a.set([r.out === null ? c.x : NaN, c.y, c.z, c.yaw, c.pitch, c.roll, c.steer, c.spin, c.slipR, c.braking ? 1 : 0, c.boosting ? 1 : 0], i * REC);
     });
-    replay.frames.push({ t: race.clock, a, w: race.world });
+    // Civilian traffic near the player, for the replay: [id, type, paint, x, y, z, yaw, brake|wreck] per car.
+    let tr = null;
+    if (race.traffic) {
+      const p = race.player.car,
+        near = race.traffic.cars.filter((c) => !c.gone && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 300 * 300);
+      tr = new Float32Array(near.length * 8);
+      near.forEach((c, i) => tr.set([c.id, c.type, c.paint, c.x, c.y, c.z, c.yaw, c.wreck ? 2 : c.brake ? 1 : 0], i * 8));
+    }
+    replay.frames.push({ t: race.clock, a, w: race.world, tr });
+  }
+  /** A stand-in traffic state for the civilian renderer during a replay (interpolated between recorded frames). */
+  const ghostTraffic = { cars: [] };
+  function replayTraffic(t) {
+    const F = replay.frames;
+    if (replay.ghost || !F.length || !F[0].tr) return null;
+    let lo = 0,
+      hi = F.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (F[mid].t <= t) lo = mid;
+      else hi = mid;
+    }
+    const A = F[lo].tr,
+      B = F[hi].tr,
+      f = Math.max(0, Math.min(1, (t - F[lo].t) / Math.max(1e-6, F[hi].t - F[lo].t)));
+    const next = new Map();
+    for (let i = 0; i < B.length; i += 8) next.set(B[i], i);
+    const cars = ghostTraffic.cars;
+    cars.length = 0;
+    for (let i = 0; i < A.length; i += 8) {
+      const j = next.get(A[i]);
+      const L = (k) => (j === undefined ? A[i + k] : A[i + k] + (B[j + k] - A[i + k]) * f);
+      cars.push({ id: A[i], type: A[i + 1], paint: A[i + 2], x: L(3), y: L(4), z: L(5), yaw: j === undefined ? A[i + 6] : A[i + 6] + angDiff(A[i + 6], B[j + 6]) * f, brake: A[i + 7] === 1, wreck: A[i + 7] === 2 ? {} : null });
+    }
+    return ghostTraffic;
   }
   function bestLapWindow() {
     const laps = race?.player.laps ?? [];
@@ -1201,6 +1317,79 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   }
   let lastSnap = 0;
 
+  // ---- Rear-view mirror ----
+  // A second, small render of what is behind the car, drawn into the HUD frame (.rr-mirror) and flipped like a real mirror.
+  // HDR target + a tone-mapped quad, so it matches the main picture. Medium and up (or forced on in Settings).
+  function makeMirror() {
+    const cam = new T.PerspectiveCamera(52, 4, 0.5, 1400);
+    const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: true });
+    const map = target.texture;
+    map.repeat.x = -1;
+    map.offset.x = 1;
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map, depthTest: false, depthWrite: false }));
+    quad.frustumCulled = false;
+    const over = new T.Scene();
+    over.add(quad);
+    const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const rect = { x: 0, y: 0, w: 0, h: 0 };
+    let n = 0;
+    return {
+      cam,
+      measure() {
+        const r = H.mirror.getBoundingClientRect(),
+          o = root.getBoundingClientRect();
+        rect.x = r.left - o.left + 3;
+        rect.w = Math.max(0, r.width - 6);
+        rect.h = Math.max(0, r.height - 6);
+        rect.y = o.height - (r.top - o.top) - r.height + 3; // WebGL viewport y is from the bottom
+        const k = Math.min(ratio, 1.5);
+        target.setSize(Math.max(4, Math.round(rect.w * k)), Math.max(4, Math.round(rect.h * k)));
+        cam.aspect = rect.w / Math.max(1, rect.h);
+        cam.updateProjectionMatrix();
+      },
+      draw(c) {
+        if (rect.w < 8) this.measure();
+        if (rect.w < 8) return;
+        // Medium refreshes the mirror every other frame; High and Ultra every frame.
+        if (tier < 2 && n++ % 2) return this.blit();
+        const fx = Math.sin(c.yaw),
+          fz = Math.cos(c.yaw);
+        // Clear of the tail (the real car body runs past 2.7 m behind its centre), so the mirror shows the road and
+        // whoever is chasing, not the inside of the bodywork.
+        cam.position.set(c.x - fx * 4.2, c.y + 1.5, c.z - fz * 4.2);
+        cam.lookAt(c.x - fx * 40, c.y + 1.0, c.z - fz * 40);
+        const auto = renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate = false; // reuse this frame's shadow map
+        renderer.setRenderTarget(target);
+        renderer.render(scene, cam);
+        renderer.setRenderTarget(null);
+        renderer.shadowMap.autoUpdate = auto;
+        this.blit();
+      },
+      blit() {
+        const clear = renderer.autoClear;
+        renderer.autoClear = false;
+        renderer.setViewport(rect.x, rect.y, rect.w, rect.h);
+        renderer.render(over, ortho);
+        const sz = renderer.getSize(new T.Vector2());
+        renderer.setViewport(0, 0, sz.x, sz.y);
+        renderer.autoClear = clear;
+      },
+      dispose() {
+        target.dispose();
+        quad.geometry.dispose();
+        quad.material.dispose();
+      },
+    };
+  }
+  const mirrorWanted = () =>
+    !!race &&
+    !photo.on &&
+    (mode === "race" || mode === "trial") &&
+    race.phase !== "countdown" &&
+    !lookingBack() &&
+    (prefs.mirror === "on" || (prefs.mirror === "auto" && modeKind === "getaway" && tier >= 1));
+
   // ---- Camera ----
   let camYaw = 0,
     fov = 60,
@@ -1212,9 +1401,36 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     camera.position.set(c.x - Math.sin(c.yaw) * 7, c.y + 2.4, c.z - Math.cos(c.yaw) * 7);
     look.set(c.x, c.y + 1, c.z);
   }
+  let wasBack = false;
   function chase(dt) {
     const c = race.player.car,
       speed = Math.hypot(c.u, c.v);
+    const back = lookingBack();
+    H.rear.hidden = !back;
+    H.look.classList.toggle("on", back);
+    if (back) {
+      // Look back: the camera sits ahead of the car looking over it at whatever is behind (an instant cut).
+      const fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw);
+      const hood = camMode === 2;
+      const p = new T.Vector3(c.x + fx * (hood ? -0.6 : 6.4), c.y + (hood ? 1.15 : 2.2), c.z + fz * (hood ? -0.6 : 6.4));
+      const t = new T.Vector3(c.x - fx * 22, c.y + (hood ? 0.9 : 0.6), c.z - fz * 22);
+      if (!wasBack) camera.position.copy(p);
+      else camera.position.lerp(p, 1 - Math.exp(-dt * 20));
+      look.copy(t);
+      const ground = project(race.track, camera.position.x, camera.position.z, c.hint).y;
+      camera.position.y = Math.max(camera.position.y, ground + 0.9);
+      fov += (62 - fov) * (1 - Math.exp(-dt * 6));
+      camera.fov = fov;
+      camera.lookAt(look);
+      camera.updateProjectionMatrix();
+      wasBack = true;
+      return;
+    }
+    if (wasBack) {
+      wasBack = false;
+      snapCamera();
+    }
     const vh = speed > 4 ? Math.atan2(c.vx, c.vz) : c.yaw;
     const want = c.yaw + angDiff(c.yaw, vh) * 0.45;
     camYaw += angDiff(camYaw, want) * (1 - Math.exp(-dt * 5.5));
@@ -1365,6 +1581,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     fx?.resize(h * ratio);
+    mirror?.measure();
   }
   ratio = maxRatio();
   const onResize = () => resize();
@@ -1459,7 +1676,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
           if (d < nd) (nd = d), (nr = r.car.rpm);
         }
       if (gpNet) for (const g of ghosts.field) if (g.d < nd * nd) (nd = Math.sqrt(g.d)), (nr = 5200);
-      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, live: !paused && mode !== "results" && mode !== "gpdone" });
+      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, siren: modeKind === "getaway" && race.phase !== "countdown" ? Math.max(0, Math.min(1, 1.25 - nd / 160)) : 0, live: !paused && mode !== "results" && mode !== "gpdone" });
       if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext && modeKind) modeHud();
       if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext) {
         hudNext = clock + 0.05;
@@ -1472,6 +1689,19 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       orbitCam(dt, meshes[MAXCARS - 1].root.position);
       if (gpNet && ghosts) ghosts.hide();
     }
+    // City: civilian cars and traffic lights (replays play back the recorded traffic).
+    if (civ) civ.update(mode === "replay" ? replayTraffic(replay.t) : race && mode !== "menu" ? race.traffic : null, camera);
+    world.city?.update(race && mode !== "replay" && mode !== "menu" ? race.clock : clock);
+    // Police light bars: red and blue alternate in quick double flashes.
+    if (modeKind === "getaway" && bars.length) {
+      const ph = (clock * 2.6) % 1,
+        a = ph < 0.5 ? (ph % 0.25 < 0.12 ? 1 : 0.15) : 0.12,
+        b = ph >= 0.5 ? (ph % 0.25 < 0.12 ? 1 : 0.15) : 0.12;
+      for (const br of bars) {
+        br.red.material.color.setRGB(5 * a, 0.2 * a, 0.15 * a);
+        br.blue.material.color.setRGB(0.2 * b, 0.6 * b, 6 * b);
+      }
+    }
     fx.update(dt, scene.fog ? { color: scene.fog.color, density: scene.fog.density } : null);
     world.cull(camera.position);
     // Shadows follow the camera target.
@@ -1481,6 +1711,17 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     fringe = Math.max(fringe, riftPulse * 3);
     if (post) post.render(scene, { speed: speedFx, fringe });
     else renderer.render(scene, camera);
+    const showMirror = mirrorWanted();
+    if (showMirror && !mirror) {
+      mirror = makeMirror();
+      mirror.measure();
+    }
+    if (H.mirror.hidden === showMirror) {
+      H.mirror.hidden = !showMirror;
+      hud.classList.toggle("mirror", showMirror);
+      if (showMirror) mirror.measure();
+    }
+    if (showMirror) mirror.draw(race.player.car);
     // Dynamic resolution: keep the frame rate up on weak GPUs.
     avg = avg * 0.95 + real * 0.05;
     if (forced < 0 && clock > 4) {
@@ -1544,6 +1785,30 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       replay: () => ({ on: replay.on, frames: replay.frames.length, window: bestLapWindow(), shot: replay.shot, t: replay.t }),
       startReplay,
       photo: () => ({ on: photo.on, snap: lastSnap }),
+      traffic: () => {
+        const tf = race?.traffic;
+        return {
+          city: !!world?.city,
+          cars: tf ? tf.cars.filter((c) => !c.gone).length : 0,
+          moving: tf ? tf.cars.filter((c) => !c.gone && c.v > 1).length : 0,
+          wrecks: tf ? tf.cars.filter((c) => !c.gone && c.wreck).length : 0,
+          junctions: tf?.j.length ?? 0,
+          reds: tf?.redRuns ?? 0,
+          crashes: tf?.crashes ?? 0,
+          signals: world?.city?.junctions?.length ?? 0,
+          buildings: world?.city?.buildings ?? 0,
+          parked: world?.city?.parked?.length ?? 0,
+        };
+      },
+      look: (on) => {
+        if (on !== undefined) lookToggle = !!on;
+        return { on: lookingBack(), rear: !H.rear.hidden, button: !H.look.hidden };
+      },
+      mirror: () => ({ shown: !H.mirror.hidden, made: !!mirror, pref: prefs.mirror }),
+      setPref: (k, v) => {
+        prefs[k] = v;
+        save(data);
+      },
       photoMode,
       snap,
       career: () => ({ ...data.stats }),

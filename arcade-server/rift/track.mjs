@@ -83,9 +83,9 @@ export function buildTrack(def) {
   for (let i = 0; i < count; i++) {
     let m = 0;
     for (let d = -8; d <= 8; d++) m = Math.max(m, Math.abs(S[(i + d + count) % count].k));
-    S[i].kerb = m > KERB_CURVE;
+    S[i].kerb = def.kerbs !== false && m > KERB_CURVE;
   }
-  const track = { name: def.name, samples: S, length, step, count, grid: null, speed: null, start: def.start ?? 0 };
+  const track = { name: def.name, samples: S, length, step, count, grid: null, speed: null, start: def.start ?? 0, off: def.offroad ?? "dirt" };
   track.grid = gridOf(S);
   track.speed = speedProfile(track);
   return track;
@@ -173,6 +173,7 @@ export function project(track, x, z, hint = -1) {
     grade: lerp(o.grade, p.grade),
     k: lerp(o.k, p.k),
     kerb: o.kerb,
+    off: track.off,
     tx: tx / tl,
     tz: tz / tl,
     nx,
@@ -208,12 +209,12 @@ export function pointAt(track, s, d = 0) {
   };
 }
 
-/** Surface band at lateral offset d: asphalt, kerb (only in corners), dirt run-off. */
+/** Surface band at lateral offset d: asphalt, kerb (only in corners), then the run-off (dirt, or a city pavement). */
 export function surfaceAt(p) {
   const e = Math.abs(p.d) - p.w;
   if (e <= 0) return "asphalt";
   if (e <= KERB && p.kerb) return "kerb";
-  return "dirt";
+  return p.off ?? "dirt";
 }
 
 /** Maximum comfortable speed at every sample (for AI), with braking zones from a backward pass. */
