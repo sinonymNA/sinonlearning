@@ -293,4 +293,12 @@ export const HAUL = {
   redFine: 100,
   limitTown: 50, // km/h on town streets...
   limitRoad: 90, // ...and everywhere else
+  // Driving aids (haulAids; Settings > Steering help). "strong" holds the lane, "light" only follows the bends.
+  assistLook: 8, // lane hold aims this far down the road (m)...
+  assistLookV: 0.9, // ...plus this many seconds of travel
+  assistLetGo: 0.12, // steering harder than this hands the wheel back to the driver...
+  assistRest: 0.35, // ...and the lane hold picks a lane again this long (s) after they let go
+  cruiseUnder: 0.8, // cruise holds this far (m/s) under the limit
+  cruiseLat: 0.8, // and takes the bends ahead at this share of latOk
+  cruiseLook: 200, // how far ahead (m) cruise looks for bends, lower limits and slower traffic
 };

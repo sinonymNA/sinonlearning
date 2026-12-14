@@ -9,7 +9,7 @@ import { makeCar, stepCar } from "../rift/car.mjs";
 import { makeDriver, drive } from "../rift/ai.mjs";
 const driveSteer = (d, c, progress, track) => drive(d, c, progress, track, [], 0).steer;
 import { MODES } from "../rift/modes.mjs";
-import { routeStops, routeCams, makeJobs, maxPay, haulPilot, haulSummary, trailerBox, inBay, timeLeft, limitAt, rehitch, stepHaul, CARGO } from "../rift/haul.mjs";
+import { routeStops, routeCams, makeJobs, maxPay, haulPilot, haulSummary, trailerBox, inBay, timeLeft, limitAt, rehitch, stepHaul, haulAids, haulNav, CARGO } from "../rift/haul.mjs";
 import { resetCar } from "../rift/car.mjs";
 
 const wrap = (d, L) => ((((d + L / 2) % L) + L) % L) - L / 2;
@@ -328,4 +328,86 @@ test("a civilian that drives into the trailer costs far less than the rig swingi
     theirs = lost(true);
   assert.ok(ours > 0 && theirs > 0, `${ours} ${theirs}`);
   assert.ok(Math.abs(theirs - ours * HAUL.theirFault) < 1e-9, `${ours} vs ${theirs}`);
+});
+
+// A phone player with the aids on: no steering at all except onto the pads, brakes only for red lights and the stops.
+function thumbShift(seed, steerHelp = "strong") {
+  const race = makeRace({ track: "interstate", mode: "haul", seed });
+  const mem = {},
+    T = race.track,
+    m = race.mode,
+    seen = [];
+  let over = 0,
+    keys = [];
+  for (let t = 0; t < 1500 && !m.over; t += 1 / 60) {
+    const c = race.player.car,
+      p = c.track,
+      o = p && T.samples[p.i];
+    const n = haulNav(race);
+    if (keys.at(-1) !== n.key) keys.push(n.key);
+    let steer = 0,
+      brake = 0;
+    if (n.kind === "light" && (n.light === "r" || (n.light === "y" && n.dist > (c.u * c.u) / 6 + 4)) && n.dist < (c.u * c.u) / 2.4 + 12) brake = n.dist < 4 ? 1 : 0.5;
+    if (n.kind === "stop" && n.dist < 140 && c.u > 8) brake = 0.4;
+    if (n.kind === "stop" && n.dist < 70 && p && p.d > -(o.w + 2.6)) steer = -0.4;
+    if ((n.kind === "stop" && n.dist === 0) || m.phase === "dock") brake = c.u > 0.3 ? 0.6 : 0;
+    const inp = haulAids(race, { throttle: brake ? 0 : 1, brake, steer, cruise: !brake }, { steer: steerHelp, cruise: true }, mem);
+    seen.push(...stepRace(race, inp, 1 / 60));
+    if (p && c.u * 3.6 > limitAt(o) + HAUL.camTolerance) over++;
+  }
+  return { m, seen, over, keys };
+}
+
+test("steering help + cruise: a phone driver who only brakes and pulls onto the pads earns three stars", () => {
+  for (const seed of [1, 13]) {
+    const { m, seen, over } = thumbShift(seed);
+    const sum = haulSummary(m);
+    assert.ok(m.over && m.win, `seed ${seed}: finished`);
+    assert.equal(sum.delivered, 3);
+    assert.equal(sum.onTime, 3, `seed ${seed}: ${JSON.stringify(sum.log)}`);
+    assert.ok(sum.avgCond >= 80, `seed ${seed}: condition ${sum.avgCond} ${JSON.stringify(m.lost)}`);
+    assert.equal(over, 0, "cruise never runs over the limit");
+    assert.equal(seen.filter((e) => e.type === "speedCam" && !e.ok).length, 0);
+    assert.equal(sum.jackknifes, 0);
+  }
+});
+
+test("the driver always has the wheel: steering hands over at once, and the pedals switch cruise off", () => {
+  const race = makeRace({ track: "interstate", mode: "haul", seed: 3 });
+  const mem = {};
+  for (let t = 0; t < 13; t += 1 / 60) stepRace(race, haulAids(race, { throttle: 1, brake: 0, steer: 0, cruise: true }, { steer: "strong", cruise: true }, mem), 1 / 60);
+  const c = race.player.car;
+  assert.ok(c.u > 5 && c.u * 3.6 <= limitAt(race.track.samples[c.track.i]) + 0.5, "cruise holds the limit " + c.u * 3.6);
+  for (const s of [0.3, -0.5, 1, -1]) assert.equal(haulAids(race, { throttle: 0, brake: 0, steer: s, cruise: false }, { steer: "strong", cruise: true }, mem).steer, s, "a firm steer passes straight through");
+  // let go: the lane hold waits a moment before it picks a lane again
+  const a = haulAids(race, { throttle: 0, brake: 0, steer: 0, cruise: false }, { steer: "strong", cruise: true }, mem);
+  assert.equal(a.steer, 0);
+  const brake = haulAids(race, { throttle: 0, brake: 1, steer: 0, cruise: false }, { steer: "off", cruise: true }, mem);
+  assert.deepEqual([brake.throttle, brake.brake], [0, 1], "BRAKE is the brake");
+  const gas = haulAids(race, { throttle: 1, brake: 0, steer: 0, cruise: false }, { steer: "off", cruise: true }, mem);
+  assert.equal(gas.throttle, 1, "GAS is full throttle");
+  const none = haulAids(race, { throttle: 1, brake: 0, steer: 0.05, cruise: true }, { steer: "off", cruise: false }, mem);
+  assert.deepEqual(none, { throttle: 1, brake: 0, steer: 0.05, cruise: true }, "aids off: the input is untouched");
+  // outside Long Haul (or before the start) nothing changes
+  const r2 = makeRace({ track: "canyon", laps: 1, rivals: 0 });
+  const inp = { throttle: 1, brake: 0, steer: 0, cruise: true };
+  assert.equal(haulAids(r2, inp, { steer: "strong", cruise: true }, {}), inp);
+  const r3 = makeRace({ track: "interstate", mode: "haul", seed: 3 });
+  assert.equal(haulAids(r3, inp, { steer: "strong", cruise: true }, {}), inp, "no aids during the countdown");
+});
+
+test("the dash phone: directions for the stop, lights, bends and cameras, each keeping its key as you approach", () => {
+  const { keys } = thumbShift(1);
+  const kinds = new Set(keys.map((k) => k.split(":")[0]));
+  for (const k of ["stop", "near", "light", "turn", "cam", "town", "dock"]) assert.ok(kinds.has(k), `phone said ${k}: ${[...kinds]}`);
+  // an approaching bend or camera is one instruction, not a new one every few metres
+  const turns = keys.filter((k) => k.startsWith("turn:"));
+  assert.ok(new Set(turns).size === turns.length || turns.length < 40, "turn keys stable");
+  const counts = {};
+  for (const k of keys) counts[k] = (counts[k] ?? 0) + 1;
+  assert.ok(Math.max(...Object.values(counts)) <= 6, "no instruction flickers: " + JSON.stringify(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3)));
+  const race = makeRace({ track: "interstate", mode: "haul", seed: 2 });
+  for (let t = 0; t < 3.5; t += 1 / 60) stepRace(race, { throttle: 0, brake: 0, steer: 0 }, 1 / 60);
+  const n = haulNav(race);
+  assert.ok(n.text && typeof n.key === "string", JSON.stringify(n));
 });

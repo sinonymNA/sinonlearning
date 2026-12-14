@@ -167,7 +167,6 @@ export function makeRig(scene, { tier = 2, color = 0xc4281c } = {}) {
       box(2.42, 0.34, 0.3, 0, 0.72, 3.0, 0.1), // bumper
       ...stacks,
       ...[-1, 1].map((s) => cyl(0.34, 1.1, s * 1.02, 0.78, -0.62, "z", 18)), // fuel tanks
-      ...[-1, 1].map((s) => cyl(0.025, 0.55, s * 1.42, 2.55, 1.15, "y", 6)), // mirror arms
       box(2.2, 0.08, 0.25, 0, 3.3, 1.3, 0.03), // sun visor
     ]),
     chrome,
@@ -182,12 +181,13 @@ export function makeRig(scene, { tier = 2, color = 0xc4281c } = {}) {
       ...[-1, 1].map((s) => box(0.16, 0.3, 6.1, s * 0.48, 0.92, -0.35, 0)), // chassis rails
       cyl(0.6, 0.18, 0, 1.16, -HAUL.hitch, "y", 24), // fifth wheel plate
       ...[-1, 1].map((s) => box(0.55, 0.62, 0.03, s * 0.95, 0.72, -3.42, 0)), // mudflaps
-      ...[-1, 1].map((s) => box(0.08, 0.42, 0.22, s * 1.44, 2.55, 1.15, 0.02)), // mirror heads
       ...[-1, 1].map((s) => box(0.3, 0.05, 0.5, s * 1.08, 0.55, 0.45, 0)), // steps
       ...[-1, 1].map((s) => box(0.3, 0.05, 0.5, s * 1.08, 1.0, 0.45, 0)),
     ]),
     dark,
   );
+  // door mirrors: arms and heads, their own mesh so the driver's seat view can hide them
+  const outsideMirrors = add(body, merge([...[-1, 1].map((s) => cyl(0.025, 0.55, s * 1.42, 2.55, 1.15, "y", 6)), ...[-1, 1].map((s) => box(0.08, 0.42, 0.22, s * 1.44, 2.55, 1.15, 0.02))]), dark);
   // glass: windscreen (raked), side windows
   const ws = new T.PlaneGeometry(2.1, 0.95);
   ws.rotateX(-0.2);
@@ -315,6 +315,7 @@ export function makeRig(scene, { tier = 2, color = 0xc4281c } = {}) {
     body,
     trailer,
     tailMat,
+    outsideMirrors,
     set visible(on) {
       root.visible = trailer.visible = tyres.visible = rims.visible = on;
     },

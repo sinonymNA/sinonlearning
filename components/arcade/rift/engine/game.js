@@ -19,10 +19,13 @@ import { makePost } from "./post.js";
 import { makeGhosts } from "./gp.js";
 import { makeCivilians } from "./civilians.js";
 import { MODES, dailyRun, modePlace, inZone } from "../../../../arcade-server/rift/modes.mjs";
-import { CARGO, timeLeft, haulSummary, haulPilot, limitAt, rehitch } from "../../../../arcade-server/rift/haul.mjs";
+import { CARGO, timeLeft, haulSummary, haulPilot, limitAt, rehitch, haulAids, haulNav } from "../../../../arcade-server/rift/haul.mjs";
+import { lightAt } from "../../../../arcade-server/rift/traffic.mjs";
 import { HAUL } from "../../../../arcade-server/rift/config.mjs";
 import { makeRig } from "./truck.js";
 import { makeBeacon } from "./haulScenery.js";
+import { makeCockpit } from "./cockpit.js";
+import { makeGps } from "./gps.js";
 
 const STORE = "riftrunner:v1";
 export const PAINTS = [
@@ -177,6 +180,10 @@ function boot(root, opts, reboot) {
   const own = (id) => isOpen(id, data.stats);
   data.tour ??= {}; // Career: best stars per event id
   prefs.mirror ??= "auto"; // rear-view mirror: auto (Getaway, Medium graphics and up) | on | off
+  prefs.haulCam ??= 2; // Long Haul view: 2 = the driver's seat, 0 = chase, 1 = far chase
+  prefs.steerHelp ??= "strong"; // Long Haul steering help: strong (holds the lane) | light (follows the bends) | off
+  prefs.cruise ??= true; // Long Haul cruise control (touch auto-gas holds the limit instead of flooring it)
+  prefs.voice ??= true; // the dash phone speaks its directions
   const ask = opts.track; // a layout to load (Getaway's city switch, or a ?track= link on first load); only if open
   // A Career event loads its own layout even when the Track menu has not opened it yet (the tour is its own ladder).
   const tourLoad = !!(ask && opts.then?.career && trackDef(ask));
@@ -232,7 +239,9 @@ function boot(root, opts, reboot) {
      <div class="rr-mirror" hidden><span>REAR</span></div>
      <div class="rr-rearview" hidden>REAR VIEW</div>
      <button class="rr-hornbtn" aria-label="Air horn" title="Air horn (H)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l9-5v16l-9-5H3z"/><path d="M19 8c1.5 1.2 1.5 6.8 0 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>HORN</span></button>
-     <div class="rr-limit" hidden><small>SPEED<br>LIMIT</small><b>90</b></div>`,
+     <div class="rr-limit" hidden><small>SPEED<br>LIMIT</small><b>90</b></div>
+     <div class="rr-cabmir l" hidden></div><div class="rr-cabmir r" hidden></div>
+     <button class="rr-viewbtn" aria-label="Change view" title="Change view (C)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>VIEW</span></button>`,
   );
   hud.hidden = true;
   const center = el("rr-center");
@@ -269,7 +278,19 @@ function boot(root, opts, reboot) {
     horn: $(".rr-hornbtn"),
     limit: $(".rr-limit"),
     limitN: $(".rr-limit b"),
+    cabL: $(".rr-cabmir.l"),
+    cabR: $(".rr-cabmir.r"),
+    view: $(".rr-viewbtn"),
   };
+  // Long Haul's dash phone (sat-nav, speed, notifications, spoken directions).
+  const gps = makeGps(hud, {
+    units: () => (prefs.units === "kmh" ? "kmh" : "mph"),
+    voice: () => !!prefs.voice,
+    onVoice: (on) => {
+      prefs.voice = on;
+      save(data);
+    },
+  });
   const arcLen = 283;
   H.arc.style.strokeDasharray = `${arcLen}`;
   function flash(text, cls = "", ms = 1400) {
@@ -292,7 +313,7 @@ function boot(root, opts, reboot) {
       if (!race || mode === "menu" || mode === "results" || mode === "replay" || photo.on) return;
       if (code === "Escape" && !gpNet) togglePause();
       if (paused) return;
-      if (code === "KeyC") camMode = prefs.cam = (camMode + 1) % 3;
+      if (code === "KeyC") cycleView();
       if (code === "KeyR") {
         resetCar(race.player.car, race.track);
         rehitch(race);
@@ -306,6 +327,20 @@ function boot(root, opts, reboot) {
   input.setSteerMode(prefs.steer);
   root.addEventListener("pointerdown", () => audio.unlock());
   $(".rr-pausebtn").addEventListener("click", () => togglePause());
+  const aids = () => ({ steer: prefs.steerHelp, cruise: !!prefs.cruise });
+  // C / the VIEW button. Long Haul: driver's seat -> chase -> far chase (remembered apart from the cars' camera).
+  function cycleView() {
+    if (modeKind === "haul") camMode = prefs.haulCam = camMode === 2 ? 0 : camMode === 0 ? 1 : 2;
+    else camMode = prefs.cam = (camMode + 1) % 3;
+    save(data);
+  }
+  H.view.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!race || paused || mode !== "race") return;
+    cycleView();
+    input.buzz(10);
+  });
   let hornAt = 0;
   function honk() {
     if (performance.now() < hornAt) return;
@@ -357,7 +392,13 @@ function boot(root, opts, reboot) {
   const bars = []; // police light bars on the rival cars (Getaway)
   let mirror = null; // rear-view mirror: render target + overlay quad
   let rig = null, // Long Haul: the tractor-trailer (stands in for the player's car on the Interstate)
-    beacon = null; // the light column over the next delivery pad
+    beacon = null, // the light column over the next delivery pad
+    cockpit = null, // the cab interior (driver's seat view)
+    cabMirrors = null; // the two door mirrors in the driver's seat view
+  let aidMem = {}, // Long Haul driving aids: the lane being held
+    lastAid = null,
+    nav = null, // the dash phone's current direction
+    navNext = 0;
   const bombMat = new T.MeshBasicMaterial({ color: new T.Color(4, 0.25, 0.1), toneMapped: false });
   const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 
@@ -432,6 +473,7 @@ function boot(root, opts, reboot) {
     headlights();
     if (desert) {
       rig = makeRig(scene, { tier, color: paintNow().color });
+      cockpit = makeCockpit(rig, { tier });
       beacon = makeBeacon(scene);
       meshes[MAXCARS - 1].root.visible = false;
     }
@@ -552,14 +594,26 @@ function boot(root, opts, reboot) {
     H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
     hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" || modeKind === "drift" || modeKind === "getaway" || modeKind === "haul" ? "none" : "";
     H.boostBox.style.display = modeKind === "haul" ? "none" : "";
-    H.horn.hidden = modeKind !== "haul";
-    H.limit.hidden = modeKind !== "haul";
+    const haul = modeKind === "haul";
+    H.horn.hidden = H.view.hidden = !haul;
+    H.limit.hidden = true; // the dash phone shows the limit
+    camMode = haul ? prefs.haulCam : prefs.cam;
+    input.setTiltSmoothing(haul ? 0.2 : 0.45); // a heavy rig wants a calmer wheel
+    aidMem = {};
+    lastAid = nav = null;
+    navNext = 0;
+    gps.shown = haul;
+    if (haul) {
+      const j0 = race.mode.jobs[0];
+      // inside the Start tap, so iOS lets the phone speak for the rest of the shift
+      gps.prime(`Head out to ${race.mode.stops[j0.to].name}. ${CARGO[j0.cargo].name} on board.`);
+    } else gps.reset();
     hud.classList.toggle("haul", modeKind === "haul");
     root.classList.toggle("rr-haul", modeKind === "haul"); // no nitro or drift buttons on a truck
     haulCue.dock = haulCue.stopped = false;
     hud.querySelector(".rr-tl .rr-lap").style.display = modeKind ? "none" : "";
     hud.querySelector(".rr-best").style.display = modeKind ? "none" : "";
-    H.mode.hidden = !modeKind;
+    H.mode.hidden = !modeKind || modeKind === "haul"; // Long Haul's job card lives on the dash phone
     H.mode.className = "rr-mode " + (modeKind ?? "");
     if (bombMark) bombMark.visible = false;
     bars.forEach((b) => (b.g.visible = modeKind === "getaway"));
@@ -776,7 +830,7 @@ function boot(root, opts, reboot) {
   // ---- Long Haul: what each shift event looks and sounds like ----
   const haulCue = { dock: false, stopped: false };
   const HAUL_EVENTS = {
-    haulShift: () => flash("LOAD SHIFTING · EASE OFF", "warn", 1300),
+    haulShift: () => gps.note("Load shifting · ease off", "warn", 1600),
     jackknife: () => {
       shake = 1;
       input.buzz(90);
@@ -787,21 +841,27 @@ function boot(root, opts, reboot) {
       fx.sparks(e.x, e.y + 0.6, e.z, 12);
       audio.hit(8);
       input.buzz(30);
-      flash("TRAILER SCRAPE", "warn", 1100);
+      gps.note("Trailer scraping the wall", "bad", 1500);
     },
     speedCam: (e) => {
       audio.camera(!e.ok);
       camFlash = 0.35;
-      if (e.ok) flash(`SPEED CAMERA · ${speedText(e.kmh / 3.6)} OK`, "near", 1300);
-      else flash(`SPEEDING FINE −${money(e.amount)}<small>${speedText(e.kmh / 3.6)} in a ${speedText(e.limit / 3.6)}</small>`, "lost", 2200);
+      if (e.ok) gps.note(`Speed camera · ${speedText(e.kmh / 3.6)} OK`, "good", 1600);
+      else {
+        gps.note(`Speeding fine −${money(e.amount)} · ${speedText(e.kmh / 3.6)} in a ${speedText(e.limit / 3.6)}`, "bad", 3000);
+        flash(`FINED −${money(e.amount)}`, "lost", 1400);
+      }
     },
-    haulFine: (e) => flash(`RED LIGHT FINE −${money(e.amount)}`, "lost", 2000),
+    haulFine: (e) => {
+      gps.note(`Red light fine −${money(e.amount)}`, "bad", 3000);
+      flash(`FINED −${money(e.amount)}`, "lost", 1400);
+    },
     haulRuined: () => flash("CARGO RUINED<small>finish the run anyway</small>", "lost", 2400),
     haulDock: () => {
       audio.hiss(1);
-      flash("UNLOADING · HOLD STILL", "lap", 1600);
+      gps.note("Unloading · hold still", "good", 2000);
     },
-    haulUndock: () => flash("STILL UNLOADING · BACK ON THE PAD", "warn", 1800),
+    haulUndock: () => gps.note("Still unloading · back onto the pad", "warn", 2200),
     haulDelivered: (e) => {
       audio.cash();
       input.buzz(40);
@@ -813,7 +873,11 @@ function boot(root, opts, reboot) {
         j = m.jobs[e.job];
       beacon?.set(track, m.stops[j.to].s);
       drawMapBase();
-      setTimeout(() => alive && race?.mode === m && flash(`NEW LOAD · ${CARGO[j.cargo].name.toUpperCase()}<small>to ${m.stops[j.to].name} · ${clockText(j.time)}</small>`, "lap", 2800), 2200);
+      setTimeout(() => {
+        if (!alive || race?.mode !== m) return;
+        gps.note(`New load · ${CARGO[j.cargo].name} to ${m.stops[j.to].name} · ${clockText(j.time)}`, "good", 4000);
+        gps.speak(`New load. ${CARGO[j.cargo].name} to ${m.stops[j.to].name}.`);
+      }, 2200);
     },
   };
 
@@ -1087,6 +1151,8 @@ function boot(root, opts, reboot) {
     } else if (modeKind === "drift") {
       const zone = inZone(m.zones, race.player.car.track?.s ?? -1);
       html = `<b>${m.score.toLocaleString()}</b><small>${m.left.toFixed(1)} s · chain ×${m.chain}${zone ? ' · <em>ZONE ×2</em>' : ""}</small>`;
+    } else if (modeKind === "haul" && H.mode.hidden) {
+      return; // the dash phone carries the job (see gps.update)
     } else if (modeKind === "haul") {
       const j = m.jobs[m.job];
       if (!j) html = `<b>SHIFT DONE</b><small>${money(m.score)}</small>`;
@@ -1283,7 +1349,7 @@ function boot(root, opts, reboot) {
       <div class="rr-buttons"></div>
       <a class="rr-back" href="/arcade">← Arcade</a></div>
       <aside class="rr-side">
-        <div class="rr-card rr-haulcard"><small>HOW A SHIFT WORKS</small><b>Three loads, one big rig</b><span>Follow the gold beacon to each stop. Pull onto the pad on the right and stop for ${HAUL.dockTime} seconds to unload. Late, rough or fined runs pay less.</span></div>
+        <div class="rr-card rr-haulcard"><small>HOW A SHIFT WORKS</small><b>Three loads, one big rig</b><span>The phone on the dash gives directions to each stop. Pull onto the pad on the right and stop for ${HAUL.dockTime} seconds to unload. Late, rough or fined runs pay less. VIEW (or C) swaps the driver's seat for a chase camera.</span></div>
         <div class="rr-card"><small>YOUR LOGBOOK</small><b>${best != null ? `Best shift ${money(best)}` : "No shift yet"}</b><span>${h ? `${h.shifts} shift${h.shifts === 1 ? "" : "s"} · ${h.delivered} loads · ${prefs.units === "kmh" ? h.km + " km" : (h.km * 0.621).toFixed(0) + " mi"}` : "Fragile loads pay more. Steel barely notices a bump."}</span>${stars(data.best.haulStars ?? 0)}</div>
       </aside>
       <p class="rr-keys">${input.touch ? "Tilt or drag to steer · GAS / BRAKE on screen · HORN button" : "<kbd>W</kbd> gas <kbd>S</kbd> brake / reverse <kbd>A</kbd><kbd>D</kbd> steer <kbd>H</kbd> air horn <kbd>C</kbd> camera <kbd>B</kbd> look back <kbd>R</kbd> reset <kbd>Esc</kbd> pause"}</p>`;
@@ -1395,13 +1461,17 @@ function boot(root, opts, reboot) {
       ${opt("Tilt sensitivity", "tiltSens", [[0.75, "Low"], [1, "Normal"], [1.35, "High"]])}
       ${opt("Auto gas (touch)", "autoGas", [["true", "On"], ["false", "Off"]])}
       ${opt("Vibration (Android)", "haptics", [["true", "On"], ["false", "Off"]])}
-      ${opt("Rear mirror", "mirror", [["auto", "Getaway + Long Haul (Medium+)"], ["on", "Always"], ["off", "Off"]])}
+      ${opt("Rear mirror", "mirror", [["auto", "Getaway (Medium+)"], ["on", "Always"], ["off", "Off"]])}
+      ${opt("Truck view", "haulCam", [[2, "Driver's seat"], [0, "Chase"], [1, "Far chase"]])}
+      ${opt("Truck steering help", "steerHelp", [["strong", "Strong · holds the lane"], ["light", "Light · follows bends"], ["off", "Off"]])}
+      ${opt("Truck cruise control", "cruise", [["true", "On (auto gas)"], ["false", "Off"]])}
+      ${opt("Voice directions", "voice", [["true", "On"], ["false", "Off"]])}
       <p class="rr-sub">Graphics changes reload the game. Chromebooks and phones: Low.</p><div class="rr-buttons"></div></div>`;
     for (const s of menu.querySelectorAll("select"))
       s.addEventListener("change", () => {
         const k = s.dataset.k;
         const v = s.value;
-        prefs[k] = k === "quality" || k === "cam" || k === "tiltSens" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
+        prefs[k] = k === "quality" || k === "cam" || k === "tiltSens" || k === "haulCam" ? Number(v) : v === "true" ? true : v === "false" ? false : v;
         save(data);
         if (k === "quality") {
           delete prefs.autoTier;
@@ -1409,7 +1479,8 @@ function boot(root, opts, reboot) {
           location.reload();
         }
         if (k === "sound") audio.enabled = prefs.sound;
-        if (k === "cam") camMode = prefs.cam;
+        if (k === "cam" && modeKind !== "haul") camMode = prefs.cam;
+        if (k === "haulCam" && modeKind === "haul") camMode = prefs.haulCam;
         if (k === "autoGas") input.setAutoGas(prefs.autoGas);
         if (k === "haptics") input.setHaptics(prefs.haptics);
         if (k === "tiltSens") input.setTiltSensitivity(prefs.tiltSens);
@@ -1711,8 +1782,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   // ---- Rear-view mirror ----
   // A second, small render of what is behind the car, drawn into the HUD frame (.rr-mirror) and flipped like a real mirror.
   // HDR target + a tone-mapped quad, so it matches the main picture. Medium and up (or forced on in Settings).
-  function makeMirror() {
-    const cam = new T.PerspectiveCamera(52, 4, 0.5, 600);
+  function makeMirror(frame = H.mirror, opt = {}) {
+    const cam = new T.PerspectiveCamera(opt.fov ?? 52, 4, 0.5, opt.far ?? 600);
     const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: true });
     const map = target.texture;
     map.repeat.x = -1;
@@ -1723,21 +1794,23 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     over.add(quad);
     const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const rect = { x: 0, y: 0, w: 0, h: 0 };
+    const inset = opt.inset ?? 3;
     let n = 0;
     return {
       cam,
       measure() {
-        const r = H.mirror.getBoundingClientRect(),
+        const r = frame.getBoundingClientRect(),
           o = root.getBoundingClientRect();
-        rect.x = r.left - o.left + 3;
-        rect.w = Math.max(0, r.width - 6);
-        rect.h = Math.max(0, r.height - 6);
-        rect.y = o.height - (r.top - o.top) - r.height + 3; // WebGL viewport y is from the bottom
-        const k = Math.min(ratio, 1.5);
+        rect.x = r.left - o.left + inset;
+        rect.w = Math.max(0, r.width - inset * 2);
+        rect.h = Math.max(0, r.height - inset * 2);
+        rect.y = o.height - (r.top - o.top) - r.height + inset; // WebGL viewport y is from the bottom
+        const k = opt.scale ?? Math.min(ratio, 1.5);
         target.setSize(Math.max(4, Math.round(rect.w * k)), Math.max(4, Math.round(rect.h * k)));
         cam.aspect = rect.w / Math.max(1, rect.h);
         cam.updateProjectionMatrix();
       },
+      /** The rear-view mirror on the HUD: refreshed every few frames, shown every frame. */
       draw(c) {
         if (rect.w < 8) this.measure();
         if (rect.w < 8) return;
@@ -1759,15 +1832,22 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
           cam.position.set(c.x - fx * 4.2, c.y + 1.5, c.z - fz * 4.2);
           cam.lookAt(c.x - fx * 40, c.y + 1.0, c.z - fz * 40);
         }
+        this.render();
+        this.blit();
+      },
+      /** Render the scene from `cam` into the mirror (reusing this frame's shadow map). */
+      render() {
+        if (rect.w < 8) this.measure();
+        if (rect.w < 8) return;
         const auto = renderer.shadowMap.autoUpdate;
-        renderer.shadowMap.autoUpdate = false; // reuse this frame's shadow map
+        renderer.shadowMap.autoUpdate = false;
         renderer.setRenderTarget(target);
         renderer.render(scene, cam);
         renderer.setRenderTarget(null);
         renderer.shadowMap.autoUpdate = auto;
-        this.blit();
       },
       blit() {
+        if (rect.w < 8) return;
         const clear = renderer.autoClear;
         renderer.autoClear = false;
         renderer.setViewport(rect.x, rect.y, rect.w, rect.h);
@@ -1783,13 +1863,38 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       },
     };
   }
+  // Long Haul's door mirrors in the driver's seat view: two small renders from the real mirror positions, looking back
+  // down the trailer's sides. Only one of the two is refreshed on any frame (Low: one every third frame, at a low
+  // resolution and a short view distance), so Low adds about a third of a small render per frame.
+  let cabTick = 0;
+  function drawCabMirrors(c) {
+    if (!cabMirrors) {
+      cabMirrors = [1, -1].map((side) => {
+        const mm = makeMirror(side > 0 ? H.cabL : H.cabR, { fov: 46, far: tier < 1 ? 260 : 700, scale: tier < 1 ? 0.75 : Math.min(ratio, 1.25), inset: 4 });
+        mm.side = side;
+        mm.measure();
+        return mm;
+      });
+    }
+    const every = (tier < 1 ? 3 : tier < 2 ? 2 : 1) * (slow.noMirror ? 2 : 1);
+    if (cabTick++ % every === 0) {
+      const mm = cabMirrors[Math.floor(cabTick / every) % 2],
+        fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw),
+        out = mm.side * 6.5; // aimed ~9 degrees outboard, so the trailer's side runs down the inner edge
+      cockpit.mirror(mm.side, mm.cam.position);
+      mm.cam.lookAt(mm.cam.position.x - fx * 40 + fz * out, c.y + 1.1, mm.cam.position.z - fz * 40 - fx * out);
+      mm.render();
+    }
+    for (const mm of cabMirrors) mm.blit();
+  }
   const mirrorWanted = () =>
     !!race &&
     !photo.on &&
     (mode === "race" || mode === "trial") &&
     race.phase !== "countdown" &&
     !lookingBack() &&
-    (prefs.mirror === "on" || (prefs.mirror === "auto" && (modeKind === "getaway" || modeKind === "haul") && tier >= 1 && !slow.noMirror));
+    (prefs.mirror === "on" || (prefs.mirror === "auto" && modeKind === "getaway" && tier >= 1 && !slow.noMirror));
 
   // ---- Camera ----
   let camYaw = 0,
@@ -1855,7 +1960,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   function chase(dt) {
     const c = race.player.car,
       speed = Math.hypot(c.u, c.v);
-    if (race.phase === "countdown" && !gpNet && introCam(dt, c)) return;
+    if (race.phase === "countdown" && !gpNet && !(rig && camMode === 2) && introCam(dt, c)) return;
     if (cine.on) {
       cine.t += dt;
       if (cine.t > 2.5) {
@@ -1898,13 +2003,15 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       cy = Math.cos(camYaw);
     let p, t;
     if (camMode === 2 && rig) {
-      // Cab camera: the driver's seat, high over the long hood.
-      const fx = Math.sin(c.yaw),
-        fz = Math.cos(c.yaw);
-      p = new T.Vector3(c.x + fx * 0.85 + fz * 0.5, c.y + 2.85, c.z + fz * 0.85 - fx * 0.5);
-      t = new T.Vector3(c.x + fx * 40, c.y + 1.6, c.z + fz * 40);
-      camera.position.copy(p);
-      look.copy(t);
+      // The driver's seat: fixed to the cab (it pitches and rolls with it), over the long hood.
+      cockpit.eye(camera.position);
+      cockpit.lookAt(look);
+      fov = camera.aspect > 1.9 ? 60 : 64;
+      camera.fov = fov;
+      camera.lookAt(look);
+      if (camera.view?.enabled) (viewShift = 0), camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      return;
     } else if (rig) {
       // Rig chase: high and far enough back to see the whole trailer swing through a bend.
       const far = camMode === 1;
@@ -2101,6 +2208,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     camera.updateProjectionMatrix();
     fx?.resize(h * ratio);
     mirror?.measure();
+    cabMirrors?.forEach((mm) => mm.measure());
   }
   ratio = maxRatio();
   const onResize = () => resize();
@@ -2158,7 +2266,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       if (!paused) {
         const coast = mode === "results" || mode === "gpdone";
         const p = race.player;
-        const inp = coast
+        let inp = coast
           ? { throttle: 0, brake: p.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false }
           : autopilot && race.phase !== "countdown"
             ? modeKind === "haul"
@@ -2167,6 +2275,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
             : cine.on
               ? { ...drive(cine.drv, p.car, p.progress, race.track, [], 0), boost: false }
               : input.read();
+        if (modeKind === "haul" && !coast && !autopilot && !cine.on) inp = lastAid = haulAids(race, inp, aids(), aidMem);
         handle(stepRace(race, inp, dt * timeScale()));
         if (mode !== "results" && mode !== "gpdone") recordFrame();
       }
@@ -2188,6 +2297,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
         gpUpload();
       }
       stats.top = Math.max(stats.top, speed);
+      if (rig) haulFrame(pc, speed);
       if (!paused && mode !== "results" && mode !== "gpdone" && race.phase !== "countdown") {
         if (pc.gear > lastGear && pc.throttle > 0.5) rig ? audio.hiss(0.25) : audio.shift();
         if (rig) {
@@ -2279,6 +2389,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     world.sun.target.position.set(focus.x, focus.y ?? 0, focus.z);
     world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 300);
     fringe = Math.max(fringe, riftPulse * 3);
+    const cabOn = !!cockpit && !!race && mode === "race" && camMode === 2 && !photo.on && !lookingBack() && race.mode?.kind === "haul";
+    if (cockpit) cockpit.visible = cabOn;
     if (post) post.render(scene, { speed: speedFx, fringe });
     else renderer.render(scene, camera);
     const showMirror = mirrorWanted();
@@ -2292,6 +2404,12 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       if (showMirror) mirror.measure();
     }
     if (showMirror) mirror.draw(race.player.car);
+    if (H.cabL.hidden === cabOn) {
+      H.cabL.hidden = H.cabR.hidden = !cabOn;
+      hud.classList.toggle("cab", cabOn);
+      cabMirrors?.forEach((mm) => mm.measure());
+    }
+    if (cabOn) drawCabMirrors(race.player.car);
     // Dynamic resolution: keep the frame rate up on weak GPUs. When even the lowest resolution is too slow in a race,
     // step the graphics down (see lighten()).
     avg = avg * 0.95 + real * 0.05;
@@ -2311,6 +2429,25 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     if (!perfBox.hidden && Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) {
       const i = renderer.info.render;
       perfBox.textContent = `${Math.round(1 / avg)} fps  ${(avg * 1000).toFixed(1)} ms\ndraws ${i.calls}  tris ${(i.triangles / 1000).toFixed(0)}k\n${TIERS[tier]} @${ratio.toFixed(2)}x`;
+    }
+  }
+
+  // Long Haul, every frame: the dash phone and the gauges in the cab.
+  function haulFrame(pc, speed) {
+    const m = race.mode;
+    if (m?.kind !== "haul") return;
+    if (clock >= navNext || !nav) {
+      navNext = clock + 0.1;
+      nav = haulNav(race);
+    }
+    const j = m.jobs[m.job],
+      o = pc.track ? race.track.samples[pc.track.i] : null,
+      lim = o ? limitAt(o) : HAUL.limitRoad,
+      left = timeLeft(race);
+    gps.update(race, nav, { to: j ? m.stops[j.to].name : "Shift done", bayS: j ? m.stops[j.to].s : 0, speed, limit: lim, timeLeft: left, late: !!j && left < 0, cond: m.cond, lightAt: (jn) => lightAt(jn, race.clock).route }, clock);
+    if (cockpit?.visible) {
+      const kmh = prefs.units === "kmh";
+      cockpit.update(pc.steer, { speed: Math.round(kmh ? speed * 3.6 : speed * 2.237), unit: kmh ? "KM/H" : "MPH", gear: pc.u < -0.5 ? "R" : speed < 0.5 ? "N" : String(pc.gear), rpm: pc.rpm, rev: (pc.rpm - 600) / 1500, cond: m.cond, over: speed * 3.6 > lim + HAUL.camTolerance, brake: (lastAid?.brake ?? 0) > 0.05, cruise: lastAid?.cruiseAt != null }, clock);
     }
   }
 
@@ -2360,6 +2497,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       tilt: () => input.tiltState(),
       haul: () => (race?.mode?.kind === "haul" ? { ...haulSummary(race.mode), job: race.mode.job, phase: race.mode.phase, cond: race.mode.cond, near: race.mode.near, rig: !!rig, rigVisible: !!rig?.visible, desert, track: trackId } : { rig: !!rig, desert, track: trackId }),
       haulGo,
+      // the driver's seat view: cockpit, door mirrors, dash phone
+      cab: () => ({ cam: camMode, cockpit: !!cockpit?.visible, mirrors: !H.cabL.hidden, mirrorsMade: !!cabMirrors, gps: gps.shown, nav: nav ? { ...nav } : null, aid: lastAid ? { steer: lastAid.steer, throttle: lastAid.throttle, brake: lastAid.brake, cruiseAt: lastAid.cruiseAt ?? null } : null, prefs: { haulCam: prefs.haulCam, steerHelp: prefs.steerHelp, cruise: prefs.cruise, voice: prefs.voice } }),
       modeState: () => (race?.mode ? { kind: race.mode.kind, over: race.mode.over, win: race.mode.win, score: race.mode.score, holder: race.mode.holder ?? null, heat: race.mode.heat ?? null, out: race.racers.filter((r) => r.out !== null).length } : null),
       modes: modesMenu,
       tracks: trackMenu,

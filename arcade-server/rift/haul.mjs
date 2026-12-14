@@ -4,7 +4,7 @@
 // fifth wheel kinematically (a tractrix: its axle only ever moves along its own heading).
 // Pure and deterministic like race.mjs: stepHaul runs inside every fixed race step; jobs come from a seeded generator.
 import { STEP, HAUL, RIG } from "./config.mjs";
-import { project } from "./track.mjs";
+import { project, pointAt } from "./track.mjs";
 import { drive } from "./ai.mjs";
 import { lightAt } from "./traffic.mjs";
 const TRAFFIC_FN = { lightAt };
@@ -463,6 +463,158 @@ export function haulPilot(race, driver) {
   else if (u < want - 0.5) throttle = Math.min(1, (want - u) / 3 + 0.3);
   else if (u > want + 0.8) brake = Math.min(0.8, (u - want) / 5);
   return { throttle, brake, steer: inp.steer, handbrake: false, boost: false };
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sampleAt = (T, s) => T.samples[Math.round((((s % T.length) + T.length) % T.length) / T.step) % T.count];
+// Lanes count from the right edge, so a lane held on the open road is still a lane where the road narrows into town.
+function laneFromEdge(o, d) {
+  const n = Math.max(1, Math.floor((2 * o.w) / 3.75 + 0.05)),
+    k = clamp(Math.floor((d + o.w) / 3.75), 0, n - 1);
+  return 3.75 * (k + 0.5);
+}
+
+/**
+ * Driving aids for Long Haul, applied to the player's input before stepRace. Pure: `mem` (a plain object owned by the
+ * caller) only remembers the lane being held.
+ *  aid.steer "strong": hold the lane (pure pursuit on the lane centre); "light": only feed in the bend's curvature;
+ *    "off": nothing. Either hands the wheel straight back the moment the driver steers (HAUL.assistLetGo).
+ *  aid.cruise: while input.cruise is set (touch auto-gas with no pedal pressed), hold the limit, slow for bends, lower
+ *    limits and slower traffic ahead, instead of flooring it. Red lights and the pad stay the driver's job.
+ */
+export function haulAids(race, input, aid, mem) {
+  const m = race.mode,
+    c = race.player.car,
+    T = race.track,
+    p = c.track;
+  if (m?.kind !== "haul" || m.over || !p || race.phase !== "racing") return input;
+  const out = { ...input },
+    u = c.u,
+    o = T.samples[p.i],
+    user = Math.abs(input.steer);
+  if (user > HAUL.assistLetGo || u < 1.5 || m.phase === "dock") {
+    mem.hold = null;
+    mem.free = race.clock;
+  }
+  const lock = RIG.maxSteer / (1 + Math.abs(u) / RIG.steerFade),
+    L = RIG.a + RIG.b;
+  if (aid.steer === "strong" && user <= HAUL.assistLetGo && u >= 1.5 && m.phase !== "dock") {
+    if (mem.hold == null && race.clock - (mem.free ?? -1e9) >= HAUL.assistRest) {
+      // off the lanes: stay on the line only while pulling in to the stop; anywhere else, merge into the right lane
+      const toBay = fwd(p.s, m.stops[job(m).to].s, T.length),
+        pulling = toBay < 200 || toBay > T.length - HAUL.bayBack;
+      mem.hold = Math.abs(p.d) < o.w - 0.4 ? laneFromEdge(o, p.d) : pulling && p.d < 0 ? p.d + o.w : laneFromEdge(o, clamp(p.d, -o.w, o.w));
+    }
+    if (mem.hold != null) {
+      // a held line off the lanes (a pad, the shoulder) folds back in where the run-off ends
+      const s = p.s + HAUL.assistLook + u * HAUL.assistLookV,
+        a = sampleAt(T, s),
+        q = pointAt(T, s, Math.max(-a.w + mem.hold, -(a.w + a.r) + 2));
+      const fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw),
+        dx = q.x - c.x,
+        dz = q.z - c.z,
+        left = dx * fz - dz * fx,
+        ld2 = dx * dx + dz * dz;
+      if (dx * fx + dz * fz > 1) out.steer = clamp(input.steer + Math.atan((2 * L * left) / ld2) / lock, -1, 1);
+    }
+  } else if (aid.steer === "light" && u >= 1.5 && m.phase !== "dock") {
+    // the bend a little ahead (the wheel turns in as the cab reaches it), faded out while the driver steers
+    const k = sampleAt(T, p.s + 4 + u * 0.3).k,
+      w = clamp(1 - user / 0.5, 0, 1);
+    out.steer = clamp(input.steer + w * (Math.atan(L * k) / lock), -1, 1);
+  }
+  if (aid.cruise && input.cruise && !input.brake) {
+    let want = limitAt(o) / 3.6 - HAUL.cruiseUnder;
+    for (let a = 0; a <= HAUL.cruiseLook; a += 10) {
+      const q = sampleAt(T, p.s + a);
+      want = Math.min(want, Math.sqrt((HAUL.latOk * HAUL.cruiseLat) / Math.max(Math.abs(q.k), 1e-4)) + a * 0.05); // bends
+      want = Math.min(want, Math.sqrt((limitAt(q) / 3.6 - HAUL.cruiseUnder) ** 2 + 2 * 0.8 * a)); // a lower limit ahead
+    }
+    if (race.traffic)
+      for (const q of race.traffic.cars) {
+        if (q.gone) continue;
+        const ahead = wrap(q.s - p.s, T.length);
+        if (ahead < 2 || ahead > 70 || Math.abs(q.d - p.d) > 2.6) continue;
+        want = Math.min(want, (q.wreck ? 0 : q.v) + Math.max(0, ahead - 16) * 0.3);
+      }
+    want = Math.max(0, want);
+    out.throttle = u < want - 0.3 ? clamp((want - u) * 0.6, 0.15, 1) : 0;
+    out.brake = u > want + 1.5 ? clamp((u - want - 1.5) * 0.12, 0, 0.35) : 0;
+    out.cruiseAt = want;
+  }
+  return out;
+}
+
+const NAV_SAY = { left: "left", right: "right" };
+/**
+ * The dash phone's next direction (pure, for the GPS screen and the spoken directions).
+ * Returns { kind, text, dist (m, or null), side, key } where key changes only when the instruction itself changes.
+ *  kind: "dock" | "stop" | "turn" | "bend" | "light" | "cam" | "town" | "road" | "done"
+ */
+export function haulNav(race) {
+  const m = race.mode,
+    c = race.player.car,
+    T = race.track,
+    p = c.track,
+    L = T.length;
+  if (m?.kind !== "haul" || !p) return { kind: "road", text: "Follow the road", dist: null, key: "road" };
+  if (m.over || m.phase === "done") return { kind: "done", text: "Shift over", dist: null, key: "done" };
+  const j = job(m),
+    bay = m.stops[j.to];
+  if (m.phase === "dock") return { kind: "dock", text: "Stopped on the pad · unloading", dist: null, key: "dock" };
+  const toBay = fwd(p.s, bay.s, L),
+    onPad = toBay > L - HAUL.bayBack;
+  if (onPad || toBay < 160) return { kind: "stop", side: "right", text: onPad ? "Pull onto the pad and stop" : "Stop on the right · slow down", dist: onPad ? 0 : toBay, key: "stop:" + j.to + (onPad ? ":pad" : "") };
+  const cands = [];
+  // bends: the first stretch ahead tighter than a 120 m radius, sized by how far it turns
+  const g0 = (s0) => s0 - (p.s % s0); // scan on a fixed grid along the road, so a bend keeps its key as we approach
+  for (let a = g0(10); a < 520; a += 10) {
+    const k = sampleAt(T, p.s + a).k;
+    if (Math.abs(k) < 1 / 120) continue;
+    let turn = 0,
+      b = a;
+    for (; b < a + 220; b += 5) {
+      const q = sampleAt(T, p.s + b).k;
+      if (Math.abs(q) < 1 / 200 || Math.sign(q) !== Math.sign(k)) break;
+      turn += q * 5;
+    }
+    const side = k > 0 ? "left" : "right",
+      deg = Math.abs(turn) * (180 / Math.PI);
+    if (deg < 20) {
+      a = b;
+      continue;
+    }
+    const sharp = Math.abs(k) > 1 / 45;
+    cands.push(
+      deg > 65 && b - a < 90
+        ? { kind: "turn", side, dist: a, text: `Turn ${NAV_SAY[side]}`, key: "turn:" + Math.round((p.s + a) / 20) }
+        : { kind: "bend", side, dist: a, text: `${sharp ? "Sharp bend" : "Bend"} ${NAV_SAY[side]}`, key: "bend:" + Math.round((p.s + a) / 20) },
+    );
+    break;
+  }
+  // a lower limit ahead (the road into town)
+  const here = limitAt(T.samples[p.i]);
+  for (let a = g0(20); a < 500; a += 20)
+    if (limitAt(sampleAt(T, p.s + a)) < here) {
+      cands.push({ kind: "town", dist: a, limit: limitAt(sampleAt(T, p.s + a)), text: "Town ahead · slow down", key: "town:" + Math.round((p.s + a) / 100) });
+      break;
+    }
+  for (const cam of m.cams ?? []) {
+    const a = fwd(p.s, cam.s, L);
+    if (a < 400) cands.push({ kind: "cam", dist: a, limit: cam.limit, text: "Speed camera", key: "cam:" + Math.round(cam.s) });
+  }
+  if (race.traffic)
+    for (const jn of race.traffic.j) {
+      const a = fwd(p.s, jn.s - 13, L);
+      if (a > 220 || a < 1) continue;
+      const li = lightAt(jn, race.clock).route;
+      cands.push({ kind: "light", dist: a, light: li, text: li === "r" ? "Red light · stop" : li === "y" ? "Light changing" : "Traffic light", key: "light:" + Math.round(jn.s) + ":" + li });
+    }
+  if (toBay < 900) cands.push({ kind: "stop", side: "right", dist: toBay, text: `${bay.name} on the right`, key: "near:" + j.to });
+  cands.sort((x, y) => x.dist - y.dist);
+  if (cands.length) return cands[0];
+  return { kind: "road", text: "Follow the road", dist: toBay, key: "road:" + j.to };
 }
 
 /** Plain-JSON results of a finished (or abandoned) shift for the results screen and the save. */

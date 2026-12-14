@@ -97,7 +97,7 @@ export function makeInput(root, { onKey } = {}) {
   window.addEventListener("pointerdown", sawTouch);
 
   // Tilt: DeviceOrientation -> wheel angle -> steering, calibrated to how the phone is held at the start.
-  const tilt = { angle: null, neutral: null, steer: 0, last: 0, listening: false, sens: 1 };
+  const tilt = { angle: null, neutral: null, steer: 0, last: 0, listening: false, sens: 1, smooth: 0.45 };
   const screenAngle = () => (screen.orientation?.angle ?? window.orientation ?? 0) % 360;
   const onOrient = (e) => {
     if (e.beta === null || e.gamma === null) return;
@@ -181,6 +181,10 @@ export function makeInput(root, { onKey } = {}) {
     setTiltSensitivity(v) {
       tilt.sens = v;
     },
+    /** Tilt smoothing per frame (0..1, lower = calmer): the rig asks for a calmer wheel than the cars. */
+    setTiltSmoothing(v) {
+      tilt.smooth = v;
+    },
     enableTilt,
     recenter,
     /** Tilt status for the UI: is it on, and has the phone sent any readings recently? */
@@ -197,6 +201,7 @@ export function makeInput(root, { onKey } = {}) {
         brake = k("ArrowDown", "KeyS") ? 1 : 0;
       let handbrake = k("Space"),
         boost = k("ShiftLeft", "ShiftRight", "KeyN");
+      let cruise = false;
       const g = gamepad();
       if (g) {
         if (Math.abs(g.steer) > Math.abs(steer)) steer = g.steer;
@@ -209,16 +214,18 @@ export function makeInput(root, { onKey } = {}) {
         if (pad.mode === "tilt") {
           const full = TILT.full / tilt.sens;
           const target = tiltSteer(tilt.angle, tilt.neutral ?? 0, { ...TILT, full: Math.max(TILT.dead + 4, full) });
-          tilt.steer += (target - tilt.steer) * 0.45; // light smoothing: sensors jitter, steering should not
+          tilt.steer += (target - tilt.steer) * tilt.smooth; // light smoothing: sensors jitter, steering should not
           tiltBar.style.transform = `translateX(${-tilt.steer * 50}%)`;
           if (Math.abs(tilt.steer) > Math.abs(steer)) steer = tilt.steer;
         } else if (Math.abs(pad.steer) > Math.abs(steer)) steer = pad.steer;
+        // auto-gas with no pedal pressed is "cruise": Long Haul's cruise control may set the speed instead of flooring it
+        cruise = pad.auto && !pad.gas && !pad.brake && !throttle && !brake;
         if (pad.gas || (pad.auto && !pad.brake)) throttle = 1;
         if (pad.brake) brake = 1;
         handbrake ||= pad.drift;
         boost ||= pad.nitro;
       }
-      return { throttle, brake, steer, handbrake, boost };
+      return { throttle, brake, steer, handbrake, boost, cruise };
     },
     dispose() {
       window.removeEventListener("keydown", down);

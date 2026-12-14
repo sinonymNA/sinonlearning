@@ -463,6 +463,11 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   await page.screenshot({ path: `${out}/phone-city-lookback.png` });
   await page.locator(".rr-lookbtn").tap();
   ok(!(await page.evaluate(() => window.__rift.mirror())).shown, "no mirror on Low graphics (one render per frame on phones)");
+  await page.evaluate(() => document.querySelector(".rr-touch").classList.add("tilt")); // tilt layout: CENTER appears
+  await page.waitForTimeout(200);
+  const [rc, lb] = await page.evaluate(() => [".rr-recenter", ".rr-lookbtn"].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }));
+  ok(rc.w > 0 && !(rc.x < lb.x + lb.w && lb.x < rc.x + rc.w && rc.y < lb.y + lb.h && lb.y < rc.y + rc.h) && lb.y + lb.h <= 390, `tilt CENTER no longer covers LOOK BACK (${JSON.stringify({ rc, lb })})`);
+  await page.evaluate(() => document.querySelector(".rr-touch").classList.remove("tilt"));
   const st = await page.evaluate(() => window.__rift.stats());
   ok(st.calls < 150, `Downtown on Low stays light (${st.calls} draw calls)`);
   ok(await noScroll(page), "phone city page does not scroll");
@@ -483,21 +488,50 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   await page.screenshot({ path: `${out}/haul-menu.png` });
   await page.locator(".rr-btn", { hasText: /start shift/i }).click();
   await page.evaluate(() => window.__rift.sim(4.2, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }));
-  const hud = await page.evaluate(() => ({
-    card: document.querySelector(".rr-mode")?.textContent ?? "",
-    limit: !document.querySelector(".rr-limit").hidden,
-    horn: !document.querySelector(".rr-hornbtn").hidden,
-    nitro: getComputedStyle(document.querySelector(".rr-boost")).display,
-    body: window.__rift.race.player.car.spec.id ?? window.__rift.race.player.body,
-  }));
-  ok(/LOAD 1\/3/.test(hud.card) && /CARGO 100%/.test(hud.card), `job card shows the load, the stop and the cargo (${hud.card.replace(/\s+/g, " ").slice(0, 90)})`);
-  ok(hud.limit && hud.horn && hud.nitro === "none", "speed-limit sign and HORN shown, no nitro gauge on the rig");
+  await page.waitForTimeout(600);
+  const shown = (sel) => {
+    const e = document.querySelector(sel);
+    return !!e && !e.hidden && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+  };
+  const hud = await page.evaluate((shownSrc) => {
+    const shown = new Function("return " + shownSrc)();
+    return {
+      gps: document.querySelector(".rr-gps")?.innerText ?? "",
+      gpsShown: shown(".rr-gps"),
+      card: shown(".rr-mode"),
+      map: shown(".rr-map"),
+      speedo: shown(".rr-speedo"),
+      look: shown(".rr-lookbtn"),
+      limit: shown(".rr-limit"),
+      horn: shown(".rr-hornbtn"),
+      view: shown(".rr-viewbtn"),
+      mirrors: shown(".rr-cabmir.l") && shown(".rr-cabmir.r"),
+      cab: window.__rift.cab(),
+    };
+  }, shown.toString());
+  ok(hud.cab.cam === 2 && hud.cab.cockpit, "Long Haul starts in the driver's seat (cab interior shown)");
+  ok(hud.mirrors && hud.cab.mirrorsMade, "both door mirrors are shown and rendering");
+  ok(hud.gpsShown && /Juniper|Dust|Mesa|Cactus|Copper|Depot|Stop|Ranch|Supply|Yard|Market|Mill/i.test(hud.gps) && /mph/i.test(hud.gps) && /LIMIT/i.test(hud.gps), `the dash phone shows the stop, the speed and the limit (${hud.gps.replace(/\s+/g, " ").slice(0, 90)})`);
+  ok(!hud.card && !hud.map && !hud.speedo && !hud.look && !hud.limit, "a clear windscreen: no job card, minimap, speedo, limit sign or LOOK BACK");
+  ok(hud.horn && hud.view, "HORN and VIEW are shown");
+  ok(hud.cab.nav && typeof hud.cab.nav.text === "string" && hud.cab.nav.text.length > 3, `the phone has a direction (${hud.cab.nav?.text})`);
   await page.keyboard.down("KeyW");
   await page.waitForTimeout(1500);
   ok((await page.evaluate(() => window.__rift.race.player.car.throttle)) > 0.9, "the keyboard drives the rig");
   await page.keyboard.up("KeyW");
   await page.keyboard.press("KeyH"); // air horn: must not throw
+  await page.evaluate(() => window.__rift.sim(12, "ai"));
+  await page.waitForTimeout(500);
+  ok((await page.evaluate(() => window.__rift.cab().aid)) !== null, "the driving aids run on the player's input");
+  await page.screenshot({ path: `${out}/haul-cab.png` });
+  await page.locator(".rr-viewbtn").click();
+  await page.waitForTimeout(400);
+  const chaseV = await page.evaluate(() => ({ cab: window.__rift.cab(), mir: !document.querySelector(".rr-cabmir.l").hidden }));
+  ok(chaseV.cab.cam === 0 && !chaseV.cab.cockpit && !chaseV.mir && chaseV.cab.gps, "VIEW swaps to the chase camera (no cockpit or door mirrors, the phone stays)");
   await page.screenshot({ path: `${out}/haul-drive.png` });
+  await page.keyboard.press("KeyC");
+  await page.keyboard.press("KeyC");
+  ok((await page.evaluate(() => window.__rift.cab().cam)) === 2, "C cycles chase -> far -> back to the driver's seat");
   for (let i = 0; i < 120; i++) {
     const h = await page.evaluate(() => window.__rift.haul());
     if (h.delivered >= h.jobs) break;
@@ -525,8 +559,30 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   ok(t.nitro === "hidden" && t.drift === "hidden", "phone: no NITRO or DRIFT buttons on the rig");
   const b = await page.locator(".rr-hornbtn").boundingBox();
   ok(b && b.width >= 44 && b.height >= 44 && b.x + b.width <= 844 && b.y + b.height <= 390, "HORN is on screen and thumb-sized on a phone");
-  const st = await page.evaluate(() => window.__rift.stats());
-  ok(st.calls < 150, `the Interstate on Low stays light (${st.calls} draw calls)`);
+  const boxes = await page.evaluate(() => {
+    const r = (sel) => {
+      const e = document.querySelector(sel);
+      if (!e || e.hidden || getComputedStyle(e).display === "none" || getComputedStyle(e).visibility === "hidden") return null;
+      const b = e.getBoundingClientRect();
+      return b.width ? { x: b.left, y: b.top, w: b.width, h: b.height, sel } : null;
+    };
+    return [".rr-gps", ".rr-cabmir.l", ".rr-cabmir.r", ".rr-hornbtn", ".rr-viewbtn", ".rr-pausebtn", ".rr-gas", ".rr-brake", ".rr-recenter"].map(r).filter(Boolean);
+  });
+  const hit = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+  const clash = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (hit(boxes[i], boxes[j])) clash.push(boxes[i].sel + " x " + boxes[j].sel);
+  ok(boxes.length >= 7 && boxes.every((q) => q.x >= 0 && q.y >= 0 && q.x + q.w <= 844 && q.y + q.h <= 390), `phone: the dash phone, both mirrors and the buttons are on screen (${boxes.map((q) => q.sel).join(" ")})`);
+  ok(clash.length === 0, "phone: nothing overlaps " + clash.join(", "));
+  let calls = 0;
+  for (let k = 0; k < 8; k++) {
+    await page.waitForTimeout(120);
+    calls = Math.max(calls, (await page.evaluate(() => window.__rift.stats())).calls);
+  }
+  ok(calls < 170, `the driver's seat on Low (cab + door mirrors) stays light (${calls} draw calls at most)`);
+  // auto gas on a phone is cruise control: it holds the limit instead of flooring it
+  await page.waitForTimeout(2500);
+  const cr = await page.evaluate(() => ({ aid: window.__rift.cab().aid, u: window.__rift.race.player.car.u }));
+  ok(cr.aid && cr.aid.cruiseAt !== null && cr.u <= cr.aid.cruiseAt + 1.6, `phone auto gas holds a cruise speed (${JSON.stringify(cr)})`);
   ok(await noScroll(page), "phone Long Haul page does not scroll");
   await page.screenshot({ path: `${out}/phone-haul.png` });
   ok(errors.length === 0, "no page errors on the phone in Long Haul" + (errors.length ? ": " + errors.join(" / ") : ""));
