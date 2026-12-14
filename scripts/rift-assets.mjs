@@ -1,7 +1,8 @@
 // Downloads RIFT RUNNER's assets (CC0 from Poly Haven, plus one CC-BY car from the Khronos glTF sample library) and
 // makes them light enough for school laptops and phones.
 //   NODE_USE_ENV_PROXY=1 node scripts/rift-assets.mjs [--only id,id]   (needs api.polyhaven.com + dl.polyhaven.org)
-// Sky      -> public/rift/sky/<id>.hdr (1k, lighting + reflections) and sky.webp / sky-1k.webp (background)
+// Sky      -> public/rift/sky/<id>.hdr (1k, lighting + reflections) and sky.webp / sky-1k.webp (background);
+//             the neon world uses only its night HDR (for reflections); its backdrop is drawn in code
 // Textures -> public/rift/tex/<role>/{d,n,a}.webp (1024) and {d,n,a}-512.webp   (a = AO / roughness / metal)
 // Models   -> public/rift/models/<id>.glb (welded, simplified, webp textures, meshopt)
 // Car      -> public/rift/cars/<id>-hi.glb and <id>-lo.glb (logos stripped, hidden parts dropped, two levels of detail)
@@ -16,6 +17,7 @@ import { dedup, prune, weld, simplify, textureCompress, quantize, meshopt, getBo
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
 export const SKY = "evening_road_01_puresky";
+export const NIGHT_SKY = "shanghai_bund"; // neon world (rift gates, Neon Harbor): a city skyline at night
 // role -> Poly Haven texture id
 export const TEXTURES = {
   asphalt: "asphalt_track", // racing surface
@@ -42,6 +44,13 @@ export const MODELS = {
   metal_toolbox: [800, 256],
   rusted_wheel_rim_01: [600, 256],
   tire_pump: [600, 256],
+  // neon world street furniture
+  street_lamp_02: [1400, 512],
+  metal_trash_can: [700, 256],
+  fire_hydrant: [700, 256],
+  utility_box_01: [500, 256],
+  exterior_aircon_unit: [900, 256],
+  modular_street_seating: [1500, 512],
 };
 
 // Cars: the Khronos "Car Concept" (CC-BY 4.0, Eric Chadwick / Darmstadt Graphics Group, from a CC0 model by
@@ -81,16 +90,17 @@ async function credit(id, kind) {
   credits.push({ id, kind, name: info.name, authors: Object.keys(info.authors || {}).join(", ") });
 }
 
-async function sky(id) {
+async function sky(id, backdrop = true) {
   const files = await api("files/" + id),
     out = path.join(pub, "sky");
   await fs.mkdir(out, { recursive: true });
   const hdr = await get(files.hdri["1k"].hdr.url, path.join(cache, "sky", id + "-1k.hdr"));
   await fs.copyFile(hdr, path.join(out, id + ".hdr"));
+  await credit(id, "sky");
+  if (!backdrop) return;
   const jpg = await get(files.tonemapped.url, path.join(cache, "sky", id + ".jpg"));
   await sharp(jpg).resize(4096, 2048).webp({ quality: 82 }).toFile(path.join(out, "sky.webp"));
   await sharp(jpg).resize(2048, 1024).webp({ quality: 80 }).toFile(path.join(out, "sky-1k.webp"));
-  await credit(id, "sky");
 }
 
 async function texture(role, id) {
@@ -207,6 +217,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;
 const want = (k) => !only || only.includes(k);
 if (want("sky")) await sky(SKY);
+if (want("sky") || want("night")) await sky(NIGHT_SKY, false);
 for (const [role, id] of Object.entries(TEXTURES)) if (want(role)) await texture(role, id);
 for (const [id, spec] of Object.entries(MODELS)) if (want(id)) await model(id, spec, io);
 for (const [id, spec] of Object.entries(CARS)) if (want(id) || want("cars")) await car(id, spec, io);

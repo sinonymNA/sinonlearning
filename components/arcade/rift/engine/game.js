@@ -1,13 +1,14 @@
 // RIFT RUNNER: race loop, cameras, HUD, menus, ghost, saves. Rendering only; the race itself is arcade-server/rift (pure).
 import * as T from "three";
 import { makeRace, stepRace, placeOf, ghostAt, lapClock } from "../../../../arcade-server/rift/race.mjs";
-import { project } from "../../../../arcade-server/rift/track.mjs";
+import { project, pointAt } from "../../../../arcade-server/rift/track.mjs";
 import { resetCar } from "../../../../arcade-server/rift/car.mjs";
 import { makeDriver, drive } from "../../../../arcade-server/rift/ai.mjs";
-import { TRACKS } from "../../../../arcade-server/rift/tracks.mjs";
-import { RACE, RIVALS, BOOST } from "../../../../arcade-server/rift/config.mjs";
+import { trackDef, LAYOUTS } from "../../../../arcade-server/rift/tracks.mjs";
+import { RACE, RIVALS, BOOST, BODIES, GP } from "../../../../arcade-server/rift/config.mjs";
+import { UNLOCKS, LIVERIES, emptyStats, addRun, isOpen, newlyOpen, layoutOpen, nextUp, progressOf, howTo } from "../../../../arcade-server/rift/unlocks.mjs";
 import { buildWorld } from "./world.js";
-import { makeCarMesh, makeWheels, WHEELS, applyCarTemplate } from "./car.js";
+import { makeCarMesh, makeWheels, WHEELS, applyCarTemplate, repaint, FINISHES } from "./car.js";
 import { loadCarTemplate } from "./carModel.js";
 import { makeFx } from "./fx.js";
 import { makeAudio } from "./audio.js";
@@ -51,12 +52,29 @@ function save(data) {
 }
 
 /** opts.gp: Class Grand Prix inside an arcade room: { send(action) -> Promise }. The room feeds server views in
- *  through the returned dispose function's .update(gameView). */
+ *  through the returned dispose function's .update(gameView). Picking another track rebuilds the game in place. */
 export function start(root, opts = {}) {
+  let cur = null;
+  const reboot = () => {
+    cur?.();
+    cur = boot(root, opts, reboot);
+  };
+  reboot();
+  const dispose = () => cur?.();
+  dispose.update = (view) => cur?.update(view);
+  return dispose;
+}
+
+// Every paint: the eight starters, then the ones earned in the garage (unlocks.mjs).
+const ALL_PAINTS = [...PAINTS.map((p) => ({ ...p, finish: "gloss" })), ...UNLOCKS.filter((u) => u.kind === "paint").map((u) => ({ name: u.name, ...u.paint, unlock: u.id }))];
+const hex = (c) => "#" + c.toString(16).padStart(6, "0");
+
+function boot(root, opts, reboot) {
   const gpNet = opts.gp ?? null;
   const data = load();
   data.prefs ??= {};
   data.best ??= {};
+  data.stats = { ...emptyStats(), ...data.stats };
   const prefs = data.prefs;
   const touchFirst = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
   const url = new URLSearchParams(location.search);
@@ -70,8 +88,21 @@ export function start(root, opts = {}) {
   prefs.steer ??= "tilt"; // touch steering: "tilt" (hold the phone like a wheel) or "pad" (drag)
   prefs.tiltSens ??= 1;
   prefs.haptics ??= true;
-  const trackId = "canyon",
-    def = TRACKS[trackId];
+  prefs.body ??= "gt";
+  prefs.livery ??= 0;
+  prefs.track ??= "canyon";
+  const own = (id) => isOpen(id, data.stats);
+  const trackId = gpNet ? GP.track : layoutOpen(prefs.track, data.stats) && trackDef(prefs.track) ? trackDef(prefs.track).id : "canyon",
+    def = trackDef(trackId);
+  const body = () => (gpNet || !own("body:" + prefs.body) ? "gt" : BODIES[prefs.body] ? prefs.body : "gt");
+  const paintNow = () => {
+    const p = ALL_PAINTS[prefs.paint] ?? ALL_PAINTS[0];
+    return p.unlock && !own(p.unlock) ? ALL_PAINTS[0] : p;
+  };
+  const liveryNow = () => {
+    const l = LIVERIES.find((x) => x.livery === prefs.livery) ?? LIVERIES[0];
+    return own(l.id) ? l.livery : 0;
+  };
 
   root.innerHTML = "";
   const renderer = new T.WebGLRenderer({ antialias: tier < 2, powerPreference: "high-performance" });
@@ -93,7 +124,7 @@ export function start(root, opts = {}) {
     e.innerHTML = html;
     return e;
   };
-  const loading = el("rr-load", `<div class="rr-logo">RIFT<b>RUNNER</b></div><div class="rr-bar"><i></i></div><p>Loading Red Mesa Canyon…</p>`);
+  const loading = el("rr-load", `<div class="rr-logo">RIFT<b>RUNNER</b></div><div class="rr-bar"><i></i></div><p>Loading ${def.name}…</p>`);
   const hud = el(
     "rr-hud",
     `<div class="rr-tl"><div class="rr-pos"><b>-</b><small>/6</small></div><div class="rr-lap">LAP <b>1</b>/<span>2</span></div></div>
@@ -109,11 +140,13 @@ export function start(root, opts = {}) {
   );
   hud.hidden = true;
   const center = el("rr-center");
+  const riftFlash = el("rr-riftflash");
+  let riftPulse = 0;
   const menu = el("rr-menu");
   const perfBox = el("rr-perf");
   const rotate = el("rr-rotate", `<b>⟳</b><p>Turn your phone sideways to race</p>`);
   perfBox.hidden = !url.has("perf");
-  root.append(loading, hud, center, menu, perfBox, rotate);
+  root.append(loading, hud, riftFlash, center, menu, perfBox, rotate);
   const $ = (s) => hud.querySelector(s);
   const H = {
     pos: $(".rr-pos b"),
@@ -154,7 +187,7 @@ export function start(root, opts = {}) {
     onKey(code) {
       audio.unlock();
       if (code === "KeyP") perfBox.hidden = !perfBox.hidden;
-      if (!race || mode === "menu" || mode === "results") return;
+      if (!race || mode === "menu" || mode === "results" || mode === "replay" || photo.on) return;
       if (code === "Escape" && !gpNet) togglePause();
       if (paused) return;
       if (code === "KeyC") camMode = prefs.cam = (camMode + 1) % 3;
@@ -185,19 +218,53 @@ export function start(root, opts = {}) {
 
   const rivalPaint = RIVALS.map((r) => r.color);
   function paintSlot(i, p) {
-    const m = meshes[i],
-      paint = m.body.children[0];
-    paint.material = makeCarMesh({ color: p.color, stripe: p.stripe, tier }).body.children[0].material;
+    const m = meshes[i];
+    repaint(m.body.children[0].material, { color: p.color, stripe: p.stripe }, tier);
     m.setRoof?.(p.stripe);
   }
+  /** The player's car: body style, paint, finish and livery (override = Grand Prix colour). */
   function paintPlayer(override) {
-    const p = override ?? PAINTS[prefs.paint % PAINTS.length];
     const m = meshes[MAXCARS - 1];
     if (!m) return;
-    const paint = m.body.children[0];
-    paint.material.dispose();
-    paint.material = makeCarMesh({ color: p.color, stripe: p.stripe, tier }).body.children[0].material;
+    const p = override ?? paintNow();
+    repaint(m.body.children[0].material, { color: p.color, stripe: p.stripe, livery: override ? 0 : liveryNow(), finish: p.finish ?? "gloss" }, tier);
     m.setRoof?.(p.stripe);
+    m.setBody(body());
+  }
+
+  // Night: the player's headlights light the road (a spot light on Medium and up, a light pool on every tier).
+  let headSpot = null,
+    headPool = null;
+  function headlights() {
+    const m = meshes[MAXCARS - 1];
+    if (tier >= 1) {
+      headSpot = new T.SpotLight(0xfff0d8, 0, 80, 0.48, 0.6, 1.3);
+      headSpot.position.set(0, 0.7, 1.9);
+      headSpot.target.position.set(0, 0, 20);
+      m.root.add(headSpot, headSpot.target);
+    }
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d"),
+      grd = g.createRadialGradient(32, 40, 2, 32, 36, 32);
+    grd.addColorStop(0, "rgba(255,255,255,0.9)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    const geo = new T.PlaneGeometry(5, 16).rotateX(-Math.PI / 2);
+    geo.translate(0, 0.1, 10);
+    headPool = new T.Mesh(geo, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: new T.Color(0.3, 0.27, 0.23), transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }));
+    headPool.renderOrder = 2;
+    m.root.add(headPool);
+    lightsFor(0);
+  }
+  function lightsFor(night) {
+    if (headSpot) headSpot.intensity = night ? 55 : 0;
+    if (headPool) headPool.visible = !!night;
+  }
+  function setWorld(name) {
+    world.setWorld(name);
+    lightsFor(world.night);
   }
 
   async function init() {
@@ -210,12 +277,14 @@ export function start(root, opts = {}) {
     if (!alive) return;
     for (let k = 0; k < MAXCARS; k++) {
       const isPlayer = k === MAXCARS - 1;
-      const p = PAINTS[prefs.paint % PAINTS.length];
-      const spec = isPlayer ? { color: p.color, stripe: p.stripe } : { color: RIVALS[k].color, stripe: k % 2 ? 0x111214 : 0xf3f0ea };
+      const p = paintNow();
+      const spec = isPlayer ? { color: p.color, stripe: p.stripe, livery: liveryNow(), finish: p.finish } : { color: RIVALS[k].color, stripe: k % 2 ? 0x111214 : 0xf3f0ea };
       const m = makeCarMesh({ ...spec, tier });
       scene.add(m.root);
       meshes.push(m);
     }
+    meshes[MAXCARS - 1].setBody(body());
+    headlights();
     wheels = makeWheels(MAXCARS, tier);
     for (const m of wheels.meshes) scene.add(m);
     fx = makeFx(scene, tier);
@@ -260,14 +329,16 @@ export function start(root, opts = {}) {
       tiltCheck = 1.5;
     } else tiltCheck = 0;
     mode = kind;
+    setWorld(world.home);
+    replay.frames.length = 0;
     const best = data.best[trackId];
     race =
       kind === "gp"
         ? makeRace({ track: trackId, laps: gv.laps, rivals: 0, lane: gv.you?.lane ?? 0, color: gv.you?.color })
         : modeKind
-          ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: daily?.rivalPace ?? 1 })
-          : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: daily?.rivalPace ?? 1 });
-    stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false };
+          ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: daily?.rivalPace ?? 1, body: body() })
+          : makeRace({ track: trackId, laps: kind === "trial" ? 3 : RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: daily?.rivalPace ?? 1, body: body() });
+    stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false, career: { ...data.stats } };
     damage.fill(0);
     H.tow.classList.remove("on");
     meshes.forEach((m) => m.setDamage(0));
@@ -337,6 +408,14 @@ export function start(root, opts = {}) {
         ["Resume", () => togglePause(false)],
         ["Restart", () => begin(modeKind ?? mode, { daily })],
         ["Settings", () => settings(() => togglePause(true))],
+        [
+          "Photo mode",
+          () =>
+            photoMode(() => {
+              hud.hidden = false;
+              togglePause(true);
+            }),
+        ],
         ["Quit to menu", () => showMenu()],
       ]);
     } else {
@@ -374,6 +453,20 @@ export function start(root, opts = {}) {
           audio.hit(e.speed);
           input.buzz(40);
           scuff(MAXCARS - 1, e.speed * 0.7);
+        }
+      } else if (e.type === "rift") {
+        // Through a gate: white-violet flash, the world swaps at its peak.
+        const into = e.world === 1 ? world.other : world.home;
+        riftFlash.classList.remove("on");
+        void riftFlash.offsetWidth;
+        riftFlash.classList.add("on");
+        setTimeout(() => alive && world && race && setWorld(into), 110);
+        if (!e.back) {
+          audio.rift(e.world === 1);
+          shake = Math.min(1, shake + 0.35);
+          input.buzz(30);
+          riftPulse = 0.5;
+          flash(e.world === 1 ? `RIFT · ${into === "neon" ? "NEON CITY" : "RED MESA"}` : "BACK THROUGH THE RIFT", "rift", 1300);
         }
       } else if (e.type === "nearMiss") {
         stats.near++;
@@ -459,18 +552,22 @@ export function start(root, opts = {}) {
     input.showTouch(false);
     audio.silence();
     const p = race.player;
-    // Save the best lap and its ghost.
-    const prev = data.best[trackId];
-    if (race.newBest && (!prev || race.newBest.time < prev.lap)) data.best[trackId] = { lap: race.newBest.time, ghost: race.newBest };
-    if (kind === "race") {
-      const place = placeOf(race, p);
-      const r = (data.best.races ??= { count: 0, wins: 0, podiums: 0 });
-      r.count++;
-      if (place === 1) r.wins++;
-      if (place <= 3) r.podiums++;
-    }
-    save(data);
+    // Save the best lap and its ghost, the record and career stats (once, even if the screen is shown again).
     const place = placeOf(race, p);
+    if (!race.saved) {
+      race.saved = { prev: data.best[trackId] };
+      const prev = race.saved.prev;
+      if (race.newBest && (!prev || race.newBest.time < prev.lap)) data.best[trackId] = { lap: race.newBest.time, ghost: race.newBest };
+      if (kind === "race") {
+        const r = (data.best.races ??= { count: 0, wins: 0, podiums: 0 });
+        r.count++;
+        if (place === 1) r.wins++;
+        if (place <= 3) r.podiums++;
+      }
+      race.saved.fresh = career({ kind, place: kind === "race" ? place : 0, laps: p.lap });
+      if (daily) saveDaily(kind === "trial" ? -(p.finished ?? 9999) : 4 - place, kind === "trial" ? fmt(p.finished) : ordinal(place));
+    }
+    const { prev, fresh } = race.saved;
     const rows = race.order
       .map((id, i) => {
         const r = race.racers[id];
@@ -488,12 +585,32 @@ export function start(root, opts = {}) {
         <div><small>Top speed</small><b>${speedText(stats.top)}</b></div>
       </div>
       ${race.newBest && (!prev || race.newBest.time < prev.lap) ? `<p class="rr-record">NEW TRACK RECORD · your ghost is saved for Time Trial</p>` : ""}
+      ${unlockHtml(fresh)}
       <div class="rr-buttons"></div></div>`;
     const b = menu.querySelector(".rr-buttons");
     addButton(b, kind === "race" ? "Race again" : "Go again", () => begin(kind, { daily }), true);
+    if (bestLapWindow()) addButton(b, "Replay", () => startReplay());
+    addButton(b, "Photo", () => photoMode(results));
     addButton(b, "Menu", showMenu);
-    if (daily) saveDaily(kind === "trial" ? -(p.finished ?? 9999) : 4 - place, kind === "trial" ? fmt(p.finished) : ordinal(place));
   }
+  // ---- Career and garage unlocks (earned by playing only) ----
+  function career(run) {
+    const before = data.stats;
+    data.stats = addRun(before, { ...run, drift: stats.drift, near: stats.near, rifts: race.riftCount });
+    save(data);
+    return newlyOpen(before, data.stats);
+  }
+  function unlockHtml(fresh) {
+    if (!fresh.length) {
+      const next = nextUp(data.stats, 1)[0];
+      if (!next) return "";
+      const pr = progressOf(next, data.stats);
+      return `<p class="rr-next">Next unlock: <b>${next.name}</b> · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")} ${howTo(next).replace(/^[\d,]+ /, "")}</p>`;
+    }
+    return `<div class="rr-unlocked"><b>UNLOCKED</b>${fresh.map((u) => `<span>${u.name}</span>`).join("")}<small>Find it in the ${u0(fresh[0].kind)}.</small></div>`;
+  }
+  const u0 = (k) => (k === "track" || k === "layout" ? "Track menu" : "Garage");
+
   // ---- Modes ----
   const today = () => new Date().toISOString().slice(0, 10);
   function saveDaily(value, label) {
@@ -513,11 +630,14 @@ export function start(root, opts = {}) {
       k = modeKind,
       place = modePlace(race);
     const bests = (data.best.modes ??= {});
-    const prev = bests[k] ?? null;
+    if (!race.saved) {
+      race.saved = { prev: bests[k] ?? null };
+      if (race.saved.prev === null || m.score > race.saved.prev) bests[k] = m.score;
+      if (daily) saveDaily(k === "bomb" || k === "elimination" ? (m.win ? 1000 : 0) + m.score - place : m.score, k === "bomb" || k === "elimination" ? ordinal(place) : String(m.score));
+      race.saved.fresh = career({ kind: k, win: !!m.win, laps: Math.max(0, Math.floor(race.player.progress / race.track.length)) });
+    }
+    const { prev, fresh } = race.saved;
     const isBest = prev === null || m.score > prev;
-    if (isBest) bests[k] = m.score;
-    if (daily) saveDaily(k === "bomb" || k === "elimination" ? (m.win ? 1000 : 0) + m.score - place : m.score, k === "bomb" || k === "elimination" ? ordinal(place) : String(m.score));
-    save(data);
     const title = { bomb: m.win ? "LAST CAR RUNNING" : "BOOM · " + ordinal(place), elimination: m.win ? "LAST ONE STANDING" : "ELIMINATED · " + ordinal(place), drift: "TIME!", getaway: m.win ? "ESCAPED" : "BUSTED" }[k];
     const extra = {
       bomb: `<div><small>Bomb passes</small><b>${m.passes}</b></div><div><small>Place</small><b>${ordinal(place)}</b></div>`,
@@ -530,9 +650,11 @@ export function start(root, opts = {}) {
       <div class="rr-stats"><div><small>Score</small><b>${m.score}</b></div>${extra}<div><small>Best</small><b>${bests[k]}</b></div></div>
       ${isBest && prev !== null ? `<p class="rr-record">NEW BEST ${MODES[k].name.toUpperCase()} SCORE</p>` : ""}
       ${daily && daily.goal > 1 ? `<p class="rr-sub">Today's goal: ${daily.goal}${m.score >= daily.goal ? " · REACHED" : ""}</p>` : ""}
+      ${unlockHtml(fresh)}
       <div class="rr-buttons"></div></div>`;
     const b = menu.querySelector(".rr-buttons");
     addButton(b, "Again", () => begin(k, { daily }), true);
+    addButton(b, "Photo", () => photoMode(modeResults));
     addButton(b, "Modes", modesMenu);
     addButton(b, "Menu", showMenu);
   }
@@ -712,11 +834,12 @@ export function start(root, opts = {}) {
       if (!meshes[k].root.visible) wheels.hide(k);
     }
     showroom();
+    setWorld(world.home);
     const best = data.best[trackId];
     const rec = data.best.races;
     menu.hidden = false;
     menu.innerHTML = `<div class="rr-title"><div class="rr-logo">RIFT<b>RUNNER</b></div>
-      <p class="rr-sub">Red Mesa Canyon · ${(track.length / 1000).toFixed(1)} km · ${TIERS[tier]} graphics</p>
+      <p class="rr-sub">${def.name} · ${(track.length / 1000).toFixed(1)} km · ${BODIES[body()].name} · ${TIERS[tier]} graphics</p>
       <div class="rr-buttons"></div>
       <p class="rr-meta">${best ? `Best lap ${fmt(best.lap)}` : "No lap set yet"}${rec ? ` · ${rec.wins} win${rec.wins === 1 ? "" : "s"} · ${rec.podiums} podium${rec.podiums === 1 ? "" : "s"}` : ""}</p>
       <p class="rr-keys">${input.touch ? "Drag left side to steer · GAS / BRAKE / DRIFT / NITRO on the right" : "W/↑ gas · S/↓ brake · A D / ← → steer · Space drift · Shift nitro · C camera · R reset · Esc pause · gamepad works too"}</p>
@@ -725,22 +848,78 @@ export function start(root, opts = {}) {
     addButton(b, "Race", () => begin("race"), true);
     addButton(b, "Time Trial", () => begin("trial"));
     addButton(b, "Modes", modesMenu);
-    addButton(b, "Garage", garage);
+    addButton(b, "Track", trackMenu);
+    addButton(b, "Garage", () => garage());
     addButton(b, "Settings", () => settings(showMenu));
+    if (best?.ghost) addButton(b, "Watch record lap", () => startReplay(best.ghost));
   }
-  function garage() {
-    menu.innerHTML = `<div class="rr-panel rr-garage"><h2>GARAGE</h2><p class="rr-sub">Pick a paint. Rivals keep their team colours.</p><div class="rr-swatches"></div><div class="rr-buttons"></div></div>`;
+  function lockNote(id) {
+    const u = UNLOCKS.find((x) => x.id === id);
+    if (!u) return "";
+    const pr = progressOf(u, data.stats);
+    return `🔒 ${howTo(u)} · ${pr.have.toLocaleString("en-US")}/${pr.need.toLocaleString("en-US")}`;
+  }
+  function trackMenu() {
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-modes rr-tracks"><h2>TRACK</h2><p class="rr-sub">Each track has two rift gates: drive through one to cross into the other world.</p><div class="rr-modelist"></div><div class="rr-buttons"></div></div>`;
+    const list = menu.querySelector(".rr-modelist");
+    for (const id of LAYOUTS) {
+      const d = trackDef(id),
+        open = layoutOpen(id, data.stats),
+        best = data.best[d.id];
+      const lock = !open ? (d.base && d.base !== "canyon" && !own("track:" + d.base) ? lockNote("track:" + d.base) : lockNote("layout:" + id.split(":")[1])) : "";
+      const c = el(
+        "rr-modecard" + (d.id === trackId ? " on" : "") + (open ? "" : " locked"),
+        `<b>${d.name.toUpperCase()}</b><span>${d.world === "neon" ? "Night city streets · rift to the desert" : "Sunlit canyon · rift to the neon city"}</span><small>${open ? (best ? `Best ${fmt(best.lap)}` : "No lap yet") : lock}</small>`,
+        "button",
+      );
+      c.dataset.track = d.id;
+      c.disabled = !open;
+      c.addEventListener("click", () => {
+        if (!open) return;
+        prefs.track = d.id;
+        save(data);
+        if (d.id !== trackId) reboot();
+        else showMenu();
+      });
+      list.append(c);
+    }
+    addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
+  }
+  function garage(tab = "body") {
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-garage"><h2>GARAGE</h2>
+      <div class="rr-tabs">${[["body", "Car"], ["paint", "Paint"], ["livery", "Livery"]].map(([k, t]) => `<button class="rr-tab${k === tab ? " on" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>
+      <div class="rr-swatches"></div><p class="rr-sub rr-earn">Everything here is earned by racing. No shop, no random boxes.</p><div class="rr-buttons"></div></div>`;
+    menu.querySelectorAll(".rr-tab").forEach((t) => t.addEventListener("click", () => garage(t.dataset.tab)));
     const sw = menu.querySelector(".rr-swatches");
-    PAINTS.forEach((p, i) => {
-      const s = el("rr-swatch" + (i === prefs.paint ? " on" : ""), `<i style="background:#${p.color.toString(16).padStart(6, "0")};box-shadow:inset 0 0 0 6px #${p.color.toString(16).padStart(6, "0")}, inset 0 0 0 9px #${p.stripe.toString(16).padStart(6, "0")}"></i><span>${p.name}</span>`, "button");
+    const item = (html, on, open, lock, pick) => {
+      const s = el("rr-swatch" + (on ? " on" : "") + (open ? "" : " locked"), html + (open ? "" : `<small>${lock}</small>`), "button");
+      s.disabled = !open;
       s.addEventListener("click", () => {
-        prefs.paint = i;
+        if (!open) return;
+        pick();
         save(data);
         paintPlayer();
-        sw.querySelectorAll(".rr-swatch").forEach((x, j) => x.classList.toggle("on", j === i));
+        garage(tab);
       });
       sw.append(s);
-    });
+    };
+    if (tab === "body")
+      for (const b of Object.values(BODIES)) {
+        const id = "body:" + b.id;
+        item(`<i class="rr-bodyicon ${b.id}"></i><span>${b.name}</span><em>${b.blurb}</em>`, body() === b.id, own(id), lockNote(id), () => (prefs.body = b.id));
+      }
+    if (tab === "paint")
+      ALL_PAINTS.forEach((p, i) => {
+        const open = !p.unlock || own(p.unlock);
+        item(`<i class="fin-${p.finish}" style="background:${hex(p.color)};box-shadow:inset 0 0 0 6px ${hex(p.color)}, inset 0 0 0 9px ${hex(p.stripe)}"></i><span>${p.name}</span>${p.finish !== "gloss" ? `<em>${FINISHES[p.finish]}</em>` : ""}`, paintNow() === p, open, p.unlock ? lockNote(p.unlock) : "", () => (prefs.paint = i));
+      });
+    if (tab === "livery")
+      for (const l of LIVERIES) {
+        const open = own(l.id);
+        item(`<i class="rr-liv liv-${l.livery}" style="--c:${hex(paintNow().color)};--s:${hex(paintNow().stripe)}"></i><span>${l.name}</span>`, liveryNow() === l.livery, open, lockNote(l.id), () => (prefs.livery = l.livery));
+      }
     addButton(menu.querySelector(".rr-buttons"), "Done", showMenu, true);
   }
   function settings(back) {
@@ -795,6 +974,232 @@ export function start(root, opts = {}) {
     });
     wheels?.commit();
   }
+
+  // ---- Replay: every car recorded at 30 Hz while racing; the best lap plays back with cinematic cuts ----
+  const REC = 11; // x y z yaw pitch roll steer spin slipR brake boost
+  const replay = { frames: [], next: 0, on: false, t: 0, t0: 0, t1: 0, ghost: null, shot: -1, shotEnd: 0, cam: new T.Vector3(), label: "", spin: 0, prev: null };
+  function recordFrame() {
+    if (race.clock < replay.next || race.phase === "countdown") return;
+    replay.next = race.clock + 1 / 30;
+    const a = new Float32Array(race.racers.length * REC);
+    race.racers.forEach((r, i) => {
+      const c = r.car;
+      a.set([r.out === null ? c.x : NaN, c.y, c.z, c.yaw, c.pitch, c.roll, c.steer, c.spin, c.slipR, c.braking ? 1 : 0, c.boosting ? 1 : 0], i * REC);
+    });
+    replay.frames.push({ t: race.clock, a, w: race.world });
+  }
+  function bestLapWindow() {
+    const laps = race?.player.laps ?? [];
+    if (!laps.length || !replay.frames.length) return null;
+    let k = 0;
+    laps.forEach((t, i) => t < laps[k] && (k = i));
+    const start = laps.slice(0, k).reduce((x, y) => x + y, 0);
+    return { t0: Math.max(replay.frames[0].t, start - 1), t1: Math.min(replay.frames[replay.frames.length - 1].t, start + laps[k] + 1.5), time: laps[k], lap: k + 1 };
+  }
+  const replayBar = el("rr-replaybar");
+  replayBar.hidden = true;
+  root.append(replayBar);
+  /** ghost: a saved record lap (player car only); otherwise this race's best lap with every car. */
+  function startReplay(ghost = null) {
+    let w = null;
+    if (ghost) {
+      replay.ghost = ghost;
+      replay.t0 = 0;
+      replay.t1 = ghost.t[ghost.t.length - 1];
+      replay.label = `RECORD LAP · ${fmt(ghost.time)}`;
+    } else {
+      w = bestLapWindow();
+      if (!w) return;
+      replay.ghost = null;
+      replay.t0 = w.t0;
+      replay.t1 = w.t1;
+      replay.label = `REPLAY · LAP ${w.lap} · ${fmt(w.time)}`;
+    }
+    replay.prev ??= mode;
+    replay.on = true;
+    replay.t = replay.t0;
+    replay.shot = -1;
+    replay.spin = 0;
+    mode = "replay";
+    menu.hidden = true;
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    center.innerHTML = "";
+    ghostMesh.visible = false;
+    if (ghost) {
+      setWorld(world.home);
+      for (let k = 0; k < MAXCARS - 1; k++) (meshes[k].root.visible = false), wheels.hide(k);
+      meshes[MAXCARS - 1].root.visible = true;
+    }
+    replayBar.hidden = false;
+    replayBar.innerHTML = `<b>${replay.label}</b>`;
+    const bb = el("rr-buttons");
+    replayBar.append(bb);
+    addButton(bb, "Photo", () => photoMode(() => startReplay(ghost)));
+    addButton(bb, "Exit", stopReplay, true);
+  }
+  function stopReplay() {
+    replay.on = false;
+    replayBar.hidden = true;
+    const prev = replay.prev;
+    replay.prev = null;
+    if (replay.ghost || !race) return showMenu();
+    mode = prev === "replay" || !prev ? "results" : prev;
+    setWorld(race.world ? world.other : world.home);
+    results();
+  }
+  const rs = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, steer: 0, spin: 0, slipR: 0, braking: false, boosting: false };
+  function replayStates(t) {
+    const out = [];
+    if (replay.ghost) {
+      const g = ghostAt(replay.ghost, t),
+        g2 = ghostAt(replay.ghost, Math.min(replay.t1, t + 0.05));
+      if (!g) return out;
+      const q = project(track, g.x, g.z);
+      const v = g2 ? Math.hypot(g2.x - g.x, g2.z - g.z) / 0.05 : 0;
+      replay.spin += (v / 0.34) * (1 / 60);
+      const yr = g2 ? angDiff(g.yaw, g2.yaw) / 0.05 : 0;
+      out.push({ slot: MAXCARS - 1, s: { ...rs, x: g.x, y: q.y, z: g.z, yaw: g.yaw, steer: Math.max(-0.5, Math.min(0.5, yr * 0.35)), spin: replay.spin }, v });
+      return out;
+    }
+    const F = replay.frames;
+    let lo = 0,
+      hi = F.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (F[mid].t <= t) lo = mid;
+      else hi = mid;
+    }
+    const A = F[lo],
+      B = F[hi];
+    const want = A.w ? world.other : world.home;
+    if (world.world !== want) setWorld(want);
+    const
+f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
+    race.racers.forEach((r, i) => {
+      const a = A.a,
+        b = B.a,
+        o = i * REC;
+      if (Number.isNaN(a[o])) return out.push({ slot: slotOf(r), s: null });
+      const L = (k) => a[o + k] + (b[o + k] - a[o + k]) * f;
+      out.push({
+        slot: slotOf(r),
+        player: r.player,
+        v: Math.hypot(b[o] - a[o], b[o + 2] - a[o + 2]) / Math.max(1e-6, B.t - A.t),
+        s: { x: L(0), y: L(1), z: L(2), yaw: a[o + 3] + angDiff(a[o + 3], b[o + 3]) * f, pitch: L(4), roll: L(5), steer: L(6), spin: L(7), slipR: L(8), braking: a[o + 9] > 0.5, boosting: a[o + 10] > 0.5 },
+      });
+    });
+    return out;
+  }
+  function replayFrame(dt) {
+    replay.t += dt;
+    if (replay.t > replay.t1) (replay.t = replay.t0), (replay.shot = -1);
+    let focus = null,
+      speed = 0;
+    for (const { slot, s, player, v } of replayStates(replay.t)) {
+      const m = meshes[slot];
+      m.root.visible = !!s;
+      if (!s) {
+        wheels.hide(slot);
+        continue;
+      }
+      m.root.position.set(s.x, s.y, s.z);
+      m.root.rotation.set(0, s.yaw, 0);
+      m.body.rotation.set(s.pitch, 0, s.roll);
+      m.root.updateMatrixWorld(true);
+      wheels.set(slot, s, m.root);
+      m.setBrake(s.braking);
+      if (slot === MAXCARS - 1 || player) (focus = s), (speed = v);
+    }
+    wheels.commit();
+    if (!focus) return;
+    flames.visible = focus.boosting;
+    // Cuts every few seconds: chase, trackside, low front, helicopter.
+    const fx_ = Math.sin(focus.yaw),
+      fz = Math.cos(focus.yaw);
+    if (replay.t > replay.shotEnd || replay.shot < 0) {
+      replay.shot = (replay.shot + 1) % 4;
+      replay.shotEnd = replay.t + (replay.shot === 1 ? 3.2 : 4);
+      if (replay.shot === 1) {
+        const q = project(track, focus.x, focus.z);
+        const ahead = Math.min(110, 30 + speed * 1.6);
+        const side = Math.sign(q.d || 1);
+        const p = pointAt(track, q.s + ahead, side * (track.samples[q.i].w + track.samples[q.i].r - 0.5));
+        replay.cam.set(p.x, p.y + 1.4, p.z);
+      }
+    }
+    const v = new T.Vector3();
+    if (replay.shot === 0) v.set(focus.x - fx_ * 7.5, focus.y + 2.2, focus.z - fz * 7.5);
+    else if (replay.shot === 1) v.copy(replay.cam);
+    else if (replay.shot === 2) v.set(focus.x + fx_ * 4.6 + fz * 1.4, focus.y + 0.45, focus.z + fz * 4.6 - fx_ * 1.4);
+    else v.set(focus.x - fx_ * 16, focus.y + 10, focus.z - fz * 16);
+    if (replay.shot === 1 || replay.shotEnd - replay.t > (replay.shot === 1 ? 3.15 : 3.95)) camera.position.copy(v);
+    else camera.position.lerp(v, 1 - Math.exp(-dt * 8));
+    camera.fov = replay.shot === 1 ? 32 : replay.shot === 3 ? 50 : 55;
+    camera.updateProjectionMatrix();
+    camera.lookAt(focus.x, focus.y + 0.7, focus.z);
+    return focus;
+  }
+
+  // ---- Photo mode: freeze, orbit, snap a PNG ----
+  const photo = { on: false, yaw: 0.6, pitch: 0.28, dist: 7, back: null, drag: null };
+  const photoBar = el("rr-photobar");
+  photoBar.hidden = true;
+  root.append(photoBar);
+  function photoMode(back) {
+    photo.on = true;
+    photo.back = back;
+    photo.yaw = (race ? race.player.car.yaw : 0) + 2.4;
+    replayBar.hidden = true;
+    menu.hidden = true;
+    hud.hidden = true;
+    center.innerHTML = "";
+    input.showTouch(false);
+    audio.silence();
+    photoBar.hidden = false;
+    photoBar.innerHTML = `<span>Drag to orbit · wheel or −/+ to zoom</span>`;
+    const bb = el("rr-buttons");
+    photoBar.append(bb);
+    addButton(bb, "−", () => (photo.dist = Math.min(30, photo.dist * 1.2)));
+    addButton(bb, "+", () => (photo.dist = Math.max(3, photo.dist / 1.2)));
+    addButton(bb, "Snap", snap, true);
+    addButton(bb, "Exit", () => {
+      photo.on = false;
+      photoBar.hidden = true;
+      (photo.back ?? showMenu)();
+    });
+  }
+  const canvasEl = renderer.domElement;
+  canvasEl.addEventListener("pointerdown", (e) => photo.on && (photo.drag = [e.clientX, e.clientY]));
+  window.addEventListener("pointerup", () => (photo.drag = null));
+  const onPhotoMove = (e) => {
+    if (!photo.on || !photo.drag) return;
+    photo.yaw -= (e.clientX - photo.drag[0]) * 0.008;
+    photo.pitch = Math.max(-0.05, Math.min(1.3, photo.pitch + (e.clientY - photo.drag[1]) * 0.006));
+    photo.drag = [e.clientX, e.clientY];
+  };
+  window.addEventListener("pointermove", onPhotoMove);
+  canvasEl.addEventListener("wheel", (e) => photo.on && (photo.dist = Math.max(3, Math.min(30, photo.dist * (e.deltaY > 0 ? 1.1 : 0.9)))), { passive: true });
+  function photoCam() {
+    const t = meshes[MAXCARS - 1].root.position;
+    camera.position.set(t.x + Math.sin(photo.yaw) * Math.cos(photo.pitch) * photo.dist, t.y + 0.6 + Math.sin(photo.pitch) * photo.dist, t.z + Math.cos(photo.yaw) * Math.cos(photo.pitch) * photo.dist);
+    camera.fov = 40;
+    camera.updateProjectionMatrix();
+    camera.lookAt(t.x, t.y + 0.6, t.z);
+  }
+  function snap() {
+    photoCam();
+    if (post) post.render(scene, { speed: 0, fringe: 0 });
+    else renderer.render(scene, camera);
+    const a = document.createElement("a");
+    a.href = renderer.domElement.toDataURL("image/png");
+    a.download = `rift-runner-${trackId.replace(":", "-")}.png`;
+    a.click();
+    flash("SAVED", "lap", 1000);
+    lastSnap = a.href.length;
+  }
+  let lastSnap = 0;
 
   // ---- Camera ----
   let camYaw = 0,
@@ -976,7 +1381,13 @@ export function start(root, opts = {}) {
     renderer.info.reset();
     let speedFx = 0,
       fringe = 0;
-    if (race && (mode === "race" || mode === "trial" || mode === "results" || mode === "gp" || mode === "gpdone")) {
+    world.update(dt);
+    riftPulse = Math.max(0, riftPulse - dt);
+    if (photo.on) photoCam();
+    else if (mode === "replay") {
+      const f = replayFrame(dt);
+      if (f) speedFx = f.boosting ? 0.5 : 0;
+    } else if (race && (mode === "race" || mode === "trial" || mode === "results" || mode === "gp" || mode === "gpdone")) {
       if (!paused) {
         const coast = mode === "results" || mode === "gpdone";
         const p = race.player;
@@ -986,6 +1397,7 @@ export function start(root, opts = {}) {
             ? { ...drive(autopilot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }
             : input.read();
         handle(stepRace(race, inp, dt));
+        if (mode !== "results" && mode !== "gpdone") recordFrame();
       }
       for (const r of race.racers) if (r.out === null) placeCar(r, dt);
       if (modeKind === "bomb") {
@@ -1063,9 +1475,10 @@ export function start(root, opts = {}) {
     fx.update(dt, scene.fog ? { color: scene.fog.color, density: scene.fog.density } : null);
     world.cull(camera.position);
     // Shadows follow the camera target.
-    const focus = race ? race.player.car : meshes[MAXCARS - 1].root.position;
+    const focus = race && mode !== "replay" ? race.player.car : meshes[MAXCARS - 1].root.position;
     world.sun.target.position.set(focus.x, focus.y ?? 0, focus.z);
     world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 300);
+    fringe = Math.max(fringe, riftPulse * 3);
     if (post) post.render(scene, { speed: speedFx, fringe });
     else renderer.render(scene, camera);
     // Dynamic resolution: keep the frame rate up on weak GPUs.
@@ -1125,6 +1538,19 @@ export function start(root, opts = {}) {
       tilt: () => input.tiltState(),
       modeState: () => (race?.mode ? { kind: race.mode.kind, over: race.mode.over, win: race.mode.win, score: race.mode.score, holder: race.mode.holder ?? null, heat: race.mode.heat ?? null, out: race.racers.filter((r) => r.out !== null).length } : null),
       modes: modesMenu,
+      tracks: trackMenu,
+      garage,
+      world: (name) => (name ? setWorld(name) : { world: world.world, home: world.home, night: world.night, buildings: world.buildings, track: trackId, body: body() }),
+      replay: () => ({ on: replay.on, frames: replay.frames.length, window: bestLapWindow(), shot: replay.shot, t: replay.t }),
+      startReplay,
+      photo: () => ({ on: photo.on, snap: lastSnap }),
+      photoMode,
+      snap,
+      career: () => ({ ...data.stats }),
+      setCareer(st) {
+        data.stats = { ...emptyStats(), ...st };
+        save(data);
+      },
       gp: () => ({ mode, ghosts: ghosts?.field.length ?? 0, place: gpNet && race ? gpPlace() : null, view: gv }),
       paused: () => paused,
       setCam: (m) => (camMode = m),
@@ -1135,8 +1561,10 @@ export function start(root, opts = {}) {
         const ev = [];
         const bot = inp === "ai" ? makeDriver({ pace: 0.97, lane: 0 }) : null;
         const p = race.player;
-        for (let t = 0; t < seconds; t += 0.05)
+        for (let t = 0; t < seconds; t += 0.05) {
           ev.push(...stepRace(race, bot ? { ...drive(bot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 } : inp, 0.05));
+          if (mode === "race" || mode === "trial") recordFrame();
+        }
         handle(ev);
         snapCamera();
         return ev.length;
@@ -1148,10 +1576,13 @@ export function start(root, opts = {}) {
     ghosts?.dispose();
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", onResize);
+    window.removeEventListener("pointermove", onPhotoMove);
     input.dispose();
     audio.dispose();
     post?.dispose();
     renderer.dispose();
+    renderer.forceContextLoss();
+    root.innerHTML = "";
     if (window.__rift) delete window.__rift;
   };
   /** Class Grand Prix: the room hands every fresh server view of the race to the game. */

@@ -45,12 +45,14 @@ const state = (page) =>
 {
   const { ctx, page, errors } = await open({ viewport: { width: 1366, height: 768 } }, "?q=1");
   ok(await page.locator(".rr-logo").first().isVisible(), "title screen shows the logo");
-  ok((await page.locator(".rr-title .rr-btn").allTextContents()).join("|").match(/Race\|Time Trial\|Modes\|Garage\|Settings/i), "menu has Race, Time Trial, Modes, Garage, Settings");
+  ok((await page.locator(".rr-title .rr-btn").allTextContents()).join("|").match(/Race\|Time Trial\|Modes\|Track\|Garage\|Settings/i), "menu has Race, Time Trial, Modes, Track, Garage, Settings");
   ok(await noScroll(page), "desktop page does not scroll");
   await page.screenshot({ path: `${out}/desktop-menu.png` });
 
-  // Garage: pick a paint, it is saved.
+  // Garage: new players own the GT only; pick a paint, it is saved.
   await page.locator(".rr-btn", { hasText: /garage/i }).click();
+  ok((await page.locator(".rr-swatch.locked").count()) === 2 && /drift points/.test(await page.locator(".rr-swatch.locked").last().textContent()), "garage: Dust Hatch and Iron Comet start locked and say how to earn them");
+  await page.locator(".rr-tab", { hasText: /paint/i }).click();
   await page.locator(".rr-swatch").nth(1).click();
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).prefs.paint === 1), "garage paint is saved");
   await page.locator(".rr-btn", { hasText: /done/i }).click();
@@ -95,7 +97,26 @@ const state = (page) =>
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")));
   ok(saved.best?.canyon?.lap > 60 && saved.best.canyon.ghost?.t?.length > 100, "best lap and ghost are saved");
   ok(saved.best.races?.count === 1, "race count is saved");
+  ok(saved.stats?.races === 1 && saved.stats.laps === 2 && saved.stats.rifts >= 4, "career stats are saved (races, laps, rift gates)");
+  ok(/Neon Harbor/.test(await page.locator(".rr-unlocked").textContent()), "the first race unlocks Neon Harbor, shown on the results");
   await page.screenshot({ path: `${out}/desktop-results.png` });
+
+  // Best-lap replay with every car, then photo mode with a PNG download.
+  await page.locator(".rr-btn", { hasText: /^replay$/i }).click();
+  await page.waitForTimeout(1500);
+  const rp = await page.evaluate(() => window.__rift.replay());
+  ok(rp.on && rp.frames > 1000 && rp.window.t1 - rp.window.t0 > 60 && rp.t >= rp.window.t0, `replay plays the best lap (${rp.frames} frames recorded)`);
+  ok(await page.locator(".rr-replaybar").isVisible(), "replay bar shows");
+  await page.screenshot({ path: `${out}/desktop-replay.png` });
+  await page.locator(".rr-replaybar .rr-btn", { hasText: /photo/i }).click();
+  ok(await page.locator(".rr-photobar").isVisible(), "photo mode opens from the replay");
+  const dl = page.waitForEvent("download", { timeout: 20000 });
+  await page.locator(".rr-photobar .rr-btn", { hasText: /snap/i }).click();
+  ok(/\.png$/.test((await dl).suggestedFilename()), "Snap saves a PNG");
+  await page.locator(".rr-photobar .rr-btn", { hasText: /exit/i }).click();
+  await page.locator(".rr-replaybar .rr-btn", { hasText: /exit/i }).click();
+  await page.waitForSelector(".rr-results", { timeout: 10000 });
+  ok((await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).stats.races)) === 1, "back on the results; the race is not counted twice");
 
   // Time Trial: the saved ghost races with you.
   await page.locator(".rr-btn", { hasText: /menu/i }).click();
@@ -161,6 +182,52 @@ const state = (page) =>
   const dk = await page.evaluate(() => ({ mode: window.__rift.modeState()?.kind ?? window.__rift.mode }));
   ok(["drift", "getaway", "bomb", "elimination", "trial"].includes(dk.mode), `Daily Run starts today's challenge (${dk.mode})`);
   ok(errors.length === 0, "no page errors on desktop" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
+/* ---------- Phase 4: tracks, rift gates, bodies, unlocks ---------- */
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 720 } }, "?q=1");
+  // A fresh player: only Red Mesa Canyon is open.
+  await page.locator(".rr-btn", { hasText: /^track$/i }).click();
+  ok((await page.locator(".rr-tracks .rr-modecard").count()) === 8, "Track menu lists 8 layouts (2 tracks x normal/mirror/reverse/both)");
+  ok((await page.locator(".rr-tracks .rr-modecard.locked").count()) === 7, "a new player has only Red Mesa Canyon open");
+  ok(await noScroll(page), "track menu does not scroll the page");
+  // Rift gates on the canyon: through gate 1 into the neon city, gate 2 back.
+  await page.locator(".rr-btn", { hasText: /back/i }).click();
+  await page.locator(".rr-btn", { hasText: /^race$/i }).click();
+  ok((await page.evaluate(() => window.__rift.world())).world === "mesa", "the canyon race starts in the sunlit world");
+  await page.evaluate(() => { const r = window.__rift.race; for (let n = 0; r.world === 0 && n < 400; n++) window.__rift.sim(0.5, "ai"); });
+  await page.waitForTimeout(700);
+  let w = await page.evaluate(() => window.__rift.world());
+  ok(w.world === "neon" && w.night === 1 && w.buildings > 100, `rift gate 1 switches to the neon city (${w.buildings} buildings)`);
+  await page.screenshot({ path: `${out}/phase4-rift.png` });
+  await page.evaluate(() => { const r = window.__rift.race; for (let n = 0; r.world === 1 && n < 400; n++) window.__rift.sim(0.5, "ai"); });
+  await page.waitForTimeout(700);
+  ok((await page.evaluate(() => window.__rift.world())).world === "mesa", "rift gate 2 brings you back");
+  // Earn everything, pick Neon Harbor reversed and the Iron Comet.
+  await page.evaluate(() => window.__rift.setCareer({ races: 20, wins: 9, podiums: 9, laps: 99, drift: 50000, near: 50, rifts: 40, trials: 4, modeWins: 4 }));
+  await page.evaluate(() => window.__rift.showMenu());
+  await page.locator(".rr-btn", { hasText: /garage/i }).click();
+  await page.locator(".rr-swatch", { hasText: /iron comet/i }).click();
+  await page.locator(".rr-tab", { hasText: /livery/i }).click();
+  ok((await page.locator(".rr-swatch").count()) === 7 && (await page.locator(".rr-swatch.locked").count()) === 0, "with the career earned, all 7 liveries are open");
+  await page.locator(".rr-swatch", { hasText: /flames/i }).click();
+  await page.locator(".rr-btn", { hasText: /done/i }).click();
+  await page.locator(".rr-btn", { hasText: /^track$/i }).click();
+  await page.locator('.rr-modecard[data-track="harbor:r"]').click();
+  await page.waitForFunction(() => window.__rift?.ready() && document.querySelector(".rr-title .rr-btn"), null, { timeout: 240000 });
+  w = await page.evaluate(() => window.__rift.world());
+  ok(w.track === "harbor:r" && w.home === "neon" && w.world === "neon", "picking Neon Harbor Reverse rebuilds the game in the night city");
+  ok(/Neon Harbor Reverse/.test(await page.locator(".rr-title .rr-sub").textContent()) && /Iron Comet/.test(await page.locator(".rr-title .rr-sub").textContent()), "the menu names the track and the car");
+  await page.screenshot({ path: `${out}/phase4-harbor-menu.png` });
+  await page.locator(".rr-btn", { hasText: /^race$/i }).click();
+  ok((await page.evaluate(() => window.__rift.race.player.car.body)) === "muscle", "the race uses the chosen body (Iron Comet)");
+  await page.evaluate(() => window.__rift.sim(16, "ai"));
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${out}/phase4-harbor-race.png` });
+  ok(await noScroll(page), "no scrolling while racing");
+  ok(errors.length === 0, "no page errors in Phase 4 checks" + (errors.length ? ": " + errors.join(" / ") : ""));
   await ctx.close();
 }
 

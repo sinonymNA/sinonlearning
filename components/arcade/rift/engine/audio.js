@@ -168,6 +168,39 @@ export function makeAudio() {
       src.start(t, Math.random());
       src.stop(t + 0.5);
     },
+    /** Through a rift gate: a falling noise sweep under a rising, detuned chord. */
+    rift(intoOther) {
+      if (!ctx || !on || muted()) return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = nodes.noise;
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 4;
+      f.frequency.setValueAtTime(intoOther ? 300 : 3200, t);
+      f.frequency.exponentialRampToValueAtTime(intoOther ? 3200 : 300, t + 0.6);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.45, t + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, Math.random());
+      src.stop(t + 0.85);
+      for (const [mul, det] of [[1, 0], [1.5, 7], [2, -6]]) {
+        const o = ctx.createOscillator(),
+          og = ctx.createGain();
+        o.type = "sawtooth";
+        o.detune.value = det;
+        o.frequency.setValueAtTime((intoOther ? 220 : 330) * mul, t);
+        o.frequency.exponentialRampToValueAtTime((intoOther ? 440 : 165) * mul, t + 0.5);
+        og.gain.setValueAtTime(0.001, t);
+        og.gain.linearRampToValueAtTime(0.05, t + 0.05);
+        og.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+        o.connect(og).connect(master);
+        o.start(t);
+        o.stop(t + 0.75);
+      }
+    },
     set enabled(v) {
       on = v;
     },

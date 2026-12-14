@@ -42,6 +42,52 @@ export const CAR = {
   redline: 7800,
 };
 
+// Car bodies: each one overrides a few CAR values. Earned in the garage (unlocks.mjs); the Grand Prix always uses "gt".
+// rally: light and agile, the best on dirt, lower top speed. muscle: big power and weight, loose rear, slower to turn in.
+export const BODIES = {
+  gt: { id: "gt", name: "Rift GT", blurb: "Balanced. Fast and planted." },
+  rally: {
+    id: "rally",
+    name: "Dust Hatch",
+    blurb: "Light and nimble. Keeps its speed on dirt.",
+    mass: 1080,
+    inertia: 1500,
+    a: 1.12,
+    b: 1.28,
+    power: 250000,
+    boostPower: 420000,
+    drag: 0.64,
+    maxSteer: 0.62,
+    steerRate: 5.2,
+    grip: 1.36,
+    rearGrip: 1.04,
+    handbrakeGrip: 0.36,
+    esc: 10,
+    surfaces: { asphalt: { grip: 1, drag: 0, id: 0 }, kerb: { grip: 0.98, drag: 3, id: 1 }, dirt: { grip: 0.9, drag: 110, id: 2 } },
+  },
+  muscle: {
+    id: "muscle",
+    name: "Iron Comet",
+    blurb: "Top speed and a huge boost. Loose rear, built to slide.",
+    mass: 1460,
+    inertia: 2350,
+    a: 1.3,
+    b: 1.45,
+    power: 340000,
+    boostPower: 540000,
+    maxDrive: 14500,
+    drag: 0.6,
+    grip: 1.25,
+    rearGrip: 1.0,
+    traction: 0.8,
+    steerRate: 3.7,
+    esc: 9,
+    escDrift: 1.7,
+    downforce: 0.8,
+  },
+};
+export const bodySpec = (id) => ({ ...CAR, ...(BODIES[id] ?? BODIES.gt), id: BODIES[id] ? id : "gt" });
+
 // Surface by lateral band. grip multiplies tyre friction, drag adds rolling resistance (N per m/s).
 export const SURFACES = {
   asphalt: { grip: 1, drag: 0, id: 0 },
@@ -68,6 +114,8 @@ export const NEAR = { lateral: 2.7, minRel: 3, boost: 0.08, points: 50, clean: 0
 // Launch: press the gas in the last `window` seconds of the countdown for a perfect start; holding it from early bogs.
 export const LAUNCH = { window: 0.45, boost: 0.25, kick: 5, early: 1.2 };
 
+// Rift gates: driving through one flips the world and tops up the nitro.
+export const RIFT = { boost: 0.12 };
 export const WALL = { restitution: 0.18, scrape: 0.22, spark: 3 };
 export const RACE = { laps: 2, countdown: 3, rivals: 5, ghostHz: 20, wrongWay: 1.6 };
 

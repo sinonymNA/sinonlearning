@@ -1,12 +1,16 @@
 // Car handling: a dynamic bicycle model with slip-angle tyres, load transfer, a friction circle on the driven rear axle,
 // handbrake, boost and arcade assists (auto countersteer, spin guard, traction control). Pure and deterministic.
 // Body frame: u = forward speed, v = lateral speed toward local +x, r = yaw rate (positive turns toward local +x).
-import { CAR, SURFACES, DRIFT, BOOST, WALL, G, DRAFT } from "./config.mjs";
+import { CAR, SURFACES, DRIFT, BOOST, WALL, G, DRAFT, bodySpec } from "./config.mjs";
 import { project, surfaceAt, pointAt } from "./track.mjs";
 
+/** opts: { boost, body ("gt" | "rally" | "muscle", see BODIES in config.mjs) } */
 export function makeCar(track, s = 0, lane = 0, opts = {}) {
   const p = pointAt(track, s, lane);
+  const spec = bodySpec(opts.body);
   return {
+    body: spec.id,
+    spec,
     x: p.x,
     z: p.z,
     y: p.y,
@@ -18,7 +22,7 @@ export function makeCar(track, s = 0, lane = 0, opts = {}) {
     vz: 0,
     r: 0,
     steer: 0,
-    rpm: CAR.idleRpm,
+    rpm: spec.idleRpm,
     gear: 1,
     hint: p.i,
     surface: "asphalt",
@@ -43,31 +47,32 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Lateral tyre force shape: rises to a peak at CAR.peakSlip, then eases off (sliding still holds ~85%).
 // Cornering stiffness follows the static load (real tyres are much less load-sensitive in the linear range than at the peak),
 // so weight transfer changes how much grip there is, not how twitchy the car is.
-function tyre(alpha, load, mu, rest) {
-  const B = (Math.tan(Math.PI / (2 * CAR.shape)) / CAR.peakSlip) * Math.max(0.6, Math.min(1.7, rest / Math.max(load, 1)));
-  return -mu * load * Math.sin(CAR.shape * Math.atan(B * alpha));
+function tyre(C, alpha, load, mu, rest) {
+  const B = (Math.tan(Math.PI / (2 * C.shape)) / C.peakSlip) * Math.max(0.6, Math.min(1.7, rest / Math.max(load, 1)));
+  return -mu * load * Math.sin(C.shape * Math.atan(B * alpha));
 }
 
 /** input: { throttle 0..1, brake 0..1, steer -1..1 (+ = toward local +x), handbrake, boost }. Returns events. */
 export function stepCar(car, input, track, dt) {
   const ev = [];
-  const L = CAR.a + CAR.b,
-    m = CAR.mass;
+  const C = car.spec ?? CAR;
+  const L = C.a + C.b,
+    m = C.mass;
   const p = project(track, car.x, car.z, car.hint);
   car.hint = p.i;
   car.track = p;
-  const surf = SURFACES[surfaceAt(p)];
+  const surf = C.surfaces?.[surfaceAt(p)] ?? SURFACES[surfaceAt(p)];
   car.surface = surfaceAt(p);
-  const mu = CAR.grip * surf.grip;
+  const mu = C.grip * surf.grip;
   const speed = Math.hypot(car.u, car.v);
 
   // Steering: speed-sensitive lock, rate-limited, plus countersteer assist when the body slides.
   const beta = Math.abs(car.u) > 2 ? Math.atan2(car.v, Math.abs(car.u)) : 0;
-  const lock = CAR.maxSteer / (1 + Math.abs(car.u) / CAR.steerFade);
+  const lock = C.maxSteer / (1 + Math.abs(car.u) / C.steerFade);
   let target = clamp(input.steer, -1, 1) * lock;
-  if (car.u > 4) target += beta * CAR.countersteer; // point the front wheels along the slide
-  target = clamp(target, -CAR.maxSteer, CAR.maxSteer);
-  car.steer += clamp(target - car.steer, -CAR.steerRate * dt, CAR.steerRate * dt);
+  if (car.u > 4) target += beta * C.countersteer; // point the front wheels along the slide
+  target = clamp(target, -C.maxSteer, C.maxSteer);
+  car.steer += clamp(target - car.steer, -C.steerRate * dt, C.steerRate * dt);
 
   // Longitudinal forces.
   let drive = 0,
@@ -77,41 +82,41 @@ export function stepCar(car, input, track, dt) {
     car.boost = Math.max(0, car.boost - BOOST.burn * dt);
     input = { ...input, throttle: 1 };
   }
-  const power = car.boosting ? CAR.boostPower : CAR.power;
-  if (input.throttle > 0) drive = input.throttle * Math.min(CAR.maxDrive * (car.boosting ? 1.35 : 1), power / Math.max(Math.abs(car.u), 1));
+  const power = car.boosting ? C.boostPower : C.power;
+  if (input.throttle > 0) drive = input.throttle * Math.min(C.maxDrive * (car.boosting ? 1.35 : 1), power / Math.max(Math.abs(car.u), 1));
   if (input.brake > 0) {
-    if (car.u > 0.5) brakeF = input.brake * CAR.brake;
-    else if (input.throttle <= 0 && car.u > -CAR.maxReverse) drive = -input.brake * CAR.reverse;
+    if (car.u > 0.5) brakeF = input.brake * C.brake;
+    else if (input.throttle <= 0 && car.u > -C.maxReverse) drive = -input.brake * C.reverse;
   }
   car.throttle = input.throttle;
   car.braking = brakeF > 0;
 
   // Load transfer from last step's longitudinal acceleration, plus a little downforce so it is planted at speed.
-  const down = CAR.downforce * car.u * car.u;
-  const Fzf = m * G * (CAR.b / L) - (m * car.ax * CAR.cgHeight) / L + down * 0.45,
-    Fzr = m * G * (CAR.a / L) + (m * car.ax * CAR.cgHeight) / L + down * 0.55;
+  const down = C.downforce * car.u * car.u;
+  const Fzf = m * G * (C.b / L) - (m * car.ax * C.cgHeight) / L + down * 0.45,
+    Fzr = m * G * (C.a / L) + (m * car.ax * C.cgHeight) / L + down * 0.55;
 
   // Slip angles (low-speed safe).
   const uu = Math.max(Math.abs(car.u), 3);
-  const af = Math.atan2(car.v + car.r * CAR.a, uu) - car.steer * Math.sign(car.u || 1),
-    ar = Math.atan2(car.v - car.r * CAR.b, uu);
-  const restF = m * G * (CAR.b / L) + down * 0.45,
-    restR = m * G * (CAR.a / L) + down * 0.55;
-  let Fyf = tyre(af, Fzf, mu, restF),
-    Fyr = tyre(ar, Fzr, mu * CAR.rearGrip, restR);
+  const af = Math.atan2(car.v + car.r * C.a, uu) - car.steer * Math.sign(car.u || 1),
+    ar = Math.atan2(car.v - car.r * C.b, uu);
+  const restF = m * G * (C.b / L) + down * 0.45,
+    restR = m * G * (C.a / L) + down * 0.55;
+  let Fyf = tyre(C, af, Fzf, mu, restF),
+    Fyr = tyre(C, ar, Fzr, mu * C.rearGrip, restR);
 
   // Rear axle friction circle: drive/brake force eats lateral grip.
   const drifting = car.drift.on;
-  const maxR = mu * CAR.rearGrip * Fzr;
+  const maxR = mu * C.rearGrip * Fzr;
   let Fxr = drive;
-  const tc = (drifting ? CAR.driftTraction : CAR.traction) * maxR;
+  const tc = (drifting ? C.driftTraction : C.traction) * maxR;
   if (Fxr > tc) Fxr = tc;
   // ABS-style: the rear brakes never take more than ~55% of the rear tyre's grip (no lock-up spins on corner entry).
   let rearBrake = Math.min(brakeF * 0.32, maxR * 0.55);
   const hand = input.handbrake && Math.abs(car.u) > 1;
   if (hand) {
-    rearBrake += CAR.handbrakeForce;
-    Fyr *= CAR.handbrakeGrip;
+    rearBrake += C.handbrakeForce;
+    Fyr *= C.handbrakeGrip;
   }
   const rearLong = Fxr - rearBrake * Math.sign(car.u);
   const used = clamp(Math.abs(rearLong) / maxR, 0, 1);
@@ -122,13 +127,13 @@ export function stepCar(car, input, track, dt) {
 
   const cs = Math.cos(car.steer),
     sn = Math.sin(car.steer);
-  const dragK = (car.boosting ? CAR.boostDrag : CAR.drag) * (1 - DRAFT.drag * (car.draft || 0));
-  const resist = dragK * car.u * Math.abs(car.u) + (CAR.rolling + surf.drag) * car.u;
+  const dragK = (car.boosting ? C.boostDrag : C.drag) * (1 - DRAFT.drag * (car.draft || 0));
+  const resist = dragK * car.u * Math.abs(car.u) + (C.rolling + surf.drag) * car.u;
   const slope = m * G * Math.sin(Math.atan(p.grade)) * (Math.sin(car.yaw) * p.tx + Math.cos(car.yaw) * p.tz); // uphill pulls back
   const thrust = car.boosting ? BOOST.thrust : 0; // nitrous-style push that does not go through the tyres
   const Fx = rearLong + thrust - frontBrake * cs - Fyf * sn - resist - slope;
   const Fy = Fyf * cs + Fyr - frontBrake * sn;
-  let torque = CAR.a * (Fyf * cs - frontBrake * sn) - CAR.b * Fyr;
+  let torque = C.a * (Fyf * cs - frontBrake * sn) - C.b * Fyr;
 
   // Stability assist: damp yaw beyond what the front wheels ask for. Weak while the player is drifting on purpose
   // (handbrake, or a drift already going), so slides are possible but never snap into a spin.
@@ -136,11 +141,11 @@ export function stepCar(car, input, track, dt) {
     const cap = (mu * G * 1.05) / car.u; // the yaw rate the tyres can actually hold at this speed
     const want = clamp((car.u * Math.tan(car.steer)) / L, -cap, cap);
     const excess = car.r - want;
-    const k = hand ? 0 : drifting ? CAR.escDrift : CAR.esc;
-    torque -= excess * k * CAR.inertia;
+    const k = hand ? 0 : drifting ? C.escDrift : C.esc;
+    torque -= excess * k * C.inertia;
   }
   // Spin guard: past a large slip angle, push the nose back toward the direction of travel.
-  if (Math.abs(beta) > CAR.spinGuard && car.u > 5) torque += Math.sign(beta) * (Math.abs(beta) - CAR.spinGuard) * 30000;
+  if (Math.abs(beta) > C.spinGuard && car.u > 5) torque += Math.sign(beta) * (Math.abs(beta) - C.spinGuard) * 30000;
 
   // Integrate in world space (exact rotation; body-frame Euler would pump energy into spins).
   const axb = Fx / m,
@@ -151,7 +156,7 @@ export function stepCar(car, input, track, dt) {
     car.vx += (sy * axb + cy * ayb) * dt;
     car.vz += (cy * axb - sy * ayb) * dt;
   }
-  car.r = clamp(car.r + (torque / CAR.inertia) * dt, -5, 5);
+  car.r = clamp(car.r + (torque / C.inertia) * dt, -5, 5);
   car.yaw += car.r * dt;
   {
     const sy = Math.sin(car.yaw),
@@ -183,7 +188,7 @@ export function stepCar(car, input, track, dt) {
 
   // Walls: slide along, never bounce backwards.
   const q = project(track, car.x, car.z, car.hint);
-  const limit = q.w + q.r - CAR.halfWidth;
+  const limit = q.w + q.r - C.halfWidth;
   if (Math.abs(q.d) > limit) {
     const side = Math.sign(q.d),
       over = Math.abs(q.d) - limit;
@@ -209,7 +214,7 @@ export function stepCar(car, input, track, dt) {
         c2 = Math.cos(car.yaw);
       car.u = s2 * wx + c2 * wz;
       car.v = c2 * wx - s2 * wz;
-      if (vn > WALL.spark) ev.push({ type: "wall", speed: vn, x: car.x - q.nx * side * CAR.halfWidth, z: car.z - q.nz * side * CAR.halfWidth, y: q.y });
+      if (vn > WALL.spark) ev.push({ type: "wall", speed: vn, x: car.x - q.nx * side * C.halfWidth, z: car.z - q.nz * side * C.halfWidth, y: q.y });
       if (car.drift.on && vn > 6) {
         car.drift.combo = 0;
         car.drift.on = false;
@@ -227,16 +232,16 @@ export function stepCar(car, input, track, dt) {
   car.roll += (clamp(car.ay * 0.0055, -0.06, 0.06) - car.roll) * Math.min(1, dt * 8);
 
   // Wheels, engine, tyre slide amounts.
-  car.spin += (car.u / CAR.wheelRadius) * dt;
+  car.spin += (car.u / C.wheelRadius) * dt;
   const kmh = Math.abs(car.u) * 3.6;
-  const gear = car.u < -0.5 ? 0 : clamp(1 + Math.floor(kmh / 48), 1, CAR.gears.length - 1);
+  const gear = car.u < -0.5 ? 0 : clamp(1 + Math.floor(kmh / 48), 1, C.gears.length - 1);
   car.gear = gear;
-  const ratio = gear ? CAR.gears[gear] : CAR.gears[1];
-  let rpm = (Math.abs(car.u) / CAR.wheelRadius) * ratio * CAR.final * (60 / (2 * Math.PI));
+  const ratio = gear ? C.gears[gear] : C.gears[1];
+  let rpm = (Math.abs(car.u) / C.wheelRadius) * ratio * C.final * (60 / (2 * Math.PI));
   if (drifting || (input.throttle > 0 && used > 0.9)) rpm += 1400;
-  car.rpm += (clamp(rpm, CAR.idleRpm, CAR.redline) - car.rpm) * Math.min(1, dt * 9);
-  const slideR = clamp((Math.abs(ar) - CAR.peakSlip * 0.9) * 4 + (input.handbrake && speed > 4 ? 0.6 : 0) + (used > 0.95 && speed < 20 ? 0.5 : 0), 0, 1);
-  const slideF = clamp((Math.abs(af) - CAR.peakSlip) * 4 + (usedF > 0.95 ? 0.6 : 0), 0, 1);
+  car.rpm += (clamp(rpm, C.idleRpm, C.redline) - car.rpm) * Math.min(1, dt * 9);
+  const slideR = clamp((Math.abs(ar) - C.peakSlip * 0.9) * 4 + (input.handbrake && speed > 4 ? 0.6 : 0) + (used > 0.95 && speed < 20 ? 0.5 : 0), 0, 1);
+  const slideF = clamp((Math.abs(af) - C.peakSlip) * 4 + (usedF > 0.95 ? 0.6 : 0), 0, 1);
   car.slipR = speed > 2 ? slideR : 0;
   car.slipF = speed > 2 ? slideF : 0;
 

@@ -1,20 +1,24 @@
 // A race: player + rivals on one track. Countdown, laps, positions, car-to-car contact, ghost recording, events.
 // Pure and deterministic: time only moves through stepRace(race, input, dt).
-import { STEP, RACE, RIVALS, CAR, AI, DRAFT, NEAR, LAUNCH, BOOST } from "./config.mjs";
+import { STEP, RACE, RIVALS, CAR, AI, DRAFT, NEAR, LAUNCH, BOOST, RIFT } from "./config.mjs";
 import { buildTrack, project } from "./track.mjs";
 import { makeCar, stepCar, resetCar } from "./car.mjs";
 import { makeDriver, drive } from "./ai.mjs";
-import { TRACKS } from "./tracks.mjs";
+import { trackDef } from "./tracks.mjs";
 import { setupMode, stepMode, modeGrid, PURSUERS } from "./modes.mjs";
 
 const trackCache = new Map();
 export function getTrack(id = "canyon") {
-  if (!trackCache.has(id)) trackCache.set(id, buildTrack(TRACKS[id]));
+  if (!trackCache.has(id)) {
+    const def = trackDef(id) ?? trackDef("canyon");
+    trackCache.set(id, Object.assign(buildTrack(def), { id: def.id, world: def.world ?? "mesa", rifts: def.rifts ?? [] }));
+  }
   return trackCache.get(id);
 }
 
 /** opts: { track, laps, rivals (count), ghost (a saved lap: { t: [..], x, z, yaw } arrays), lane (player on the start line, Grand Prix),
- *  mode ("bomb" | "elimination" | "drift" | "getaway", see modes.mjs), rivalPace (multiplier, Daily Run) } */
+ *  mode ("bomb" | "elimination" | "drift" | "getaway", see modes.mjs), rivalPace (multiplier, Daily Run),
+ *  body (the player's car body, see BODIES), rifts (false = no rift gates) } */
 export function makeRace(opts = {}) {
   const track = getTrack(opts.track ?? "canyon");
   const laps = opts.laps ?? RACE.laps,
@@ -27,7 +31,7 @@ export function makeRace(opts = {}) {
       g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length) ?? grid(k); // Grand Prix: everyone on one line
     const base = opts.mode === "getaway" ? PURSUERS[k % PURSUERS.length] : RIVALS[k];
     const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : { ...base, pace: base.pace * (opts.rivalPace ?? 1) };
-    const car = makeCar(track, g.s, g.d);
+    const car = makeCar(track, g.s, g.d, isPlayer ? { body: opts.body } : {});
     stepCar(car, { throttle: 0, brake: 0, steer: 0 }, track, STEP); // settle and project
     racers.push({
       id: k,
@@ -70,6 +74,10 @@ export function makeRace(opts = {}) {
     nearMisses: 0,
     touches: [], // car pairs [id, id] in contact during the last step
     mode: null,
+    // Rift gates (metres along the lap). world: 0 = the track's home world, 1 = the other side of the rift.
+    rifts: opts.rifts === false ? [] : track.rifts.map((f) => f * track.length),
+    world: 0,
+    riftCount: 0, // gates passed (net), for the world and the unlocks
   };
   if (opts.mode && opts.mode !== "race") out.mode = setupMode(out, opts.mode);
   return out;
@@ -175,7 +183,32 @@ function tick(race, input, ev) {
     race.phase = "finished";
     ev.push({ type: "done", place: placeOf(race, race.player) });
   }
-  if (live) recordGhost(race);
+  if (live) {
+    rifts(race, ev);
+    recordGhost(race);
+  }
+}
+
+// Rift gates: the player's net gate count decides the world; crossing a gate forwards tops up the nitro.
+function rifts(race, ev) {
+  const G = race.rifts;
+  if (!G.length || race.player.out !== null) return;
+  const L = race.track.length,
+    p = race.player.progress,
+    lap = Math.floor(p / L),
+    into = p - lap * L;
+  const k = lap * G.length + G.filter((g) => g <= into).length;
+  const was = race.gateK ?? k;
+  race.gateK = k;
+  if (k === was) return;
+  const world = ((k % 2) + 2) % 2;
+  if (k > was && race.player.finished === null) {
+    race.riftCount++;
+    const c = race.player.car;
+    c.boost = Math.min(BOOST.max, c.boost + RIFT.boost);
+    ev.push({ type: "rift", player: true, world, gate: ((k - 1) % G.length + G.length) % G.length });
+  } else if (k < was) ev.push({ type: "rift", player: true, world, back: true });
+  race.world = world;
 }
 
 export function placeOf(race, r) {

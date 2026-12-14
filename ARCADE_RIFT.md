@@ -116,12 +116,28 @@ Everything runs in the browser. There is no backend state. Saves live in localSt
   - The projector and host pages show a live map with every car, the standings and the call-outs (2D canvas, no 3D).
 - Lab bots drive a simple pace line through `room.act`.
 
+## Worlds and progression (Phase 4)
+- **Tracks** (`tracks.mjs`): Red Mesa Canyon (4.2 km, sunlit) and **Neon Harbor** (3.1 km city street circuit, night, tight 90° corners and a flyover). `trackDef(id)` builds the variants: `<id>:m` mirrored, `<id>:r` reversed (same start, driven the other way; rift fractions flipped), `<id>:mr` both. `LAYOUTS` = all 8. Bests and ghosts are saved per layout id. Picking a track in Menu > Track rebuilds the game in place (`start()` reboots `boot()`).
+- **Rift gates** (pure, in `race.mjs`): each track lists two lap fractions (`rifts`). The player's *net* gate count decides the world: through gate 1 you cross into the other world, through gate 2 you come back, so every lap starts at home. Each forward crossing gives +0.12 nitro (`RIFT` in `config.mjs`) and a `rift` event; backing through a gate flips the world back with no reward. `race.riftCount` feeds the career.
+- **Two worlds** (`world.js`, `setWorld("mesa" | "neon")`): one scene holds both looks and swaps lighting, sky, fog, surfaces and scenery at the peak of a white-violet flash.
+  - Mesa: the golden-hour HDRI, canyon rock, quiver trees and bushes.
+  - Neon: moonlight, reflections from the CC0 `shanghai_bund` night HDRI, a backdrop drawn in code (navy sky, violet city glow, stars), wet asphalt, and dark city ground (a `uNight` blend in the terrain shader). It adds ~300–700 instanced city blocks (lit windows, shop fronts and neon roof lines all drawn in the shader; one draw call), neon strips on both barriers, street-light poles with glow and light pools, Poly Haven wall lamps and kerbside props, and headlights (a spot light from Medium up, a light pool on every tier).
+  - The rift gates are glowing arches with a shimmering portal film, visible in both worlds.
+  - City tracks (`world: "neon"`) keep the terrain level near the road (`canyon.flat`).
+  - Low tier: only two kinds of kerbside props, in big chunks; in our measurements the neon world never drew more than the mesa world at the same spot.
+- **Car bodies** (`BODIES` in `config.mjs`; `makeCar(..., { body })`): **Rift GT** (balanced), **Dust Hatch** (light, quick steering, keeps grip and speed on dirt, lowest top speed), **Iron Comet** (highest top speed and boost, heavy, loose rear, slower launch). The renderer re-proportions the one real car per body (`BODY_LOOK`: wheelbase scale matches the physics) and adds fitted parts: a roof light pod, mud flaps and a skid plate for the hatch; a hood scoop, rear wing and side pipes for the Comet. The Grand Prix always uses the GT (fair for everyone).
+- **Liveries and finishes** (`car.js`): six liveries drawn in the paint shader from the body's bounding box (stripes, side bolt, flames, checker hood, roundel, two-tone), plus chrome, matte and pearl finishes. They work on the real car and the fallback body.
+- **Unlocks** (`unlocks.mjs`, pure): career stats (races, wins, podiums, laps, drift points, near misses, rift gates, trials, mode wins) are added after every run (`addRun`). Two bodies, Neon Harbor, the three layout variants, six paints and five liveries each need one stat goal. Earned by playing only: no currency, shop, random reward or real money. The results screen shows what just unlocked, or the nearest next goal. The Garage has Car, Paint and Livery tabs; locked items show the goal and progress.
+- **Replay**: while racing, every car is recorded at 30 Hz (pose, steer, wheel spin, brakes, boost, which world). **Results > Replay** plays your best lap of that race with every car and cuts between chase, trackside, low front and helicopter cameras. **Menu > Watch record lap** replays your saved record lap (from the ghost, your car only).
+- **Photo mode** (pause menu, results, or replay): the scene freezes. Drag to orbit, use the wheel or −/+ to zoom, and **Snap** saves a PNG.
+
 ## Not done yet / not verified
-- See `RIFT_UPGRADE_PLAN.md` for the phased plan; next is Phase 4 (worlds and progression).
+- See `RIFT_UPGRADE_PLAN.md` for the phased plan. Phases 1–4 are built.
 - Daily Run has no class leaderboard yet: bests stay on each device (a class board would need backend state). Answer Gates (optional in the plan) are not built.
 - Mode balance was tuned with AI drivers only (a 0.9-pace driver is caught in Getaway at about 24 s, a 1.02-pace driver escapes). Real players may find it harder or easier.
 - Class Grand Prix has not been tried with a real class of phones on school Wi-Fi. The browser test drives one real 3D client with lab bots.
 - Tilt feel on a real phone, the iOS permission prompt and real vibration have not been tested on hardware.
 - Real-device frame rates. SwiftShader runs about 1 fps on High at 1366x768. Low at phone size runs 20–60 fps even in software, but that number is not a measurement on real hardware.
-- Rift gates (world switching mid-lap), more tracks, a daily track, class ghosts, and unlockable cosmetics beyond the 8 paints.
-- Every car uses the same body, repainted. A second body with its own handling is planned for Phase 4. Scuffs are a shader effect; there is no dented geometry.
+- Body handling was tuned with test drives by the AI and acceleration/dirt tests, not by people. Scuffs are a shader effect; there is no dented geometry.
+- The neon world's look was checked in screenshots (High and Low), not on real Chromebooks or phones. Replays of the race are in memory only (not saved). A record-lap replay shows only your car (the ghost has no rivals).
+- The Grand Prix still runs only on Red Mesa Canyon with the GT.

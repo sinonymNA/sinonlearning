@@ -3,6 +3,7 @@
 // and instanced scanned rocks, cliffs and plants. Quality tiers: 0 Low (Chromebooks/phones) .. 3 Ultra.
 import * as T from "three";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { pointAt, nearestIndex } from "../../../../arcade-server/rift/track.mjs";
@@ -97,6 +98,51 @@ export async function loadSky() {
   return new RGBELoader().setDataType(T.FloatType).loadAsync(`${BASE}/sky/evening_road_01_puresky.hdr`);
 }
 
+// Night backdrop: deep navy overhead, a violet city glow on the horizon and a scatter of stars (made in code).
+function nightSky() {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const g = c.getContext("2d");
+  const grd = g.createLinearGradient(0, 0, 0, 512);
+  grd.addColorStop(0, "#020208");
+  grd.addColorStop(0.32, "#090a1e");
+  grd.addColorStop(0.46, "#241640");
+  grd.addColorStop(0.5, "#4a2458");
+  grd.addColorStop(0.53, "#1a1022");
+  grd.addColorStop(1, "#06050a");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 1024, 512);
+  const r = rng(77);
+  for (let i = 0; i < 420; i++) {
+    const y = r() * r() * 230;
+    g.fillStyle = `rgba(255,255,255,${(0.25 + r() * 0.6) * (1 - y / 260)})`;
+    g.fillRect(r() * 1024, y, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1);
+  }
+  const t = new T.CanvasTexture(c);
+  t.mapping = T.EquirectangularReflectionMapping;
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+async function loadHdr(id) {
+  return new RGBELoader().setDataType(T.FloatType).loadAsync(`${BASE}/sky/${id}.hdr`);
+}
+// Average colour of a background image's horizon row (the fog colour that matches the sky).
+function horizon(bg, row = 15) {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 32;
+  const g = c.getContext("2d");
+  g.drawImage(bg.image, 0, 0, 64, 32);
+  const px = g.getImageData(0, row, 64, 1).data;
+  let r = 0,
+    gg = 0,
+    b = 0;
+  for (let i = 0; i < 64; i++) (r += px[i * 4]), (gg += px[i * 4 + 1]), (b += px[i * 4 + 2]);
+  return new T.Color(r / 64 / 255, gg / 64 / 255, b / 64 / 255).convertSRGBToLinear();
+}
+
+// Two looks the world can flip between at a rift gate: "mesa" (golden-hour canyon) and "neon" (night city).
 async function skyAndLight(scene, renderer, tier) {
   const pmrem = new T.PMREMGenerator(renderer);
   const hdr = await loadSky();
@@ -120,27 +166,19 @@ async function skyAndLight(scene, renderer, tier) {
   groundEnv(hdr);
   const env = pmrem.fromEquirectangular(hdr).texture;
   hdr.dispose();
-  pmrem.dispose();
-  scene.environment = env;
-  scene.environmentIntensity = 0.85;
-  const bg = await texLoader.loadAsync(`${BASE}/sky/${tier >= 2 ? "sky" : "sky-1k"}.webp`);
+  const size = tier >= 2 ? "" : "-1k";
+  const bg = await texLoader.loadAsync(`${BASE}/sky/sky${size}.webp`);
   bg.mapping = T.EquirectangularReflectionMapping;
   bg.colorSpace = T.SRGBColorSpace;
-  scene.background = bg;
-  scene.backgroundIntensity = 1.0;
-  // Haze colour: the sky just above the horizon, averaged round the whole view.
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 32;
-  const g = c.getContext("2d");
-  g.drawImage(bg.image, 0, 0, 64, 32);
-  const row = g.getImageData(0, 15, 64, 1).data;
-  let r = 0,
-    gg = 0,
-    b = 0;
-  for (let i = 0; i < 64; i++) (r += row[i * 4]), (gg += row[i * 4 + 1]), (b += row[i * 4 + 2]);
-  const haze = new T.Color(r / 64 / 255, gg / 64 / 255, b / 64 / 255).convertSRGBToLinear();
-  scene.fog = new T.FogExp2(haze.clone().multiplyScalar(1.05), 0.00042);
+  const haze = horizon(bg);
+  // Night city: a real skyline at night (lights reflect in the paint); the ground below the horizon is covered by terrain.
+  const nhdr = await loadHdr("shanghai_bund");
+  nhdr.mapping = T.EquirectangularReflectionMapping;
+  groundEnv(nhdr, [0.03, 0.025, 0.04]);
+  const nenv = pmrem.fromEquirectangular(nhdr).texture;
+  nhdr.dispose();
+  pmrem.dispose();
+  const nbg = nightSky();
 
   const sun = new T.DirectionalLight(0xffd4a8, 3.1);
   sun.position.copy(sunDir).multiplyScalar(400);
@@ -162,7 +200,12 @@ async function skyAndLight(scene, renderer, tier) {
   }
   const hemi = new T.HemisphereLight(0xbfd6ff, 0x8a5a3a, 0.35);
   scene.add(hemi);
-  return { sun, sunDir, haze };
+  const themes = {
+    mesa: { night: 0, env, bg, envI: 0.85, bgI: 1, fog: haze.clone().multiplyScalar(1.05), fogD: 0.00042, sun: 0xffd4a8, sunI: 3.1, sky: 0xbfd6ff, ground: 0x8a5a3a, hemiI: 0.35, exposure: 1 },
+    neon: { night: 1, env: nenv, bg: nbg, envI: 1.1, bgI: 1, fog: new T.Color(0x120c22), fogD: 0.0017, sun: 0x8ea6ff, sunI: 0.45, sky: 0x4a3fa8, ground: 0x120a16, hemiI: 0.3, exposure: 0.98 },
+  };
+  scene.fog = new T.FogExp2(themes.mesa.fog.clone(), themes.mesa.fogD);
+  return { sun, sunDir, haze, hemi, themes };
 }
 
 /* ---------- Track meshes ---------- */
@@ -334,8 +377,9 @@ export function terrainHeight(track, canyon, x, z, hint = -1) {
   if (e > 3) {
     const near = smooth(3, 46, e);
     h += c * 34 * Math.pow(near, 1.3) * (0.75 + 0.5 * fbm(x / 60, z / 60, 3));
-    h += (1 - c) * 5 * smooth(3, 140, e) * fbm(x / 90, z / 90, 3);
-    h += fbm(x / 28, z / 28, 3) * 2.2 * smooth(3, 25, e);
+    // city: level blocks near the road; the desert behind the rift still has its distant mesas
+    h += (1 - c) * (canyon.flat ? 1.2 : 5) * smooth(3, 140, e) * fbm(x / 90, z / 90, 3);
+    if (!canyon.flat) h += fbm(x / 28, z / 28, 3) * 2.2 * smooth(3, 25, e);
     // Distant mesas: flat tops, steep terraced sides.
     const m = fbm(x / 420 + 7, z / 420 - 3, 4);
     const mesa = smooth(0.48, 0.56, m) * 95 + smooth(0.6, 0.63, m) * 40;
@@ -383,6 +427,7 @@ function buildTerrain(track, canyon, tier, mats) {
 }
 
 // Terrain shader: sand on flats, triplanar cliff rock on slopes, world-space UVs (no stretching on canyon walls).
+const nightU = { value: 0 }; // 0 day .. 1 neon night: the ground turns to dark city ground
 function terrainMaterial(tier) {
   const sand = tex("sand", "d", tier, 1, true),
     rock = tex("rock", "d", tier, 1, true),
@@ -394,11 +439,12 @@ function terrainMaterial(tier) {
   m.onBeforeCompile = (s) => {
     s.uniforms.rockMap = { value: rock };
     s.uniforms.rockNormal = { value: rockN };
+    s.uniforms.uNight = nightU;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vWN;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vWN; uniform sampler2D rockMap; uniform sampler2D rockNormal;\nfloat th(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vWN; uniform sampler2D rockMap; uniform sampler2D rockNormal; uniform float uNight;\nfloat th(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}")
       .replace(
         "#include <map_fragment>",
         `vec3 bw = pow(abs(vWN), vec3(4.)); bw /= dot(bw, vec3(1.));
@@ -415,6 +461,7 @@ function terrainMaterial(tier) {
         vec3 col = mix(sandC * vec3(1.55, 1.18, 0.92), rockC, rockAmt);
         float macro = texture2D(map, vW.xz / 230.0).r;
         col *= 0.82 + 0.36 * macro;
+        col = mix(col, vec3(0.2, 0.19, 0.22) * (0.75 + 0.5 * macro) * (0.8 + 0.4 * texture2D(map, vW.xz / 9.0).r), uNight * (1.0 - rockAmt * 0.55));
         diffuseColor.rgb *= col;`,
       );
   };
@@ -568,6 +615,210 @@ function gantry(track) {
   return { group: g, lights };
 }
 
+/* ---------- Neon world (the other side of the rift) ---------- */
+const gateU = { value: 0 }; // rift gate shimmer clock
+let glowTex = null;
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, "rgba(255,255,255,1)");
+  grd.addColorStop(0.25, "rgba(255,255,255,0.55)");
+  grd.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new T.CanvasTexture(c);
+  return glowTex;
+}
+
+// City blocks: one instanced box mesh; lit windows, shop fronts and a neon roof line are drawn in the shader at night.
+function cityMaterial() {
+  const m = new T.MeshStandardMaterial({ color: 0x15171c, roughness: 0.55, metalness: 0.25, envMapIntensity: 0.5 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uNight = nightU;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 accent;\nvarying vec3 vCW; varying vec3 vCN; varying vec2 vBox; varying vec3 vAcc;")
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+        vec4 cw = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vCW = cw.xyz;
+        vCN = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
+        vBox = vec2(length(instanceMatrix[1].xyz), position.y); vAcc = accent;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCW; varying vec3 vCN; varying vec2 vBox; varying vec3 vAcc; uniform float uNight;\nfloat ch(vec2 p){return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5);}")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec3 cn = normalize(vCN);
+        float wall = 1.0 - step(0.5, abs(cn.y));
+        vec2 tg = normalize(vec2(-cn.z, cn.x) + 1e-4);
+        float hz = dot(vCW.xz, tg), yy = vBox.y * vBox.x;
+        vec2 cell = vec2(floor(hz / 3.1), floor(vCW.y / 3.5)), fw = vec2(fract(hz / 3.1), fract(vCW.y / 3.5));
+        float win = step(0.16, fw.x) * step(fw.x, 0.84) * step(0.24, fw.y) * step(fw.y, 0.8) * step(5.0, yy) * step(yy, vBox.x - 1.6);
+        float seed = ch(cell + floor(vCW.xz / 37.0) * 13.0);
+        vec3 wc = mix(vec3(1.0, 0.66, 0.36), vec3(0.6, 0.82, 1.0), step(0.86, seed));
+        float shop = step(0.8, yy) * step(yy, 3.6) * wall;
+        float roof = step(vBox.x - 0.7, yy) * wall;
+        diffuseColor.rgb *= 1.0 - win * 0.45;
+        totalEmissiveRadiance += uNight * wall * (win * step(0.66, seed) * wc * (0.8 + 0.7 * fract(seed * 7.3)) + roof * vAcc * 3.2 + shop * vAcc * 0.7 * (0.6 + 0.4 * step(0.5, fract(hz / 7.0))));`,
+      );
+  };
+  m.customProgramCacheKey = () => "riftcity";
+  return m;
+}
+
+function cityBlocks(track, canyon, rnd, tier) {
+  const S = track.samples,
+    flat = !!canyon.flat,
+    keep = [0.45, 0.7, 1, 1][tier];
+  const rows = flat ? [[6, 8, 9, 26], [36, 24, 20, 55], [80, 60, 45, 110]] : [[40, 30, 26, 60], [90, 70, 50, 120]];
+  const list = [],
+    lamps = [];
+  for (const [near, spread, hMin, hMax] of rows)
+    for (const side of [-1, 1]) {
+      let s = rnd() * 20;
+      while (s < track.length) {
+        const wdt = 10 + rnd() * 14,
+          dep = 10 + rnd() * 16;
+        s += wdt + 3 + rnd() * (near > 20 ? 14 : 5);
+        if (rnd() > keep) continue;
+        const i = Math.floor(s / track.step) % track.count,
+          o = S[i];
+        const off = o.w + o.r + near + rnd() * spread + dep / 2;
+        const x = o.x + o.nx * side * off,
+          z = o.z + o.nz * side * off;
+        const q = S[nearestIndex(track, x, z)];
+        if (Math.hypot(x - q.x, z - q.z) - (q.w + q.r) < Math.hypot(wdt, dep) / 2 + 3) continue; // keep every stretch of road clear
+        const base = terrainHeight(track, canyon, x, z) - 2;
+        const h = hMin + rnd() * rnd() * (hMax - hMin) + (flat ? 0 : canyon[i] * 30) + 2;
+        const yaw = Math.atan2(o.tx, o.tz);
+        list.push({ x, y: base, z, w: wdt, h, d: dep, yaw, acc: [[2.6, 0.25, 1.8], [0.2, 1.9, 2.6], [2.8, 0.9, 0.15], [0.5, 2.4, 0.6], [2.2, 0.2, 0.5]][Math.floor(rnd() * 5)] });
+        // a wall lamp on road-facing fronts of the first row
+        if (near < 10 && rnd() < 0.7) lamps.push([x - o.nx * side * (dep / 2), base + 6.5, z - o.nz * side * (dep / 2), yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 1.6]);
+      }
+    }
+  const g = new T.BoxGeometry(1, 1, 1);
+  g.translate(0, 0.5, 0);
+  g.deleteAttribute("uv");
+  const acc = new Float32Array(list.length * 3);
+  list.forEach((b, i) => acc.set(b.acc, i * 3));
+  g.setAttribute("accent", new T.InstancedBufferAttribute(acc, 3));
+  const im = new T.InstancedMesh(g, cityMaterial(), list.length);
+  const m4 = new T.Matrix4(),
+    q = new T.Quaternion(),
+    up = new T.Vector3(0, 1, 0);
+  list.forEach((b, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(b.x, b.y, b.z), q.setFromAxisAngle(up, b.yaw), new T.Vector3(b.w, b.h, b.d))));
+  im.receiveShadow = tier >= 1;
+  im.computeBoundingSphere();
+  return { mesh: im, lamps, count: list.length };
+}
+
+// Neon light strips on the inside face of both barriers (magenta left, cyan right).
+function neonStrips(track) {
+  const g = new T.Group();
+  for (const side of [-1, 1]) {
+    const e = (o) => side * (o.w + o.r + 0.235);
+    const geo = ribbon(track, [(o) => [e(o), 0.78], (o) => [e(o), 0.9]], { every: 2, flip: side > 0 });
+    const mat = new T.MeshBasicMaterial({ color: side < 0 ? new T.Color(3.2, 0.25, 1.9) : new T.Color(0.2, 2.2, 3.4), toneMapped: false, side: T.DoubleSide, fog: true });
+    g.add(new T.Mesh(geo, mat));
+  }
+  return g;
+}
+
+// Street light poles over the run-off (built in code), with glowing heads and pools of light on the road.
+function streetLights(track, tier, every = 46) {
+  const parts = [];
+  const pole = new T.CylinderGeometry(0.09, 0.14, 8, 8);
+  pole.translate(0, 4, 0);
+  const arm = new T.BoxGeometry(0.1, 0.1, 2.6);
+  arm.translate(0, 7.9, 1.25);
+  const head = new T.BoxGeometry(0.34, 0.12, 0.7);
+  head.translate(0, 7.82, 2.4);
+  for (const p of [pole, arm, head]) {
+    p.deleteAttribute("uv");
+    parts.push(p);
+  }
+  const geo = mergeGeometries(parts);
+  const spots = [],
+    heads = [],
+    pools = [];
+  let k = 0;
+  for (let s = 20; s < track.length - 10; s += every, k++) {
+    const p = pointAt(track, s, 0),
+      o = track.samples[p.i],
+      side = k % 2 ? 1 : -1,
+      off = o.w + o.r + 0.9;
+    const x = p.x + p.nx * side * off,
+      z = p.z + p.nz * side * off;
+    const yaw = Math.atan2(-p.nx * side, -p.nz * side); // arm reaches over the road
+    spots.push([x, p.y - 0.5, z, yaw]);
+    const hx = x - p.nx * side * 2.4,
+      hz = z - p.nz * side * 2.4;
+    heads.push(hx, p.y + 7.2, hz);
+    pools.push([hx, p.y + 0.09, hz]);
+  }
+  const im = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.4, metalness: 0.8 }), spots.length);
+  const m4 = new T.Matrix4(),
+    q = new T.Quaternion(),
+    up = new T.Vector3(0, 1, 0),
+    one = new T.Vector3(1, 1, 1);
+  spots.forEach(([x, y, z, yaw], i) => im.setMatrixAt(i, m4.compose(new T.Vector3(x, y, z), q.setFromAxisAngle(up, yaw), one)));
+  im.castShadow = tier >= 2;
+  im.computeBoundingSphere();
+  const pg = new T.BufferGeometry();
+  pg.setAttribute("position", new T.Float32BufferAttribute(heads, 3));
+  const glow = new T.Points(pg, new T.PointsMaterial({ map: glowTexture(), size: 4.2, color: new T.Color(1.6, 1.15, 0.75), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  const pool = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color(0.36, 0.25, 0.15), transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }), pools.length);
+  pools.forEach(([x, y, z], i) => pool.setMatrixAt(i, m4.compose(new T.Vector3(x, y, z), q.identity(), new T.Vector3(13, 1, 13))));
+  pool.computeBoundingSphere();
+  pool.renderOrder = 2;
+  return [im, glow, pool];
+}
+
+// Rift gates: a glowing arch over the road with a shimmering portal film (seen in both worlds).
+function riftGates(track, rifts) {
+  const g = new T.Group();
+  const ring = new T.MeshBasicMaterial({ color: new T.Color(2.6, 0.55, 4.4), toneMapped: false });
+  const film = new T.ShaderMaterial({
+    uniforms: { t: gateU },
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float t; varying vec2 vUv;
+      void main(){
+        vec2 c = (vUv - 0.5) * 2.0; float r = length(c), a = atan(c.y, c.x);
+        float sw = sin(a * 7.0 + r * 11.0 - t * 3.2) * 0.5 + 0.5, sw2 = sin(a * 3.0 - r * 17.0 + t * 2.1) * 0.5 + 0.5;
+        float rim = smoothstep(0.72, 1.0, r);
+        float k = (0.05 + 0.22 * sw * sw2 * (0.25 + r) + rim * 0.55) * (1.0 - smoothstep(0.98, 1.0, r));
+        gl_FragColor = vec4(mix(vec3(0.55, 0.18, 1.0), vec3(0.15, 0.95, 1.0), sw) * k * 1.4, 1.0);
+      }`,
+  });
+  for (const f of rifts) {
+    const p = pointAt(track, f * track.length, 0),
+      o = track.samples[p.i],
+      R = o.w + o.r * 0.6 + 1.4;
+    const gate = new T.Group();
+    gate.position.set(p.x, p.y - 0.4, p.z);
+    gate.rotation.y = p.yaw;
+    gate.add(new T.Mesh(new T.TorusGeometry(R, 0.32, 10, 72, Math.PI), ring));
+    const disc = new T.Mesh(new T.CircleGeometry(R - 0.1, 64, 0, Math.PI), film);
+    disc.renderOrder = 3;
+    gate.add(disc);
+    for (const sx of [-1, 1]) {
+      const base = new T.Mesh(new T.BoxGeometry(1.1, 1.2, 1.1), new T.MeshStandardMaterial({ color: 0x15161b, roughness: 0.35, metalness: 0.8 }));
+      base.position.set(sx * R, 0.6, 0);
+      gate.add(base);
+    }
+    g.add(gate);
+  }
+  return g;
+}
+
 /* ---------- Public ---------- */
 export async function buildWorld(scene, renderer, track, def, tier, onProgress = () => {}) {
   culled.length = 0;
@@ -583,6 +834,8 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   paintRoad(mats.asphalt);
   kerbShader(mats.kerb);
   const canyon = canyonAlong(track, def);
+  const cityHome = (def.world ?? "mesa") === "neon";
+  if (cityHome) canyon.flat = true;
   scene.add(buildTrack(track, tier, mats));
   onProgress(0.4);
   scene.add(buildTerrain(track, canyon, tier, mats));
@@ -592,22 +845,25 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
 
   // Scanned scenery (counts scale with tier).
   const k = [0.35, 0.6, 1, 1.4][tier];
-  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump"];
+  const ids = ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump", "street_lamp_02", "metal_trash_can", "fire_hydrant", "utility_box_01", "exterior_aircon_unit", "modular_street_seating"];
   const models = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadModel(id)])));
   onProgress(0.85);
   const rnd = rng(1729);
-  const props = new T.Group();
+  const props = new T.Group(),
+    rocks = new T.Group(),
+    flora = new T.Group();
+  props.add(rocks, flora);
   const rockTint = 0xd9997a;
   const C = tier >= 2 ? 240 : 400; // chunk size: fewer, bigger chunks on weak GPUs (draw calls)
   // Rock formations: big solid boulder scans (the facade cliff scans read as pasted-on blocks, so they stay out).
-  instance(props, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(60 * k), rnd, { min: 9, max: 70, scale: [3.5, 9] }), { tint: rockTint, sink: 0.3, chunk: C });
-  instance(props, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(40 * k), rnd, { min: 9, max: 60, scale: [3, 7] }), { tint: rockTint, sink: 0.3, chunk: C });
-  instance(props, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 30, scale: [0.8, 2] }), { tint: rockTint, chunk: C, far: 450 });
-  instance(props, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 40, scale: [0.8, 2.4] }), { tint: rockTint, chunk: C, far: 450 });
-  instance(props, models.namaqualand_boulder_05, scatterSpots(track, canyon, Math.round(80 * k), rnd, { min: 1.5, max: 18, scale: [0.6, 1.4] }), { tint: rockTint, shadow: tier >= 2, chunk: C, far: 260 });
-  instance(props, models.quiver_tree_01, scatterSpots(track, canyon, Math.round(55 * k), rnd, { min: 4, max: 60, where: (c) => c < 0.75, scale: [1.6, 2.6] }), { sink: 0.02, chunk: C, far: 600 });
-  instance(props, models.dead_quiver_trunk, scatterSpots(track, canyon, Math.round(25 * k), rnd, { min: 4, max: 50, scale: [1.5, 2.4] }), { sink: 0.02, chunk: C, far: 400 });
-  instance(props, models.wild_rooibos_bush, scatterSpots(track, canyon, Math.round(110 * k), rnd, { min: 1.5, max: 45, where: (c) => c < 0.85, scale: [0.9, 1.7] }), { shadow: tier >= 2, sink: 0.05, chunk: C, far: 260 });
+  instance(rocks, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(60 * k), rnd, { min: 9, max: 70, scale: [3.5, 9] }), { tint: rockTint, sink: 0.3, chunk: C });
+  instance(rocks, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(40 * k), rnd, { min: 9, max: 60, scale: [3, 7] }), { tint: rockTint, sink: 0.3, chunk: C });
+  instance(rocks, models.namaqualand_boulder_03, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 30, scale: [0.8, 2] }), { tint: rockTint, chunk: C, far: 450 });
+  instance(rocks, models.namaqualand_boulder_02, scatterSpots(track, canyon, Math.round(50 * k), rnd, { min: 2.5, max: 40, scale: [0.8, 2.4] }), { tint: rockTint, chunk: C, far: 450 });
+  instance(rocks, models.namaqualand_boulder_05, scatterSpots(track, canyon, Math.round(80 * k), rnd, { min: 1.5, max: 18, scale: [0.6, 1.4] }), { tint: rockTint, shadow: tier >= 2, chunk: C, far: 260 });
+  instance(flora, models.quiver_tree_01, scatterSpots(track, canyon, Math.round(55 * k), rnd, { min: 4, max: 60, where: (c) => c < 0.75, scale: [1.6, 2.6] }), { sink: 0.02, chunk: C, far: 600 });
+  instance(flora, models.dead_quiver_trunk, scatterSpots(track, canyon, Math.round(25 * k), rnd, { min: 4, max: 50, scale: [1.5, 2.4] }), { sink: 0.02, chunk: C, far: 400 });
+  instance(flora, models.wild_rooibos_bush, scatterSpots(track, canyon, Math.round(110 * k), rnd, { min: 1.5, max: 45, where: (c) => c < 0.85, scale: [0.9, 1.7] }), { shadow: tier >= 2, sink: 0.05, chunk: C, far: 260 });
   // Tyre walls on the outside of the tightest corners.
   const tyres = [];
   for (let i = 0; i < track.count; i += 2) {
@@ -646,7 +902,57 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   }
   for (const [id, spots] of Object.entries(pit)) if (tier >= 1 || id === "covered_car" || id === "barrel_03") instance(props, models[id], spots, { sink: 0, shadow: tier >= 1, far: 380 });
   scene.add(props);
+
+  // The neon world: city blocks, barrier neon, street lights and kerbside clutter (shown only at night).
+  const neon = new T.Group();
+  const city = cityBlocks(track, canyon, rng(4242), tier);
+  neon.add(city.mesh, neonStrips(track), ...streetLights(track, tier, cityHome ? 40 : 52));
+  if (tier >= 1) instance(neon, models.street_lamp_02, city.lamps, { sink: 0, shadow: false, far: 420 });
+  const street = (count, min, max) => scatterSpots(track, canyon, Math.round(count * k), rnd, { min, max, where: (c) => c < 0.5 });
+  // Kerbside clutter. Low: two kinds in big chunks (draw calls matter on Chromebooks).
+  const kerbside = cityHome ? 1 : 0.4,
+    NC = tier >= 1 ? C : 1600;
+  instance(neon, models.metal_trash_can, street(40 * kerbside, 1.4, 5), { sink: 0, far: 260, shadow: tier >= 2, chunk: NC });
+  instance(neon, models.utility_box_01, street(30 * kerbside, 1.5, 6), { sink: 0, far: 260, shadow: tier >= 2, chunk: NC });
+  if (tier >= 1) {
+    instance(neon, models.fire_hydrant, street(30 * kerbside, 1.2, 4), { sink: 0, far: 220, shadow: false });
+    instance(neon, models.exterior_aircon_unit, street(22 * kerbside, 2, 7), { sink: 0, far: 260, shadow: false });
+    instance(neon, models.modular_street_seating, street(16 * kerbside, 2.5, 7), { sink: 0, far: 300, shadow: false });
+  }
+  scene.add(neon);
+  const gates = riftGates(track, def.rifts ?? []);
+  scene.add(gates);
   onProgress(1);
+
+  // Flip between the two worlds (lighting, sky, fog, surfaces and which scenery shows).
+  const home = cityHome ? "neon" : "mesa";
+  let current = null;
+  function setWorld(name) {
+    const th = light.themes[name] ?? light.themes.mesa;
+    current = name;
+    scene.environment = th.env;
+    scene.environmentIntensity = th.envI;
+    scene.background = th.bg;
+    scene.backgroundIntensity = th.bgI;
+    scene.fog.color.copy(th.fog);
+    scene.fog.density = th.fogD;
+    light.sun.color.setHex(th.sun);
+    light.sun.intensity = th.sunI;
+    light.hemi.color.setHex(th.sky);
+    light.hemi.groundColor.setHex(th.ground);
+    light.hemi.intensity = th.hemiI;
+    renderer.toneMappingExposure = th.exposure;
+    nightU.value = th.night;
+    mats.asphalt.roughness = th.night ? 0.5 : 1; // wet city streets catch the lights
+    mats.asphalt.envMapIntensity = th.night ? 0.45 : 1;
+    mats.dirt.envMapIntensity = mats.concrete.envMapIntensity = th.night ? 0.3 : 1;
+    mats.concrete.roughness = th.night ? 0.7 : 1;
+    mats.terrain.envMapIntensity = th.night ? 0.18 : 1; // the city lights the cars, not the hills
+    neon.visible = !!th.night;
+    flora.visible = !th.night;
+    rocks.visible = !th.night || !cityHome;
+  }
+  setWorld(home);
 
   return {
     sun: light.sun,
@@ -654,6 +960,21 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
     haze: light.haze,
     startLights: gate.lights,
     canyon,
+    home,
+    other: home === "neon" ? "mesa" : "neon",
+    /** "mesa" or "neon" */
+    setWorld,
+    get world() {
+      return current;
+    },
+    get night() {
+      return light.themes[current]?.night ?? 0;
+    },
+    buildings: city.count,
+    /** Animate the rift gates (call once a frame). */
+    update(dt) {
+      gateU.value += dt;
+    },
     heightAt: (x, z, hint) => terrainHeight(track, canyon, x, z, hint),
     /** Hide far chunks of small props (call once a frame with the camera position). */
     cull(pos) {

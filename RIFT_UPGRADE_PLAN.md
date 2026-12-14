@@ -42,12 +42,14 @@ Status key: [x] done and verified, [ ] not done.
 5. **Daily Run:** one seeded challenge per day, with a class leaderboard.
 6. **Answer Gates (optional):** three lanes with answers from class content sets; the correct lane gives a boost.
 
-## Phase 4: World and progression
+## Phase 4: World and progression (built: see ARCADE_RIFT.md)
 - **Rift gates:** passing a gate mid-lap switches the world (for example, canyon to a neon night city). Start with one new world.
 - **Tracks:** a second track, plus mirrored and reversed layouts.
 - **Car bodies:** three procedural bodies (GT, rally hatch, muscle), each with its own handling.
 - **Unlocks:** more paints and decals, earned by playing only. No random rewards and no real money.
 - **Photo mode** and a replay of your best lap.
+- [x] Built: Neon Harbor + mirror/reverse layouts (8), rift gates switching between the sunlit canyon and a neon night city, three bodies with their own handling, six liveries and three finishes, earn-only unlocks, best-lap replay with camera cuts, and photo mode with PNG snaps. Covered by `riftWorld.test.mjs` (7 tests) and the Phase 4 section of `rift-e2e.mjs`.
+- [ ] Not verified: real-device frame rates in the neon world, and how the bodies feel to real players.
 
 ## Deliberately skipped for now
 - More graphics polish before multiplayer exists.

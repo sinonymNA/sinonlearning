@@ -104,3 +104,4 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
 - [x] Real car model (Khronos Car Concept, CC-BY, logos stripped) with hi/lo LODs, plus CC0 pit-lane props; e2e 47/47.
 - [x] Rift Phase 2: Class Grand Prix room game (server referee, ghosts, projector map): 6 server tests, 13-check browser e2e. [ ] Not tried with a real class on school Wi-Fi.
 - [x] Rift Phase 3: Bomb Tag, Elimination, Drift Attack, Getaway, Daily Run (pure `modes.mjs`, 7 tests, e2e plays each mode). [ ] Daily Run class leaderboard and Answer Gates not built; balance only tuned with AI drivers.
+- [x] Rift Phase 4: Neon Harbor + mirror/reverse layouts, rift gates into a neon night city, 3 car bodies with their own handling, liveries/finishes, earn-only unlocks, best-lap replay, photo mode (`riftWorld.test.mjs` 7 tests, e2e Phase 4 section). [ ] Real-device fps in the neon world and real-player feel of the bodies not verified.

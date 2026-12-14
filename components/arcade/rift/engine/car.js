@@ -19,9 +19,12 @@ export const WHEELS = [
 // The real car model (carModel.js), when loaded. Without it every car falls back to the procedural body below.
 let template = null;
 export const hasRealCar = () => !!template;
+// Body bounds for the livery shader (car space: +z forward, y up, x across).
+let paintBox = { min: new T.Vector3(-0.98, 0.1, -2.25), max: new T.Vector3(0.98, 1.3, 2.25) };
 export function applyCarTemplate(t) {
   template = t;
   if (!t) return;
+  paintBox = { min: t.box.min.clone(), max: t.box.max.clone() };
   WR = t.radius;
   t.wheels.forEach((w, i) => Object.assign(WHEELS[i], w));
 }
@@ -296,29 +299,121 @@ function plain(g) {
   return out;
 }
 
-// Livery: a pair of racing stripes over hood, roof and tail, painted in the shader (no extra geometry).
-function paintMaterial(color, stripe, tier, stripes = true) {
+// Liveries, painted in the shader (no extra geometry or textures). Works on any body via its bounding box:
+// 0 plain, 1 twin stripes, 2 side bolt, 3 flames, 4 checker hood, 5 roundel, 6 two-tone.
+const LIVERY_GLSL = `
+  vec3 bmin = uBoxMin, bmax = uBoxMax;
+  float len = bmax.z - bmin.z, hgt = bmax.y - bmin.y;
+  float f = (vLocal.z - bmin.z) / len, hy = (vLocal.y - bmin.y) / hgt, ax = abs(vLocal.x);
+  float sideF = smoothstep(0.45, 0.8, abs(vSideN)), topF = smoothstep(0.35, 0.55, vUp);
+  float st = 0.0; vec3 lc = stripe;
+  if (livery > 0.5 && livery < 1.5) st = step(0.09, ax) * step(ax, 0.2) * topF;
+  else if (livery < 2.5 && livery > 1.5) { float zz = hy - (0.43 + 0.13 * abs(fract(f * 4.0) * 2.0 - 1.0)); st = step(0.0, zz) * step(zz, 0.075) * sideF * step(0.08, f) * step(f, 0.94); }
+  else if (livery < 3.5 && livery > 2.5) {
+    float h = 0.62 * smoothstep(0.3, 0.92, f) + 0.07 * sin(f * 48.0 + hy * 9.0);
+    st = step(hy, h) * step(0.14, hy) * sideF * step(0.3, f);
+    lc = mix(vec3(1.0, 0.82, 0.12), stripe, smoothstep(0.0, 0.9, hy / max(h, 0.01)));
+  }
+  else if (livery < 4.5 && livery > 3.5) { float c = mod(floor(vLocal.x / 0.16) + floor(vLocal.z / 0.16), 2.0); st = topF * step(0.7, f) * step(f, 0.97); lc = mix(stripe, vec3(0.94), c); }
+  else if (livery < 5.5 && livery > 4.5) { float d = length(vec2(vLocal.z - (bmin.z + len * 0.47), vLocal.y - (bmin.y + hgt * 0.42))); st = step(d, 0.3) * sideF; lc = mix(stripe, vec3(0.95), step(d, 0.24) - step(d, 0.12)); }
+  else if (livery > 5.5) { st = step(hy, 0.4); lc = mix(stripe, vec3(0.92), step(0.375, hy)); }
+  diffuseColor.rgb = mix(diffuseColor.rgb, lc, st);`;
+export const FINISHES = { gloss: "Gloss", chrome: "Chrome", matte: "Matte", pearl: "Pearl" };
+function finishOf(m, finish, tier) {
+  const phys = m.isMeshPhysicalMaterial;
+  if (finish === "chrome") Object.assign(m, { metalness: 1, roughness: 0.07, envMapIntensity: 1.25 }), phys && (m.clearcoat = 0.4);
+  else if (finish === "matte") Object.assign(m, { metalness: 0.15, roughness: 0.62, envMapIntensity: 0.7 }), phys && (m.clearcoat = 0);
+  else if (finish === "pearl") Object.assign(m, { metalness: 0.35, roughness: 0.3, envMapIntensity: 1.05 }), phys && Object.assign(m, { clearcoat: 1, iridescence: tier >= 2 ? 0.7 : 0, iridescenceIOR: 1.6 });
+  else if (phys) Object.assign(m, { metalness: 0.2, roughness: 0.42, clearcoat: 1, envMapIntensity: 0.95, iridescence: 0 });
+  else Object.assign(m, { metalness: 0.25, roughness: 0.32, envMapIntensity: 1 });
+  m.needsUpdate = true;
+}
+function paintMaterial(color, stripe, tier, livery = 1, finish = "gloss") {
   const m =
     tier >= 1
       ? new T.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 })
       : new T.MeshStandardMaterial({ color, metalness: 0.25, roughness: 0.32, envMapIntensity: 1 });
   const damage = { value: 0 }; // 0 clean .. 1 battered: scuffs and grime from wall hits and contact
+  const u = { stripe: { value: new T.Color(stripe) }, livery: { value: livery }, uBoxMin: { value: paintBox.min }, uBoxMax: { value: paintBox.max } };
   m.userData.damage = damage;
+  m.userData.livery = u;
+  m.userData.finish = finish;
+  if (finish !== "gloss") finishOf(m, finish, tier);
   m.onBeforeCompile = (s) => {
-    s.uniforms.stripe = { value: new T.Color(stripe) };
-    s.uniforms.damage = damage;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocal = position; vUp = normal.y;");
+    Object.assign(s.uniforms, u, { damage });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; varying float vSideN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocal = position; vUp = normal.y; vSideN = normal.x;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; uniform vec3 stripe; uniform float damage;\nfloat dh(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying float vUp; varying float vSideN; uniform vec3 stripe; uniform float damage; uniform float livery; uniform vec3 uBoxMin; uniform vec3 uBoxMax;\nfloat dh(vec3 p){return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);}")
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\nfloat ax = abs(vLocal.x); float st = " + (stripes ? "step(0.09, ax) * step(ax, 0.2) * smoothstep(0.35, 0.5, vUp)" : "0.0") + ";\ndiffuseColor.rgb = mix(diffuseColor.rgb, stripe, st);\n// scuffs: horizontal scratch streaks on the flanks and nose, plus grime low down\nfloat side = 1.0 - abs(vUp);\nfloat sc = step(1.0 - damage * 0.42, dh(floor(vLocal * vec3(9.0, 70.0, 2.2)))) * side;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), sc * 0.75);\ndiffuseColor.rgb *= 1.0 - damage * 0.35 * smoothstep(0.75, 0.2, vLocal.y) * side;",
+        "#include <color_fragment>\n" + LIVERY_GLSL + "\n// scuffs: horizontal scratch streaks on the flanks and nose, plus grime low down\nfloat side = 1.0 - abs(vUp);\nfloat sc = step(1.0 - damage * 0.42, dh(floor(vLocal * vec3(9.0, 70.0, 2.2)))) * side;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.57), sc * 0.75);\ndiffuseColor.rgb *= 1.0 - damage * 0.35 * smoothstep(0.75, 0.2, vLocal.y) * side;",
       );
   };
-  m.customProgramCacheKey = () => "riftpaint" + tier + stripes;
+  m.customProgramCacheKey = () => "riftpaint" + tier;
   return m;
 }
+/** Repaint an existing paint material in place: colour, livery colour/pattern and finish. */
+export function repaint(m, { color, stripe, livery, finish }, tier) {
+  if (color != null) m.color.setHex(color);
+  const u = m.userData.livery;
+  if (u && stripe != null) u.stripe.value.setHex(stripe);
+  if (u && livery != null) u.livery.value = livery;
+  if (finish && finish !== m.userData.finish) {
+    m.userData.finish = finish;
+    finishOf(m, finish, tier);
+  }
+}
 
+// Body styles share the one car model: proportions follow the physics (wheelbase), plus fitted parts.
+// rally: shorter and taller, raised, roof light pod, mud flaps and a skid plate. muscle: longer, wider and lower,
+// hood scoop, rear wing and side pipes.
+export const BODY_LOOK = {
+  gt: { scale: [1, 1, 1], lift: 0 },
+  rally: { scale: [0.96, 1.07, 0.92], lift: 0.06 },
+  muscle: { scale: [1.05, 0.95, 1.055], lift: -0.01 },
+};
+const partMats = {};
+function bodyParts(id, tier) {
+  const g = new T.Group();
+  if (id === "gt") return g;
+  const b = paintBox,
+    hw = b.max.x,
+    top = b.max.y,
+    len = b.max.z - b.min.z;
+  const black = (partMats.black ??= new T.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.55, metalness: 0.2 }));
+  const chrome = (partMats.chrome ??= new T.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.12, metalness: 1 }));
+  const lamp = (partMats.lamp ??= new T.MeshBasicMaterial({ color: new T.Color(3.5, 3.3, 2.6), toneMapped: false }));
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new T.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.castShadow = tier >= 2;
+    g.add(m);
+    return m;
+  };
+  if (id === "rally") {
+    // roof light pod with four lamps, near the front of the roof
+    const zr = b.min.z + len * 0.5;
+    add(new T.BoxGeometry(1.0, 0.11, 0.18), black, 0, top + 0.06, zr);
+    for (let i = 0; i < 4; i++) add(new T.CircleGeometry(0.06, 14), lamp, (i - 1.5) * 0.24, top + 0.06, zr + 0.092);
+    for (const sx of [-1, 1]) {
+      add(new T.BoxGeometry(0.05, 0.14, 0.05), black, sx * 0.4, top - 0.02, zr - 0.02);
+      add(new T.BoxGeometry(0.3, 0.26, 0.02), black, sx * WHEELS[2].x, 0.2, WHEELS[2].z - 0.5); // mud flaps
+    }
+    add(new T.BoxGeometry(1.2, 0.05, 0.5), chrome, 0, 0.14, b.max.z - 0.45); // skid plate
+  } else if (id === "muscle") {
+    const zh = b.min.z + len * 0.8;
+    add(new T.BoxGeometry(0.5, 0.14, 0.62), black, 0, b.min.y + (top - b.min.y) * 0.66, zh); // hood scoop
+    const wingZ = b.min.z + 0.28,
+      wingY = b.min.y + (top - b.min.y) * 0.84;
+    add(new T.BoxGeometry(1.5, 0.035, 0.32), black, 0, wingY, wingZ, -0.12);
+    for (const sx of [-1, 1]) {
+      add(new T.BoxGeometry(0.04, 0.2, 0.12), black, sx * 0.52, wingY - 0.1, wingZ + 0.04);
+      add(new T.CylinderGeometry(0.045, 0.045, 1.3, 10), chrome, sx * (hw + 0.02), 0.27, 0.1, Math.PI / 2); // side pipes
+    }
+  }
+  return g;
+}
 const darkTrim = new T.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.5, metalness: 0.3 });
 const glassMat = (tier) =>
   tier >= 1 ? new T.MeshPhysicalMaterial({ color: 0x06080a, roughness: 0.03, metalness: 0, clearcoat: 1, envMapIntensity: 1.6 }) : new T.MeshStandardMaterial({ color: 0x07090b, roughness: 0.05, metalness: 0.6 });
@@ -352,7 +447,7 @@ const accentMat = (tier) =>
 let sharedAccent = null,
   sharedSignal = null,
   sharedGlass = null;
-function makeRealCar(color, stripe, tier) {
+function makeRealCar(color, stripe, tier, livery, finish) {
   const root = new T.Group(),
     bodyG = new T.Group();
   root.add(bodyG);
@@ -363,10 +458,10 @@ function makeRealCar(color, stripe, tier) {
     tier >= 2
       ? new T.MeshPhysicalMaterial({ color: 0x0b0f13, roughness: 0.04, metalness: 0, clearcoat: 1, envMapIntensity: 1.5, transparent: true, opacity: 0.82 })
       : glassMat(tier);
-  const roofMat = paintMaterial(stripe, stripe, tier, false);
+  const roofMat = paintMaterial(stripe, stripe, tier, 0);
   for (const part of template.body) {
     const mat = { paint: null, accent: sharedAccent, roof: roofMat, glass: sharedGlass, head: headMat, tail: tailMat, signal: sharedSignal }[part.role] ?? part.mat;
-    const mesh = new T.Mesh(part.geo, part.role === "paint" ? paintMaterial(color, stripe, tier, false) : mat);
+    const mesh = new T.Mesh(part.geo, part.role === "paint" ? paintMaterial(color, stripe, tier, livery, finish) : mat);
     if (part.role === "paint" || part.role === "accent" || part.role === "roof") {
       mesh.castShadow = tier >= 1;
       mesh.receiveShadow = tier >= 2;
@@ -374,7 +469,7 @@ function makeRealCar(color, stripe, tier) {
     if (part.role === "glass") mesh.renderOrder = 1;
     bodyG.add(mesh);
   }
-  const meshes = bodyG.children;
+  const meshes = [...bodyG.children];
   const shadow = blob();
   root.add(shadow);
   return {
@@ -382,6 +477,7 @@ function makeRealCar(color, stripe, tier) {
     body: bodyG,
     shadow,
     tailMat,
+    ...bodyStyle(root, bodyG, tier),
     setDamage(v) {
       meshes[0].material.userData.damage.value = v;
     },
@@ -394,15 +490,32 @@ function makeRealCar(color, stripe, tier) {
   };
 }
 
-export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2 } = {}) {
-  if (template) return makeRealCar(color, stripe, tier);
+// setBody(id): proportions, ride height and fitted parts; wheels follow via root.userData.ws.
+function bodyStyle(root, bodyG, tier) {
+  let parts = null;
+  root.userData.ws = { x: 1, z: 1 };
+  return {
+    setBody(id) {
+      const look = BODY_LOOK[id] ?? BODY_LOOK.gt;
+      bodyG.scale.set(...look.scale);
+      bodyG.position.y = look.lift;
+      root.userData.ws = { x: look.scale[0], z: look.scale[2] };
+      if (parts) bodyG.remove(parts);
+      parts = bodyParts(id, tier);
+      bodyG.add(parts);
+    },
+  };
+}
+
+export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2, livery = template ? 0 : 1, finish = "gloss" } = {}) {
+  if (template) return makeRealCar(color, stripe, tier, livery, finish);
   const geo = sharedGeometry();
   const root = new T.Group(),
     bodyG = new T.Group();
   root.add(bodyG);
   const tailMat = new T.MeshBasicMaterial({ color: new T.Color(1.6, 0.05, 0.03), toneMapped: false, side: T.DoubleSide });
   const meshes = [
-    new T.Mesh(geo.paint, paintMaterial(color, stripe, tier)),
+    new T.Mesh(geo.paint, paintMaterial(color, stripe, tier, livery, finish)),
     new T.Mesh(geo.glass, glassMat(tier)),
     new T.Mesh(geo.trim, darkTrim),
     new T.Mesh(geo.head, headMat),
@@ -420,6 +533,7 @@ export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2 } = 
     body: bodyG,
     shadow,
     tailMat,
+    ...bodyStyle(root, bodyG, tier),
     setDamage(v) {
       meshes[0].material.userData.damage.value = v;
     },
@@ -429,6 +543,7 @@ export function makeCarMesh({ color = 0xd8261c, stripe = 0xf3f0ea, tier = 2 } = 
   };
 }
 
+const ONE = { x: 1, z: 1 };
 /* ---------- Wheels for every car: 4 instanced meshes (tyre, rim, disc, caliper) ---------- */
 function tyreGeometry() {
   const pts = [];
@@ -497,7 +612,8 @@ function realWheels(count, tier) {
     set(k, car, root) {
       WHEELS.forEach((w, i) => {
         const id = k * 4 + i;
-        v.set(w.x, WR + Math.min(0.05, Math.max(-0.05, car.y - root.position.y)), w.z).applyMatrix4(root.matrixWorld);
+        const ws = root.userData.ws ?? ONE;
+        v.set(w.x * ws.x, WR + Math.min(0.05, Math.max(-0.05, car.y - root.position.y)), w.z * ws.z).applyMatrix4(root.matrixWorld);
         q.copy(root.quaternion);
         if (w.front) q.multiply(qs.setFromAxisAngle(up, car.steer));
         if (w.x < 0) q.multiply(flip);
@@ -546,7 +662,8 @@ export function makeWheels(count, tier) {
     set(k, car, root) {
       WHEELS.forEach((w, i) => {
         const id = k * 4 + i;
-        v.set(w.x, WR + Math.min(0.05, Math.max(-0.05, car.y - root.position.y)), w.z).applyMatrix4(root.matrixWorld);
+        const ws = root.userData.ws ?? ONE;
+        v.set(w.x * ws.x, WR + Math.min(0.05, Math.max(-0.05, car.y - root.position.y)), w.z * ws.z).applyMatrix4(root.matrixWorld);
         q.copy(root.quaternion);
         if (w.front) q.multiply(qs.setFromAxisAngle(up, car.steer));
         const left = w.x < 0;
