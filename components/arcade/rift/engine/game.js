@@ -19,6 +19,10 @@ import { makePost } from "./post.js";
 import { makeGhosts } from "./gp.js";
 import { makeCivilians } from "./civilians.js";
 import { MODES, dailyRun, modePlace, inZone } from "../../../../arcade-server/rift/modes.mjs";
+import { CARGO, timeLeft, haulSummary, haulPilot, limitAt, rehitch } from "../../../../arcade-server/rift/haul.mjs";
+import { HAUL } from "../../../../arcade-server/rift/config.mjs";
+import { makeRig } from "./truck.js";
+import { makeBeacon } from "./haulScenery.js";
 
 const STORE = "riftrunner:v1";
 export const PAINTS = [
@@ -84,9 +88,10 @@ const ICON = {
   daily: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 9h16M8 3v4m8-4v4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 12h3v3H8z"/></svg>',
   race: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h12l-2.5-3.5L19 7H7V3z"/></svg>',
   trial: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2H9zM12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v5l3.5 2-1 1.7L11 15V9z"/></svg>',
+  haul: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h13v10H1zM15 8h4.5l3.5 4v3h-8z"/><circle cx="5" cy="17.5" r="2.2"/><circle cx="18" cy="17.5" r="2.2"/></svg>',
 };
 const stars = (n, of = 3, cls = "") => `<i class="rr-stars ${cls}">${Array.from({ length: of }, (_, i) => `<b class="${i < n ? "on" : ""}" style="--i:${i}">${ICON.star}</b>`).join("")}</i>`;
-const KIND_NAME = { race: "Race", trial: "Time Trial", bomb: "Bomb Tag", elimination: "Elimination", drift: "Drift Attack", getaway: "Getaway" };
+const KIND_NAME = { race: "Race", trial: "Time Trial", bomb: "Bomb Tag", elimination: "Elimination", drift: "Drift Attack", getaway: "Getaway", haul: "Long Haul" };
 // Track outlines for the menus (built once per base track, mirrored layouts flip x).
 const outlines = new Map();
 function trackOutline(id, w = 100, h = 64) {
@@ -113,6 +118,11 @@ function trackOutline(id, w = 100, h = 64) {
   return `<svg class="rr-tmap" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="rr-tmap-under" d="${d}"/><path class="rr-tmap-line" d="${d}"/><circle cx="${s0[0]}" cy="${s0[1]}" r="2.6"/><path class="rr-tmap-dir" d="M${s0[0]} ${s0[1]}L${s1[0]} ${s1[1]}"/></svg>`;
 }
 const TRACK_TAG = { canyon: "Golden-hour canyon · 2 rift gates", harbor: "Night city · 2 rift gates", metro: "Traffic · red lights · highway" };
+const money = (n) => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
+const clockText = (t) => {
+  const a = Math.max(0, Math.round(Math.abs(t)));
+  return `${t < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+};
 
 /** Starting graphics tier from the device: phones, Chromebooks and software GL get Low; laptops with integrated
  *  graphics (most school machines) get Medium; only a known discrete or Apple-silicon GPU starts on High. */
@@ -170,9 +180,11 @@ function boot(root, opts, reboot) {
   const ask = opts.track; // a layout to load (Getaway's city switch, or a ?track= link on first load); only if open
   // A Career event loads its own layout even when the Track menu has not opened it yet (the tour is its own ladder).
   const tourLoad = !!(ask && opts.then?.career && trackDef(ask));
-  const wanted = ask && trackDef(ask) && (tourLoad || layoutOpen(ask, data.stats)) ? ask : prefs.track;
-  const trackId = gpNet ? GP.track : trackDef(wanted) && ((tourLoad && wanted === ask) || layoutOpen(wanted, data.stats)) ? trackDef(wanted).id : "canyon",
+  const free = (id) => !!trackDef(id)?.desert; // Long Haul's freight route is open to everyone (it is not a race track)
+  const wanted = ask && trackDef(ask) && (tourLoad || free(ask) || layoutOpen(ask, data.stats)) ? ask : prefs.track;
+  const trackId = gpNet ? GP.track : trackDef(wanted) && ((tourLoad && wanted === ask) || free(wanted) || layoutOpen(wanted, data.stats)) ? trackDef(wanted).id : "canyon",
     def = trackDef(trackId);
+  const desert = !!def.desert; // the Interstate: only Long Haul runs here
   const body = () => (gpNet || !own("body:" + prefs.body) ? "gt" : BODIES[prefs.body] ? prefs.body : "gt");
   const paintNow = () => {
     const p = ALL_PAINTS[prefs.paint] ?? ALL_PAINTS[0];
@@ -203,7 +215,7 @@ function boot(root, opts, reboot) {
     e.innerHTML = html;
     return e;
   };
-  const loading = el("rr-load", `<div class="rr-logo">RIFT<b>RUNNER</b></div><div class="rr-bar"><i></i></div><p>Loading ${def.name}…</p>`);
+  const loading = el("rr-load", `<div class="rr-logo">RIFT<b>RUNNER</b></div><div class="rr-bar"><i></i></div><p>Loading ${desert ? "Long Haul · " : ""}${def.name}…</p>`);
   const hud = el(
     "rr-hud",
     `<div class="rr-tl"><div class="rr-pos"><b>-</b><small>/6</small></div><div class="rr-lap">LAP <b>1</b>/<span>2</span></div></div>
@@ -218,7 +230,9 @@ function boot(root, opts, reboot) {
      <button class="rr-pausebtn" aria-label="Pause">II</button>
      <button class="rr-lookbtn" aria-label="Look back" title="Look back (hold B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h13M8 7l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>LOOK BACK</span></button>
      <div class="rr-mirror" hidden><span>REAR</span></div>
-     <div class="rr-rearview" hidden>REAR VIEW</div>`,
+     <div class="rr-rearview" hidden>REAR VIEW</div>
+     <button class="rr-hornbtn" aria-label="Air horn" title="Air horn (H)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l9-5v16l-9-5H3z"/><path d="M19 8c1.5 1.2 1.5 6.8 0 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>HORN</span></button>
+     <div class="rr-limit" hidden><small>SPEED<br>LIMIT</small><b>90</b></div>`,
   );
   hud.hidden = true;
   const center = el("rr-center");
@@ -252,6 +266,9 @@ function boot(root, opts, reboot) {
     look: $(".rr-lookbtn"),
     mirror: $(".rr-mirror"),
     rear: $(".rr-rearview"),
+    horn: $(".rr-hornbtn"),
+    limit: $(".rr-limit"),
+    limitN: $(".rr-limit b"),
   };
   const arcLen = 283;
   H.arc.style.strokeDasharray = `${arcLen}`;
@@ -276,7 +293,11 @@ function boot(root, opts, reboot) {
       if (code === "Escape" && !gpNet) togglePause();
       if (paused) return;
       if (code === "KeyC") camMode = prefs.cam = (camMode + 1) % 3;
-      if (code === "KeyR") resetCar(race.player.car, race.track);
+      if (code === "KeyR") {
+        resetCar(race.player.car, race.track);
+        rehitch(race);
+      }
+      if (code === "KeyH" && modeKind === "haul") honk();
     },
   });
   input.setAutoGas(prefs.autoGas);
@@ -285,6 +306,19 @@ function boot(root, opts, reboot) {
   input.setSteerMode(prefs.steer);
   root.addEventListener("pointerdown", () => audio.unlock());
   $(".rr-pausebtn").addEventListener("click", () => togglePause());
+  let hornAt = 0;
+  function honk() {
+    if (performance.now() < hornAt) return;
+    hornAt = performance.now() + 900;
+    audio.airHorn();
+    input.buzz(30);
+  }
+  H.horn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    honk();
+  });
   // Look back: a click toggles it, holding the button (or B) looks back only while held.
   let lookToggle = false,
     lookHeld = false,
@@ -322,6 +356,8 @@ function boot(root, opts, reboot) {
   let civ = null; // civilian traffic renderer (city tracks)
   const bars = []; // police light bars on the rival cars (Getaway)
   let mirror = null; // rear-view mirror: render target + overlay quad
+  let rig = null, // Long Haul: the tractor-trailer (stands in for the player's car on the Interstate)
+    beacon = null; // the light column over the next delivery pad
   const bombMat = new T.MeshBasicMaterial({ color: new T.Color(4, 0.25, 0.1), toneMapped: false });
   const ghostMat = new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.9, 1.4), transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
 
@@ -394,6 +430,11 @@ function boot(root, opts, reboot) {
     }
     meshes[MAXCARS - 1].setBody(body());
     headlights();
+    if (desert) {
+      rig = makeRig(scene, { tier, color: paintNow().color });
+      beacon = makeBeacon(scene);
+      meshes[MAXCARS - 1].root.visible = false;
+    }
     wheels = makeWheels(MAXCARS, tier);
     for (const m of wheels.meshes) scene.add(m);
     fx = makeFx(scene, tier);
@@ -436,6 +477,7 @@ function boot(root, opts, reboot) {
   function offer(then) {
     showMenu();
     if (then.career && eventById(then.career)) return tourBrief(then.career);
+    if (then.kind === "haul") return showMenu();
     const name = then.kind === "getaway" ? "GETAWAY" : MODES[then.kind]?.name.toUpperCase() ?? "RACE";
     menuPanel(`${name} · ${def.name.toUpperCase()}`, [
       ["Start", () => begin(then.kind, { daily: then.daily ? dailyRun(today()) : null })],
@@ -444,11 +486,18 @@ function boot(root, opts, reboot) {
   }
   /** Getaway (and its Daily Run) happens in the city: load Downtown first if we're elsewhere. */
   function cityGo(kind, opt = {}) {
-    if (def.traffic) return begin(kind, opt);
+    if (def.traffic && !desert) return begin(kind, opt);
     const p = trackDef(prefs.track);
     const id = p?.traffic && layoutOpen(prefs.track, data.stats) ? p.id : "metro";
     reboot({ track: id, then: { kind, daily: !!opt.daily } });
   }
+  /** Long Haul runs on the Interstate: load it first if we're elsewhere (the shift menu comes up after loading). */
+  function haulGo() {
+    if (desert) return begin("haul");
+    reboot({ track: "interstate", then: { kind: "haul" } });
+  }
+  /** Back from the Interstate to the race track picked in the Track menu. */
+  const leaveHaul = () => reboot({});
 
   // ---- Race control ----
   let stats = null,
@@ -462,6 +511,8 @@ function boot(root, opts, reboot) {
     daily = opt.daily ?? null;
     tourEv = opt.career ? eventById(opt.career) : null;
     stopFinishCine();
+    if (desert && kind !== "haul") kind = "haul"; // nothing else runs on the freight route
+    if (!desert && kind === "haul") return haulGo();
     modeKind = MODES[kind] && kind !== "race" ? kind : null;
     if (modeKind) kind = "race";
     if (input.touch && prefs.steer === "tilt") {
@@ -481,7 +532,9 @@ function boot(root, opts, reboot) {
     race =
       kind === "gp"
         ? makeRace({ track: trackId, laps: gv.laps, rivals: 0, lane: gv.you?.lane ?? 0, color: gv.you?.color })
-        : modeKind
+        : modeKind === "haul"
+          ? makeRace({ track: trackId, laps: 99, rivals: 0, mode: "haul", seed: opt.seed ?? 1 + Math.floor(Math.random() * 1e6) })
+          : modeKind
           ? makeRace({ track: trackId, laps: 99, rivals: MODES[modeKind].rivals, mode: modeKind, rivalPace: tourEv?.pace ?? daily?.rivalPace ?? 1, body: body() })
           : makeRace({ track: trackId, laps: kind === "trial" ? 3 : tourEv?.laps ?? RACE.laps, rivals: kind === "trial" ? 0 : RIVALS.length, ghost: kind === "trial" ? best?.ghost ?? null : null, rivalPace: tourEv?.pace ?? daily?.rivalPace ?? 1, body: body() });
     stats = { drift: 0, top: 0, walls: 0, near: 0, best: best?.lap ?? null, newBest: false, career: { ...data.stats } };
@@ -497,7 +550,13 @@ function boot(root, opts, reboot) {
     H.laps.textContent = race.laps;
     H.of.textContent = "/" + (kind === "gp" ? gv.cars.length : race.racers.length);
     H.unit.textContent = prefs.units === "kmh" ? "KM/H" : "MPH";
-    hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" || modeKind === "drift" || modeKind === "getaway" ? "none" : "";
+    hud.querySelector(".rr-tl .rr-pos").style.display = kind === "trial" || modeKind === "drift" || modeKind === "getaway" || modeKind === "haul" ? "none" : "";
+    H.boostBox.style.display = modeKind === "haul" ? "none" : "";
+    H.horn.hidden = modeKind !== "haul";
+    H.limit.hidden = modeKind !== "haul";
+    hud.classList.toggle("haul", modeKind === "haul");
+    root.classList.toggle("rr-haul", modeKind === "haul"); // no nitro or drift buttons on a truck
+    haulCue.dock = haulCue.stopped = false;
     hud.querySelector(".rr-tl .rr-lap").style.display = modeKind ? "none" : "";
     hud.querySelector(".rr-best").style.display = modeKind ? "none" : "";
     H.mode.hidden = !modeKind;
@@ -517,7 +576,7 @@ function boot(root, opts, reboot) {
     if (kind !== "gp") {
       // Lower-third title card for the countdown (what this race is, where, how long).
       const what = tourEv ? `${CUPS.find((c) => c.id === tourEv.cup).name} · ${tourEv.name}` : daily ? `Daily Run · ${daily.day}` : KIND_NAME[modeKind ?? kind];
-      const len = modeKind ? MODES[modeKind].name : kind === "trial" ? "3 laps · best lap counts" : `${race.laps} laps · ${race.racers.length - 1} rivals`;
+      const len = modeKind === "haul" ? `${race.mode.jobs.length} deliveries · first: ${CARGO[race.mode.jobs[0].cargo].name} to ${race.mode.stops[race.mode.jobs[0].to].name}` : modeKind ? MODES[modeKind].name : kind === "trial" ? "3 laps · best lap counts" : `${race.laps} laps · ${race.racers.length - 1} rivals`;
       const card = el("rr-lower", `<small>${what}</small><b>${def.name}</b><span>${len}</span>`);
       center.append(card);
       setTimeout(() => card.remove(), 3200);
@@ -526,7 +585,9 @@ function boot(root, opts, reboot) {
     paused = false;
     for (let k = 0; k < MAXCARS; k++) meshes[k].root.visible = false;
     race.racers.forEach((r, i) => (meshes[r.player ? MAXCARS - 1 : i].root.visible = true));
+    if (rig) meshes[MAXCARS - 1].root.visible = false; // the rig stands in for the player's car
     for (let k = 0; k < MAXCARS; k++) if (!meshes[k].root.visible) wheels.hide(k);
+    if (beacon) beacon.set(track, race.mode?.jobs ? race.mode.stops[race.mode.jobs[0].to].s : null);
     countdownShown = 0;
     if (kind === "gp") {
       if (gv.you?.color != null) paintPlayer({ color: gv.you.color, stripe: 0xf3f0ea }); // the colour classmates see you in
@@ -633,7 +694,9 @@ function boot(root, opts, reboot) {
         input.buzz(15);
       } else if (e.type === "redLight") {
         stats.reds = (stats.reds ?? 0) + 1;
-        flash(modeKind === "getaway" ? "RAN A RED · +100" : "RAN A RED LIGHT", "warn", 1300);
+        if (modeKind !== "haul") flash(modeKind === "getaway" ? "RAN A RED · +100" : "RAN A RED LIGHT", "warn", 1300);
+      } else if (e.type in HAUL_EVENTS) {
+        HAUL_EVENTS[e.type](e);
       } else if (e.type === "crash") {
         stats.crashes = (stats.crashes ?? 0) + 1;
         shake = 1;
@@ -709,6 +772,50 @@ function boot(root, opts, reboot) {
       }
     }
   }
+
+  // ---- Long Haul: what each shift event looks and sounds like ----
+  const haulCue = { dock: false, stopped: false };
+  const HAUL_EVENTS = {
+    haulShift: () => flash("LOAD SHIFTING · EASE OFF", "warn", 1300),
+    jackknife: () => {
+      shake = 1;
+      input.buzz(90);
+      audio.hit(18);
+      flash("JACKKNIFE!", "lost", 1600);
+    },
+    trailerScrape: (e) => {
+      fx.sparks(e.x, e.y + 0.6, e.z, 12);
+      audio.hit(8);
+      input.buzz(30);
+      flash("TRAILER SCRAPE", "warn", 1100);
+    },
+    speedCam: (e) => {
+      audio.camera(!e.ok);
+      camFlash = 0.35;
+      if (e.ok) flash(`SPEED CAMERA · ${speedText(e.kmh / 3.6)} OK`, "near", 1300);
+      else flash(`SPEEDING FINE −${money(e.amount)}<small>${speedText(e.kmh / 3.6)} in a ${speedText(e.limit / 3.6)}</small>`, "lost", 2200);
+    },
+    haulFine: (e) => flash(`RED LIGHT FINE −${money(e.amount)}`, "lost", 2000),
+    haulRuined: () => flash("CARGO RUINED<small>finish the run anyway</small>", "lost", 2400),
+    haulDock: () => {
+      audio.hiss(1);
+      flash("UNLOADING · HOLD STILL", "lap", 1600);
+    },
+    haulUndock: () => flash("STILL UNLOADING · BACK ON THE PAD", "warn", 1800),
+    haulDelivered: (e) => {
+      audio.cash();
+      input.buzz(40);
+      const late = e.late > 0 ? `<small>${e.late} s late · ${e.cond}% condition</small>` : `<small>ON TIME · ${e.cond}% condition</small>`;
+      flash(`DELIVERED +${money(e.pay)}${late}`, "paid", 2600);
+    },
+    haulLoaded: (e) => {
+      const m = race.mode,
+        j = m.jobs[e.job];
+      beacon?.set(track, m.stops[j.to].s);
+      drawMapBase();
+      setTimeout(() => alive && race?.mode === m && flash(`NEW LOAD · ${CARGO[j.cargo].name.toUpperCase()}<small>to ${m.stops[j.to].name} · ${clockText(j.time)}</small>`, "lap", 2800), 2200);
+    },
+  };
 
   function results() {
     if (!race || !alive) return;
@@ -855,7 +962,52 @@ function boot(root, opts, reboot) {
     for (const k of Object.keys(d).sort().slice(0, -14)) delete d[k]; // keep two weeks
     save(data);
   }
+  function haulResults() {
+    lastKind = "race";
+    mode = "results";
+    hud.hidden = true;
+    input.showTouch(false);
+    audio.silence();
+    const m = race.mode,
+      sum = haulSummary(m);
+    const bests = (data.best.modes ??= {});
+    if (!race.saved) {
+      race.saved = { prev: bests.haul ?? null, prevStars: data.best.haulStars ?? 0 };
+      if (m.delivered && (race.saved.prev === null || sum.score > race.saved.prev)) bests.haul = sum.score;
+      const h = (data.best.haul ??= { shifts: 0, delivered: 0, km: 0, earned: 0 });
+      h.shifts++;
+      h.delivered += sum.delivered;
+      h.km = +(h.km + sum.km).toFixed(1);
+      h.earned += sum.score;
+      if (m.over) data.best.haulStars = Math.max(data.best.haulStars ?? 0, sum.stars);
+      race.saved.fresh = career({ kind: "haul", win: !!m.win, laps: 0 });
+    }
+    const { prev, fresh } = race.saved;
+    const done = !!m.over;
+    const rows = sum.log
+      .map((l) => `<tr><td>${CARGO[l.cargo].name}</td><td>${l.to}</td><td>${l.late > 0 ? `<span class="bad">${l.late} s late</span>` : `<span class="good">on time</span>`}</td><td>${l.cond}%</td><td>${money(l.pay)}</td></tr>`)
+      .join("");
+    const lostTop = Object.entries(sum.lost)
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const LOST = { driving: "hard corners and braking", wall: "hitting the barriers", hit: "hitting traffic", scrape: "trailer scrapes", jackknife: "jackknifes" };
+    const tip = lostTop.length ? `Most damage came from ${LOST[lostTop[0][0]]} (−${lostTop[0][1]}%).` : "Not a scratch on the cargo.";
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-panel rr-results rr-haulres"><h2>${done ? "SHIFT COMPLETE" : "SHIFT ENDED"}</h2><p class="rr-sub">Long Haul · ${def.name}</p>
+      ${done ? stars(sum.stars, 3, "big pop") : ""}
+      ${rows ? `<table><tr><th>Load</th><th>To</th><th>Time</th><th>Cond.</th><th>Pay</th></tr>${rows}</table>` : `<p class="rr-sub">No deliveries made.</p>`}
+      <div class="rr-stats"><div><small>Take-home</small><b>${money(sum.score)}</b></div><div><small>Delivered</small><b>${sum.delivered}/${sum.jobs}</b></div><div><small>Fines</small><b>${sum.fined ? "−" + money(sum.fined) : "none"}</b></div><div><small>Driven</small><b>${prefs.units === "kmh" ? sum.km + " km" : (sum.km * 0.621).toFixed(1) + " mi"}</b></div></div>
+      <p class="rr-sub">${tip}${sum.jackknifes ? ` Jackknifes: ${sum.jackknifes}.` : ""}${done ? ` Stars: 1 for the whole run, 2 at ${money(sum.best * 0.6)}, 3 at ${money(sum.best * 0.85)}.` : ""}</p>
+      ${done && prev !== null && sum.score > prev ? `<p class="rr-record">BEST SHIFT YET</p>` : ""}
+      ${unlockHtml(fresh)}
+      <div class="rr-buttons"></div></div>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, "New shift", () => begin("haul"), true);
+    addButton(b, "Photo", () => photoMode(haulResults));
+    addButton(b, "Menu", showMenu);
+  }
   function modeResults() {
+    if (modeKind === "haul") return haulResults();
     lastKind = "race";
     mode = "results";
     hud.hidden = true;
@@ -914,6 +1066,7 @@ function boot(root, opts, reboot) {
     };
     const SHORT = { bomb: "Bump a car to pass the ticking bomb. Last car running wins.", elimination: "Last place is knocked out every half lap.", drift: "60 seconds. Chain drifts; marked corners score double.", getaway: "Lose three interceptors in Downtown traffic. Every red light +100. The pavement is fair game." };
     card("daily", `DAILY RUN · ${dname}`, `Same challenge for everyone today.${d.rivalPace > 1 ? " The pack is quick." : ""}${d.goal > 1 ? ` Goal: ${d.goal}.` : ""}`, mine ? `Your best today: ${mine.label}` : "Not played yet today", () => (d.kind === "getaway" ? cityGo("getaway", { daily: d }) : begin(d.kind === "trial" ? "trial" : d.kind, { daily: d })), "daily");
+    card("haul", "LONG HAUL · INTERSTATE", "Drive a big rig between desert towns. Deliver on time, keep the cargo in one piece, mind the speed cameras.", data.best.modes?.haul != null ? `Best shift ${money(data.best.modes.haul)}` : "No shift yet", haulGo, "haul");
     for (const k of ["bomb", "elimination", "drift", "getaway"]) card(k, MODES[k].name.toUpperCase() + (k === "getaway" ? " · DOWNTOWN" : ""), SHORT[k], data.best.modes?.[k] != null ? `Best ${data.best.modes[k]}` : "No score yet", () => (k === "getaway" ? cityGo(k) : begin(k)));
     addButton(menu.querySelector(".rr-buttons"), "Back", showMenu, true);
   }
@@ -934,6 +1087,20 @@ function boot(root, opts, reboot) {
     } else if (modeKind === "drift") {
       const zone = inZone(m.zones, race.player.car.track?.s ?? -1);
       html = `<b>${m.score.toLocaleString()}</b><small>${m.left.toFixed(1)} s · chain ×${m.chain}${zone ? ' · <em>ZONE ×2</em>' : ""}</small>`;
+    } else if (modeKind === "haul") {
+      const j = m.jobs[m.job];
+      if (!j) html = `<b>SHIFT DONE</b><small>${money(m.score)}</small>`;
+      else {
+        const left = timeLeft(race),
+          cargo = CARGO[j.cargo],
+          to = m.stops[j.to];
+        const dist = prefs.units === "kmh" ? (m.near >= 1000 ? (m.near / 1000).toFixed(1) + " km" : Math.round(m.near / 10) * 10 + " m") : m.near >= 400 ? (m.near / 1609).toFixed(1) + " mi" : Math.round(m.near * 1.094 / 10) * 10 + " yd";
+        const cond = Math.round(m.cond);
+        const status = m.phase === "dock" ? `<em class="go">UNLOADING ${Math.max(0, HAUL.dockTime - m.dock).toFixed(1)} s</em>` : m.near < 160 ? `<em>PULL ONTO THE PAD ON THE RIGHT AND STOP</em>` : m.shifting ? `<em class="hot">LOAD SHIFTING</em>` : m.scraping ? `<em class="hot">TRAILER SCRAPING</em>` : "";
+        html = `<small class="rr-job">LOAD ${m.job + 1}/${m.jobs.length} · ${cargo.name.toUpperCase()}${cargo.frag >= 1.5 ? " · FRAGILE" : ""}</small><b>${to.name}</b>
+          <small>${dist} · <span class="${left < 0 ? "hot" : left < 30 ? "warm" : ""}">${left < 0 ? "LATE " + clockText(-left) : clockText(left)}</span> · ${money(m.score)}</small>
+          <i class="rr-heat rr-cond ${cond < 40 ? "low" : cond < 75 ? "mid" : ""}"><u style="width:${cond}%"></u></i><small>CARGO ${cond}%</small>${status}`;
+      }
     } else if (modeKind === "getaway") {
       html = `<b>${m.left.toFixed(1)} s</b><small>HEAT</small><i class="rr-heat"><u style="width:${Math.round(m.heat * 100)}%"></u></i>${race.traffic ? `<small class="rr-reds">REDS ${race.traffic.redRuns} · +100 EACH</small>` : ""}`;
     }
@@ -1070,11 +1237,13 @@ function boot(root, opts, reboot) {
     modeKind = daily = tourEv = null;
     bars.forEach((b) => (b.g.visible = false));
     for (let k = 0; k < MAXCARS; k++) {
-      meshes[k].root.visible = k === MAXCARS - 1;
+      meshes[k].root.visible = k === MAXCARS - 1 && !rig;
       if (!meshes[k].root.visible) wheels.hide(k);
     }
     showroom();
     setWorld(world.home);
+    beacon?.set(track, null);
+    if (desert) return haulMenu();
     const best = data.best[trackId];
     const rec = data.best.races;
     const nx = nextEvent(data.tour),
@@ -1103,6 +1272,25 @@ function boot(root, opts, reboot) {
     addButton(b, "Garage", () => garage());
     addButton(b, "Settings", () => settings(showMenu));
     if (best?.ghost) addButton(b, "Watch record lap", () => startReplay(best.ghost));
+  }
+  /** The title screen on the Interstate: Long Haul only. */
+  function haulMenu() {
+    const h = data.best.haul,
+      best = data.best.modes?.haul;
+    menu.hidden = false;
+    menu.innerHTML = `<div class="rr-title"><div class="rr-logo">LONG<b>HAUL</b></div>
+      <p class="rr-sub">${def.name} · ${(track.length / 1000).toFixed(1)} km loop · 5 stops · ${TIERS[tier]} graphics</p>
+      <div class="rr-buttons"></div>
+      <a class="rr-back" href="/arcade">← Arcade</a></div>
+      <aside class="rr-side">
+        <div class="rr-card rr-haulcard"><small>HOW A SHIFT WORKS</small><b>Three loads, one big rig</b><span>Follow the gold beacon to each stop. Pull onto the pad on the right and stop for ${HAUL.dockTime} seconds to unload. Late, rough or fined runs pay less.</span></div>
+        <div class="rr-card"><small>YOUR LOGBOOK</small><b>${best != null ? `Best shift ${money(best)}` : "No shift yet"}</b><span>${h ? `${h.shifts} shift${h.shifts === 1 ? "" : "s"} · ${h.delivered} loads · ${prefs.units === "kmh" ? h.km + " km" : (h.km * 0.621).toFixed(0) + " mi"}` : "Fragile loads pay more. Steel barely notices a bump."}</span>${stars(data.best.haulStars ?? 0)}</div>
+      </aside>
+      <p class="rr-keys">${input.touch ? "Tilt or drag to steer · GAS / BRAKE on screen · HORN button" : "<kbd>W</kbd> gas <kbd>S</kbd> brake / reverse <kbd>A</kbd><kbd>D</kbd> steer <kbd>H</kbd> air horn <kbd>C</kbd> camera <kbd>B</kbd> look back <kbd>R</kbd> reset <kbd>Esc</kbd> pause"}</p>`;
+    const b = menu.querySelector(".rr-buttons");
+    addButton(b, "Start shift", () => begin("haul"), true).focus();
+    addButton(b, "Back to racing", leaveHaul);
+    addButton(b, "Settings", () => settings(showMenu));
   }
   function lockNote(id) {
     const u = UNLOCKS.find((x) => x.id === id);
@@ -1207,7 +1395,7 @@ function boot(root, opts, reboot) {
       ${opt("Tilt sensitivity", "tiltSens", [[0.75, "Low"], [1, "Normal"], [1.35, "High"]])}
       ${opt("Auto gas (touch)", "autoGas", [["true", "On"], ["false", "Off"]])}
       ${opt("Vibration (Android)", "haptics", [["true", "On"], ["false", "Off"]])}
-      ${opt("Rear mirror", "mirror", [["auto", "Getaway (Medium+)"], ["on", "Always"], ["off", "Off"]])}
+      ${opt("Rear mirror", "mirror", [["auto", "Getaway + Long Haul (Medium+)"], ["on", "Always"], ["off", "Off"]])}
       <p class="rr-sub">Graphics changes reload the game. Chromebooks and phones: Low.</p><div class="rr-buttons"></div></div>`;
     for (const s of menu.querySelectorAll("select"))
       s.addEventListener("change", () => {
@@ -1236,8 +1424,15 @@ function boot(root, opts, reboot) {
 
   // ---- Showroom (menu backdrop): the player's car on the grid with rivals, slow orbit ----
   let orbit = 0;
-  const showRace = makeRace({ track: trackId, laps: 1, rivals: 0, traffic: false });
+  const showRace = makeRace({ track: trackId, laps: 1, rivals: 0, traffic: false, ...(desert ? { mode: "haul", seed: 1 } : {}) });
+  const groundAt = (x, z) => project(track, x, z).y;
   function showroom() {
+    if (rig) {
+      const c = showRace.player.car;
+      rig.update({ ...c, steer: 0.2, spin: 0, pitch: 0, roll: 0 }, showRace.mode.trailer, groundAt);
+      rig.setBrake(false);
+      return;
+    }
     const cars = showRace.racers;
     cars.forEach((r, i) => {
       const m = r.player ? meshes[MAXCARS - 1] : meshes[i];
@@ -1460,6 +1655,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   function photoMode(back) {
     photo.on = true;
     photo.back = back;
+    photo.dist = rig ? 16 : 7;
     photo.yaw = (race ? race.player.car.yaw : 0) + 2.4;
     replayBar.hidden = true;
     menu.hidden = true;
@@ -1491,8 +1687,9 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   };
   window.addEventListener("pointermove", onPhotoMove);
   canvasEl.addEventListener("wheel", (e) => photo.on && (photo.dist = Math.max(3, Math.min(30, photo.dist * (e.deltaY > 0 ? 1.1 : 0.9)))), { passive: true });
+  const hero = () => (rig ? rig.root.position : meshes[MAXCARS - 1].root.position);
   function photoCam() {
-    const t = meshes[MAXCARS - 1].root.position;
+    const t = hero();
     camera.position.set(t.x + Math.sin(photo.yaw) * Math.cos(photo.pitch) * photo.dist, t.y + 0.6 + Math.sin(photo.pitch) * photo.dist, t.z + Math.cos(photo.yaw) * Math.cos(photo.pitch) * photo.dist);
     camera.fov = 40;
     camera.updateProjectionMatrix();
@@ -1550,8 +1747,18 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
           fz = Math.cos(c.yaw);
         // Clear of the tail (the real car body runs past 2.7 m behind its centre), so the mirror shows the road and
         // whoever is chasing, not the inside of the bodywork.
-        cam.position.set(c.x - fx * 4.2, c.y + 1.5, c.z - fz * 4.2);
-        cam.lookAt(c.x - fx * 40, c.y + 1.0, c.z - fz * 40);
+        if (rig) {
+          // a truck's west-coast mirror: off the cab's left door, looking back down the side of the trailer
+          const nx = fz,
+            nz = -fx,
+            tr = race.mode?.trailer,
+            ty = tr ? tr.yaw : c.yaw;
+          cam.position.set(c.x + fx * 0.6 + nx * 1.75, c.y + 2.7, c.z + fz * 0.6 + nz * 1.75);
+          cam.lookAt(c.x - Math.sin(ty) * 40 + nx * 3.2, c.y + 1.2, c.z - Math.cos(ty) * 40 + nz * 3.2);
+        } else {
+          cam.position.set(c.x - fx * 4.2, c.y + 1.5, c.z - fz * 4.2);
+          cam.lookAt(c.x - fx * 40, c.y + 1.0, c.z - fz * 40);
+        }
         const auto = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false; // reuse this frame's shadow map
         renderer.setRenderTarget(target);
@@ -1582,7 +1789,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     (mode === "race" || mode === "trial") &&
     race.phase !== "countdown" &&
     !lookingBack() &&
-    (prefs.mirror === "on" || (prefs.mirror === "auto" && modeKind === "getaway" && tier >= 1 && !slow.noMirror));
+    (prefs.mirror === "on" || (prefs.mirror === "auto" && (modeKind === "getaway" || modeKind === "haul") && tier >= 1 && !slow.noMirror));
 
   // ---- Camera ----
   let camYaw = 0,
@@ -1592,8 +1799,9 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
   function snapCamera() {
     const c = race.player.car;
     camYaw = c.yaw;
-    camera.position.set(c.x - Math.sin(c.yaw) * 7, c.y + 2.4, c.z - Math.cos(c.yaw) * 7);
-    look.set(c.x, c.y + 1, c.z);
+    const k = rig ? 2.3 : 1;
+    camera.position.set(c.x - Math.sin(c.yaw) * 7 * k, c.y + 2.4 * k, c.z - Math.cos(c.yaw) * 7 * k);
+    look.set(c.x, c.y + 1 * k, c.z);
   }
   let wasBack = false;
   // ---- Presentation: a sweep around the car during the countdown, a trackside shot in slow motion at the finish.
@@ -1622,11 +1830,12 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     const k = Math.min(1, Math.max(0, (race.clock + RACE.countdown) / RACE.countdown));
     if (k >= 0.97) return false;
     const e = k * k * (3 - 2 * k);
+    const big = rig ? 2.6 : 1;
     const a = c.yaw + Math.PI * (0.8 - 0.8 * e) + Math.sin(k * 3) * 0.05,
-      dist = 6.8 - 0.9 * e,
-      h = 0.7 + 1.25 * e;
+      dist = (6.8 - 0.9 * e) * big,
+      h = (0.7 + 1.25 * e) * big;
     camera.position.set(c.x - Math.sin(a) * dist, c.y + h, c.z - Math.cos(a) * dist);
-    look.set(c.x, c.y + 0.75, c.z);
+    look.set(c.x, c.y + 0.75 * big, c.z);
     camYaw = c.yaw;
     fov = 46 + 12 * e;
     camera.fov = fov;
@@ -1661,9 +1870,11 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       // Look back: the camera sits ahead of the car looking over it at whatever is behind (an instant cut).
       const fx = Math.sin(c.yaw),
         fz = Math.cos(c.yaw);
-      const hood = camMode === 2;
-      const p = new T.Vector3(c.x + fx * (hood ? -0.6 : 6.4), c.y + (hood ? 1.15 : 2.2), c.z + fz * (hood ? -0.6 : 6.4));
-      const t = new T.Vector3(c.x - fx * 22, c.y + (hood ? 0.9 : 0.6), c.z - fz * 22);
+      const hood = camMode === 2 && !rig;
+      const ahead = rig ? 9 : hood ? -0.6 : 6.4,
+        up = rig ? 5.2 : hood ? 1.15 : 2.2;
+      const p = new T.Vector3(c.x + fx * ahead, c.y + up, c.z + fz * ahead);
+      const t = new T.Vector3(c.x - fx * (rig ? 34 : 22), c.y + (hood ? 0.9 : 0.6), c.z - fz * (rig ? 34 : 22));
       if (!wasBack) camera.position.copy(p);
       else camera.position.lerp(p, 1 - Math.exp(-dt * 20));
       look.copy(t);
@@ -1682,11 +1893,30 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     }
     const vh = speed > 4 ? Math.atan2(c.vx, c.vz) : c.yaw;
     const want = c.yaw + angDiff(c.yaw, vh) * 0.45;
-    camYaw += angDiff(camYaw, want) * (1 - Math.exp(-dt * 5.5));
+    camYaw += angDiff(camYaw, want) * (1 - Math.exp(-dt * (rig ? 3 : 5.5)));
     const sy = Math.sin(camYaw),
       cy = Math.cos(camYaw);
     let p, t;
-    if (camMode === 2) {
+    if (camMode === 2 && rig) {
+      // Cab camera: the driver's seat, high over the long hood.
+      const fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw);
+      p = new T.Vector3(c.x + fx * 0.85 + fz * 0.5, c.y + 2.85, c.z + fz * 0.85 - fx * 0.5);
+      t = new T.Vector3(c.x + fx * 40, c.y + 1.6, c.z + fz * 40);
+      camera.position.copy(p);
+      look.copy(t);
+    } else if (rig) {
+      // Rig chase: high and far enough back to see the whole trailer swing through a bend.
+      const far = camMode === 1;
+      const dist = (far ? 31 : 24) + speed * 0.06,
+        h = (far ? 10.5 : 7.8) + speed * 0.012;
+      p = new T.Vector3(c.x - sy * dist, c.y + h, c.z - cy * dist);
+      t = new T.Vector3(c.x + sy * 9, c.y + 2.6, c.z + cy * 9);
+      camera.position.lerp(p, 1 - Math.exp(-dt * 6));
+      look.lerp(t, 1 - Math.exp(-dt * 10));
+      const ground = project(race.track, camera.position.x, camera.position.z, c.hint).y;
+      camera.position.y = Math.max(camera.position.y, ground + 1.5);
+    } else if (camMode === 2) {
       // Hood camera.
       const fx = Math.sin(c.yaw),
         fz = Math.cos(c.yaw);
@@ -1706,7 +1936,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       camera.position.y = Math.max(camera.position.y, ground + 0.9);
     }
     const boostK = c.boosting ? 1 : 0;
-    fov += (58 + Math.min(22, speed * 0.24) + boostK * 9 - fov) * (1 - Math.exp(-dt * 4));
+    fov += ((rig ? 56 + Math.min(10, speed * 0.12) : 58 + Math.min(22, speed * 0.24)) + boostK * 9 - fov) * (1 - Math.exp(-dt * 4));
     camera.fov = fov;
     shake *= Math.exp(-dt * 6);
     const k = c.surface === "kerb" && speed > 8 ? 0.15 : 0;
@@ -1724,8 +1954,9 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     orbit += dt * 0.12;
     const panel = menu.hidden ? null : menu.firstElementChild;
     const docked = !!panel?.classList.contains("rr-garage") && innerWidth >= 760;
-    const r = 6.4;
-    camera.position.set(target.x + Math.sin(orbit) * r, target.y + 1.25 + Math.sin(orbit * 0.7) * 0.35, target.z + Math.cos(orbit) * r);
+    const r = rig ? 17 : 6.4,
+      lift = rig ? 3.4 : 1.25;
+    camera.position.set(target.x + Math.sin(orbit) * r, target.y + lift + Math.sin(orbit * 0.7) * 0.35 * (rig ? 3 : 1), target.z + Math.cos(orbit) * r);
     camera.fov = 38;
     viewShift += ((docked ? 0.15 : 0) - viewShift) * Math.min(1, dt * 6);
     const w = root.clientWidth || innerWidth,
@@ -1733,7 +1964,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     if (Math.abs(viewShift) > 0.002) camera.setViewOffset(w, h, viewShift * w, 0, w, h);
     else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    camera.lookAt(target.x, target.y + 0.6, target.z);
+    if (rig) camera.lookAt(target.x - Math.sin(rig.root.rotation.y) * 4, target.y + 1.6, target.z - Math.cos(rig.root.rotation.y) * 4);
+    else camera.lookAt(target.x, target.y + 0.6, target.z);
   }
 
   // ---- Minimap ----
@@ -1777,6 +2009,22 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
         g.stroke();
       }
     }
+    if (race?.mode?.kind === "haul") {
+      const m = race.mode,
+        target = m.jobs[m.job]?.to ?? -1;
+      m.stops.forEach((st, k) => {
+        const o = S[Math.round(st.s / track.step) % S.length];
+        const [x, y] = mapXf(o.x, o.z);
+        g.beginPath();
+        g.arc(x, y, k === target ? 7 : 4.5, 0, Math.PI * 2);
+        g.fillStyle = k === target ? "#ffc21a" : "#6fb3ff";
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = "#000";
+        g.stroke();
+      });
+      return;
+    }
     const [sx, sy] = mapXf(S[0].x, S[0].z);
     g.fillStyle = "#ff3b1f";
     g.fillRect(sx - 6, sy - 2, 12, 4);
@@ -1810,7 +2058,16 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
 
   // ---- Frame ----
   const contacts = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
+  const RIG_WHEELS = [[1.03, 1.7], [-1.03, 1.7], [0.92, -2.1], [-0.92, -2.1]];
   function placeCar(r, dt) {
+    if (rig && r.player) {
+      const c = r.car;
+      rig.update(c, race.mode?.trailer, groundAt);
+      rig.setBrake(c.braking || (c.u < 0.3 && c.u > -0.3 && race.phase !== "countdown"));
+      RIG_WHEELS.forEach(([x, z], i) => contacts[i].set(x, 0, z).applyMatrix4(rig.root.matrixWorld));
+      fx.car(MAXCARS - 1, c, contacts, dt, true);
+      return;
+    }
     const m = meshOf(r),
       c = r.car;
     m.root.position.set(c.x, c.y, c.z);
@@ -1824,6 +2081,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     fx.car(slotOf(r), c, contacts, dt, near);
   }
   let autopilot = null; // dev/test only: the AI drives the player's car in real time
+  let lastSpeed = 0,
+    camFlash = 0; // a speed camera's white flash (seconds left)
   let hudNext = 0,
     clock = 0,
     previous = 0,
@@ -1902,7 +2161,9 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
         const inp = coast
           ? { throttle: 0, brake: p.car.u > 0.5 ? 0.3 : 0, steer: 0, handbrake: false, boost: false }
           : autopilot && race.phase !== "countdown"
-            ? { ...drive(autopilot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }
+            ? modeKind === "haul"
+              ? haulPilot(race, autopilot)
+              : { ...drive(autopilot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }
             : cine.on
               ? { ...drive(cine.drv, p.car, p.progress, race.track, [], 0), boost: false }
               : input.read();
@@ -1928,8 +2189,14 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       }
       stats.top = Math.max(stats.top, speed);
       if (!paused && mode !== "results" && mode !== "gpdone" && race.phase !== "countdown") {
-        if (pc.gear > lastGear && pc.throttle > 0.5) audio.shift();
-        const lift = lastThrottle > 0.8 && pc.throttle < 0.1 && pc.rpm > 5200;
+        if (pc.gear > lastGear && pc.throttle > 0.5) rig ? audio.hiss(0.25) : audio.shift();
+        if (rig) {
+          // Air brakes sigh once the rig comes to a stop after braking.
+          const stopped = speed < 0.4;
+          if (stopped && !haulCue.stopped && lastSpeed > 3) audio.hiss(0.8);
+          haulCue.stopped = stopped;
+        }
+        const lift = !rig && lastThrottle > 0.8 && pc.throttle < 0.1 && pc.rpm > 5200;
         if (lift && Math.random() < 0.7) {
           audio.backfire(2 + ((Math.random() * 3) | 0));
           backfireFlash = 0.12;
@@ -1945,6 +2212,16 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       }
       lastGear = pc.gear;
       lastThrottle = pc.throttle;
+      lastSpeed = speed;
+      if (beacon && race.mode?.kind === "haul") {
+        beacon.update(dt, race.mode.near);
+        if (race.mode.over) beacon.set(track, null);
+      }
+      if (camFlash > 0) {
+        camFlash = Math.max(0, camFlash - dt);
+        root.style.setProperty("--camflash", (camFlash / 0.35).toFixed(2));
+        root.classList.toggle("rr-camflash", camFlash > 0);
+      }
       backfireFlash = Math.max(0, backfireFlash - dt);
       flames.visible = pc.boosting || backfireFlash > 0;
       if (pc.boosting) flames.children.forEach((f, i) => (f.scale.z = (i % 2 ? 0.6 : 1) * (0.8 + Math.random() * 0.5)));
@@ -1956,7 +2233,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
         ghostMesh.position.set(gp.x, q.y, gp.z);
         ghostMesh.rotation.set(0, gp.yaw, 0);
       }
-      if (mode === "results" || mode === "gpdone") orbitCam(dt, meshOf(race.player).root.position);
+      if (mode === "results" || mode === "gpdone") orbitCam(dt, rig ? rig.root.position : meshOf(race.player).root.position);
       else chase(dt);
       speedFx = Math.max(0, (speed - 30) / 45) * 0.9 + (pc.boosting ? 0.6 : 0);
       fringe = pc.boosting ? 1 : 0;
@@ -1969,7 +2246,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
           if (d < nd) (nd = d), (nr = r.car.rpm);
         }
       if (gpNet) for (const g of ghosts.field) if (g.d < nd * nd) (nd = Math.sqrt(g.d)), (nr = 5200);
-      audio.update({ rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, siren: modeKind === "getaway" && race.phase !== "countdown" ? Math.max(0, Math.min(1, 1.25 - nd / 160)) : 0, live: !paused && mode !== "results" && mode !== "gpdone" });
+      audio.update({ diesel: !!rig, beeper: !!rig && pc.u < -0.4 && !paused && mode === "race", rpm: pc.rpm, throttle: race.phase === "countdown" ? input.read().throttle : pc.throttle, slip: Math.max(pc.slipR, pc.slipF), speed, boost: pc.boosting, kerb: pc.surface === "kerb" && speed > 6, packDist: nd, packRpm: nr, siren: modeKind === "getaway" && race.phase !== "countdown" ? Math.max(0, Math.min(1, 1.25 - nd / 160)) : 0, live: !paused && mode !== "results" && mode !== "gpdone" });
       if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext && modeKind) modeHud();
       if (!paused && mode !== "results" && mode !== "gpdone" && clock >= hudNext) {
         hudNext = clock + 0.05;
@@ -1979,7 +2256,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       H.drift.classList.toggle("on", pc.drift.on && pc.drift.combo > 2);
       if (pc.drift.on) H.driftN.textContent = Math.round(pc.drift.combo);
     } else {
-      orbitCam(dt, meshes[MAXCARS - 1].root.position);
+      orbitCam(dt, hero());
       if (gpNet && ghosts) ghosts.hide();
     }
     // City: civilian cars and traffic lights (replays play back the recorded traffic).
@@ -1998,7 +2275,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     fx.update(dt, scene.fog ? { color: scene.fog.color, density: scene.fog.density } : null);
     world.cull(camera.position);
     // Shadows follow the camera target.
-    const focus = race && mode !== "replay" ? race.player.car : meshes[MAXCARS - 1].root.position;
+    const focus = race && mode !== "replay" ? race.player.car : hero();
     world.sun.target.position.set(focus.x, focus.y ?? 0, focus.z);
     world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 300);
     fringe = Math.max(fringe, riftPulse * 3);
@@ -2042,7 +2319,13 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     const v = prefs.units === "kmh" ? speed * 3.6 : speed * 2.237;
     H.spd.textContent = Math.round(v);
     H.gear.textContent = c.u < -0.5 ? "R" : speed < 0.5 ? "N" : c.gear;
-    const rev = Math.max(0, Math.min(1, (c.rpm - 900) / 6900));
+    const rev = rig ? Math.max(0, Math.min(1, (c.rpm - 600) / 1500)) : Math.max(0, Math.min(1, (c.rpm - 900) / 6900));
+    if (rig && c.track) {
+      const lim = limitAt(race.track.samples[c.track.i]);
+      const shown = prefs.units === "kmh" ? lim : Math.round((lim * 0.621) / 5) * 5;
+      if (H.limitN.textContent !== String(shown)) H.limitN.textContent = shown;
+      H.limit.classList.toggle("over", speed * 3.6 > lim + HAUL.camTolerance);
+    }
     H.arc.style.strokeDashoffset = String(arcLen * (1 - rev));
     H.arc.classList.toggle("red", rev > 0.9);
     H.boost.style.width = (c.boost / BOOST.max) * 100 + "%";
@@ -2060,6 +2343,7 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
     loading.innerHTML = `<div class="rr-logo">RIFT<b>RUNNER</b></div><p>Could not start the 3D engine. Turn on hardware acceleration (WebGL 2) and reload.</p><a class="rr-back" href="/arcade">← Arcade</a>`;
   });
 
+  let simBot = null; // dev hook: one driver per race, so its lane memory carries across sim() calls
   if (process.env.NODE_ENV !== "production")
     window.__rift = {
       get race() {
@@ -2074,6 +2358,8 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       ready: () => !!world,
       ghostVisible: () => !!ghostMesh?.visible,
       tilt: () => input.tiltState(),
+      haul: () => (race?.mode?.kind === "haul" ? { ...haulSummary(race.mode), job: race.mode.job, phase: race.mode.phase, cond: race.mode.cond, near: race.mode.near, rig: !!rig, rigVisible: !!rig?.visible, desert, track: trackId } : { rig: !!rig, desert, track: trackId }),
+      haulGo,
       modeState: () => (race?.mode ? { kind: race.mode.kind, over: race.mode.over, win: race.mode.win, score: race.mode.score, holder: race.mode.holder ?? null, heat: race.mode.heat ?? null, out: race.racers.filter((r) => r.out !== null).length } : null),
       modes: modesMenu,
       tracks: trackMenu,
@@ -2121,15 +2407,17 @@ f = Math.max(0, Math.min(1, (t - A.t) / Math.max(1e-6, B.t - A.t)));
       gp: () => ({ mode, ghosts: ghosts?.field.length ?? 0, place: gpNet && race ? gpPlace() : null, view: gv }),
       paused: () => paused,
       setCam: (m) => (camMode = m),
-      autopilot: (on = true) => (autopilot = on ? makeDriver({ pace: 0.97, lane: 0 }) : null),
+      autopilot: (on = true) => (autopilot = on ? makeDriver({ pace: modeKind === "haul" ? 1 : 0.97, lane: 0 }) : null),
       parts: (hide = -1) => meshes[MAXCARS - 1].body.children.map((c, i) => ((c.visible = i !== hide), `${i}:${c.type}:${c.material?.name || c.material?.type}`)),
       // Test hook: run the race forward without rendering (software GL is far too slow to drive in real time).
       sim(seconds, inp = { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }) {
         const ev = [];
-        const bot = inp === "ai" ? makeDriver({ pace: 0.97, lane: 0 }) : null;
+        if (inp === "ai" && simBot?.race !== race) simBot = { race, d: makeDriver({ pace: modeKind === "haul" ? 1 : 0.97, lane: 0 }) };
+        const bot = inp === "ai" ? simBot.d : null;
         const p = race.player;
-        for (let t = 0; t < seconds; t += 0.05) {
-          ev.push(...stepRace(race, bot ? { ...drive(bot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 } : inp, 0.05));
+        const dt = modeKind === "haul" ? 1 / 60 : 0.05; // the rig's pilot is tuned at 60 Hz
+        for (let t = 0; t < seconds; t += dt) {
+          ev.push(...stepRace(race, bot ? (modeKind === "haul" ? haulPilot(race, bot) : { ...drive(bot, p.car, p.progress, race.track, [], 0), boost: p.car.boost > 0.9 }) : inp, dt));
           if (mode === "race" || mode === "trial") recordFrame();
         }
         handle(ev);

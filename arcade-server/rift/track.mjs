@@ -58,7 +58,7 @@ export function buildTrack(def) {
       b = dense[(j + 1) % dense.length],
       f = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     const v = a.map((x, k) => x + (b[k] - x) * f);
-    S.push({ s, x: v[0], z: v[1], y: v[2], w: v[3], r: v[4], bank: v[5] });
+    S.push({ s, x: v[0], z: v[1], y: v[2], w: v[3], r: Math.max(0.5, v[4]), bank: v[5] }); // spline overshoot never closes the run-off
   }
   for (let i = 0; i < count; i++) {
     const a = S[(i - 1 + count) % count],

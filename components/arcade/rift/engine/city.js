@@ -207,6 +207,12 @@ const FACADES = [
   [0xa88b6c, 1], // sandstone
 ];
 
+/** The paved area a desert town (def.desert) sits on: its grid blocks plus the warehouse yards south of it. */
+export function townBox(city) {
+  const sp = city.spacing;
+  return { x0: Math.min(...city.xs) - sp - 120, x1: Math.max(...city.xs) + sp + 120, z0: Math.min(...city.zs) - 540, z1: Math.max(...city.zs) + sp + 30 };
+}
+
 function buildings(track, city, tier, rnd) {
   const sp = city.spacing,
     xs = city.xs,
@@ -255,7 +261,7 @@ function buildings(track, city, tier, rnd) {
         if (!clear(px, pz, w, d, 0)) continue;
         const [color, style] = FACADES[Math.floor(rnd() * FACADES.length)];
         const seed = rnd();
-        const tall = !outer && rnd() < Math.pow(core, 1.3) * (merged ? 1 : 0.75);
+        const tall = !city.lowrise && !outer && rnd() < Math.pow(core, 1.3) * (merged ? 1 : 0.75);
         if (tall) {
           const pod = 8 + rnd() * 8,
             h = 55 + rnd() * rnd() * 150 + core * 40;
@@ -267,7 +273,7 @@ function buildings(track, city, tier, rnd) {
           box(px, pz, w - ti * 2, d - ti * 2, pod, h, glass ? 0 : ts, tc, seed);
           if (rnd() < 0.55) box(px, pz, (w - ti * 2) * 0.62, (d - ti * 2) * 0.62, pod + h, 6 + rnd() * 14, glass ? 0 : ts, tc, seed);
         } else {
-          const h = outer ? 9 + rnd() * 22 : 12 + rnd() * (18 + core * 40);
+          const h = city.lowrise ? 5 + rnd() * (outer ? 7 : 12) : outer ? 9 + rnd() * 22 : 12 + rnd() * (18 + core * 40);
           box(px, pz, w, d, 0, h, style, color, seed);
           if (!outer && rnd() < 0.3) box(px + (rnd() - 0.5) * w * 0.2, pz + (rnd() - 0.5) * d * 0.2, w * 0.5, d * 0.5, h, 4 + rnd() * 10, style, color, seed);
         }
@@ -595,17 +601,22 @@ export function buildCity(track, def, tier, { models, concrete, asphaltMap }) {
   // ground: city paving everywhere under the blocks
   const gt = tex("concrete", "d", tier, 1, true);
   gt.repeat.set(700, 700);
-  const ground = new T.Mesh(new T.PlaneGeometry(5600, 5600).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: gt, color: 0x8b8780, roughness: 0.95 }));
-  const cx = (Math.min(...city.xs) + Math.max(...city.xs)) / 2,
-    cz = (Math.min(...city.zs) + Math.max(...city.zs)) / 2;
+  // A desert town only paves its own blocks (the terrain is flattened under them); a city paves to the horizon.
+  const box = def.desert ? townBox(city) : null;
+  const gw = box ? box.x1 - box.x0 : 5600,
+    gd = box ? box.z1 - box.z0 : 5600;
+  if (box) gt.repeat.set(gw / 8, gd / 8);
+  const ground = new T.Mesh(new T.PlaneGeometry(gw, gd).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: gt, color: box ? 0x9c9283 : 0x8b8780, roughness: 0.95 }));
+  const cx = box ? (box.x0 + box.x1) / 2 : (Math.min(...city.xs) + Math.max(...city.xs)) / 2,
+    cz = box ? (box.z0 + box.z1) / 2 : (Math.min(...city.zs) + Math.max(...city.zs)) / 2;
   ground.position.set(cx, -0.09, cz);
   ground.receiveShadow = tier >= 1;
   group.add(ground);
   group.add(...streets(track, city, junc, tier, asphaltMap));
   const blocks = buildings(track, city, tier, rnd);
   const bmesh = buildingMesh(blocks, tier);
-  group.add(bmesh, skyline(city, rnd));
-  group.add(highway(track, tier, concrete));
+  group.add(bmesh);
+  if (!def.desert) group.add(skyline(city, rnd), highway(track, tier, concrete));
   const sig = signals(track, junc, tier);
   group.add(sig.group);
   group.add(furniture(track, junc, tier, rnd, models));

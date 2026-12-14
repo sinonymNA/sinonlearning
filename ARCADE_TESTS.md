@@ -196,4 +196,9 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - `rift-e2e.mjs` 118/118 (twice, before and after the final layout fixes).
   - `rift-gp-e2e.mjs` 13/13 on rerun. The first run failed once on timing: the client joined after GO, with the server start 266 ms in the past. It passed unchanged on rerun.
   - Build clean.
+- Rift Long Haul:
+  - `riftHaul.test.mjs` 12 tests: route geometry and open pads, rig speed/acceleration/braking, seeded job chains, a careful driver earns 3 stars (seeds 1 and 9), trailer kinematics and jackknife, docking/undock/delivery, fragile vs sturdy cargo, speed camera and red-light fines, traffic never runs into the trailer, reset re-hitches the trailer, a civilian at fault costs 25% of the hit.
+  - All Rift engine tests 61/61 before the last two were added; `npm run arcade:test` 583 passing; `tsc` clean, eslint 0 errors.
+  - Headless pilot on 6 random seeds: every load delivered, 5 of 6 shifts at 3 stars.
+  - Browser (SwiftShader): a whole shift to the results screen with no page errors; screenshots at High (menu, town, freeway, cab view, pad, results), Low and phone landscape. Low measured about 90 draw calls / 530k triangles (canyon on Low: 78-368 / 338-552k).
 

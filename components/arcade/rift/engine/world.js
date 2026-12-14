@@ -8,7 +8,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { pointAt, nearestIndex } from "../../../../arcade-server/rift/track.mjs";
 import { KERB, TRAFFIC } from "../../../../arcade-server/rift/config.mjs";
-import { buildCity, CITY_U } from "./city.js";
+import { buildCity, CITY_U, townBox } from "./city.js";
+import { junctions } from "../../../../arcade-server/rift/traffic.mjs";
+import { buildHaulScenery } from "./haulScenery.js";
 import { buildFormations } from "./formations.js";
 
 const BASE = "/rift";
@@ -424,6 +426,22 @@ export function terrainHeight(track, canyon, x, z, hint = -1) {
     const mesa = smooth(0.48, 0.56, m) * 95 + smooth(0.6, 0.63, m) * 40;
     h += mesa * smooth(160, 420, e);
   }
+  // Long Haul: the desert town and the stops' lots are level ground (the buildings stand on them).
+  if (canyon.town || canyon.lots) {
+    let k = 0,
+      lvl = h;
+    const b = canyon.town;
+    if (b) {
+      const out = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+      const w = 1 - smooth(0, 80, out);
+      if (w > k) (k = w), (lvl = -0.6);
+    }
+    for (const L of canyon.lots ?? []) {
+      const w = 1 - smooth(L.r, L.r + 70, Math.hypot(x - L.x, z - L.z));
+      if (w > k) (k = w), (lvl = L.y - 0.6);
+    }
+    h += (lvl - h) * k;
+  }
   return h;
 }
 
@@ -439,14 +457,14 @@ function buildTerrain(track, canyon, tier, mats) {
     x1 = maxX + pad,
     z0 = minZ - pad,
     z1 = maxZ + pad;
-  const N = tier >= 2 ? 300 : 200;
+  const N = canyon.big ? (tier >= 2 ? 380 : tier >= 1 ? 280 : 230) : tier >= 2 ? 300 : 200;
   const g = new T.PlaneGeometry(x1 - x0, z1 - z0, N, N);
   g.rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const pos = g.getAttribute("position");
   // Coarse nearest-sample hints: brute force against every 6th sample, then refine with the windowed search.
   const coarse = [];
-  for (let i = 0; i < S.length; i += 6) coarse.push(i);
+  for (let i = 0, st = Math.max(6, Math.round(S.length / 520)); i < S.length; i += st) coarse.push(i);
   for (let v = 0; v < pos.count; v++) {
     const x = pos.getX(v),
       z = pos.getZ(v);
@@ -585,6 +603,7 @@ function scatterSpots(track, canyon, count, rnd, { min, max, where = () => true,
     const j = nearestIndex(track, x, z, i, 80),
       q = track.samples[j];
     if (Math.hypot(x - q.x, z - q.z) < q.w + q.r + min * 0.8) continue; // too close to another stretch of road
+    if (canyon.keep && !canyon.keep(x, z)) continue; // Long Haul: not in town or on a stop's lot
     // Facade scans (cliffs, rock faces) are open at the back: turn their +z face toward the road.
     const yaw = face ? Math.atan2(q.x - x, q.z - z) + (rnd() - 0.5) * 0.5 : rnd() * Math.PI * 2;
     out.push([x, terrainHeight(track, canyon, x, z, j), z, yaw, scale[0] + rnd() * (scale[1] - scale[0]), face ? 0 : (rnd() - 0.5) * 0.15]);
@@ -593,7 +612,7 @@ function scatterSpots(track, canyon, count, rnd, { min, max, where = () => true,
 }
 
 /* ---------- Start gantry with start lights ---------- */
-function gantry(track) {
+function gantry(track, label = "RIFT  RUNNER", startLights = true) {
   const g = new T.Group();
   const p = pointAt(track, 2, 0);
   g.position.set(p.x, p.y, p.z);
@@ -626,7 +645,7 @@ function gantry(track) {
   x.font = "800 64px 'Saira Condensed', Arial Narrow, sans-serif";
   x.textAlign = "center";
   x.fillStyle = "#f4efe6";
-  x.fillText("RIFT  RUNNER", 512, 70);
+  x.fillText(label, 512, 70);
   const bt = new T.CanvasTexture(c);
   bt.colorSpace = T.SRGBColorSpace;
   bt.anisotropy = 4;
@@ -643,12 +662,12 @@ function gantry(track) {
   for (let i = 0; i < 5; i++) {
     const h = new T.Mesh(new T.BoxGeometry(0.7, 0.7, 0.3), housing);
     h.position.set((i - 2) * 0.9, 5.65, -0.3);
-    g.add(h);
+    if (startLights) g.add(h);
     const lm = new T.MeshStandardMaterial({ color: 0x220303, emissive: 0xff1a0a, emissiveIntensity: 0, roughness: 0.3 });
     const l = new T.Mesh(new T.CircleGeometry(0.24, 20), lm);
     l.position.set((i - 2) * 0.9, 5.65, -0.46);
     l.rotation.y = Math.PI;
-    g.add(l);
+    if (startLights) g.add(l);
     lights.push(lm);
   }
   return { group: g, lights };
@@ -864,28 +883,41 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   culled.length = 0;
   const light = await skyAndLight(scene, renderer, tier, !!def.city);
   onProgress(0.25);
-  if (def.city) return buildMetro(scene, renderer, track, def, tier, light, onProgress);
+  if (def.city && !def.desert) return buildMetro(scene, renderer, track, def, tier, light, onProgress);
+  const desert = !!def.desert; // Long Haul's route: the canyon world plus a small town and the stops
+  const junc = desert ? junctions(track, def.city) : null;
   const mats = {
     asphalt: surfaceMat("asphalt", tier, { color: 0xf2eee8, bump: 0.8, gain: 3.4 }),
     kerb: new T.MeshStandardMaterial({ map: tex("concrete", "d", tier, 1, true), roughness: 0.7 }),
-    dirt: surfaceMat("shoulder", tier, { color: 0xe0b48e }),
+    dirt: desert ? surfaceMat("concrete", tier, { color: 0xd6cfc3, bump: 0.4 }) : surfaceMat("shoulder", tier, { color: 0xe0b48e }), // paved shoulders and lay-bys
     concrete: surfaceMat("concrete", tier, { color: 0xd8d2c8, bump: 0.6 }),
     terrain: terrainMaterial(tier),
   };
-  paintRoad(mats.asphalt);
+  paintRoad(mats.asphalt, junc);
   kerbShader(mats.kerb);
   const canyon = canyonAlong(track, def);
   const cityHome = (def.world ?? "mesa") === "neon";
   if (cityHome) canyon.flat = true;
-  scene.add(buildTrack(track, tier, mats));
+  if (desert) {
+    canyon.big = true;
+    const box = townBox(def.city);
+    canyon.town = box;
+    canyon.lots = (def.stops ?? []).filter((st) => st.kind !== "depot").map((st) => {
+      const q = track.samples[nearestIndex(track, st.x, st.z)];
+      return { x: st.x + q.nx * -(q.w + q.r + 30), z: st.z + q.nz * -(q.w + q.r + 30), r: 55, y: q.y };
+    });
+    canyon.keep = (x, z) => x < box.x0 - 40 || x > box.x1 + 40 || z < box.z0 - 40 || z > box.z1 + 40 ? canyon.lots.every((L) => Math.hypot(x - L.x, z - L.z) > L.r + 25) : false;
+  }
+  scene.add(buildTrack(track, tier, mats, junc));
   onProgress(0.4);
   scene.add(buildTerrain(track, canyon, tier, mats));
   onProgress(0.6);
-  const gate = gantry(track);
+  const gate = desert ? gantry(track, "MESA  FREIGHT  ·  INTERSTATE  7", false) : gantry(track);
   scene.add(gate.group);
 
   // Scanned scenery (counts scale with tier).
-  const k = [0.35, 0.6, 1, 1.4][tier];
+  const lenK = desert ? Math.min(2.2, track.length / 4400) : 1; // a longer route needs more scenery to fill it
+  const k = [0.35, 0.6, 1, 1.4][tier] * lenK;
   const ids = ["namaqualand_boulder_02", "namaqualand_boulder_05", "quiver_tree_01", "dead_quiver_trunk", "wild_rooibos_bush", "old_tyre", "concrete_road_barrier_02", "flood_lights", "covered_car", "barrel_03", "tool_cart", "metal_toolbox", "rusted_wheel_rim_01", "tire_pump", "street_lamp_02", "metal_trash_can", "fire_hydrant", "utility_box_01", "exterior_aircon_unit", "modular_street_seating"];
   const models = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadModel(id)])));
   onProgress(0.85);
@@ -900,7 +932,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   // them (scanned boulders blown up 5-9x read as faceted crates). Mid-size scans stay as rubble near their feet.
   if (!cityHome) {
     const form = [],
-      kf = [0.7, 0.85, 1, 1.25][tier]; // merged into a few meshes, so even Low can afford the skyline
+      kf = [0.7, 0.85, 1, 1.25][tier] * lenK; // merged into a few meshes, so even Low can afford the skyline
     const add = (list, kind, s) => list.forEach(([x, y, z, yaw, sc]) => form.push({ x, y, z, yaw, kind, s: sc * s }));
     add(scatterSpots(track, canyon, Math.round(16 * kf), rnd, { min: 48, max: 170, scale: [0.7, 1.2] }), "butte", 1);
     add(scatterSpots(track, canyon, Math.round(34 * kf), rnd, { min: 11, max: 70, scale: [0.7, 1.3] }), "hoodoo", 1);
@@ -914,7 +946,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   instance(flora, models.wild_rooibos_bush, scatterSpots(track, canyon, Math.round(110 * k), rnd, { min: 1.5, max: 45, where: (c) => c < 0.85, scale: [0.9, 1.7] }), { shadow: tier >= 2, sink: 0.05, chunk: C, far: 260 });
   // Tyre walls on the outside of the tightest corners.
   const tyres = [];
-  for (let i = 0; i < track.count; i += 2) {
+  for (let i = 0; i < (desert ? 0 : track.count); i += 2) {
     const o = track.samples[i];
     if (Math.abs(o.k) < 0.012) continue;
     const side = -Math.sign(o.k); // outside of the bend
@@ -930,7 +962,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
       off = track.samples[p.i].w + track.samples[p.i].r + 4;
     flood.push([p.x + p.nx * side * off, p.y - 0.5, p.z + p.nz * side * off, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 1.6]);
   }
-  instance(props, models.flood_lights, flood, { sink: 0 });
+  if (!desert) instance(props, models.flood_lights, flood, { sink: 0 });
   // Paddock dressing beside the start straight: covered cars, fuel drums and work benches (outside the barrier).
   const pit = { covered_car: [], barrel_03: [], tool_cart: [], metal_toolbox: [], rusted_wheel_rim_01: [], tire_pump: [] };
   const at = (s, out, along = 0) => {
@@ -939,7 +971,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
       d = o.w + o.r + out;
     return [p.x - p.nx * d, p.y - 0.5, p.z - p.nz * d, p.yaw];
   };
-  for (const [n, s] of [[0, 40], [1, 75], [2, 150]]) {
+  for (const [n, s] of desert ? [] : [[0, 40], [1, 75], [2, 150]]) {
     const [x, y, z, yaw] = at(s, 9);
     pit.covered_car.push([x, y, z, yaw + 0.25 * (n - 1) + Math.PI / 2, 1]);
     pit.barrel_03.push(...[0, 1, 2].map((b) => { const q = at(s + 4 + b * 0.75, 6.5); return [q[0], q[1], q[2], b * 1.7, 1]; }));
@@ -951,14 +983,21 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
   for (const [id, spots] of Object.entries(pit)) if (tier >= 1 || id === "covered_car" || id === "barrel_03") instance(props, models[id], spots, { sink: 0, shadow: tier >= 1, far: 380 });
   scene.add(props);
 
+  // Long Haul: the town (streets, low buildings, signals) and the stops (yards, signs, pads, speed cameras).
+  let town = null;
+  if (desert) {
+    town = buildCity(track, def, tier, { models, concrete: mats.concrete, asphaltMap: mats.asphalt.map });
+    scene.add(town.group, buildHaulScenery(track, def, tier, { concrete: mats.concrete, terrain: mats.terrain, heightAt: (x, z) => terrainHeight(track, canyon, x, z) }));
+    scene.add(...streetLights(track, tier, 60, (s) => junc.some((j) => Math.abs(((s - j.s + track.length * 1.5) % track.length) - track.length / 2) < TRAFFIC.crossW + TRAFFIC.crossWalk + 3), (o) => o.w + o.r + 0.6).slice(0, 1));
+  }
   // The neon world: city blocks, barrier neon, street lights and kerbside clutter (shown only at night).
   const neon = new T.Group();
-  const city = cityBlocks(track, canyon, rng(4242), tier);
-  neon.add(city.mesh, neonStrips(track), ...streetLights(track, tier, cityHome ? 40 : 52));
+  const city = desert ? { mesh: new T.Group(), lamps: [], count: town.buildings } : cityBlocks(track, canyon, rng(4242), tier);
+  if (!desert) neon.add(city.mesh, neonStrips(track), ...streetLights(track, tier, cityHome ? 40 : 52));
   if (tier >= 1) instance(neon, models.street_lamp_02, city.lamps, { sink: 0, shadow: false, far: 420 });
   const street = (count, min, max) => scatterSpots(track, canyon, Math.round(count * k), rnd, { min, max, where: (c) => c < 0.5 });
   // Kerbside clutter. Low: two kinds in big chunks (draw calls matter on Chromebooks).
-  const kerbside = cityHome ? 1 : 0.4,
+  const kerbside = desert ? 0 : cityHome ? 1 : 0.4,
     NC = tier >= 1 ? C : 1600;
   instance(neon, models.metal_trash_can, street(40 * kerbside, 1.4, 5), { sink: 0, far: 260, shadow: tier >= 2, chunk: NC });
   instance(neon, models.utility_box_01, street(30 * kerbside, 1.5, 6), { sink: 0, far: 260, shadow: tier >= 2, chunk: NC });
@@ -1019,6 +1058,7 @@ export async function buildWorld(scene, renderer, track, def, tier, onProgress =
       return light.themes[current]?.night ?? 0;
     },
     buildings: city.count,
+    city: town, // Long Haul's town: signals and parked cars (as on Downtown)
     /** Animate the rift gates (call once a frame). */
     update(dt) {
       gateU.value += dt;

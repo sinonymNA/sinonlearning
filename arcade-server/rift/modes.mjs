@@ -1,12 +1,14 @@
 // Solo race modes on top of the race engine: Bomb, Elimination, Drift Attack, Getaway, plus the seeded Daily Run.
 // Pure and deterministic like race.mjs: stepMode runs inside every fixed race step and only reads race state.
 import { STEP, BOMB, ELIM, DRIFTX, GETAWAY, GETAWAY_CITY } from "./config.mjs";
+import { MODE as HAUL_MODE, setupHaul, stepHaul } from "./haul.mjs";
 
 export const MODES = {
   race: { name: "Race", blurb: "Two laps against five rivals." },
   bomb: { name: "Bomb Tag", blurb: "Someone carries a ticking bomb. Bump a car to pass it on. Last car running wins.", rivals: 5, laps: 99 },
   elimination: { name: "Elimination", blurb: "Every half lap the car in last place is knocked out. Be the last one left.", rivals: 5, laps: 99 },
   drift: { name: "Drift Attack", blurb: "60 seconds. Drift through the marked corners for double points and chain drifts for a multiplier.", rivals: 0, laps: 99 },
+  haul: HAUL_MODE,
   getaway: { name: "Getaway", blurb: "Downtown, rush hour. Three police interceptors chase you through traffic. Stay clear for 90 seconds; every red light you run is +100. Jammed at a light? Hop the curb and use the pavement. Let them box you in and you're busted.", rivals: GETAWAY.pursuers, laps: 99 },
 };
 
@@ -43,7 +45,8 @@ export const PURSUERS = [
   { name: "Interceptor 3", color: 0x14161a, pace: GETAWAY.pace, lane: 0 },
 ];
 
-export function setupMode(race, kind) {
+export function setupMode(race, kind, opts = {}) {
+  if (kind === "haul") return setupHaul(race, opts);
   const m = { kind, over: false, win: null, score: 0, time: 0 };
   if (kind === "bomb") Object.assign(m, { holder: null, fuse: BOMB.fuse, fuseMax: BOMB.fuse, armAt: BOMB.arm, immune: new Map(), passes: 0 });
   if (kind === "elimination") Object.assign(m, { gate: ELIM.first, knocked: 0 });
@@ -75,6 +78,7 @@ function end(race, ev, win) {
 /** One fixed step of mode rules. `from` = index in ev where this step's events start. */
 export function stepMode(race, ev, from) {
   const m = race.mode;
+  if (m?.kind === "haul") return stepHaul(race, ev, from); // the trailer moves on the line too
   if (!m || m.over || race.phase === "countdown") return;
   m.time = race.clock;
   const p = race.player;

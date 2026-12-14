@@ -246,4 +246,5 @@ User: a quick pixel bracket game (cartoons, anime, food, candy...) to project as
   - Results show a big medal-coloured place, drift points, and unlock progress. "1 races finished" is fixed.
   - New Career tour: 12 events in 4 cups with 1-3 star goals; stars open the next cup.
   - Races open with a title card and a camera sweep, and end with a slow-motion trackside shot and a place card.
+- Rift Runner Long Haul: a truck driving mode. Drive a big rig with a trailer on the new Mesa Interstate (a desert town and a freeway through the canyon) and deliver three loads per shift to truck stops, a ranch, a quarry and a diner. Deadlines, cargo that breaks if you drive rough, speed cameras and red-light fines, jackknifes, pay and stars. Modes > Long Haul, or `/arcade/rift?track=interstate`.
 

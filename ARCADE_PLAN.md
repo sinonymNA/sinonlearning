@@ -113,3 +113,5 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
   - Race presentation: title card, countdown camera sweep, slow-motion trackside finish shot with letterbox.
   - Verified by `rift-e2e.mjs` Career section and screenshots at 1366x768 and Pixel 7.
   - [ ] Not verified: star targets with real players (Drift Attack targets are guesses), real-device fps.
+- [x] Rift Long Haul: truck delivery mode on the new Mesa Interstate route (7.8 km, desert town + freeway, 5 stops, speed cameras): rig with a kinematic trailer and jackknife, seeded 3-job shifts, docking on pads, cargo condition, fines, pay and stars (`haul.mjs`, `riftHaul.test.mjs` 12 tests); job HUD, limit sign, side mirror, beacon, horn, diesel sounds, results and logbook in `game.js`; browser-checked with screenshots at High, Low and phone size.
+  - [ ] Not verified: deadlines, damage rates and star lines with real players (tuned with the test pilot only); real-device fps on the route.

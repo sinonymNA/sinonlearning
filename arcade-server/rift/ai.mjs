@@ -68,8 +68,9 @@ export function drive(driver, car, progress, track, others, gap = 0) {
   const fwd = dx * sy + dz * cy,
     lat = dx * cy - dz * sy;
   const alpha = Math.atan2(lat, Math.max(0.1, fwd));
-  const lock = CAR.maxSteer / (1 + u / CAR.steerFade);
-  const steer = Math.max(-1, Math.min(1, Math.atan((2 * (CAR.a + CAR.b) * Math.sin(alpha)) / look) / lock));
+  const C = car.spec ?? CAR; // the car's own steering geometry (the rig is much longer than a GT)
+  const lock = C.maxSteer / (1 + u / C.steerFade);
+  const steer = Math.max(-1, Math.min(1, Math.atan((2 * (C.a + C.b) * Math.sin(alpha)) / look) / lock));
   // City traffic (others with a speed): ease off behind a civilian car until the new lane is clear.
   if (blocked?.slow) want = Math.min(want, blocked.v + Math.max(1, (blocked.progress - progress - 6) * 0.5));
   let throttle = 0,

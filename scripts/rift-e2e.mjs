@@ -470,6 +470,69 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   await ctx.close();
 }
 
+/* ---------- Long Haul: Modes -> the Interstate, a whole shift, results, back to racing ---------- */
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 1366, height: 768 } }, "?q=1");
+  await page.locator(".rr-btn", { hasText: /^modes$/i }).click();
+  await page.locator('.rr-modecard[data-mode="haul"]').click();
+  await page.waitForFunction(() => window.__rift?.ready() && window.__rift.haul().track === "interstate" && document.querySelector(".rr-title .rr-btn"), null, { timeout: 240000 });
+  const menuBtns = (await page.locator(".rr-title .rr-btn").allTextContents()).join("|");
+  ok(/Start shift/i.test(menuBtns) && /Back to racing/i.test(menuBtns) && !/Garage|Time Trial/i.test(menuBtns), `the Interstate opens on the Long Haul menu (${menuBtns})`);
+  ok((await page.evaluate(() => window.__rift.haul())).rig, "the rig is built for the Interstate");
+  ok(await noScroll(page), "Long Haul menu does not scroll");
+  await page.screenshot({ path: `${out}/haul-menu.png` });
+  await page.locator(".rr-btn", { hasText: /start shift/i }).click();
+  await page.evaluate(() => window.__rift.sim(4.2, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }));
+  const hud = await page.evaluate(() => ({
+    card: document.querySelector(".rr-mode")?.textContent ?? "",
+    limit: !document.querySelector(".rr-limit").hidden,
+    horn: !document.querySelector(".rr-hornbtn").hidden,
+    nitro: getComputedStyle(document.querySelector(".rr-boost")).display,
+    body: window.__rift.race.player.car.spec.id ?? window.__rift.race.player.body,
+  }));
+  ok(/LOAD 1\/3/.test(hud.card) && /CARGO 100%/.test(hud.card), `job card shows the load, the stop and the cargo (${hud.card.replace(/\s+/g, " ").slice(0, 90)})`);
+  ok(hud.limit && hud.horn && hud.nitro === "none", "speed-limit sign and HORN shown, no nitro gauge on the rig");
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(1500);
+  ok((await page.evaluate(() => window.__rift.race.player.car.throttle)) > 0.9, "the keyboard drives the rig");
+  await page.keyboard.up("KeyW");
+  await page.keyboard.press("KeyH"); // air horn: must not throw
+  await page.screenshot({ path: `${out}/haul-drive.png` });
+  for (let i = 0; i < 120; i++) {
+    const h = await page.evaluate(() => window.__rift.haul());
+    if (h.delivered >= h.jobs) break;
+    await page.evaluate(() => window.__rift.sim(10, "ai"));
+  }
+  const h = await page.evaluate(() => window.__rift.haul());
+  ok(h.delivered === 3 && h.stars >= 1, `the pilot delivers all three loads (${h.delivered}/3, ${h.stars} stars, $${h.score})`);
+  await page.waitForSelector(".rr-haulres", { timeout: 15000 });
+  ok(/SHIFT COMPLETE/.test(await page.locator(".rr-haulres h2").textContent()) && (await page.locator(".rr-haulres table tr").count()) === 4, "results: SHIFT COMPLETE with a row per delivery");
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem("riftrunner:v1")).best.modes.haul > 0), "the best shift is saved");
+  await page.screenshot({ path: `${out}/haul-results.png` });
+  await page.locator(".rr-btn", { hasText: /^menu$/i }).click();
+  await page.locator(".rr-btn", { hasText: /back to racing/i }).click();
+  await page.waitForFunction(() => window.__rift?.ready() && window.__rift.world().track === "canyon" && document.querySelector(".rr-title .rr-btn"), null, { timeout: 240000 });
+  ok(/Garage/.test((await page.locator(".rr-title .rr-btn").allTextContents()).join("|")), "Back to racing returns to the race menu");
+  ok(errors.length === 0, "no page errors in Long Haul" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await open(phone, "?track=interstate");
+  await page.locator(".rr-btn", { hasText: /start shift/i }).tap();
+  await page.evaluate(() => window.__rift.sim(5, "ai"));
+  await page.waitForTimeout(800);
+  const t = await page.evaluate(() => ({ nitro: getComputedStyle(document.querySelector(".rr-nitro")).visibility, drift: getComputedStyle(document.querySelector(".rr-drift")).visibility }));
+  ok(t.nitro === "hidden" && t.drift === "hidden", "phone: no NITRO or DRIFT buttons on the rig");
+  const b = await page.locator(".rr-hornbtn").boundingBox();
+  ok(b && b.width >= 44 && b.height >= 44 && b.x + b.width <= 844 && b.y + b.height <= 390, "HORN is on screen and thumb-sized on a phone");
+  const st = await page.evaluate(() => window.__rift.stats());
+  ok(st.calls < 150, `the Interstate on Low stays light (${st.calls} draw calls)`);
+  ok(await noScroll(page), "phone Long Haul page does not scroll");
+  await page.screenshot({ path: `${out}/phone-haul.png` });
+  ok(errors.length === 0, "no page errors on the phone in Long Haul" + (errors.length ? ": " + errors.join(" / ") : ""));
+  await ctx.close();
+}
+
 /* ---------- Phone portrait ---------- */
 {
   const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, "");

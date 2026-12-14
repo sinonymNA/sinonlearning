@@ -163,13 +163,114 @@ function downtown() {
 }
 const METRO = downtown();
 
+// Mesa Interstate (Long Haul only, see haul.mjs): a small desert town on a street grid, a depot road with a loading
+// lay-by, then a long divided freeway out over a mountain pass and back. Lay-bys are stretches with a wide run-off on
+// the right (a concrete pad beside the lanes); each one is a stop. Not in TRACKS: it is not a race track.
+const DR = [8.6, 2.5], // depot / industrial road: 4 lanes, a hard shoulder
+  ST2 = [7.5, 3.5], // town street
+  FW = [9.4, 2.2], // freeway: 5 lanes, a hard shoulder
+  BAY_R = 10; // lay-by: run-off this wide (m) along the stop
+function interstate() {
+  const pts = [],
+    stops = [],
+    cams = [];
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const add = (x, z, y = 0, k = FW, c = 0) => pts.push([r1(x), r1(z), y, k[0], k[1], 0, c]);
+  // A straight stretch with a lay-by in the middle: lead-in, pad start, pad end, lead-out (all on one line).
+  const bay = (id, name, kind, x0, z0, x1, z1, y0, y1, k = FW, c = 0) => {
+    const L = Math.hypot(x1 - x0, z1 - z0),
+      ux = (x1 - x0) / L,
+      uz = (z1 - z0) / L,
+      mx = (x0 + x1) / 2,
+      mz = (z0 + z1) / 2,
+      at = (d) => [mx + ux * d, mz + uz * d, y0 + ((y1 - y0) * (d + L / 2)) / L];
+    for (const [d, r] of [[-L / 2, k[1]], [-75, k[1]], [-48, BAY_R * 0.6], [-30, BAY_R], [30, BAY_R], [48, BAY_R * 0.6], [75, k[1]], [L / 2, k[1]]]) {
+      const [x, z, y] = at(d);
+      add(x, z, r1(y), [k[0], r], c);
+    }
+    stops.push({ id, name, kind, x: mx, z: mz });
+  };
+  const corner = (cx, cz, i, o, R, k = ST2) => {
+    const ox = cx - i[0] * R + o[0] * R,
+      oz = cz - i[1] * R + o[1] * R;
+    for (const [x, z] of [
+      [cx - i[0] * (R + 14), cz - i[1] * (R + 14)],
+      [cx - i[0] * R, cz - i[1] * R],
+      [ox + ((i[0] - o[0]) / Math.SQRT2) * R, oz + ((i[1] - o[1]) / Math.SQRT2) * R],
+      [cx + o[0] * R, cz + o[1] * R],
+      [cx + o[0] * (R + 14), cz + o[1] * (R + 14)],
+    ])
+      add(x, z, 0, k);
+  };
+  const N = [0, 1],
+    E = [1, 0];
+  // The depot road into town (start line here) with the depot's loading lay-by.
+  bay("depot", "Mesa Freight Depot", "depot", 0, -440, 0, -200, 0, 0, DR);
+  add(0, -110, 0, ST2);
+  add(0, 60, 0, ST2);
+  add(0, 180, 0, ST2);
+  add(0, 290, 0, ST2);
+  corner(0, 360, N, E, 30);
+  add(120, 360, 0, ST2);
+  corner(240, 360, E, N, 30);
+  add(240, 470, 0, ST2);
+  // On-ramp, then the freeway climbs north-east.
+  add(240, 560, 0.5, FW);
+  add(240, 700, 2.5, FW, 0.05);
+  add(250, 880, 5, FW, 0.1);
+  add(330, 1080, 8, FW, 0.15);
+  bay("dustdevil", "Dust Devil Truck Stop", "stop", 430, 1210, 1000, 1550, 10, 17, FW, 0.15);
+  add(1180, 1650, 21, FW, 0.3);
+  add(1400, 1720, 27, FW, 0.6);
+  add(1620, 1720, 34, FW, 0.85); // the pass: a cut between canyon walls
+  add(1830, 1630, 39, FW, 0.9);
+  add(2010, 1460, 36, FW, 0.7);
+  add(2120, 1250, 31, FW, 0.4);
+  bay("juniper", "Juniper Ranch Supply", "ranch", 2150, 1120, 2150, 520, 28, 15, FW, 0.2);
+  add(2140, 330, 12, FW, 0.2);
+  add(2070, 70, 9, FW, 0.3);
+  bay("redrock", "Red Rock Quarry", "quarry", 1960, -110, 1530, -560, 8, 6, FW, 0.55);
+  add(1350, -720, 5.5, FW, 0.4);
+  add(1130, -810, 4.5, FW, 0.25);
+  bay("diner", "Canyon View Diner", "diner", 980, -830, 450, -830, 4, 2, FW, 0.2);
+  add(260, -800, 1.2, FW, 0.1);
+  add(110, -720, 0.4, DR, 0.05);
+  add(18, -600, 0, DR);
+  add(0, -510, 0, DR);
+  cams.push({ x: 2145, z: 250, limit: 90 }, { x: 1240, z: -770, limit: 90 }, { x: 75, z: 360, limit: 50 });
+  return { pts, stops, cams };
+}
+const ROUTE = interstate();
+/** Long Haul routes (not race tracks; see haul.mjs). Same shape as a TRACKS entry, plus stops and speed cameras. */
+export const ROUTES = {
+  interstate: {
+    id: "interstate",
+    name: "Mesa Interstate",
+    time: "Golden hour",
+    width: 8.6,
+    runoff: 2.5,
+    scale: 1,
+    world: "mesa",
+    rifts: [],
+    kerbs: false,
+    offroad: "sidewalk", // paved shoulders and lay-bys
+    traffic: true,
+    desert: true, // the renderer builds the desert (terrain, rocks) round the town and freeway
+    city: { xs: [-120, 0, 120, 240], zs: [0, 120, 240, 360], spacing: 120, lowrise: true },
+    stops: ROUTE.stops,
+    cams: ROUTE.cams,
+    points: ROUTE.pts.map((p) => p.slice(0, 6)),
+    canyon: ROUTE.pts.map((p) => p[6]),
+  },
+};
+
 const flipBank = (p) => (p[5] ? [...p.slice(0, 5), -p[5]] : p);
 /** A track definition by id. Variants: "<id>:m" mirrored, "<id>:r" reversed, "<id>:mr" both. */
 export function trackDef(id = "canyon") {
   const [base, v = ""] = String(id).split(":");
-  const d = TRACKS[base];
+  const d = TRACKS[base] ?? ROUTES[base];
   if (!d) return null;
-  if (!v) return d;
+  if (!v || ROUTES[base]) return d; // routes have no mirrored / reversed layouts
   const m = v.includes("m"),
     r = v.includes("r");
   let points = d.points.map((p) => [...p]),

@@ -88,7 +88,55 @@ export const BODIES = {
     downforce: 0.8,
   },
 };
-export const bodySpec = (id) => ({ ...CAR, ...(BODIES[id] ?? BODIES.gt), id: BODIES[id] ? id : "gt" });
+// Long Haul's tractor unit (not in the garage: BODIES is the garage list). The trailer is not simulated with tyres; it
+// follows the hitch kinematically (haul.mjs), and the cargo's weight is added to this mass when it is loaded.
+export const RIG = {
+  id: "rig",
+  name: "Hauler",
+  blurb: "Tractor unit and a box trailer.",
+  mass: 8200,
+  inertia: 42000,
+  a: 1.7,
+  b: 2.1,
+  cgHeight: 1.0,
+  halfWidth: 1.25,
+  halfLength: 3.1,
+  power: 340000, // top speed ~106 km/h
+  boostPower: 340000,
+  maxDrive: 26000,
+  drag: 8,
+  boostDrag: 8,
+  rolling: 150,
+  brake: 52000,
+  reverse: 14000,
+  maxReverse: 5,
+  maxSteer: 0.6,
+  steerFade: 7,
+  steerRate: 2.2,
+  grip: 1.0,
+  peakSlip: 0.11,
+  shape: 1.1,
+  rearGrip: 1.1,
+  downforce: 0,
+  esc: 16,
+  escDrift: 16,
+  handbrakeGrip: 0.85,
+  handbrakeForce: 26000,
+  traction: 0.85,
+  driftTraction: 0.85,
+  countersteer: 0.35,
+  spinGuard: 0.35,
+  gears: [0, 11.4, 5.7, 3.8, 2.86, 2.29, 1.9, 1.63, 1.43, 1.27], // nine-speed box (sound and HUD only)
+  final: 3,
+  shift: 12, // km/h per gear
+  wheelRadius: 0.52,
+  idleRpm: 600,
+  redline: 2100,
+};
+export const bodySpec = (id) => {
+  const b = BODIES[id] ?? (id === "rig" ? RIG : null);
+  return { ...CAR, ...(b ?? BODIES.gt), id: b ? id : "gt" };
+};
 
 // Surface by lateral band. grip multiplies tyre friction, drag adds rolling resistance (N per m/s).
 export const SURFACES = {
@@ -206,3 +254,43 @@ export const VEHICLES = [
   { id: "pickup", len: 5.4, wid: 2.0, w: 8 },
   { id: "taxi", len: 4.7, wid: 1.85, w: 13 },
 ];
+
+// Long Haul (haul.mjs): deliveries along a route's lay-bys with the RIG. Speeds m/s, distances m, times s.
+export const HAUL = {
+  track: "interstate",
+  jobs: 3, // deliveries in a shift
+  hitch: 1.75, // fifth wheel: this far behind the tractor's centre of mass
+  trailerAxle: 10.2, // kingpin -> trailer axle group
+  trailerFront: 0.95, // kingpin -> trailer front (clear of the cab and its stacks)
+  trailerRear: 2.6, // trailer axle group -> rear doors
+  trailerHalfW: 1.27,
+  cargoMass: 400, // kg added to the rig per tonne of cargo (an arcade fraction: heavy loads feel heavy, not tedious)
+  bayBack: 22, // the cab must stop between bay.s - bayBack and bay.s + bayFwd...
+  bayFwd: 28,
+  bayIn: 1.6, // ...with its centre this far past the lane edge onto the pad
+  stopSpeed: 1, // "stopped" (m/s)
+  dockTime: 5, // seconds parked in the bay: unload, then load the next job
+  refSpeed: 20, // deadline = (open-road metres / refSpeed + town metres / refTown) * cargo.rush + grace
+  refTown: 8, // town streets (lights, junctions, 90 degree corners)
+  grace: 25,
+  payKm: 220, // pay per km of a job, times the cargo's rate
+  onTime: 0.15, // bonus share for an on-time delivery
+  latePer: 0.01, // pay lost per second late...
+  lateFloor: 0.4, // ...down to this share
+  latOk: 3.4, // m/s^2 of cornering the cargo takes without shifting
+  latDmg: 1.6, // condition % per second per m/s^2 beyond latOk (times the cargo's fragility)
+  brakeOk: 5.6, // m/s^2 of braking before the load lurches
+  brakeDmg: 1.2,
+  wallDmg: 0.9, // condition % per m/s of a wall hit
+  hitDmg: 1.1, // ...and of a crash into traffic
+  theirFault: 0.25, // a civilian that drives into the trailer only jolts the load (share of the full hit damage)
+  scrapeDmg: 7, // % per second while the trailer scrapes a wall
+  jackknife: 1.15, // articulation angle (rad) that counts as a jackknife
+  jackknifeDmg: 12,
+  maxAngle: 1.45, // the cab can never fold further into the trailer than this
+  camFine: 150,
+  camTolerance: 5, // km/h over the limit before a camera flashes
+  redFine: 100,
+  limitTown: 50, // km/h on town streets...
+  limitRoad: 90, // ...and everywhere else
+};

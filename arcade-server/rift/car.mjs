@@ -234,7 +234,7 @@ export function stepCar(car, input, track, dt) {
   // Wheels, engine, tyre slide amounts.
   car.spin += (car.u / C.wheelRadius) * dt;
   const kmh = Math.abs(car.u) * 3.6;
-  const gear = car.u < -0.5 ? 0 : clamp(1 + Math.floor(kmh / 48), 1, C.gears.length - 1);
+  const gear = car.u < -0.5 ? 0 : clamp(1 + Math.floor(kmh / (C.shift ?? 48)), 1, C.gears.length - 1);
   car.gear = gear;
   const ratio = gear ? C.gears[gear] : C.gears[1];
   let rpm = (Math.abs(car.u) / C.wheelRadius) * ratio * C.final * (60 / (2 * Math.PI));

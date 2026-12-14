@@ -2442,3 +2442,182 @@ button.rr-card:focus-visible {
   padding: 12px 12px;
   font-size: 21px;
 }
+
+/* ---- Long Haul ---- */
+.rr-hud.haul .rr-tc {
+  display: none;
+}
+.rr-hud.haul .rr-mode,
+.rr-hud.haul.mirror .rr-mode {
+  top: max(12px, env(safe-area-inset-top));
+  min-width: 280px;
+  border-color: #ffc21a;
+}
+.rr-mode .rr-job {
+  font: 800 12px/1.1 "Saira Condensed", sans-serif;
+  letter-spacing: 0.12em;
+  color: #ffc21a;
+}
+.rr-mode .hot {
+  color: #ff5a3c;
+}
+.rr-mode .warm {
+  color: #ffd23d;
+}
+.rr-mode em.hot {
+  color: #ff5a3c;
+}
+.rr-mode em.go {
+  color: #3dff8a;
+}
+.rr-cond u {
+  background: linear-gradient(90deg, #2fd27a, #8af0a8);
+}
+.rr-cond.mid u {
+  background: linear-gradient(90deg, #ffb02e, #ffd23d);
+}
+.rr-cond.low u {
+  background: linear-gradient(90deg, #ff2d2d, #ff6a3c);
+}
+/* a truck's side mirror: tall, on the driver's side */
+.rr-hud.haul .rr-mirror {
+  left: max(18px, env(safe-area-inset-left));
+  top: calc(max(12px, env(safe-area-inset-top)) + 8px);
+  transform: none;
+  width: 150px;
+  height: 190px;
+  border-radius: 10px;
+}
+.rr-limit {
+  position: absolute;
+  right: calc(max(22px, env(safe-area-inset-right)) + 240px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 30px);
+  display: grid;
+  justify-items: center;
+  width: 58px;
+  padding: 5px 0 6px;
+  background: #f4f2ec;
+  color: #111;
+  border: 3px solid #111;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #f4f2ec, 0 6px 14px rgba(0, 0, 0, 0.45);
+  text-shadow: none;
+}
+.rr-limit small {
+  font: 800 9px/1 "Saira Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+.rr-limit b {
+  font: 800 26px/1 "Saira Condensed", sans-serif;
+}
+.rr-limit.over {
+  box-shadow: 0 0 0 2px #f4f2ec, 0 0 0 6px #ff3b1f, 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.rr-hornbtn {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 274px);
+  right: max(18px, env(safe-area-inset-right));
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 64px;
+  padding: 7px 6px 5px;
+  border: 1px solid var(--rr-line);
+  background: var(--rr-glass);
+  color: var(--rr-ink);
+  font: 800 11px/1 "Saira Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rr-hornbtn svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.rr-hornbtn:active {
+  background: #ffc21a;
+  color: #120b08;
+}
+.rr-msg.paid {
+  font-size: clamp(40px, 6vw, 72px);
+  color: #3dff8a;
+  line-height: 1.05;
+}
+.rr-msg small {
+  display: block;
+  font-size: 0.4em;
+  font-style: normal;
+  color: var(--rr-ink, #fff);
+  letter-spacing: 0.06em;
+}
+.rr-msg.paid small,
+.rr-msg.lost small {
+  font-size: 18px;
+}
+.rr-camflash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #fff;
+  opacity: calc(var(--camflash, 0) * 0.7);
+  z-index: 5;
+}
+.rr-modecard.haul {
+  border-color: #ffc21a;
+}
+.rr-haulres table td:last-child {
+  font-variant-numeric: tabular-nums;
+  color: #3dff8a;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  .rr-hornbtn {
+    top: calc(max(14px, env(safe-area-inset-top)) + 206px);
+    min-width: 56px;
+  }
+  .rr-hud.haul .rr-mirror {
+    width: 96px;
+    height: 120px;
+  }
+  .rr-hud.haul .rr-mode {
+    min-width: 220px;
+  }
+  .rr-limit {
+    right: calc(max(22px, env(safe-area-inset-right)) + 170px);
+    width: 48px;
+  }
+  .rr-limit b {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-camflash::after {
+    opacity: 0;
+  }
+}
+.rr-haul .rr-touch .rr-nitro,
+.rr-haul .rr-touch .rr-drift {
+  visibility: hidden;
+}
+@media (max-width: 900px) and (max-height: 500px) {
+  .rr-hud.haul .rr-mode {
+    min-width: 0;
+    padding: 4px 12px 5px;
+    gap: 0;
+  }
+  .rr-hud.haul .rr-mode b {
+    font-size: 17px;
+  }
+  .rr-hud.haul .rr-mode small {
+    font-size: 11px;
+  }
+  .rr-hud.haul .rr-heat {
+    width: 140px;
+    height: 5px;
+  }
+}

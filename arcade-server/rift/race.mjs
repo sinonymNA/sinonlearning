@@ -6,6 +6,7 @@ import { makeCar, stepCar, resetCar } from "./car.mjs";
 import { makeDriver, drive } from "./ai.mjs";
 import { trackDef } from "./tracks.mjs";
 import { setupMode, stepMode, modeGrid, PURSUERS } from "./modes.mjs";
+import { haulGrid } from "./haul.mjs";
 import { makeTraffic, stepTraffic, trafficContacts, trafficOthers } from "./traffic.mjs";
 
 const trackCache = new Map();
@@ -23,17 +24,18 @@ export function getTrack(id = "canyon") {
  *  city track), seed (traffic) } */
 export function makeRace(opts = {}) {
   const track = getTrack(opts.track ?? "canyon");
+  const haul = opts.mode === "haul";
   const laps = opts.laps ?? RACE.laps,
-    nRivals = Math.min(RIVALS.length, opts.rivals ?? RACE.rivals);
+    nRivals = haul ? 0 : Math.min(RIVALS.length, opts.rivals ?? RACE.rivals);
   // Grid behind the line in pairs, player at the back of the pack (something to chase).
   const grid = (k) => ({ s: track.length - 14 - Math.floor(k / 2) * 9, d: k % 2 ? 2.6 : -2.6 });
   const racers = [];
   for (let k = 0; k <= nRivals; k++) {
     const isPlayer = k === nRivals,
-      g = isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length, !!track.def?.traffic && opts.traffic !== false) ?? grid(k); // Grand Prix: everyone on one line
+      g = isPlayer && haul ? haulGrid(track) ?? grid(k) : isPlayer && opts.lane != null ? { s: track.length - 14, d: opts.lane } : modeGrid(opts.mode, k, nRivals, track.length, !!track.def?.traffic && opts.traffic !== false) ?? grid(k); // Grand Prix: everyone on one line
     const base = opts.mode === "getaway" ? PURSUERS[k % PURSUERS.length] : RIVALS[k];
     const spec = isPlayer ? { name: "You", color: opts.color ?? 0xd8261c } : { ...base, pace: base.pace * (opts.rivalPace ?? 1) };
-    const car = makeCar(track, g.s, g.d, isPlayer ? { body: opts.body } : {});
+    const car = makeCar(track, g.s, g.d, isPlayer ? { body: haul ? "rig" : opts.body, boost: haul ? 0 : undefined } : {});
     stepCar(car, { throttle: 0, brake: 0, steer: 0 }, track, STEP); // settle and project
     racers.push({
       id: k,
@@ -42,7 +44,7 @@ export function makeRace(opts = {}) {
       player: isPlayer,
       car,
       driver: isPlayer ? null : makeDriver(spec),
-      progress: g.s - track.length, // metres from the start line (negative on the grid)
+      progress: g.s > track.length / 2 ? g.s - track.length : g.s, // metres from the start line (negative on the grid)
       lastS: car.track.s,
       lap: 0,
       lapStart: 0,
@@ -81,7 +83,7 @@ export function makeRace(opts = {}) {
     world: 0,
     riftCount: 0, // gates passed (net), for the world and the unlocks
   };
-  if (opts.mode && opts.mode !== "race") out.mode = setupMode(out, opts.mode);
+  if (opts.mode && opts.mode !== "race") out.mode = setupMode(out, opts.mode, { seed: opts.seed, jobs: opts.jobs });
   out.traffic = opts.traffic === false ? null : makeTraffic(track, track.def, out, opts.seed ?? 7);
   return out;
 }
@@ -122,7 +124,7 @@ function tick(race, input, ev) {
     if (r.out !== null) continue; // knocked out: parked where it stopped
     let inp = IDLE;
     if (live && !r.finished) {
-      if (r.player) inp = input;
+      if (r.player) inp = race.mode?.kind === "haul" ? { ...input, boost: false } : input;
       else {
         const others = race.racers.filter((o) => o !== r && o.out === null && o.id !== r.chase).map((o) => ({ car: o.car, progress: o.progress }));
         if (race.traffic) others.push(...trafficOthers(race, r));
@@ -278,7 +280,7 @@ function contacts(race, ev) {
 function launch(race, ev) {
   const c = race.player.car,
     at = race.revAt;
-  if (at === null) return;
+  if (at === null || race.mode?.kind === "haul") return; // a loaded truck has no launch control
   const early = -at; // seconds before GO the gas went down
   if (early <= LAUNCH.window) {
     c.boost = Math.min(BOOST.max, c.boost + LAUNCH.boost);

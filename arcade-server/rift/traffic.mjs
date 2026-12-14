@@ -146,7 +146,14 @@ function idm(v, v0, gap, lv) {
 function bodies(race, tf) {
   const out = [];
   for (const q of tf.cars) if (!q.gone) out.push({ ref: q, s: q.s, d: q.d, len: q.len, wid: q.wid, v: q.wreck ? 0 : q.kind === 0 ? q.v : 0, x: q.x, z: q.z, vx: q.vx, vz: q.vz });
-  for (const r of race.racers) if (r.out === null && r.car.track) out.push({ ref: r, s: r.car.track.s, d: r.car.track.d, len: 4.5, wid: 2, v: r.car.u, x: r.car.x, z: r.car.z, vx: r.car.vx, vz: r.car.vz });
+  for (const r of race.racers) {
+    if (r.out !== null || !r.car.track) continue;
+    const c = r.car,
+      rig = c.body === "rig";
+    out.push({ ref: r, s: c.track.s, d: c.track.d, len: rig ? 6.6 : 4.5, wid: rig ? 2.5 : 2, v: c.u, x: c.x, z: c.z, vx: c.vx, vz: c.vz });
+    // Long Haul: the trailer is part of the rig (it moves at the cab's speed)
+    if (c.trailer) out.push({ ref: c.trailer, s: c.trailer.s, d: c.trailer.d, len: c.trailer.len, wid: c.trailer.span ?? c.trailer.wid, v: c.u, x: c.trailer.x, z: c.trailer.z, vx: c.vx, vz: c.vz });
+  }
   return out;
 }
 
@@ -444,11 +451,13 @@ export function trafficContacts(race, ev) {
   if (!tf) return;
   for (const r of race.racers) {
     if (r.out !== null) continue;
-    const a = r.car;
+    const a = r.car,
+      rig = a.body === "rig";
+    if (a.trailer) trailerContacts(race, r, ev);
     for (const c of tf.cars) {
-      if (c.gone || (a.x - c.x) ** 2 + (a.z - c.z) ** 2 > 64) continue;
+      if (c.gone || (a.x - c.x) ** 2 + (a.z - c.z) ** 2 > (rig ? 100 : 64)) continue;
       let hit = false;
-      for (const pa of circles(a.x, a.z, a.yaw, 4.4, 2.1))
+      for (const pa of circles(a.x, a.z, a.yaw, rig ? 6.4 : 4.4, rig ? 2.5 : 2.1))
         for (const pb of circles(c.x, c.z, c.yaw, c.len, c.wid)) {
           const dx = pb[0] - pa[0],
             dz = pb[1] - pa[1],
@@ -488,6 +497,53 @@ export function trafficContacts(race, ev) {
           }
           hit = true;
         }
+    }
+  }
+}
+
+// Long Haul: the trailer is kinematic (it follows the cab), so a civilian car that touches it is pushed clear, and a
+// hard touch turns it into a wreck. The rig itself is not slowed by it (a loaded trailer outweighs a car).
+function trailerContacts(race, r, ev) {
+  const tf = race.traffic,
+    t = r.car.trailer,
+    fx = Math.sin(t.yaw),
+    fz = Math.cos(t.yaw),
+    half = t.len / 2 - t.wid / 2,
+    rad = t.wid / 2 + 0.05;
+  const vx = r.car.vx,
+    vz = r.car.vz; // the trailer moves (nearly) with the cab
+  for (const c of tf.cars) {
+    if (c.gone || (t.x - c.x) ** 2 + (t.z - c.z) ** 2 > (t.len / 2 + 5) ** 2) continue;
+    let hit = false;
+    for (let k = 0; k <= 4 && !hit; k++) {
+      const along = -half + (2 * half * k) / 4,
+        px = t.x + fx * along,
+        pz = t.z + fz * along;
+      for (const pb of circles(c.x, c.z, c.yaw, c.len, c.wid)) {
+        const dx = pb[0] - px,
+          dz = pb[1] - pz,
+          d = Math.hypot(dx, dz);
+        if (d >= rad + pb[2] || d < 1e-4) continue;
+        const nx = dx / d,
+          nz = dz / d,
+          push = rad + pb[2] - d;
+        c.x += nx * push;
+        c.z += nz * push;
+        const close = -((c.vx - vx) * nx + (c.vz - vz) * nz);
+        if (close > TR.hitWreck || c.wreck) wreck(c, c.vx + nx * Math.max(close, 1) * TR.hitCar, c.vz + nz * Math.max(close, 1) * TR.hitCar, Math.sign(pb[3] || 1) * Math.max(close, 1) * 0.09);
+        else if (c.kind === 0) {
+          const p = pointAt(race.track, c.s, 0);
+          c.d += (nx * p.nx + nz * p.nz) * push;
+        }
+        if (close > 2) {
+          r.touched = race.clock;
+          // who closed the gap: the rig swinging into the car, or the car driving into the trailer
+          const theirs = -(c.vx * nx + c.vz * nz) > vx * nx + vz * nz;
+          ev.push({ type: "bump", speed: close, x: (px + pb[0]) / 2, z: (pz + pb[1]) / 2, y: r.car.y, player: r.player, traffic: true, trailer: true, theirs });
+        }
+        hit = true;
+        break;
+      }
     }
   }
 }

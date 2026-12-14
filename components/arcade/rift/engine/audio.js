@@ -212,10 +212,16 @@ export function makeAudio() {
       if (!ctx || !nodes) return;
       const quiet = !on || muted() || !s.live;
       const e = nodes.engine,
-        f0 = (s.rpm / 60) * 1.5; // firing frequency of a V6 at half order
+        // firing frequency: a V6 at half order, or (diesel) a big straight six, low and growly
+        f0 = (s.rpm / 60) * (s.diesel ? 3 : 1.5);
       for (const o of e.oscs) ramp(o.o.frequency, f0 * o.mul, 0.03);
-      ramp(e.lp.frequency, 350 + s.throttle * 2600 + s.rpm * 0.15, 0.05);
-      ramp(e.eg.gain, quiet ? 0 : 0.16 + s.throttle * 0.16, 0.05);
+      ramp(e.lp.frequency, s.diesel ? 180 + s.throttle * 700 + s.rpm * 0.12 : 350 + s.throttle * 2600 + s.rpm * 0.15, 0.05);
+      ramp(e.eg.gain, quiet ? 0 : (s.diesel ? 0.22 : 0.16) + s.throttle * 0.16, 0.05);
+      // Reverse beeper (trucks): 1 kHz, on half a second, off half a second.
+      if (s.beeper && !quiet && performance.now() > (nodes.beepAt ?? 0)) {
+        nodes.beepAt = performance.now() + 1000;
+        blip(1040, 0.45, "square", 0.05);
+      }
       ramp(nodes.squeal.g.gain, quiet ? 0 : Math.min(0.22, Math.max(0, s.slip - 0.35) * 0.4), 0.05);
       ramp(nodes.squeal.f.frequency, 950 + Math.sin(performance.now() / 90) * 120, 0.05);
       ramp(nodes.wind.g.gain, quiet ? 0 : Math.min(0.3, (s.speed / 80) ** 2 * 0.3), 0.2);
@@ -245,6 +251,56 @@ export function makeAudio() {
         nodes.siren = { g };
       }
       if (nodes.siren) ramp(nodes.siren.g.gain, quiet ? 0 : (s.siren ?? 0) * 0.07, 0.2);
+    },
+    /** The rig's air horn: a low, slightly sour chord with a quick swell. */
+    airHorn() {
+      if (!ctx || !on || muted()) return;
+      const t = ctx.currentTime;
+      for (const [fq, gn] of [[185, 0.09], [233, 0.08], [311, 0.05]]) {
+        const o = ctx.createOscillator(),
+          f = ctx.createBiquadFilter(),
+          g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(fq * 0.94, t);
+        o.frequency.linearRampToValueAtTime(fq, t + 0.08);
+        f.type = "lowpass";
+        f.frequency.value = 1400;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(gn, t + 0.06);
+        g.gain.setValueAtTime(gn, t + 0.7);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+        o.connect(f).connect(g).connect(master);
+        o.start(t);
+        o.stop(t + 1);
+      }
+    },
+    /** Air brakes letting go: a short high hiss. */
+    hiss(k = 1) {
+      if (!ctx || !on || muted()) return;
+      const src = ctx.createBufferSource();
+      src.buffer = nodes.noise;
+      const f = ctx.createBiquadFilter();
+      f.type = "highpass";
+      f.frequency.value = 2600;
+      const g = ctx.createGain(),
+        t = ctx.currentTime;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22 * k, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, Math.random());
+      src.stop(t + 0.75);
+    },
+    /** Paid: a two-note register chime. */
+    cash() {
+      blip(988, 0.12, "triangle", 0.18);
+      setTimeout(() => blip(1319, 0.35, "triangle", 0.18), 100);
+    },
+    /** A speed camera: a dry shutter click (and a low buzz if you were caught). */
+    camera(caught) {
+      if (!ctx || !on || muted()) return;
+      crack(ctx.currentTime, 0.4, 3200);
+      if (caught) blip(150, 0.4, "square", 0.08);
     },
     /** A civilian's horn (two-tone). */
     horn() {
