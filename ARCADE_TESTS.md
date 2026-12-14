@@ -196,6 +196,12 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - `rift-e2e.mjs` 118/118 (twice, before and after the final layout fixes).
   - `rift-gp-e2e.mjs` 13/13 on rerun. The first run failed once on timing: the client joined after GO, with the server start 266 ms in the past. It passed unchanged on rerun.
   - Build clean.
+- Rift Long Haul, driver's seat:
+  - `riftHaul.test.mjs` 15/15 (3 new): a phone driver with steering help + cruise (no steering except onto the pads, braking only for red lights and stops) earns 3 stars with zero frames over the limit on seeds 1 and 13; the aids hand the wheel back at once, BRAKE/GAS still win, nothing changes outside Long Haul or in the countdown; the phone's directions cover stop/near/light/turn/cam/town/dock and do not flicker.
+  - Headless hands-off runs: strong help + cruise, seeds 1/5/9/13: 3/3 on time, 3 stars, condition 89-92%. With help off or light the same no-steering driver loses the cargo (expected: there is nobody steering).
+  - `npm run arcade:test` 586/586; `tsc` clean; eslint 0 errors.
+  - `rift-e2e.mjs` 145/145: starts in the driver's seat, both door mirrors render, the phone shows stop/speed/limit and a direction, no job card/minimap/speedo/limit sign/LOOK BACK, VIEW and C cycle the views, full shift to results; phone 844x390: phone, mirrors and buttons on screen with no overlaps, 152 draw calls at most on Low with the mirrors, auto gas holds a cruise speed; tilt CENTER no longer covers LOOK BACK in Getaway. `npm run build` clean.
+  - Screenshots (SwiftShader) at 1366x768 and 844x390 (pad and tilt layouts) checked by eye.
 - Rift Long Haul:
   - `riftHaul.test.mjs` 12 tests: route geometry and open pads, rig speed/acceleration/braking, seeded job chains, a careful driver earns 3 stars (seeds 1 and 9), trailer kinematics and jackknife, docking/undock/delivery, fragile vs sturdy cargo, speed camera and red-light fines, traffic never runs into the trailer, reset re-hitches the trailer, a civilian at fault costs 25% of the hit.
   - All Rift engine tests 61/61 before the last two were added; `npm run arcade:test` 583 passing; `tsc` clean, eslint 0 errors.
