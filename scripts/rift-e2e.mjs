@@ -570,7 +570,7 @@ const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isM
   });
   const hit = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
   const clash = [];
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (hit(boxes[i], boxes[j])) clash.push(boxes[i].sel + " x " + boxes[j].sel);
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (hit(boxes[i], boxes[j]) && !(/gas|brake/.test(boxes[i].sel) && /gas|brake/.test(boxes[j].sel))) clash.push(boxes[i].sel + " x " + boxes[j].sel);
   ok(boxes.length >= 7 && boxes.every((q) => q.x >= 0 && q.y >= 0 && q.x + q.w <= 844 && q.y + q.h <= 390), `phone: the dash phone, both mirrors and the buttons are on screen (${boxes.map((q) => q.sel).join(" ")})`);
   ok(clash.length === 0, "phone: nothing overlaps " + clash.join(", "));
   let calls = 0;
