@@ -163,7 +163,7 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
 
 - `scripts/pacer-public-e2e.mjs` (35 checks) and 3 new pdf tests in `pacer.test.mjs`; suite 494.
 
-- `arcade-server/tests/econ.test.mjs` (18 tests: ids, banks, aliases, plurals, typos, multi-answer, blank, expiry, no leak, full course, home, guest sanitise) and `scripts/econ-e2e.mjs`. Suite 512 passing.
+- `arcade-server/tests/econ.test.mjs` (17 tests: ids, banks, aliases, plurals, typos, multi-answer, blank, expiry, no leak, full course, home, guest sanitise) and `scripts/econ-e2e.mjs`. Suite 512 passing.
 
 - CHRONO phase 1: `npm run arcade:test` 519 passing; `npm run build` clean; `scripts/chrono-shots.mjs` at low/medium/high (no console errors, under 500 draw calls). `scripts/chrono-e2e.mjs` times out walking to Citlali under SwiftShader, and Codex's unmodified merge does the same, so it needs a GPU machine.
 
@@ -208,4 +208,7 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - Headless pilot on 6 random seeds: every load delivered, 5 of 6 shifts at 3 stars.
   - `rift-e2e.mjs` 134/134 with a new Long Haul section: Modes card loads the Interstate on the Long Haul menu, job card + limit sign + HORN and no nitro, keyboard drives the rig, a full shift (3/3 loads, 3 stars) to SHIFT COMPLETE with a row per delivery, best shift saved, Back to racing returns to the race menu; phone: no NITRO/DRIFT buttons, thumb-sized HORN, 106 draw calls on Low, no scroll, no errors. `npm run build` clean.
   - Browser (SwiftShader): a whole shift to the results screen with no page errors; screenshots at High (menu, town, freeway, cab view, pad, results), Low and phone landscape. Low measured about 90 draw calls / 530k triangles (canyon on Low: 78-368 / 338-552k).
-
+- Pip Pop (2026-12-19):
+  - `pippop.test.mjs` 17/17; `npm run arcade:test` 603/603 at the time; `tsc` clean; eslint clean on the new files; `npm run build` clean.
+  - `pippop-e2e.mjs` 138/138 at iphone-p, iphone-l, ipad-p, ipad-l, laptop and tiny: home and play fit without scrolling, no overlaps, cells 52-104px, six real drags per size, refused drops, the hold rule, Continue after reload, a planted 2-wave chain (150 points, COMBO x2), keyboard aim/drop, a jammed board to GAME OVER, Daily Roll gives two players the same dice; frame p95 17ms.
+  - `hub-e2e.mjs` passes with the new hub entry.
