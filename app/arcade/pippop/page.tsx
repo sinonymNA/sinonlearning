@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import PipPop from "@/components/arcade/pippop/PipPop";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Pip Pop | Classroom Arcade" };
-export default function Page() { return <PipPop />; }
+// Pip Pop was renamed Dice Merge; old links keep working.
+export default function Page() { redirect("/arcade/dicemerge"); }

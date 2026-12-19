@@ -1,4 +1,4 @@
-// PIP POP: drop dice on a 5x5 board; three or more touching dice of the same face merge into one die a pip higher, chains keep going, two sixes' worth of
+// DICE MERGE: drop dice on a 5x5 board; three or more touching dice of the same face merge into one die a pip higher, chains keep going, two sixes' worth of
 // merges make a gem, and three touching gems blow up everything around them. Pure ESM, plain JSON state, seeded RNG (the RNG position lives in the state),
 // no wall clock and no global random. The client only animates the events that place() returns; every rule lives here.
 export const SIZE = 5, CELLS = SIZE * SIZE, GEM = 7;
@@ -162,4 +162,17 @@ export function botStep(st) {
   if (canHold(st)) { const h = hold(st); if (!h.err && fitsAnywhere(h.st.board, h.st.cur)) return { ...h, act: "hold" }; }
   if (hammerReady(st)) for (let i = 0; i < CELLS; i++) { if (st.board[i] == null) continue; const s = smash(st, Math.floor(i / SIZE), i % SIZE); if (fitsAnywhere(s.st.board, s.st.cur)) return { ...s, act: "smash" }; }
   return { st: { ...st, over: true }, events: [{ t: "over" }], act: "stuck" };
+}
+/** What dropping here would do, for the drag preview: the dice already on the board that would merge or blow up, the points, and whether a gem or a boom follows.
+ *  null when the drop is not allowed. The RNG in `st` is never advanced (the preview works on a copy). */
+export function preview(st, r, c, rot = st.cur?.rot || 0) {
+  if (whyNot(st, r, c, rot)) return null;
+  const res = place(st, r, c, rot), placed = new Set(cellsOf(st.cur, r, c, rot).map(([i]) => i)), hit = new Set();
+  let pts = 0, gem = false, boom = false, waves = 0;
+  for (const e of res.events) {
+    if (e.t === "merge") { waves = Math.max(waves, e.wave); pts += e.pts; for (const k of [...e.from, e.to]) if (!placed.has(k) && st.board[k] != null) hit.add(k); }
+    else if (e.t === "gem") { gem = true; pts += e.pts; }
+    else if (e.t === "boom") { boom = true; pts += e.pts; for (const k of [...e.gems, ...e.cleared]) if (!placed.has(k) && st.board[k] != null) hit.add(k); }
+  }
+  return { cells: [...hit].sort((x, y) => x - y), pts, gem, boom, waves };
 }

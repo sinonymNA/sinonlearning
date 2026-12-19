@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SIZE, CELLS, GEM, RULES, newGame, place, rotate, hold, smash, cellsOf, canPlace, fitsAnywhere, cluster, canGoOn, moves, greedyMove, botStep, validState, daySeed, hammerReady, whyNot, topFace } from "../pippop/engine.mjs";
+import { SIZE, CELLS, GEM, RULES, newGame, place, rotate, hold, smash, cellsOf, canPlace, fitsAnywhere, cluster, canGoOn, moves, greedyMove, botStep, validState, daySeed, hammerReady, whyNot, topFace } from "../dicemerge/engine.mjs";
 
 const E = null;
 /** A state with a chosen board and pieces (the RNG still deals the following pieces). */
@@ -140,6 +140,15 @@ test("validState rejects broken saves", () => {
 });
 
 test("the engine stays pure: no Date.now or Math.random", () => {
-  const src = fs.readFileSync(new URL("../pippop/engine.mjs", import.meta.url), "utf8");
+  const src = fs.readFileSync(new URL("../dicemerge/engine.mjs", import.meta.url), "utf8");
   assert.ok(!/Date\.now|Math\.random|new Date/.test(src));
+});
+
+test("preview shows which board dice a drop would merge, the points and the waves, without touching the state", async () => {
+  const { preview } = await import("../dicemerge/engine.mjs");
+  const st = rig(grid([[1, 1, 0, 0, 0], [0, 0, 2, 0, 0], [0, 0, 2, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]), [1]); const before = JSON.stringify(st);
+  const pv = preview(st, 0, 2); assert.deepEqual(pv.cells, [0, 1, 7, 12]); assert.equal(pv.pts, 150); assert.equal(pv.waves, 2); assert.equal(pv.gem, false);
+  assert.equal(JSON.stringify(st), before, "the state (and its RNG) is untouched"); assert.equal(preview(st, 0, 0), null, "a refused drop has no preview");
+  const quiet = preview(st, 4, 4); assert.deepEqual(quiet.cells, []); assert.equal(quiet.pts, 0);
+  assert.equal(place(st, 0, 2).st.score, pv.pts, "the preview matches what the move really scores");
 });

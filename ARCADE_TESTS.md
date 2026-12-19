@@ -212,3 +212,8 @@ A "⚡ Skip pack animation" switch (remembered in the browser) sits under every 
   - `pippop.test.mjs` 17/17; `npm run arcade:test` 603/603 at the time; `tsc` clean; eslint clean on the new files; `npm run build` clean.
   - `pippop-e2e.mjs` 138/138 at iphone-p, iphone-l, ipad-p, ipad-l, laptop and tiny: home and play fit without scrolling, no overlaps, cells 52-104px, six real drags per size, refused drops, the hold rule, Continue after reload, a planted 2-wave chain (150 points, COMBO x2), keyboard aim/drop, a jammed board to GAME OVER, Daily Roll gives two players the same dice; frame p95 17ms.
   - `hub-e2e.mjs` passes with the new hub entry.
+- Dice Merge rebuild (2026-12-19):
+  - A stress script reproduced the bug on the old build: playing at normal speed, about every other drop was ignored. With waits between moves there were 0 mismatches, which is why the old e2e passed.
+  - `dicemerge.test.mjs` 18/18 (new: preview).
+  - `dicemerge-e2e.mjs` 147/147 at six sizes: quick play placed 14-35 pieces per size with drops 90 ms apart, 0 lost, every die matching the save; frame p95 17 ms.
+  - A real touch drag (CDP touch events) placed a piece and a tap turned one.

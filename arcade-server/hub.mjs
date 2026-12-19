@@ -15,7 +15,7 @@ export const HUB_GAMES = [
   { id: "chrono", href: "/chrono", name: "CHRONO", mood: "brain", tagline: "History is a place.", minutes: "10+", icon: "/chrono-mark.svg", color: "cyan", match: [] },
   { id: "packs", href: "/arcade/packs", name: "Pack Rush", mood: "chill", tagline: "Rip packs, collect cards", minutes: "5+", icon: "🎴", color: "yellow", match: [] },
   { id: "shelf", href: "/arcade/shelf", name: "Shelf Stocker", mood: "chill", tagline: "Stock the shelves, sort everything", minutes: "2+", icon: "/arcade/shelf-icon.png", color: "cyan", match: [] },
-  { id: "pippop", href: "/arcade/pippop", name: "Pip Pop", mood: "chill", tagline: "Merge dice, make gems", minutes: "3+", icon: "🎲", color: "violet", match: [] },
+  { id: "dicemerge", href: "/arcade/dicemerge", name: "Dice Merge", mood: "chill", tagline: "Merge dice, make gems", minutes: "3+", icon: "🎲", color: "violet", match: [] },
   { id: "daily", href: "/arcade/daily", name: "Daily Puzzle", mood: "chill", tagline: "Five quick puzzles", minutes: "3", icon: "🧩", color: "yellow", match: [] },
   { id: "rift", href: "/arcade/rift", name: "Rift Runner", mood: "sports", tagline: "Drift, boost, beat the pack", minutes: "4+", icon: "🏎️", color: "pink", match: [] },
   { id: "gridiron", href: "/arcade/gridiron", name: "Retro Gridiron", mood: "sports", tagline: "Pixel football, call the plays", minutes: "5+", icon: "🏈", color: "green", match: [] },

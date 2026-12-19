@@ -119,3 +119,5 @@ Timers are now role 6 s, ask 20 s, answer 30 s, answers shown 10 s, vote 20 s (r
   - [ ] Not verified: deadlines, damage rates and star lines with real players (tuned with the test pilot only); real-device fps on the route.
 - [x] Pip Pop (dice merge, from a teacher prototype): pure engine with 17 tests (prototype bugs fixed: game over before merges, half-merged dominoes, ending with a full hammer), seeded Daily Roll, hold, hammer, gems and booms, keyboard play, a hub entry on the Chill shelf; `pippop-e2e.mjs` passes at six sizes.
   - [ ] Not verified: real phones; the hold price and the dealer curve with real players.
+- [x] Dice Merge rebuild (renamed from Pip Pop): imperative, interruptible board (`board.ts`), so drops during animations are never lost (the old version lost about half of quick drops), with a live merge preview while dragging, a new look (bevelled one-element dice, 3D home die), new animations and synthesized sounds, `/arcade/pippop` redirect and save migration. `dicemerge-e2e.mjs` 147/147 at six sizes.
+  - [ ] Not verified: real phones/Chromebooks.
