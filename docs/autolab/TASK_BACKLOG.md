@@ -5,7 +5,7 @@ A01 | P0 | Engine workbench | baseline | 720° cycle and live 3D browser tests |
 A02 | P0 | Component inventory | A01 | Independently audit ≥200 physical parts and links | IN PROGRESS | IN PROGRESS | Exclude workshop and display groups, verify placements
 A03 | P0 | Repairs | A02 | All 30 specified repairs from safety through post-test and scoring | IN PROGRESS | IN PROGRESS | Audit advanced fixtures and add individual torque checks
 A04 | P0 | Diagnostic service | A03 | 25 cases with measured diagnosis, repair and retest | IN PROGRESS | IN PROGRESS | Verify all 25 through the browser including low compression
-A05 | P1 | Instruction | A02 | 50 lessons, assessment, observed progression and references | IN PROGRESS | IN PROGRESS | Browser practice, source review and challenge variety
+A05 | P1 | Instruction | A02 | 50 lessons, assessment, observed progression and references | IN PROGRESS | IN PROGRESS | Instructor and source review, challenge variety and mastered-state feedback
 A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scenes | IN PROGRESS | NOT STARTED | Lazy geometry, adaptive resolution, real-device profiling
 A07 | P1 | Workshop | A02 | Finished surfaces, lift, tools, shadows, no major intersections | IN PROGRESS | IN PROGRESS | Review workshop on hardware and verify occlusion
 A08 | P1 | Camera and overlays | A01 | Inspect all systems, trace connections and save views | IN PROGRESS | IN PROGRESS | Review walk and fly controls, outline and flow direction
@@ -20,6 +20,10 @@ A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and p
 A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | IN PROGRESS | IN PROGRESS | Model bearing clearance and out-of-range corrections
 A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | NOT STARTED | Automotive instructor review
 A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Retest pump service and altered head procedures, exercise unguided paths and 3D
-A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with shared lift interlocks | IMPLEMENTED | IN PROGRESS | Confirm in Chromium after rule tests
-A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Browser sequence and mobile visibility
-A22 | P1 | Local recovery | A09 | Preserve a bad project before a clean save and retain valid active work | IMPLEMENTED | IN PROGRESS | Recovery and storage failure tests
+A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with shared lift interlocks | IMPLEMENTED | VERIFIED | Keep seeded recovery and diagnosis in regression runs
+A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Mobile visibility and rebuild rerun. Gasket case passed in Chromium
+A22 | P1 | Local recovery | A09 | Preserve a bad project before a clean save and retain valid active work | IMPLEMENTED | VERIFIED | Test quota errors separately under A09
+A23 | P1 | Lesson browser regression | A05 | All 50 activities and restored mastery history pass in diagram mode | IMPLEMENTED | VERIFIED | Extend coverage to small touch devices
+A24 | P1 | Post-mastery feedback | A05 | A learner who passes all activities sees a suitable review option | NOT STARTED | NOT STARTED | Replace empty recommendation section
+A25 | P1 | Cutaway visibility | A01 | Engine cutaway suppresses unsupported head hardware and floating hose ends while preserving inspection | NOT STARTED | NOT STARTED | Review partial casting and filter-group semantics
+A26 | P1 | Raised vehicle framing | A07 | Lift, engine bay and wheels remain visible with access controls open | NOT STARTED | NOT STARTED | Move accessory controls and test narrow widths

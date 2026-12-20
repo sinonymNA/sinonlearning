@@ -1,15 +1,17 @@
 // Exercise the rendered guide. Use the same labels available to a learner.
-// Reads saved state for assertions, never assigns a completion or fixture state.
+// Reads saved state for assertions, never assigns completion. The optional
+// RESUME_PUMP regression starts from the old incomplete job in a fresh profile.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { guide, orders, cases } from '../app/autolab/service.mjs'
+import { project, serialize } from '../app/autolab/project.mjs'
+import { begin, guide, orders, cases } from '../app/autolab/service.mjs'
 import { axleJobs } from '../app/autolab/fixtures.mjs'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader'],
 })
 const page = await browser.newPage({ viewport: { width: 1170, height: 900 }, deviceScaleFactor: 0.4 })
-page.setDefaultTimeout(90000)
+page.setDefaultTimeout(120000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('sinon.autolab.1.guest')))
@@ -77,12 +79,26 @@ const actions = {
   swap: 'Exchange wheels on this side',
 }
 try {
+  const resume = process.env.RESUME_PUMP === '1'
+  if (resume) {
+    assert(!process.env.CASES && !process.env.ORDERS)
+    const lab = project()
+    begin(lab.s, 'oilPump')
+    lab.lift = lab.hood = true
+    lab.s.removed = ['drain', 'sump', 'pickup']
+    Object.assign(lab.s.service, { locked: true, pan: true, waste: 4, removedOnce: [...lab.s.removed] })
+    lab.s.oil = 0
+    await page.addInitScript(
+      (save) => localStorage.setItem('sinon.autolab.1.guest', save),
+      serialize(lab),
+    )
+  }
   const response = await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
   assert.equal(response.status(), 200)
   await page.locator('canvas[data-loaded],.al-diagram').waitFor()
   const diagnostic = Boolean(process.env.CASES)
   await click(diagnostic ? 'Diagnose' : 'Repair')
-  const selection = diagnostic ? process.env.CASES : process.env.ORDERS
+  const selection = resume ? 'oilPump' : diagnostic ? process.env.CASES : process.env.ORDERS
   const jobs =
     selection === 'all'
       ? Object.keys(diagnostic ? cases : orders)
@@ -96,7 +112,12 @@ try {
   }
   for (const id of jobs) {
     let job = id
-    if (diagnostic) {
+    if (resume) {
+      const lab = await state()
+      assert.deepEqual(lab.s.removed, ['drain', 'sump', 'pickup'])
+      await click('Lower')
+      assert.equal((await state()).lift, true)
+    } else if (diagnostic) {
       const previous = (await state())?.s.service?.caseId
       const pool = Object.keys(cases).filter((key) => key !== previous)
       assert(pool.includes(id))
@@ -201,7 +222,7 @@ try {
   }
   assert.deepEqual(errors, [])
 } catch (error) {
-  const lab = await state()
+  const lab = await state().catch(() => null)
   if (lab?.s.service)
     console.error(lab.s.status, lab.paused, lab.s.runTime, lab.s.service?.job, guide(lab.s, lab))
   throw error

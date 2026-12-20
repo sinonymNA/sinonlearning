@@ -5,3 +5,5 @@ Use the codex/autolab-workshop review branch based on 571edfe, PR 2 into claude/
 The S1 training model has 243 selectable entries, including 231 physical groups after exclusions. The engine, transmission roller fixture, service graph, diagnosis and 50 lesson activities share a per-browser project. All 30 requested work-order topics plus eight additional jobs have rule paths. Each of the 25 single-fault diagnostic exercises leads to service. These counts describe training models with uneven depth and do not establish manufacturer accuracy, independent verification or production readiness.
 
 Read SERVICE, SIMULATION_SPEC, VEHICLE, CURRICULUM and COMPONENT_REGISTRY for assumptions and limits. TEST_RESULTS records the coverage of specific revisions.
+
+Checkpoint 64d5c32 introduced per-position fastener passes and recovery for interrupted service and damaged local records. The two initially blocked pump paths share a fix verified through the diagnosis-to-repair browser flow. This supersedes the earlier pump limitation. The unassisted workflow, geometry and device acceptance criteria still need separate verification.

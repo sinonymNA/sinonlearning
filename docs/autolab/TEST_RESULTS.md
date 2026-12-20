@@ -22,3 +22,16 @@ These tests use visible DOM commands and the exported guide, exercise React and 
 
 ## Follow-up verification
 All eight Node files and scoped ESLint passed after adding head fastener sequences, recovery checks and the oil pump fix. 71 service subtests include the older saved pump service state. The engine tests check the individual bolt poses. Stand tests reject skipped turns, incorrect tool choice, wrong locations and early timing release.
+
+## Checkpoint 64d5c32
+The first cold development request took 112 seconds during a competing build. The original 90-second timeout was too short. Retried with the server compiled. Chromium completed the oil-pump diagnosis through 26 guide actions with the shared lift rule. It then confirmed low compression and completed head gasket service through 108 actions. The test reloaded after four turns of the first pass and checked the exact stored deck array before continuing. The reduced-scale desktop diagram capture displayed all ten positions and a distinct highlighted target.
+
+Across the checkpoint runs, every diagnostic case has now completed a guided service handoff in a browser at least once. Head removal and rebuild have extra fastener gates since the first sweep and still require a fresh UI pass. No implication of full 3D, handheld or independent practice coverage.
+
+The dedicated recovery suite passed in Chromium. Expert mode rejected removal of the filter before releasing the clips. An Assisted hint and the removed clip group survived reload. Starting from a deliberately corrupted service history, the app saved a byte-identical recovery copy and wrote a clean, stopped project. Only the fresh anonymous browser context was modified. Storage quota exhaustion and signed-in identity switching have no browser evidence.
+
+With ALL_LESSONS=1, the Chromium diagram run completed all 50 practical sequences and knowledge checks using the authored answers, then verified 50 clean results in the restored history. Reviewed the Progress capture at 1440×930 CSS pixels, DPR 0.5. The run verifies controls, persistence and scoring. It does not establish content accuracy. The review section at full completion has no recommendation and could use a clearer end state.
+
+The RESUME_PUMP=1 regression uses a seeded incomplete job matching the earlier order of operations in an isolated browser. It confirmed that lowering was blocked, then completed the original work order and verification in 27 guided actions without discarding the project.
+
+The 3D exploration test on 64d5c32 passed in Chromium against development with SwiftShader, DPR 0.6, during build and test contention. Time to the tree was 50.104 s. A short running sample averaged 0.528 RAF callbacks/s. No page or console errors were collected. These numbers include software rendering and contention and fall far below the desktop target. Reviewed captures of the engine, vehicle, raised lift and engine at 820×1024 and 390×844 CSS pixels. The new floor and tools are visible. The Access panel overlays part of the raised vehicle. Engine cutaway leaves unsupported-looking bolt shanks and hoses visible. The dev indicator overlaps the lower left. Panel reopening and document bounds passed at both smaller sizes. Physical mobile touch, thermal behavior, hardware GPU performance and real workshop dimensions remain unverified.
