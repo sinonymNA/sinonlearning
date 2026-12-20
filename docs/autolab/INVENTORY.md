@@ -133,7 +133,7 @@ intakeGear | Intake sprocket | Engine | Timing drive | Component | 220, 302, -22
 exhaustGear | Exhaust sprocket | Engine | Timing drive | Component | 220, 302, 22 | 18 × 42 × 42 | 140, 0, 0 |  |  |  |
 chain | Timing chain | Engine | Timing drive | Component | 0, 0, 0 | 14 × 336 × 88 | 177, 0, 0 |  |  |  |
 tensioner | Timing tensioner and guides | Engine | Timing drive | Component | 0, 0, 0 | 23 × 203 × 120 | 90, 0, 0 |  |  |  |
-oilPump | Oil pump | Engine | Lubrication | Component | 0, 0, 0 | 13 × 74 × 74 | 97, -40, 0 | Oil | pickup, belt | 13 mm ratchet | Torque wrench
+oilPump | Oil pump | Engine | Lubrication | Component | 0, 0, 0 | 13 × 74 × 74 | 97, -40, 0 | Oil | belt, pickup | 13 mm ratchet | Torque wrench
 pickup | Oil pickup | Engine | Lubrication | Component | 0, 0, 0 | 229 × 94 × 46 | 0, -161, -110 | Oil | sump | 10 mm ratchet | Torque wrench
 intake | Intake manifold | Engine | Air and fuel | Component | 0, 0, 0 | 356 × 155 × 156 | 0, 0, -230 | Air |  |  |
 throttle | Throttle body | Engine | Air and fuel | Component | 0, 0, 0 | 56 × 86 × 101 | -100, 0, -185 | Air |  |  |

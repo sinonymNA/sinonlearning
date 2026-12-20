@@ -2,6 +2,7 @@
 // Independent component groups are the unit of selection, service and motion.
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { deckLayout, boltState } from './deck.mjs'
 import { cycle, burns } from './sim.mjs'
 
 const PI = Math.PI,
@@ -614,11 +615,20 @@ export function buildEngine(add, low = false) {
     'Ten long bolts maintain clamping force across the deck. The training fixture stages the load evenly from the center out.',
     [0, 275, 0],
   )
-  for (let j = 0; j < 5; j++)
-    for (const z of [-50, 50]) {
-      cyl(headBolts, steel, j * 94 - 188, 234, z, 4, 94)
-      hex(headBolts, j * 94 - 188, 282, z, 'y', 7)
-    }
+  for (const [index, id] of deckLayout.entries()) {
+    const bolt = new T.Group()
+    bolt.name = 'headBolts.' + id
+    bolt.position.set((index % 5) * 94 - 188, 0, index < 5 ? -50 : 50)
+    cyl(bolt, steel, 0, 234, 0, 4, 94)
+    hex(bolt, 0, 282, 0, 'y', 7)
+    batch(bolt)
+    headBolts.add(bolt)
+    motions.push((angle, running, removed, sim) => {
+      const state = boltState(sim?.service, id)
+      bolt.position.y = [5, 0.25, 0][state]
+      bolt.rotation.y = [-PI / 4, -PI / 8, 0][state]
+    })
+  }
   const seal = part(
     'camSeal',
     'Valve cover gasket',
@@ -991,7 +1001,7 @@ export function buildEngine(add, low = false) {
     cyl(injector, rubber, 0, 0, 0, 9, 18)
     bar(injector, dark, 0, 0, -12, 15, 18, 17)
   }
-  for (const g of groups) batch(g)
+  for (const g of groups) if (g !== headBolts) batch(g)
   const links = new T.InstancedMesh(new T.CylinderGeometry(1.37, 1.37, 14, 7), mats.get(steel), count)
   const matrix = new T.Matrix4().makeRotationZ(PI / 2)
   chain.add(links)

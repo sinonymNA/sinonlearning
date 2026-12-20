@@ -547,3 +547,25 @@
   outline: 2px solid #57aaff;
   outline-offset: -3px;
 }
+.al .al-deck {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-block: 1px solid #34485d;
+}
+.al .al-deck > div {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 4px;
+}
+.al .al-deck button {
+  display: grid;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+  justify-items: center;
+  gap: 3px;
+}
+.al .al-deck button[aria-current] { outline: 2px solid #52adff; }
+.al .al-deck button span { font-size: 10px; color: #ffb057; }
+.al .al-deck button[data-clamp="2"] span { color: #78e4bb; }
+.al .al-deck button[data-clamp="0"] span { color: #bdc9d7; }

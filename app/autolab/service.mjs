@@ -281,7 +281,7 @@ export const parts = {
   camSeal: part('Cover seal', ['cover']),
   sump: part('Oil pan', ['drain'], '10 mm ratchet', torque, 'lift'),
   pickup: part('Pickup tube', ['sump'], '10 mm ratchet', torque, 'lift'),
-  oilPump: part('Oil pump', ['pickup', 'belt'], '13 mm ratchet', torque, 'lift'),
+  oilPump: part('Oil pump', ['belt', 'pickup'], '13 mm ratchet', torque, 'lift'),
   belt: part('Drive belt', ['terminalNeg'], 'Tensioner bar'),
   alternator: part('Alternator', ['belt'], '14 mm ratchet', torque),
   starter: part('Starter', ['terminalNeg'], '14 mm ratchet', torque, 'lift'),
@@ -650,7 +650,7 @@ function ready(s) {
     (w.job !== 'oil' || (w.waste > 0 && s.oil === 4))
   )
 }
-export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
+export function work(s, { action, id, tool, hood, lift, bolt, now = Date.now() }) {
   const w = s.service,
     part = parts[id]
   const refuse = (msg, safety = false) => failed(w, msg, safety)
@@ -711,7 +711,7 @@ export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
     return pass('Ignition secured · parking brake set · PPE on.')
   }
   if (!w.locked) return refuse('Secure ignition before service.', true)
-  if (benchOrders[w.job]) return standWork(s, { action, id, tool, hood, lift }, pass, refuse)
+  if (benchOrders[w.job]) return standWork(s, { action, id, tool, hood, lift, bolt }, pass, refuse)
   if (action === 'swap' && w.job === 'rotation') {
     if (!lift || !['wheel1', 'wheel2'].includes(id) || tool !== 'Tire dolly')
       return refuse('Select the front corner and tire dolly on the locked lift.')
@@ -923,6 +923,8 @@ export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
     if (first) return refuse('First release ' + parts[first].name + '.')
     if (tool !== part.remove) return refuse('Incorrect tool. Use ' + part.remove + '.')
     if (id === 'drain') {
+      if (w.job === 'oilPump' && !missing(s, 'belt'))
+        return refuse('Remove the accessory belt at ground level before draining for pump service.')
       if (!w.pan) return refuse('Position the drain pan first.', true)
       w.waste += s.oil
       s.oil = 0
@@ -983,6 +985,13 @@ function toolFor(id) {
         ? 'Dial indicator'
         : inspect
 }
+export function liftError(s, lift) {
+  if (s.service?.mounted) return 'Finish stand work before operating the vehicle lift.'
+  if (lift && s.removed.some((id) => /^(wheel|lug|drain)/.test(id)))
+    return 'Reinstall wheels, lugs and drain plug before lowering.'
+  if (active(s) || s.speed > 0) return 'Stop the powertrain before moving the lift.'
+  return ''
+}
 export function guide(s, { hood, lift }) {
   const w = s.service
   if (!w.job || w.done) return null
@@ -1023,6 +1032,12 @@ export function guide(s, { hood, lift }) {
       return at('reservoir', 'recover', 'Coolant recovery unit', 'Recover cold coolant')
     if (id === 'drain' && !w.pan) return at(id, 'catch', 'Drain pan', 'Position pan')
     return at(id, 'remove', p.remove, 'Remove')
+  }
+  // A project saved with the old bottom-first guide can have an open
+  // sump and an installed belt. Close the lower assembly before lowering.
+  if (w.job === 'oilPump' && missing(s, 'drain') && !missing(s, 'belt') && !missing(s, 'oilPump')) {
+    const key = ['pickup', 'sump', 'oilFilter', 'drain'].find((id) => missing(s, id))
+    return at(key, 'install', parts[key].install, 'Refit before lowering')
   }
   if (w.job === 'rotation') {
     for (let i = 0; i < 2; i++) {

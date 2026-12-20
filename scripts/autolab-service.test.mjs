@@ -1,14 +1,27 @@
 import assert from 'node:assert/strict'
 import it from 'node:test'
 import { advance, fresh, start, stop, clearCodes } from '../app/autolab/sim.mjs'
-import { begin, cases, diagnose, guide, orders, parts, test, work } from '../app/autolab/service.mjs'
+import {
+  begin,
+  cases,
+  diagnose,
+  guide,
+  liftError,
+  orders,
+  parts,
+  test,
+  work,
+} from '../app/autolab/service.mjs'
 
 function complete(s) {
   const access = { hood: true, lift: false }
   for (let i = 0; i < 360 && !s.service.done; i++) {
     const step = guide(s, access)
     if (!step.action) {
-      access.lift = step.label.startsWith('Raise')
+      const nextLift = step.label.startsWith('Raise')
+      if (nextLift !== access.lift)
+        assert.equal(liftError(s, access.lift), '', s.service.job + ' ' + step.label + ' ' + s.removed)
+      access.lift = nextLift
       continue
     }
     if (step.action === 'pressureHold') {
@@ -166,7 +179,10 @@ it('Rotation keeps the left and right sets on their original sides', () => {
   for (let i = 0; i < 40 && !s.service.done; i++) {
     const step = guide(s, access)
     if (!step.action) {
-      access.lift = step.label.startsWith('Raise')
+      const nextLift = step.label.startsWith('Raise')
+      if (nextLift !== access.lift)
+        assert.equal(liftError(s, access.lift), '', s.service.job + ' ' + step.label + ' ' + s.removed)
+      access.lift = nextLift
       continue
     }
     assert(work(s, { ...access, ...step }).ok)
@@ -176,4 +192,17 @@ it('Rotation keeps the left and right sets on their original sides', () => {
     s.tires.map((t) => t.source),
     [3, 4, 1, 2],
   )
+})
+
+it('Recovers an oil pump project saved under the previous bottom-first guide', () => {
+  const s = fresh()
+  begin(s, 'oilPump')
+  s.service.locked = true
+  s.service.pan = true
+  s.service.waste = s.oil
+  s.oil = 0
+  s.removed = ['drain', 'sump', 'pickup']
+  assert.match(liftError(s, true), /drain/)
+  assert.equal(guide(s, { hood: true, lift: true }).id, 'pickup')
+  complete(s)
 })

@@ -70,3 +70,23 @@ test('Removing the ignition connector suppresses visible spark only in affected 
   update(180, false)
   assert(brightness(3) < 1)
 })
+
+test('Head bolt poses follow release and tightening per position', () => {
+  const head = part('headBolts')
+  assert.equal(head.children.length, 10)
+  const end = head.getObjectByName('headBolts.E2')
+  const mid = head.getObjectByName('headBolts.C1')
+  const service = { deck: { release: ['E2'], tighten: [] }, replaced: [] }
+  update(0, false, [], { service })
+  close(end.position.y, 0.25)
+  close(mid.position.y, 0)
+  service.deck.release.push('E2')
+  update(0, false, [], { service })
+  close(end.position.y, 5)
+  service.replaced.push('headBolts')
+  service.deck.tighten.push('C1')
+  update(0, false, [], { service })
+  close(mid.position.y, 0.25)
+  close(end.position.y, 5)
+  update(0)
+})

@@ -6,7 +6,7 @@ The two mechanical generators and the workshop are original Sinon Labs project w
 
 Asset | Source | Triangles | Generator size in bytes | Mechanical review
 ---|---|---:|---:|---
-Transverse gasoline four | [engine.js](../../app/autolab/engine.js) | 160922 | 31190 | Slider-crank assumptions in SIMULATION_SPEC.md. Valve contact, fit and clearances require review
+Transverse gasoline four | [engine.js](../../app/autolab/engine.js) | 160922 | 31594 | Slider-crank assumptions in SIMULATION_SPEC.md. Valve contact, fit and clearances require review
 Compact vehicle and chassis | [vehicle.js](../../app/autolab/vehicle.js) | 145412 | 32706 | Packaging and linkage clearances require review
 Service bay | [workshop.js](../../app/autolab/workshop.js) | 7226 | 4132 | Nonmechanical. Generated floor and fixtures
 RoomEnvironment lighting | [Three.js authors, r180](https://github.com/mrdoob/three.js/blob/r180/examples/jsm/environments/RoomEnvironment.js) | 156 | 4899 | Nonmechanical. Generated lighting input

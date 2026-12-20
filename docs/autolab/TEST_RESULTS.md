@@ -12,3 +12,13 @@ All four Playwright scripts exited 0, run serially against Next development in h
 The e3fa328 production build passed. The Chromium guided harness completed tire rotation in 27 actions and injector service in 15. The next revision added timing, clutch, cylinder head, head gasket and rebuild rules. Eight Node files passed after correcting a test that allowed only 1.5 seconds including cranking. The running gate requires one full simulated second after cranking.
 
 With WebGL disabled in Chromium, the automatic schematic fallback showed four pistons. Tested travel between 0° and 180°, third piston selection, running, pause, save and reload. Reviewed the 1280×800 capture. The diagram shows one representative valve per side. In development mode, the Next indicator can overlap the lower component list. The guided diagram harness completed timing, clutch and head gasket service in 55, 37 and 68 actions. The first attempt timed out waiting for a stored running state. The fallback now saves during operation.
+
+## Checkpoint 2e980cb
+The production build completed with /autolab and /autolab/credits. The diagram guide passed cylinder head service in 66 actions and the revised rebuild in 225 actions on fresh projects. These counts predate individual head fastener passes.
+
+Two Chromium batches against the local production server at /autolab?diagram=1 exercised all 38 orders and 25 case paths. 37 orders and 24 diagnostic paths completed, including scored repair and verification. Both remaining runs exposed the same lift interlock conflict in pump service. The guide was trying to lower the vehicle while the sump was open. Generic rule tests had allowed impossible transitions. The follow-up now enforces the UI lift constraints in the automated order checks, and the browser harness detects a blocked transition immediately.
+
+These tests use visible DOM commands and the exported guide, exercise React and browser-local storage and assert the resulting service state. The case sweep fixes the customer draw during one click to cover every case, checks the complaint, scans and clears codes, checks the fault is retained, measures at the correct location and runs the repair. This tests the training workflow. It does not assess an unaided student's ability to infer the fault or exercise all 3D controls.
+
+## Follow-up verification
+All eight Node files and scoped ESLint passed after adding head fastener sequences, recovery checks and the oil pump fix. 71 service subtests include the older saved pump service state. The engine tests check the individual bolt poses. Stand tests reject skipped turns, incorrect tool choice, wrong locations and early timing release.

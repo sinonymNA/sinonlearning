@@ -9,14 +9,17 @@ A05 | P1 | Instruction | A02 | 50 lessons, assessment, observed progression and 
 A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scenes | IN PROGRESS | NOT STARTED | Lazy geometry, adaptive resolution, real-device profiling
 A07 | P1 | Workshop | A02 | Finished surfaces, lift, tools, shadows, no major intersections | IN PROGRESS | IN PROGRESS | Review workshop on hardware and verify occlusion
 A08 | P1 | Camera and overlays | A01 | Inspect all systems, trace connections and save views | IN PROGRESS | IN PROGRESS | Review walk and fly controls, outline and flow direction
-A09 | P1 | Learner records | A05 | Account isolation, local resume, review recommendations | IN PROGRESS | IN PROGRESS | Malformed data, multi-user and account tests
+A09 | P1 | Learner records | A05 | Account isolation, local resume, review recommendations | IN PROGRESS | IN PROGRESS | Exercise recovery in Chromium and test signed-in account separation
 A10 | P0 | Release | A01–A09 | Production build, licenses, target devices, Railway and audit ≥95 | IN PROGRESS | NOT STARTED | Complete gates before release
 A11 | P1 | Safety and access | A03 | No unsafe lift, hot or moving service, keyboard and touch parity | IN PROGRESS | IN PROGRESS | Individual fasteners, lift positions, accessibility audit
 A12 | P1 | Vehicle systems | A02 | All listed subassemblies and measured interactions | IN PROGRESS | IN PROGRESS | HVAC, fuel regulation, manual gearbox internals, emissions and suspension
 A13 | P0 | Clutch service | A03 | Transmission support and axle extraction, alignment, pressure plate seating and controlled drive retest | IMPLEMENTED | IN PROGRESS | Review clutch fixture and transmission support
 A14 | P0 | Timing chain service | A01 | Lock crank and cams, release tension, fit chain, verify two revolutions and timing | IN PROGRESS | IN PROGRESS | Add phase errors and guards
-A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head sequence and protect deck | IN PROGRESS | IN PROGRESS | Separate head bolts and tightening sequence
+A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head sequence and protect deck | IN PROGRESS | IN PROGRESS | Verify individual bolt passes, physical deck protection and instructor review
 A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and prove compression and pressure | IN PROGRESS | IN PROGRESS | Distinguish leak paths and measure actual pressure loss
 A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | IN PROGRESS | IN PROGRESS | Model bearing clearance and out-of-range corrections
 A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | NOT STARTED | Automotive instructor review
-A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Run bay harness and add independent unguided paths
+A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Retest pump service and altered head procedures, exercise unguided paths and 3D
+A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with shared lift interlocks | IMPLEMENTED | IN PROGRESS | Confirm in Chromium after rule tests
+A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Browser sequence and mobile visibility
+A22 | P1 | Local recovery | A09 | Preserve a bad project before a clean save and retain valid active work | IMPLEMENTED | IN PROGRESS | Recovery and storage failure tests

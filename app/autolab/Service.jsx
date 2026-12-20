@@ -1,3 +1,4 @@
+import { deckLayout, clampOrder, boltState } from './deck.mjs'
 import { benchOrders } from './overhaul.mjs'
 import { useState, useMemo } from 'react'
 import {
@@ -46,7 +47,7 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
     setHint(false)
     refresh()
   }
-  const apply = (action) => run(work(s, { action, id: selected, tool, hood, lift }))
+  const apply = (action, bolt) => run(work(s, { action, id: selected, tool, hood, lift, bolt }))
   const instrument = (
     <label>
       Tool
@@ -172,7 +173,52 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
             {partOptions}
           </select>
           {instrument}
-          {w.job === 'rebuild' && /^liner[1-4]$/.test(selected) ? (
+          {selected === 'headBolts' && next?.action === 'bolt' ? (
+            <section className="al-deck">
+              <strong>
+                {next.program} · pass {next.pass + 1}/2
+              </strong>
+              <small>Flywheel ← S1 deck → Timing</small>
+              <div>
+                {deckLayout.map((bolt) => {
+                  const state = boltState(w, bolt)
+                  const target = level === 'Guided' || hint
+                  return (
+                    <button
+                      type="button"
+                      key={bolt}
+                      title={['Unloaded', 'Partial load', 'Clamped'][state]}
+                      aria-label={'Turn bolt ' + bolt}
+                      data-clamp={state}
+                      aria-current={target && next.bolt === bolt ? 'step' : undefined}
+                      onClick={() => apply('bolt', bolt)}
+                    >
+                      {bolt}
+                      <span>{['Free', 'Set', 'Held'][state]}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <small>Radiator side · S1 training fixture</small>
+              <details>
+                <summary>Fixture pattern</summary>
+                <p>
+                  Unload from the ends toward the center. When fitting the new set, start at the center
+                  to distribute load across the gasket.
+                </p>
+                <p>
+                  Release in two passes with the reverse socket. {[...clampOrder].reverse().join(' → ')}
+                </p>
+                <p>
+                  Seat with the torque wrench, then repeat with the angle fixture.{' '}
+                  {clampOrder.join(' → ')}
+                </p>
+                <small>
+                  The fixture controls torque and travel. The sequence applies only to this simulation.
+                </small>
+              </details>
+            </section>
+          ) : w.job === 'rebuild' && /^liner[1-4]$/.test(selected) ? (
             <button onClick={() => apply('inspect')}>Measure bore</button>
           ) : !removed ? (
             <button onClick={() => apply('remove')}>Remove</button>

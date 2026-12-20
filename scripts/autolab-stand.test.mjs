@@ -80,3 +80,36 @@ test('Procedural garage has finite merged geometry', () => {
   }
   dispose()
 })
+
+test('Head service distributes load across all ten bolts and rejects shortcuts', () => {
+  const access = { hood: true, lift: false }
+  let s = fresh()
+  begin(s, 'headService')
+  let turns = 0
+  for (let i = 0; i < 200 && !s.service.primed; i++) {
+    const next = guide(s, access)
+    if (next.action === 'bolt') {
+      if (!turns) {
+        assert.equal(next.bolt, 'E2')
+        assert(!work(s, { ...access, ...next, action: 'remove' }).ok)
+        assert(!work(s, { ...access, ...next, bolt: 'C1' }).ok)
+        assert(!work(s, { ...access, ...next, tool: 'By hand' }).ok)
+        assert(!s.removed.includes('headBolts'))
+      }
+      if (turns === 20) assert.equal(next.bolt, 'C1')
+      if (turns === 30) assert.equal(next.tool, 'Angle torque fixture')
+      if (turns === 39)
+        assert(!work(s, { ...access, action: 'unpin', id: 'crank', tool: 'Timing pins' }).ok)
+      turns++
+    }
+    const result = work(s, { ...access, ...next })
+    assert(result.ok, result.message)
+    s = JSON.parse(JSON.stringify(s))
+  }
+  assert.equal(turns, 40)
+  const { release, tighten } = s.service.deck
+  assert.deepEqual(release, [...tighten].reverse())
+  assert.deepEqual(tighten.slice(0, 10), tighten.slice(10))
+  assert.equal(new Set(tighten).size, 10)
+  assert(s.service.primed)
+})

@@ -39,6 +39,7 @@ import { paths } from './paths.mjs'
 import { createLab, project, serialize, cutaway } from './project.mjs'
 import Diagram from './Diagram'
 import Service from './Service'
+import { liftError } from './service.mjs'
 import Learn from './Learn'
 import Timing from './Timing'
 
@@ -90,6 +91,7 @@ export default function Lab({ owner }) {
     [parts, P] = useState([]),
     [full, F] = useState(false)
   const history = useRef({ past: [], future: [] })
+  const protectSave = useRef(false)
   const render = store.publish
   const host = useRef(),
     api = useRef(),
@@ -101,6 +103,7 @@ export default function Lab({ owner }) {
     timer.current = setTimeout(() => M(''), 4500)
   }
   function save() {
+    if (protectSave.current) return false
     try {
       localStorage.setItem(key, serialize(lab))
       return true
@@ -195,12 +198,27 @@ export default function Lab({ owner }) {
   const onSelect = useEffectEvent(select)
   const onRefresh = useEffectEvent(refresh)
   const onSave = useEffectEvent(save)
+  const onNotice = useEffectEvent(notify)
   useEffect(() => {
     let cancelled = false,
       interval
     const persist = () => onSave()
     try {
-      Object.assign(lab, project(localStorage.getItem(key)))
+      Object.assign(
+        lab,
+        project(localStorage.getItem(key), (raw) => {
+          try {
+            const backup = key + '.recovery'
+            const existing = localStorage.getItem(backup)
+            if (existing !== raw)
+              localStorage.setItem(existing == null ? backup : backup + '.' + Date.now(), raw)
+            onNotice('Could not load this project. A recovery copy was kept on this device.')
+          } catch {
+            protectSave.current = true
+            onNotice('Could not load this project. Original protected. Changes are temporary.')
+          }
+        }),
+      )
     } catch {}
     const requested = new URLSearchParams(window.location.search).has('diagram')
     function fallback() {
@@ -326,12 +344,10 @@ export default function Lab({ owner }) {
     (p) => p.system,
   )
   function access(k) {
-    if (k === 'lift' && s.service?.mounted)
-      return notify('Finish stand work before operating the vehicle lift.')
-    if (k === 'lift' && lab.lift && s.removed.some((x) => /^(wheel|lug|drain)/.test(x)))
-      return notify('Reinstall wheels, lugs and drain plug before lowering.')
-    if (k === 'lift' && (live || s.speed > 0))
-      return notify('Stop the powertrain before moving the lift.')
+    if (k === 'lift') {
+      const reason = liftError(s, lab.lift)
+      if (reason) return notify(reason)
+    }
     set({ [k]: !lab[k] })
     if (k === 'lift' && car) api.current?.reset()
   }

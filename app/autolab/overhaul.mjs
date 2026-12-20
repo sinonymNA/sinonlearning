@@ -1,5 +1,6 @@
 // Dedicated power-unit stand. Macroscopic subassemblies attached to a lifted
 // unit follow it to the parts tray. The four jobs share actual removal rules.
+import { deckStep, turnBolt } from './deck.mjs'
 import { injectFault, cycle } from './sim.mjs'
 export const benchOrders = {
   timing: [
@@ -71,7 +72,7 @@ function specs(id) {
   if (id.startsWith('pin')) return ['Pin puller', 'Pin press']
   if (id.startsWith('plug')) return ['Plug socket', 'Torque wrench']
   if (id === 'head' || id === 'crank') return ['Stand hoist', 'Stand hoist']
-  if (id === 'headBolts') return ['Reverse-sequence socket', 'Angle torque fixture']
+  if (id === 'headBolts') return ['Reverse-sequence socket', 'By hand']
   if (id === 'tensioner') return ['Tensioner pin', 'Tensioner pin']
   if (id === 'chain') return ['By hand', 'Timing gauge']
   if (
@@ -91,6 +92,7 @@ function renew(w, id) {
   )
 }
 const tools = [
+  'Angle torque fixture',
   'Power unit stand',
   'Crank turning bar',
   'Timing pins',
@@ -166,12 +168,20 @@ function available(s) {
   const stages = groups(w.job)
   if (!w.stripped) {
     const layer = stages.find((ids) => ids.some((id) => !has(id)))
+    if (layer?.includes('headBolts')) {
+      const release = deckStep(w, 'release')
+      if (release) return [release]
+    }
     if (layer)
       return layer.filter((id) => !has(id)).map((id) => step(id, 'remove', specs(id)[0], 'Remove'))
   }
   const inspections = samples(w).filter((id) => !w.checked.includes(id))
   if (inspections.length)
     return inspections.map((id) => step(id, 'inspect', ...measurements[id].slice(0, 2)))
+  if (w.replaced.includes('headBolts') && w.deck) {
+    const tighten = deckStep(w, 'tighten')
+    if (tighten) return [tighten]
+  }
   if (s.removed.length) {
     const layer = [...stages].reverse().find((ids) => ids.some(has))
     return layer
@@ -204,7 +214,7 @@ export function standGuide(s, { hood, lift }) {
   if (!hood || lift) return { label: 'Lower lift and open hood' }
   return available(s)[0]
 }
-export function standWork(s, { action, id, tool, hood, lift }, pass, refuse) {
+export function standWork(s, { action, id, tool, hood, lift, bolt }, pass, refuse) {
   const w = s.service
   if (!hood || lift) return refuse('The cold stand requires open hood access at ground level.', true)
   if (Math.max(s.oilTemp, s.temp) > 40 || s.coolantPressure > 8)
@@ -221,6 +231,7 @@ export function standWork(s, { action, id, tool, hood, lift }, pass, refuse) {
       true,
     )
   if (item.tool && item.tool !== tool) return refuse('Use ' + item.tool + ' for this operation.')
+  if (action === 'bolt') return turnBolt(w, item, bolt, pass, refuse)
   if (action === 'mount') {
     w.mounted = true
     w.collected = [s.oil, s.coolant]
@@ -255,8 +266,10 @@ export function standWork(s, { action, id, tool, hood, lift }, pass, refuse) {
   if (['install', 'replace'].includes(action)) {
     if (id === 'chain' && (s.angle % 720 || !w.pinned))
       return refuse('Align both cam references at firing TDC first.')
+    if (id === 'headBolts') w.deck ??= { release: [], tighten: [] }
     if (action === 'replace') w.replaced.push(id)
     s.removed = s.removed.filter((k) => k !== id)
+    if (id === 'headBolts') return pass('Fresh bolts started by hand. Complete both tightening passes.')
     return pass(id + ' seated and secured on the stand.')
   }
   if (action === 'unpin') {
