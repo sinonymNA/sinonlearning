@@ -3,8 +3,8 @@ ID | Priority | Description | Dependencies | Acceptance | Implementation | Verif
 ---|---|---|---|---|---|---|---
 A01 | P0 | Engine workbench | baseline | 720° cycle and live 3D browser tests | IMPLEMENTED | VERIFIED | Repeat after renderer updates
 A02 | P0 | Component inventory | A01 | Independently audit ≥200 physical parts and links | IN PROGRESS | IN PROGRESS | Exclude workshop and display groups, verify placements
-A03 | P0 | Repairs | A02 | All 30 specified repairs from safety through post-test and scoring | IN PROGRESS | IN PROGRESS | Expand beyond 22 orders and add individual torque checks
-A04 | P0 | Diagnostic service | A03 | 25 cases with measured diagnosis, repair and retest | IN PROGRESS | IN PROGRESS | Replace referral endings with full repair handoffs
+A03 | P0 | Repairs | A02 | All 30 specified repairs from safety through post-test and scoring | IN PROGRESS | IN PROGRESS | Complete requested advanced orders and add individual torque checks
+A04 | P0 | Diagnostic service | A03 | 25 cases with measured diagnosis, repair and retest | IN PROGRESS | IN PROGRESS | Replace low compression referral with full repair handoffs
 A05 | P1 | Instruction | A02 | 50 lessons, assessment, observed progression and references | IN PROGRESS | IN PROGRESS | Browser practice, source review and challenge variety
 A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scenes | IN PROGRESS | NOT STARTED | Lazy geometry, adaptive resolution, real-device profiling
 A07 | P1 | Workshop | A02 | Finished surfaces, lift, tools, shadows, no major intersections | IN PROGRESS | IN PROGRESS | Studio grid remains, improve bay geometry
@@ -13,3 +13,10 @@ A09 | P1 | Learner records | A05 | Account isolation, local resume, review recom
 A10 | P0 | Release | A01–A09 | Production build, licenses, target devices, Railway and audit ≥95 | IN PROGRESS | NOT STARTED | Complete gates before release
 A11 | P1 | Safety and access | A03 | No unsafe lift, hot or moving service, keyboard and touch parity | IN PROGRESS | IN PROGRESS | Individual fasteners, lift positions, accessibility audit
 A12 | P1 | Vehicle systems | A02 | All listed subassemblies and measured interactions | IN PROGRESS | IN PROGRESS | HVAC, fuel regulation, manual gearbox internals, emissions and suspension
+A13 | P0 | Clutch service | A03 | Transmission support and axle extraction, alignment, pressure plate seating and controlled drive retest | NOT STARTED | NOT STARTED | Separate pressure plate and bearing geometry
+A14 | P0 | Timing chain service | A01 | Lock crank and cams, release tension, fit chain, verify two revolutions and timing | NOT STARTED | NOT STARTED | Add phase errors and guards
+A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head sequence and protect deck | NOT STARTED | NOT STARTED | Model bolts and service order
+A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and prove compression and pressure | NOT STARTED | NOT STARTED | Distinguish leak paths
+A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | NOT STARTED | NOT STARTED | Add measurement and failure logic
+A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | NOT STARTED | Automotive instructor review
+A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Run bay harness and add independent unguided paths

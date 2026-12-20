@@ -1,1 +1,4 @@
-Run the browser scripts serially against /autolab, address performance and complete missing service links. Re-run npm run build after revisions.
+# Resume
+Use codex/autolab-workshop from sinonymNA/sinonlearning. Read CURRENT_STATE, TEST_RESULTS and KNOWN_ISSUES before editing. Run npm ci then npm run dev and start at /autolab. Node 24 and /usr/bin/chromium were used here. Set CHROMIUM_PATH on other hosts. Run browser scripts serially on CPU-only hosts. Run node --test scripts/autolab*.test.mjs, node scripts/autolab-registry.mjs --write and node scripts/autolab-assets.mjs --write after model changes. Rebuild with npm run build.
+
+Next engineering action is A13. Split gearbox and clutch into transaxle housing, supported input shaft, pressure plate, disc and release bearing. Keep service IDs stable. Add a load support and disc centering interlock to the service graph before exposing a clutch work order. Require a running roller retest with torque transfer and disengagement. Do not count an untested work order toward release.
