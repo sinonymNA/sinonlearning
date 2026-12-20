@@ -1,0 +1,276 @@
+import { fresh, injectFault, clearCodes } from './sim.mjs'
+
+// [finding, complaint, follow-up, tool, test point, positive evidence, repair order]
+// A complaint alone is intentionally insufficient for submitting a diagnosis.
+export const cases = {
+  battery: ['Discharged battery','It barely turns over.','The cabin lamp was on overnight.','Battery tester','battery','State of charge too low for reliable cranking. Test again after charging before condemning the battery.','battery'],
+  alternator: ['Charging failure','I keep needing a jump.','The charge lamp stayed on during the drive.','Multimeter','alternator','Running voltage fails to rise above resting voltage.'],
+  starter: ['Failed starter','It clicks but will not turn.','The lights stay bright.','Multimeter','starter','Supply reaches the starter, but the motor stays stationary.'],
+  terminal: ['Loose ground terminal','It barely turns over.','This started right after battery service.','Flashlight','terminalNeg','Ground clamp has shifted and can rotate on its post.','terminal'],
+  fuse: ['Open pump fuse','It cranks but never catches.','I no longer hear the pump prime.','Flashlight','fuse','Pump fuse link melted. Check for a short before replacing.'],
+  coil3: ['Coil 3 breakdown','The engine shakes at idle.','It gets worse after rain.','Flashlight','coil3','Carbon tracking down the coil boot suggests high voltage leakage.','coil'],
+  plug3: ['Worn plug 3','The engine shakes at idle.','The plugs have never been serviced.','Plug gauge','plug3','Eroded electrode. Gap exceeds the training reference.','plug'],
+  vacuum: ['Unmetered air leak','The idle hunts at traffic lights.','There is a hiss after the throttle.','Smoke tester','airBox','Test smoke escapes a split vacuum hose downstream of the meter.'],
+  airFilter: ['Restricted air filter','It loses power uphill.','I commute over a dirt road.','Flashlight','airFilter','Packed pleats restrict the air inlet.','air'],
+  maf: ['Biased airflow meter','It loses power uphill.','The problem began after intake work.','Signal probe','maf','Sensor output is biased low against the reference airflow.','maf'],
+  o2: ['Oxygen sensor fault','Fuel economy has dropped.','There is a warning lamp even on long trips.','Signal probe','oxygen','Sensor fails the simulated rich-to-lean response check.'],
+  injector3: ['Injector 3 restriction','The engine shakes at idle.','It started after a fuel stop.','Balance tester','injector3','Injector 3 causes less rail pressure drop than its peers.'],
+  fuelPump: ['Low fuel pressure','It struggles under load.','It gets worse on long hills.','Fuel gauge','fuelPump','Delivery pressure is below the 350 kPa training baseline.'],
+  compression: ['Compression loss','The engine shakes at idle.','The cranking rhythm sounds uneven.','Compression tester','plug3','One cylinder reads well below the other three.'],
+  coolantLeak: ['Radiator hose leak','The temperature gauge climbs.','There is a puddle near the front.','Pressure tester','hose','Pressure decays and coolant beads at the hose seam.'],
+  thermostat: ['Thermostat stuck shut','The temperature gauge climbs.','The radiator feels cold while the engine gets hot.','Bench tester','thermostat','No opening at the simulated operating temperature.'],
+  thermostatOpen: ['Thermostat stuck open','The heater barely warms up.','It gets colder at highway speed.','Bench tester','thermostat','Valve remains open in the cold bath.'],
+  fan: ['Cooling fan failure','It heats up in traffic.','Temperature recovers when moving.','Signal probe','fan','Commanded fan cycle produces no rotation despite supply voltage.'],
+  oilPump: ['Oil pump pressure loss','The oil lamp stays on.','I stopped immediately. The dipstick looks normal.','Oil gauge','oilFilter','Pressure remains below the training threshold despite normal fill.'],
+  oilLeak: ['Oil filter seal leak','Oil appears on the driveway.','There is a fresh spot after every trip.','Flashlight','oilFilter','Fresh oil tracks from the filter seal.','oil'],
+  pads: ['Worn front pads','Brakes squeal.','The noise stops when I release the pedal.','Pad gauge','pad1','Low remaining friction material. Inspect both sides of the axle.'],
+  rotor: ['Excess disc runout','The steering wheel pulses.','It only happens under braking.','Dial indicator','rotor1','Disc deflection exceeds training tolerance. Check the hub too.'],
+  bearing: ['Front bearing wear','There is a speed-related hum.','The noise changes during bends.','Dial indicator','bearing1','Excessive play at the unloaded bearing.'],
+  strut: ['Strut seal failure','The front keeps bouncing.','There is oil inside the wheel well.','Flashlight','strut1','Damper oil trails down the strut.'],
+  abs: ['Wheel speed sensor fault','The ABS light comes on.','It appears as soon as I move.','Signal probe','speed1','One wheel drops out on the 30 km/h simulated roller test.']
+}
+
+const hand = 'By hand', torque = 'Torque wrench', inspect = 'Flashlight'
+const part = (name,requires=[],remove=hand,install=remove,access='hood') =>
+  ({name,requires,remove,install,access})
+export const parts = {
+  airClips:part('Air box clips'),
+  airBox:part('Air box lid',['airClips']),
+  airFilter:part('Air filter',['airBox']),
+  cabinDoor:part('Cabin filter door',[],hand,hand,'cabin'),
+  cabinFilter:part('Cabin filter',['cabinDoor'],hand,hand,'cabin'),
+  terminalNeg:part('Negative clamp',[],'10 mm ratchet',torque),
+  terminalPos:part('Positive clamp',['terminalNeg'],'10 mm ratchet',torque),
+  batteryClamp:part('Hold-down',['terminalNeg','terminalPos'],'13 mm ratchet',torque),
+  battery:part('Battery',['batteryClamp']),
+  drain:part('Drain plug',[],'14 mm ratchet',torque,'lift'),
+  oilFilter:part('Oil filter',['drain'],'Filter wrench',hand,'lift'),
+  oilCap:part('Oil filler cap'),
+  maf:part('Airflow meter',[],'Torx driver'),
+  fuse:part('Pump fuse',[],'Fuse puller')
+}
+for (let n=1;n<=4;n++) {
+  parts['connector'+n]=part('Coil lead '+n)
+  parts['coilBolt'+n]=part('Coil bolt '+n,['connector'+n],'10 mm ratchet',torque)
+  parts['coil'+n]=part('Coil '+n,['coilBolt'+n])
+  parts['plug'+n]=part('Spark plug '+n,['coil'+n],'Plug socket',torque)
+  parts['lug'+n]=part('Lug set '+n,[],'19 mm socket',torque,'lift')
+  parts['wheel'+n]=part('Wheel '+n,['lug'+n],hand,hand,'lift')
+}
+
+// Required order comes from the part graph, shared across jobs.
+export const orders = {
+  air:['Engine air filter','airFilter','Restore inlet flow without letting dirt into the clean side. Seat the gasket evenly.'],
+  cabin:['Cabin air filter','cabinFilter','Restore cabin ventilation. Match the airflow arrow to the duct.'],
+  battery:['Battery replacement','battery','Replace a known failed unit. Isolate ground first to prevent tool-to-body shorts.'],
+  terminal:['Ground connection','terminalNeg','Inspect the clamp and secure it to restore the starter current path.'],
+  coil:['Ignition coil 3','coil3','Isolate ignition and replace the damaged boot and coil assembly.'],
+  plug:['Spark plug 3','plug3','Remove the coil first. Inspect the plug gap and fit a fresh plug in a cold head.'],
+  oil:['Oil and filter','oilFilter','Capture used oil, replace the filter and restore the 4 L training fill. Check pressure.'],
+  wheel:['Front wheel refit','wheel1','Support the vehicle, inspect the inner rim and torque the lug set in a star pattern.'],
+  maf:['Airflow meter','maf','Check the meter signal before replacing the sensor with its connector isolated.']
+}
+
+export const tools=[...new Set([hand,inspect,...Object.values(parts).flatMap(p=>[p.remove,p.install]),
+  'Drain pan','Funnel','OBD-II scanner',...Object.values(cases).map(c=>c[3])])]
+const failed = (w,message,safety=false)=>{
+  w.mistakes++
+  if(safety) w.safety++
+  return {ok:false,message}
+}
+const pass = message=>({ok:true,message})
+const active = s=>['running','cranking'].includes(s.status)
+const refit = job=>['terminal','wheel'].includes(job)
+export function begin(s,job,fault='',now=Date.now()){
+  const old=s.service
+  if(active(s)||s.speed>0||s.removed.length||old?.locked) return {ok:false,message:'Stop, reinstall all parts and release lockout first.'}
+  const history=old?.history||[]
+  if(old&&!old.done) history.push({job:old.job,diagnosis:!!old.caseId,abandoned:true,mistakes:old.mistakes})
+  Object.assign(s,fresh())
+  s.service={job,caseId:fault,started:now,history,locked:false,tests:0,mistakes:0,hints:0,safety:0,
+    observed:[],removedOnce:[],checked:[],replaced:[],waste:0,unnecessary:0,incorrect:0}
+  const preset={air:'airFilter',battery:'battery',terminal:'terminal',coil:'coil3',plug:'plug3',oil:'oilLeak',maf:'maf'}
+  injectFault(s,fault||preset[job]||'')
+  return pass(fault?'Interview the customer and collect evidence.':'Training vehicle reset. Secure the vehicle before working.')
+}
+export function newCase(s,random=Math.random){
+  const pool=Object.keys(cases).filter(id=>id!==s.service?.caseId)
+  return begin(s,'',pool[Math.floor(random()*pool.length)])
+}
+
+const live = ['alternator','fuelPump','oilPump','maf']
+function reading(s,id){
+  const fields = {
+    battery: (s.charge*100).toFixed(0)+'% charge', alternator:s.voltage.toFixed(1)+' V',
+    starter:s.starterVoltage.toFixed(2)+' V supply', compression:s.compression.join(' / ')+' kPa',
+    maf:s.airflow.toFixed(1)+' g/s',fuelPump:s.fuelPressure.toFixed(0)+' kPa',
+    oilPump:s.oilPressure.toFixed(0)+' kPa', pads:s.padMm+' mm',bearing:s.playMm+' mm',
+    rotor:s.runoutMm+' mm',abs:s.absSpeed+' km/h'
+  }
+  return fields[id]||''
+}
+export function test(s,id,tool,point) {
+  const w=s.service
+  if(tool==='OBD-II scanner'){
+    w.tests++
+    const f=s.freeze
+    return pass('DTCs · '+(s.codes.join(', ')||'none')+(f?' · Snapshot '+f.code+' at '+Math.round(f.rpm)+' rpm, '+Number(f.temp).toFixed(1)+' °C.':''))
+  }
+  const c=cases[id]
+  if(!c || c[3]!==tool || point!==c[4]) return failed(w,'Match the instrument and test point to the hypothesis.')
+  if(live.includes(id) && s.status!=='running') return failed(w,'This reading requires a running engine. Use the remote sensor.')
+  if(!live.includes(id) && active(s)) return failed(w,'Stop the engine before the isolated test.',true)
+  if(id==='coolantLeak' && s.temp>45) return failed(w,'Let the system cool below 45 °C.',true)
+  w.tests++
+  w.observed.push(id)
+  return pass([reading(s,id),s.fault===id?c[5]:'Normal result for this check.'].filter(Boolean).join(' · '))
+}
+function finish(s,now){
+  const w=s.service
+  const score=Math.max(0,100-w.mistakes*5-w.hints*2-w.unnecessary*8-Math.max(0,w.tests-3)*2)
+  w.history.push({job:w.job,diagnosis:!!w.caseId,score,seconds:Math.round((now-w.started)/1000),tests:w.tests,
+    mistakes:w.mistakes,safety:w.safety,hints:w.hints,unnecessary:w.unnecessary,incorrect:w.incorrect})
+  w.done=true
+  return pass((w.job?'Repair verified':'Diagnosis confirmed · refer for workshop repair')+' · '+score+'/100')
+}
+export function diagnose(s,id,now=Date.now()){
+  const w=s.service
+  if(!w.caseId||w.job||w.done) return failed(w,'No open diagnosis.')
+  if(!w.observed.includes(id)) return failed(w,'Collect a test result for the hypothesis first.')
+  if(id!==w.caseId){
+    w.incorrect++
+    return failed(w,'Your evidence does not explain the complaint. Test another system.')
+  }
+  w.job=cases[id][6]||''
+  return w.job?pass('Diagnosis confirmed. Complete the repair on this vehicle.'):finish(s,now)
+}
+
+const missing=(s,id)=>s.removed.includes(id)
+const info=(s,id)=> {
+  const w=s.service
+  if (id==='cabinFilter') return 'Debris blocks the pleats. Fit a clean filter.'
+  if (id.startsWith('wheel')) return 'No visible rim cracks or bead damage. Refit the wheel.'
+  if(w.replaced.includes(id)) return 'New part. Compare fit and orientation before assembly.'
+  const c=cases[s.fault]
+  return c&&c[4]===id ? c[5] : 'No visible defect.'
+}
+function ready(s){
+  const w=s.service
+  const id=orders[w.job][1]
+  return w.checked.includes(id) && !s.removed.length && !s.fault &&
+    (refit(w.job)||w.replaced.includes(id)) &&
+    (w.job!=='oil'||(w.waste>0 && s.oil===4))
+}
+export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
+  const w=s.service, part=parts[id]
+  const refuse=(msg,safety=false)=>failed(w,msg,safety)
+  if (!w?.job||w.done) return {ok:false,message:'Open a repair order first.'}
+  const target=orders[w.job][1]
+  if(action==='verify'){
+    if (w.locked||!ready(s)||lift) return refuse('Complete the job, release lockout and lower the lift first.')
+    if (w.job!=='wheel' && (s.status!=='running'||s.runTime<1||s.voltage<13||s.oilPressure<60||s.ignition.includes(false)))
+      return refuse('Start the engine and check charging, oil pressure and spark after one simulated second.')
+    return finish(s,now)
+  }
+  if (s.speed>0) return refuse('Stop the vehicle before service.',true)
+  if (active(s)) return refuse('Stop the engine. Pause does not isolate rotating parts.',true)
+  if (action==='lock'){
+    w.locked=true
+    return pass('Ignition secured · parking brake set · PPE on.')
+  }
+  if(!w.locked) return refuse('Secure ignition before service.',true)
+  if (action==='unlock'){
+    if(s.removed.length||s.oil<1.5) return refuse('Reassemble and restore safe fluid levels first.',true)
+    w.locked=false
+    return pass('Lockout released. Lower lift before testing.')
+  }
+  if(!part) return refuse('Select a serviceable part.')
+  if (!missing(s,id) && action==='inspect') return refuse('Remove the part for bench inspection first.')
+  if(action==='inspect'){
+    if(tool!==inspect) return refuse('Use the flashlight for a bench check.')
+    if(!w.checked.includes(id)) w.checked.push(id)
+    return pass(info(s,id))
+  }
+  if(part.access==='lift'&&!lift) return refuse('Raise and secure the lift.',true)
+  if(part.access==='hood'&&(!hood||lift)) return refuse('Lower the lift and open the hood.',true)
+  if((['drain','oilFilter','oilCap'].includes(id)||id.startsWith('plug'))&&Math.max(s.temp,s.oilTemp)>45)
+    return refuse('Allow the engine to cool below 45 °C.',true)
+  if(action==='catch'&&id==='drain'&&tool==='Drain pan'){
+    w.pan=true
+    return pass('Collection pan aligned below sump.')
+  }
+  if(action==='fill'&&id==='oilCap'&&tool==='Funnel'){
+    if (!missing(s,'oilCap')||missing(s,'drain')||missing(s,'oilFilter')||s.oil!==0) return refuse('Check cap, drain plug, filter and level first.')
+    s.oil=4
+    return pass('4 L added · dipstick at full.')
+  }
+  if(action==='remove'&&!missing(s,id)){
+    const first=part.requires.find(key=>!missing(s,key))
+    if(first) return refuse('First release '+parts[first].name+'.')
+    if (tool!==part.remove) return refuse('Incorrect tool. Use '+part.remove+'.')
+    if(id==='drain'){
+      if(!w.pan) return refuse('Position the drain pan first.',true)
+      w.waste+=s.oil
+      s.oil=0
+    }
+    s.removed.push(id)
+    w.removedOnce.push(id)
+    return pass(part.name+' placed in tray.')
+  }
+  if(['replace','install'].includes(action)&&missing(s,id)){
+    const first=s.removed.find(key=>parts[key]?.requires.includes(id))
+    if(first) return refuse('Refit '+parts[first].name+' first.')
+    if(tool!==part.install) return refuse('Use '+part.install+' to fit this part.')
+    if(id===target&&!w.checked.includes(id)) return refuse('Inspect the removed part before assembly.')
+    if(action==='replace'){
+      if(id!==target||refit(w.job))w.unnecessary++
+      if(!w.replaced.includes(id))w.replaced.push(id)
+      if(id==='battery')s.charge=.95
+    }
+    s.removed=s.removed.filter(key=>key!==id)
+    if(id===target&&(action==='replace'||refit(w.job))) injectFault(s,'')
+    return pass(part.name+' fitted.'+(tool===torque?' Training torque applied.':''))
+  }
+  return refuse('Check the selected part, tool and action.')
+}
+
+export function guide(s,{hood,lift}) {
+  const w=s.service
+  if(!w.job||w.done)return null
+  const target=orders[w.job][1]
+  if(!w.locked){
+    if(ready(s)){
+      if(lift) return {label:'Lower the lift'}
+      return {action:'verify',label:w.job==='wheel'?'Verify wheel fit':'Start and verify after 1 simulated second'}
+    }
+    return {action:'lock',label:'Stop and secure the vehicle'}
+  }
+  const at=(id,action,tool,label)=>{
+    const access=parts[id].access
+    if(access==='hood'&&(!hood||lift))return {label:'Lower lift and open hood'}
+    if(access==='lift'&&!lift)return {label:'Raise the lift'}
+    return {id,action,tool,label:label+' · '+parts[id].name}
+  }
+  function take(id){
+    const p=parts[id]
+    const first=p.requires.find(key=>!missing(s,key))
+    if(first)return take(first)
+    if(id==='drain'&&!w.pan)return at(id,'catch','Drain pan','Position pan')
+    return at(id,'remove',p.remove,'Remove')
+  }
+  if((!w.checked.includes(target)||(!refit(w.job)&&!w.replaced.includes(target)))&&!missing(s,target))
+    return take(target)
+  if(missing(s,target)){
+    if(!w.checked.includes(target))return {id:target,action:'inspect',tool:inspect,label:'Inspect · '+parts[target].name}
+    return refit(w.job)?at(target,'install',parts[target].install,'Refit'):at(target,'replace',parts[target].install,'Fit new')
+  }
+  const id=s.removed.at(-1)
+  if(id==='oilCap'&&!s.oil)return at(id,'fill','Funnel','Fill oil')
+  if(id)return at(id,'install',parts[id].install,'Refit')
+  if(!s.oil)return take('oilCap')
+  return {action:'unlock',label:'Release lockout'}
+}
+export {clearCodes}
+
+
+export function hintUsed(w){w.hints++}

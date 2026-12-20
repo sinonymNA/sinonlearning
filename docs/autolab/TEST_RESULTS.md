@@ -1,0 +1,2 @@
+# Verification log
+Initial Next production build completed including /autolab and /autolab/credits after allowing build-worker networking. A prior sandboxed build stalled. This predates the path overlay changes. node --test scripts/autolab*.test.mjs passed seven test files after combining wheel motion and path traces. See ASSET_REGISTRY and VEHICLE for initial Chromium inspection. Early concurrent SwiftShader runs timed out, including exploratory canvas capture. No physical device or Railway evidence.

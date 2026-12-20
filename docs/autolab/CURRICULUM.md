@@ -1,0 +1,9 @@
+# AutoLab curriculum
+
+Learn has 50 original activities across 22 topics, three depths of explanation, guided model inspection, independent practical checks and a concept prediction with explanatory feedback. Use the hierarchy, search or scene to locate parts. Component order is assessed. Conditions also check engine state for safety, cycle, charging and lubrication tasks. A hint focuses the next part and is counted as support. Misses and support keep a lesson in review even when the last answer is correct.
+
+Progress reflects latest attempts and retains 200 recent results in s.learning alongside the project. Elapsed time includes interruptions. Changing lesson cancels its unfinished attempt. Choose a recommendation in Progress and switch back to Learn. Tutor offers local questions about part function, related concepts and selected telemetry. Glossary terms are embedded.
+
+The single vehicle is a naturally aspirated gasoline manual. Automatic transmissions, boost, hybrid and EV lessons use comparisons to the available car, with no simulated traction circuits or transmissions of those types. Independent practical assessment here primarily tests identification, sequencing and observations. Lab repairs are tracked separately. No proctored grade, instructor validation, timed challenges or external AI. Model-specific dimensions and timings are training assumptions in SIMULATION_SPEC.md. Content needs independent automotive review and a source audit before instructional release.
+
+Tests: node scripts/autolab-learn.test.mjs checks every path against generated geometry, all positive observations and negative observation gating, order, scoring and serialized results. All three tests passed on Node 24. Run node scripts/autolab-learn-e2e.mjs against the dev server to check one full practice and persistence workflow.

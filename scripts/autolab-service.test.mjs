@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import it from 'node:test'
+import {advance,fresh,start,stop,clearCodes} from '../app/autolab/sim.mjs'
+import {begin,cases,diagnose,guide,orders,parts,test,work} from '../app/autolab/service.mjs'
+
+function complete(s){
+  const access={hood:true,lift:false}
+  for(let i=0;i<32&&!s.service.done;i++){
+    const step=guide(s,access)
+    if(!step.action){access.lift=step.label.startsWith('Raise'); continue}
+    if(step.action==='verify'&&s.service.job!=='wheel'){
+      assert.equal(start(s),'')
+      advance(s,2)
+    }
+    const r=work(s,{...step,...access})
+    assert.ok(r.ok,JSON.stringify([s.service.job,step,r.message]))
+    s=JSON.parse(JSON.stringify(s))
+  }
+  assert.equal(s.service.done,true)
+  assert.equal(s.service.history.at(-1).score,100)
+  assert.deepEqual(s.removed,[])
+  assert.equal(s.fault,'')
+  assert.equal(s.oil,4)
+}
+for(const id of Object.keys(orders)){
+  it('Repair, reassembly and verification · '+id,()=>{
+    const s=fresh()
+    begin(s,id)
+    assert.equal(work(s,{action:'verify'}).ok,false)
+    begin(s,id)
+    complete(s)
+  })
+}
+for(const [id,c] of Object.entries(cases)){
+  it('Customer, equipment and finding · '+id,()=>{
+    const s=fresh()
+    begin(s,'',id)
+    clearCodes(s)
+    assert.equal(s.fault,id)
+    if(['alternator','fuelPump','oilPump','maf'].includes(id)){
+      start(s)
+      advance(s,1)
+    }
+    const r=test(s,id,c[3],c[4])
+    assert.ok(r.ok,r.message)
+    assert.ok(r.message.includes(c[5]))
+    assert.equal(diagnose(s,id).ok,true)
+    stop(s)
+    if(c[6]) complete(s)
+    else assert.equal(s.service.done,true)
+  })
+}
+it('Invalid sequence, engine lockout, torque, unrelated part and hot oil',()=>{
+  const s=fresh()
+  begin(s,'coil')
+  const apply=(action,id,tool)=>work(s,{action,id,tool:tool||parts[id]?.remove,hood:true})
+  assert.ok(!apply('remove','connector3').ok)
+  assert.ok(apply('lock').ok)
+  assert.ok(start(s))
+  assert.ok(!apply('remove','coil3').ok)
+  assert.ok(apply('remove','connector1').ok)
+  assert.ok(!apply('remove','coilBolt1','By hand').ok)
+  assert.ok(apply('remove','coilBolt1').ok)
+  assert.ok(!apply('install','connector1').ok)
+  assert.ok(!apply('install','coilBolt1').ok)
+  assert.ok(apply('install','coilBolt1','Torque wrench').ok)
+  assert.ok(apply('replace','connector1').ok)
+  assert.equal(s.service.unnecessary,1)
+  assert.equal(s.fault,'coil3')
+  s.oilTemp=90
+  assert.ok(!apply('remove','oilCap').ok)
+  assert.ok(s.service.safety>=2)
+})
+it('Evidence required and wrong conclusions tracked',()=>{
+  const s=fresh()
+  begin(s,'','plug3')
+  assert.ok(!diagnose(s,'plug3').ok)
+  assert.ok(test(s,'coil3','Flashlight','coil3').ok)
+  assert.ok(!diagnose(s,'coil3').ok)
+  assert.equal(s.service.incorrect,1)
+})
+
+it('All service and diagnostic targets resolve to actual mesh groups, with no dependency cycles',async()=>{
+  const {Group}=await import('three')
+  const {buildVehicle}=await import('../app/autolab/vehicle.js')
+  const {buildEngine}=await import('../app/autolab/engine.js')
+  const ids=new Set()
+  for(const build of [buildEngine,buildVehicle]) build(id=>{
+    assert.ok(!ids.has(id),'Duplicate '+id)
+    ids.add(id)
+    return new Group()
+  })
+  for(const id of [...Object.keys(parts),...Object.values(cases).map(c=>c[4])]) assert.ok(ids.has(id),id)
+  function check(id,path=[]){
+    assert.ok(!path.includes(id),id)
+    parts[id].requires.forEach(child=>check(child,[...path,id]))
+  }
+  for(const id of Object.keys(parts))check(id)
+})
+

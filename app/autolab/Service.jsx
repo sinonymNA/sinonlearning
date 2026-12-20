@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { hintUsed, begin, cases, clearCodes, diagnose, guide, newCase, orders, parts, test, tools, work } from './service.mjs'
+
+const options = list => Object.entries(list).map(([id,row])=>
+  <option key={id} value={id}>{row[0]||row.name}</option>)
+
+export default function Service({s,selected,select,refresh,mode,hood,lift}) {
+  const [order,setOrder]=useState('air')
+  const [hyp,setHyp]=useState('battery')
+  const [tool,setTool]=useState(tools[0])
+  const [level,setLevel]=useState('Guided')
+  const [hint,setHint]=useState(false)
+  const [report,setReport]=useState(null)
+  const w=s.service
+  const suspect=cases[hyp]
+  const active=w&&!w.done
+  const job=active&&orders[w.job]
+  const next=job&&guide(s,{hood,lift})
+  const removed=s.removed.includes(selected)
+  const run=result=>{
+    setReport(result)
+    setHint(false)
+    refresh()
+  }
+  const apply=action=>run(work(s,{action,id:selected,tool,hood,lift}))
+  const instrument=<label>Tool
+    <select aria-label="Tool" value={tool} onChange={e=>setTool(e.target.value)}>
+      {tools.map(t=><option key={t}>{t}</option>)}
+    </select>
+  </label>
+
+  return <div style={{display:'grid',gap:10,minWidth:0}}>
+    {report&&<p role="status" style={{color:report.ok?'#82e2bb':'#ffba6b',margin:0}}>{report.message}</p>}
+    {active&&!job&&<>
+      <h3>Customer interview</h3>
+      <p>“{cases[w.caseId][1]}”</p>
+      <details><summary>When does it happen?</summary><p>{cases[w.caseId][2]}</p></details>
+      <h3>Test a hypothesis</h3>
+      <select aria-label="Hypothesis" value={hyp} onChange={e=>setHyp(e.target.value)}>{options(cases)}</select>
+      <small>Simulated fixture · {suspect[3]} at {suspect[4]}. {['alternator','fuelPump','oilPump','maf'].includes(hyp)?'Start engine.':'Stop engine.'}</small>
+      <button onClick={()=>select(suspect[4])}>Locate {suspect[4]}</button>
+      {instrument}
+      <button onClick={()=>run(test(s,hyp,tool,selected))}>Measure at {selected||'selection'}</button>
+      <button onClick={()=>{setTool('OBD-II scanner');run(test(s,hyp,'OBD-II scanner',selected))}}>Scan OBD-II</button>
+      {tool==='OBD-II scanner'&&<button onClick={()=>{clearCodes(s);run({ok:true,message:'Monitor memory cleared. Recheck after operation.'})}}>Clear codes</button>}
+      <small>{s.rpm.toFixed(0)} rpm · {s.voltage.toFixed(1)} V · {s.temp.toFixed(1)} °C · {s.airflow.toFixed(1)} g/s</small>
+      <button onClick={()=>run(diagnose(s,hyp))}>Submit diagnosis</button>
+    </>}
+    {job&&<>
+      <h3>{job[0]}</h3>
+      <small>{job[2]}</small>
+      <select aria-label="Support level" value={level} onChange={e=>{setLevel(e.target.value);setHint(false)}}>
+        {['Guided','Assisted','Expert'].map(l=><option key={l}>{l}</option>)}
+      </select>
+      {level==='Assisted'&&!hint&&<button onClick={()=>{hintUsed(w);setHint(true);refresh()}}>Request hint</button>}
+      {next&&(level==='Guided'||hint)&&<>
+        <strong>{next.label}{next.tool&&' · '+next.tool}</strong>
+        {next.id&&<button onClick={()=>{select(next.id);setTool(next.tool)}}>Select part and tool</button>}
+      </>}
+      <button onClick={()=>apply(w.locked?'unlock':'lock')}>{w.locked?'Release lockout':'Secure vehicle'}</button>
+      <select aria-label="Service part" value={parts[selected]?selected:''} onChange={e=>select(e.target.value)}>
+        <option value="" disabled>Select a part</option>
+        {options(parts)}
+      </select>
+      {instrument}
+      {!removed?<button onClick={()=>apply('remove')}>Remove</button>:<>
+        <button onClick={()=>apply('inspect')}>Inspect in tray</button>
+        <button onClick={()=>apply('install')}>Refit original</button>
+        <button onClick={()=>apply('replace')}>Fit new part</button>
+      </>}
+      {selected==='drain'&&<button onClick={()=>apply('catch')}>Position pan</button>}
+      {selected==='oilCap'&&<button onClick={()=>apply('fill')}>Fill oil</button>}
+      {w.job==='oil'&&<small>Sump {s.oil.toFixed(2)} L · Collected {w.waste.toFixed(2)} L</small>}
+      {s.removed.length>0&&<>
+        <h3>Parts tray</h3>
+        {s.removed.map(id=><button key={id} onClick={()=>select(id)}>{parts[id]?.name||id}</button>)}
+      </>}
+      <button onClick={()=>apply('verify')}>Verify repair</button>
+    </>}
+    {active&&<small>{w.tests} tests · {w.mistakes} mistakes · {w.safety} safety errors</small>}
+    {w?.done&&<h3>{w.job?'Repair verified':'Diagnosis confirmed'} · {w.history.at(-1).score}/100</h3>}
+    <details open={!active}>
+      <summary>{active?'Replace work order':'New work order'}</summary>
+      <p>Resets vehicle condition. Keeps attempt history. Training fixtures only.</p>
+      {mode==='Diagnose'?<button onClick={()=>run(newCase(s))}>Random customer</button>:<>
+        <select aria-label="Work order" value={order} onChange={e=>setOrder(e.target.value)}>{options(orders)}</select>
+        <button onClick={()=>run(begin(s,order))}>Start repair</button>
+      </>}
+    </details>
+    {w?.history.length>0&&<details>
+      <summary>Attempt history · {w.history.length}</summary>
+      {[...w.history].reverse().map((h,i)=><p key={i}>{orders[h.job]?.[0]||'Diagnosis'} · {h.abandoned?'abandoned':h.score+'/100 · '+h.seconds+' s'} · {h.mistakes} mistakes</p>)}
+    </details>}
+  </div>
+}
