@@ -1,15 +1,15 @@
-# Development score, provisional
-Category | Points | Evidence and reason for deduction | Next check
+# Development audit
+Category | Points | Implementation, evidence and remaining limits | Next check
 ---|---|---|---
-Visual | 7/15 | Reviewed engine and car captures. Grid studio and lighting only | Workshop surfaces and occlusion
-Detail | 8/15 | 236 selectable groups. Transmission and fasteners simplified | Count independent components and detail gearbox
-Accuracy | 8/15 | Slider-crank, timing and hinge tests. No clearance validation | Interference tests, instructor signoff
-Interaction | 5/10 | Selection tree, section and orbit implemented. End-to-end timeouts | Repeat camera and mobile flows
-Simulation | 6/10 | Fixed tick and shared fault tests. Empirical maps | Validate pressure and thermal curves
-Repair | 3/10 | 22 rule-tested orders. Missing most advanced service | Expand and verify safety
-Diagnostics | 5/10 | 25 tested hypotheses. 18 repair links | More measurement and handoff depth
-Education | 3/5 | 50 activity paths tested in code. No instructor validation | Reference and classroom audit
-Performance | 1/5 | Merged meshes and selective render. Browser timeout under contention | Profile hardware
-Reliability and accessibility | 2/5 | Unit tests and credits keyboard pass. Main navigation and recovery unverified | Assistive technology and recovery checks
+Visual | 7/15 | Reviewed vehicle, engine and schematic screenshots. Procedural service bay added. Occlusion and reflections incomplete | Inspect bay on hardware
+Detail | 8/15 | 231 physical groups with measured bounds. Transmission and fasteners simplified | Detail gearbox, separate critical fasteners
+Accuracy | 8/15 | Slider-crank, timing and hinge tests. Nominal stand check omits mesh interference | Test actual clearances with instructor review
+Interaction | 6/10 | Orbit, search, section, lift, explode and restore passed in browser. Tray and touch coverage partial | Exercise inspection and keyboard on mobile
+Simulation | 6/10 | Fixed tick, roller and shared fault tests. Empirical maps | Validate pressure and thermal curves
+Repair | 5/10 | 38 rule paths and targeted Chromium checks. Grouped operations and fixed readings | Negative tests and professional review
+Diagnostics | 6/10 | 25 single-fault paths with repair links. Qualitative fixtures and limited interviews | Require differential testing and test combinations
+Education | 3/5 | 50 activity paths tested in code. One browser mastery exercise. No instructor validation | Source and classroom audit
+Performance | 1/5 | Software-only short samples of 0.563 and 1.002 RAF/s. No hardware evidence | Profile representative devices
+Reliability and accessibility | 2/5 | Reload and WebGL fallback tested. Assistive technology and account isolation unverified | Recovery and screen reader audit
 
-48/100. This is an engineering estimate, not an independent certification. No production approval.
+52/100. Internal development estimate. No release approval. TEST_RESULTS qualifies the versions and conditions behind the scores.

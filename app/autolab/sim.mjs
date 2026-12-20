@@ -80,6 +80,7 @@ export function fresh() {
     gear: 0,
     speed: 0,
     wheelAngle: 0,
+    inputAngle: 0,
     clutch: 1,
     brake: 0,
     brakePressure: 0,
@@ -167,7 +168,7 @@ function unsafe(s) {
   if (s.oil < 1.5 || s.oil > 4.5) return 'Check the oil level before starting.'
   if (s.coolant < 2 || s.temp >= 115) return 'Cool the engine and check the coolant level.'
   const absent = s.removed.find((id) =>
-    /^(battery|terminalNeg|terminalPos|sump|drain|oilCap|oilFilter|fuelLine|fuelRail|injector3|fuelPump|oilPump|pickup|camSeal|alternator|starter|hose|returnHose|fan|radiator|waterPump|thermostat|airBox|airFilter|belt|wheel[1-4]|lug[1-4]|plug[1-4]|head|crank|chain|cover|block|flywheel)$/.test(
+    /^(battery|terminalNeg|terminalPos|sump|drain|oilCap|gearbox|clutch|pressurePlate|oilFilter|fuelLine|fuelRail|injector3|fuelPump|oilPump|pickup|camSeal|alternator|starter|hose|returnHose|fan|radiator|waterPump|thermostat|airBox|airFilter|belt|wheel[1-4]|lug[1-4]|plug[1-4]|head|crank|chain|cover|block|flywheel)$/.test(
       id,
     ),
   )
@@ -292,9 +293,10 @@ function drivetrain(s, running, governedRPM) {
   let omega = (s.rpm * Math.PI) / 30
   const torque = running ? clamp((governedRPM - s.rpm) * 0.092, -60, 174) : 0
   omega += (dt * torque) / inertia
-  const capacity = running && k ? 245 * clamp(s.clutch) ** 2 : 0
+  const capacity = running && k ? (s.fault === 'slip' ? 8 : 245) * clamp(s.clutch) ** 2 : 0
   const impulse = (omega - v * k) / (1 / inertia + (k * k) / mass)
   s.clutchTorque = clamp(impulse / dt, -capacity, capacity)
+  s.inputAngle = ((s.inputAngle || 0) + dt * (k ? v * k : omega * s.clutch)) % (2 * Math.PI)
   s.axleTorque = s.clutchTorque * k * 0.305
   omega -= (s.clutchTorque * dt) / inertia
   const drag = 135 + 0.4 * v * v

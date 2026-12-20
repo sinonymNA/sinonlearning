@@ -607,6 +607,18 @@ export function buildEngine(add, low = false) {
     })
   }
   // Mating halves expose a sectional face along the crank axis.
+  const headBolts = part(
+    'headBolts',
+    'Cylinder head bolt set',
+    top,
+    'Ten long bolts maintain clamping force across the deck. The training fixture stages the load evenly from the center out.',
+    [0, 275, 0],
+  )
+  for (let j = 0; j < 5; j++)
+    for (const z of [-50, 50]) {
+      cyl(headBolts, steel, j * 94 - 188, 234, z, 4, 94)
+      hex(headBolts, j * 94 - 188, 282, z, 'y', 7)
+    }
   const seal = part(
     'camSeal',
     'Valve cover gasket',

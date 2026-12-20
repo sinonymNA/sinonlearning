@@ -37,6 +37,7 @@ import {
 import { advance, start, stop, shift } from './sim.mjs'
 import { paths } from './paths.mjs'
 import { createLab, project, serialize, cutaway } from './project.mjs'
+import Diagram from './Diagram'
 import Service from './Service'
 import Learn from './Learn'
 import Timing from './Timing'
@@ -74,6 +75,7 @@ const tabs = {
 }
 export default function Lab({ owner }) {
   const key = 'sinon.autolab.1.' + owner
+  const [diagram, setDiagram] = useState(false)
   const [store] = useState(createLab)
   useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot)
   const lab = store.getModel()
@@ -115,12 +117,12 @@ export default function Lab({ owner }) {
     const { car, hidden, selected, isolate, opacity, explode, section, cut, path } = lab
     return {
       layout: { car, hidden, selected, isolate, opacity, explode, section, cut, path },
-      camera: api.current?.save(),
+      camera: api.current?.save?.(),
     }
   }
   function restoreView({ layout, camera }) {
     Object.assign(lab, layout)
-    if (camera) api.current?.recall(camera)
+    if (camera) api.current?.recall?.(camera)
     T('')
     refresh()
   }
@@ -171,7 +173,7 @@ export default function Lab({ owner }) {
       explode: 0,
       hood: k === 'Bay' || lab.hood,
     })
-    api.current?.recall(views[k].map(([x, y, d]) => [x, y + z, d]))
+    api.current?.recall?.(views[k].map(([x, y, d]) => [x, y + z, d]))
     T('')
   }
   function select(id, focus = true) {
@@ -179,9 +181,12 @@ export default function Lab({ owner }) {
       p = a?.parts.find((x) => x.id === id)
     if (!p) return
     store.choose(p)
-    if (focus) {
-      if (lab.s.removed.includes(id)) notify(p.name + ' · in parts tray')
-      else a.focus(id)
+    if (focus && !diagram) {
+      if (lab.s.removed.includes(id)) {
+        Object.assign(lab, { isolate: true, section: false, path: null, explode: 0 })
+        notify(p.name + ' · in parts tray')
+      }
+      a.focus(id)
     }
     if (window.innerWidth < 1000) L(false)
     if (side.current) side.current.scrollTop = 0
@@ -197,30 +202,78 @@ export default function Lab({ owner }) {
     try {
       Object.assign(lab, project(localStorage.getItem(key)))
     } catch {}
-    import('./viewer')
-      .then(({ mount }) => {
-        if (cancelled) return
-        L(window.innerWidth >= 1000)
-        R(window.innerWidth >= 760)
-        const a = mount(
-          host.current,
-          lab,
-          (...args) => onRefresh(...args),
-          (...args) => onSelect(...args),
-          S,
-        )
-        api.current = a
-        P(a.parts)
-        O([a.parts[0]?.system])
-        S('')
-        interval = setInterval(() => {
-          if (!lab.paused && lab.s.status === 'running') persist()
-        }, 3000)
-        window.addEventListener('pagehide', persist)
-      })
-      .catch((e) => {
-        if (!cancelled) S('3D unavailable · ' + e.message)
-      })
+    const requested = new URLSearchParams(window.location.search).has('diagram')
+    function fallback() {
+      return import('./diagramParts.json')
+        .then(({ default: catalog }) => {
+          if (cancelled) return
+          setDiagram(true)
+          L(window.innerWidth >= 1000)
+          R(window.innerWidth >= 760)
+          S('')
+          P(catalog)
+          O([catalog[0].system])
+          let previous = performance.now(),
+            lastSave = previous,
+            lastReport = previous
+          api.current = { parts: catalog, invalidate: () => {}, dispose: () => {}, reset: () => {} }
+          interval = setInterval(() => {
+            const now = performance.now()
+            const dt = Math.min(0.5, (now - previous) / 1000)
+            previous = now
+            if (document.hidden || lab.paused || lab.s.service?.mounted) return
+            const s = lab.s
+            const moving = ['running', 'cranking'].includes(s.status) || s.speed > 0
+            const cooling =
+              s.status === 'off' && (s.temp > 21 || s.oilTemp > 21 || s.fuelPressure > 0.05)
+            if (moving || cooling) {
+              advance(lab.s, dt * lab.speed)
+              if (
+                now - lastReport > (moving ? 90 : 1000) ||
+                (moving && !['running', 'cranking'].includes(s.status))
+              ) {
+                lastReport = now
+                onRefresh(false)
+              }
+              if (now - lastSave > 2000) {
+                lastSave = now
+                persist()
+              }
+            }
+          }, 50)
+          window.addEventListener('pagehide', persist)
+        })
+        .catch(() => S('Parts catalog unavailable. Reload the page.'))
+    }
+    if (requested) fallback()
+    else
+      import('./viewer')
+        .then(({ mount }) => {
+          if (cancelled) return
+          L(window.innerWidth >= 1000)
+          R(window.innerWidth >= 760)
+          const a = mount(
+            host.current,
+            lab,
+            (...args) => onRefresh(...args),
+            (...args) => onSelect(...args),
+            S,
+          )
+          api.current = a
+          P(a.parts)
+          O([a.parts[0]?.system])
+          S('')
+          interval = setInterval(() => {
+            if (!lab.paused && lab.s.status === 'running') persist()
+          }, 3000)
+          window.addEventListener('pagehide', persist)
+        })
+        .catch((e) => {
+          if (!cancelled) {
+            S('3D unavailable · ' + e.message)
+            fallback()
+          }
+        })
     return () => {
       cancelled = true
       api.current?.dispose()
@@ -253,6 +306,7 @@ export default function Lab({ owner }) {
     set({ hidden: hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id] })
   }
   function scrub(v) {
+    if (s.service?.mounted) return notify('Use the stand turning bar to move a mounted crankshaft.')
     set({ paused: true, s: Object.assign(s, { angle: v === 720 ? 720 : v % 720 }) })
   }
   function choose(t) {
@@ -272,6 +326,8 @@ export default function Lab({ owner }) {
     (p) => p.system,
   )
   function access(k) {
+    if (k === 'lift' && s.service?.mounted)
+      return notify('Finish stand work before operating the vehicle lift.')
     if (k === 'lift' && lab.lift && s.removed.some((x) => /^(wheel|lug|drain)/.test(x)))
       return notify('Reinstall wheels, lugs and drain plug before lowering.')
     if (k === 'lift' && (live || s.speed > 0))
@@ -373,11 +429,17 @@ export default function Lab({ owner }) {
                             <Box size={13} />
                             {p.name}
                           </button>
-                          <Icon
-                            i={hidden.includes(p.id) || s.removed.includes(p.id) ? EyeOff : Eye}
-                            t={(hidden.includes(p.id) ? 'Show ' : 'Hide ') + p.name}
-                            fn={() => toggle(p.id)}
-                          />
+                          {s.removed.includes(p.id) ? (
+                            <small>Tray</small>
+                          ) : (
+                            !diagram && (
+                              <Icon
+                                i={hidden.includes(p.id) ? EyeOff : Eye}
+                                t={(hidden.includes(p.id) ? 'Show ' : 'Hide ') + p.name}
+                                fn={() => toggle(p.id)}
+                              />
+                            )
+                          )}
                         </div>
                       ))}
                   </div>
@@ -393,6 +455,7 @@ export default function Lab({ owner }) {
         <section className="al-middle">
           <div className="al-stage">
             <div className="al-host" ref={host} />
+            {diagram && <Diagram lab={lab} part={part} select={select} />}
             <div className="al-top">
               {!left && (
                 <Icon
@@ -404,15 +467,19 @@ export default function Lab({ owner }) {
                   }}
                 />
               )}
-              <select
-                aria-label="Assembly"
-                value={car ? 'Vehicle' : hidden.includes('block') ? 'Cutaway' : 'Engine'}
-                onChange={(e) => restore(e.target.value === 'Vehicle', e.target.value === 'Cutaway')}
-              >
-                <option value="Cutaway">I4 · Cutaway</option>
-                <option value="Engine">I4 · Complete</option>
-                <option value="Vehicle">S1 · Vehicle</option>
-              </select>
+              {diagram ? (
+                <b>Engine diagram</b>
+              ) : (
+                <select
+                  aria-label="Assembly"
+                  value={car ? 'Vehicle' : hidden.includes('block') ? 'Cutaway' : 'Engine'}
+                  onChange={(e) => restore(e.target.value === 'Vehicle', e.target.value === 'Cutaway')}
+                >
+                  <option value="Cutaway">I4 · Cutaway</option>
+                  <option value="Engine">I4 · Complete</option>
+                  <option value="Vehicle">S1 · Vehicle</option>
+                </select>
+              )}
               <div className={'al-state ' + s.status}>{paused && live ? 'Paused' : s.status}</div>
               {!right && (
                 <Icon
@@ -425,17 +492,19 @@ export default function Lab({ owner }) {
                 />
               )}
             </div>
-            <div className="al-rail">
-              <Icon i={Camera} t="Camera views" fn={() => choose('Camera views')} />
-              <Icon i={RotateCcw} t="Reset camera" fn={() => api.current?.reset()} />
-              <Icon
-                t="Focus selected"
-                i={Focus}
-                fn={() => (selected ? api.current?.focus(selected) : notify('Select a part first'))}
-              />
-              <Icon i={Tag} t="Labels" on={lab.labels} fn={() => set({ labels: !lab.labels })} />
-              <Icon i={LocateFixed} t="Restore assembly" fn={() => restore()} />
-            </div>
+            {!diagram && (
+              <div className="al-rail">
+                <Icon i={Camera} t="Camera views" fn={() => choose('Camera views')} />
+                <Icon i={RotateCcw} t="Reset camera" fn={() => api.current?.reset()} />
+                <Icon
+                  t="Focus selected"
+                  i={Focus}
+                  fn={() => (selected ? api.current?.focus(selected) : notify('Select a part first'))}
+                />
+                <Icon i={Tag} t="Labels" on={lab.labels} fn={() => set({ labels: !lab.labels })} />
+                <Icon i={LocateFixed} t="Restore assembly" fn={() => restore()} />
+              </div>
+            )}
             {status && <div className="al-status">{status}</div>}
             {msg && (
               <div className="al-notice" role="status">
@@ -507,36 +576,45 @@ export default function Lab({ owner }) {
                 )}
                 {tool === 'Settings' && (
                   <>
-                    <select
-                      aria-label="Graphics"
-                      value={quality}
-                      onChange={(e) => set({ quality: +e.target.value })}
-                    >
-                      {['Low', 'Medium', 'High', 'Ultra'].map((q, i) => (
-                        <option key={q} value={i}>
-                          {q}
-                        </option>
-                      ))}
-                    </select>
-                    <p>
-                      {owner === 'guest' ? 'Guest' : 'Account'} · device storage ·{' '}
-                      {lab.software ? 'Software graphics' : 'WebGL 2'} · {lab.fps || 0} rendered fps
-                    </p>
-                    <div className="al-row">
-                      <button onClick={() => set({ bookmark: api.current?.save() })}>Save camera</button>
-                      {lab.bookmark && (
-                        <button onClick={() => api.current?.recall(lab.bookmark)}>Recall</button>
-                      )}
-                      <button
-                        onClick={() =>
-                          document.fullscreenElement
-                            ? document.exitFullscreen()
-                            : document.querySelector('.al').requestFullscreen?.()
-                        }
-                      >
-                        Fullscreen
-                      </button>
-                    </div>
+                    <a href={diagram ? '/autolab' : '/autolab?diagram=1'}>
+                      {diagram ? 'Open 3D workspace' : 'Switch to lightweight engine diagram'}
+                    </a>
+                    {!diagram && (
+                      <>
+                        <select
+                          aria-label="Graphics"
+                          value={quality}
+                          onChange={(e) => set({ quality: +e.target.value })}
+                        >
+                          {['Low', 'Medium', 'High', 'Ultra'].map((q, i) => (
+                            <option key={q} value={i}>
+                              {q}
+                            </option>
+                          ))}
+                        </select>
+                        <p>
+                          {owner === 'guest' ? 'Guest' : 'Account'} · device storage ·{' '}
+                          {lab.software ? 'Software graphics' : 'WebGL 2'} · {lab.fps || 0} rendered fps
+                        </p>
+                        <div className="al-row">
+                          <button onClick={() => set({ bookmark: api.current?.save?.() })}>
+                            Save camera
+                          </button>
+                          {lab.bookmark && (
+                            <button onClick={() => api.current?.recall?.(lab.bookmark)}>Recall</button>
+                          )}
+                          <button
+                            onClick={() =>
+                              document.fullscreenElement
+                                ? document.exitFullscreen()
+                                : document.querySelector('.al').requestFullscreen?.()
+                            }
+                          >
+                            Fullscreen
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
                 {tool === 'Dynamometer' && (
@@ -597,25 +675,27 @@ export default function Lab({ owner }) {
                 [Scan, 'Section', section],
                 [Car, 'Access', tool === 'Access'],
                 [SlidersHorizontal, 'Dynamometer', tool === 'Dynamometer'],
-              ].map(([I, t, on]) => (
-                <button
-                  title={t}
-                  key={t}
-                  aria-pressed={on}
-                  onClick={() => {
-                    if (t === 'Explode') {
-                      set({ explode: on ? 0 : 0.6 })
-                      api.current?.reset()
-                    }
-                    if (t === 'X-ray') set({ opacity: on ? 1 : 0.22 })
-                    if (t === 'Section') set({ section: !on })
-                    T(on ? '' : t)
-                  }}
-                >
-                  <I size={17} />
-                  <span>{t === 'Dynamometer' ? 'Load' : t}</span>
-                </button>
-              ))}
+              ]
+                .filter((_, i) => !diagram || i > 2)
+                .map(([I, t, on]) => (
+                  <button
+                    title={t}
+                    key={t}
+                    aria-pressed={on}
+                    onClick={() => {
+                      if (t === 'Explode') {
+                        set({ explode: on ? 0 : 0.6 })
+                        api.current?.reset()
+                      }
+                      if (t === 'X-ray') set({ opacity: on ? 1 : 0.22 })
+                      if (t === 'Section') set({ section: !on })
+                      T(on ? '' : t)
+                    }}
+                  >
+                    <I size={17} />
+                    <span>{t === 'Dynamometer' ? 'Load' : t}</span>
+                  </button>
+                ))}
             </div>
           </div>
           <footer>
@@ -688,15 +768,17 @@ export default function Lab({ owner }) {
                     <div className="al-cap">{part.system}</div>
                     <h2>{part.name}</h2>
                     <p>{part.description}</p>
-                    <div className="al-row">
-                      <button onClick={() => set({ isolate: !isolate })} aria-pressed={isolate}>
-                        Isolate
-                      </button>
-                      <button onClick={() => toggle(selected)}>
-                        {hidden.includes(selected) ? 'Show' : 'Hide'}
-                      </button>
-                      <button onClick={() => set({ selected: '', isolate: false })}>Deselect</button>
-                    </div>
+                    {!diagram && (
+                      <div className="al-row">
+                        <button onClick={() => set({ isolate: !isolate })} aria-pressed={isolate}>
+                          Isolate
+                        </button>
+                        <button onClick={() => toggle(selected)}>
+                          {hidden.includes(selected) ? 'Show' : 'Hide'}
+                        </button>
+                        <button onClick={() => set({ selected: '', isolate: false })}>Deselect</button>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -770,7 +852,21 @@ export default function Lab({ owner }) {
             ) : ['Repair', 'Diagnose'].includes(mode) ? (
               <>
                 {accessButtons}
-                <Service {...{ s, selected, select, refresh, mode, hood: lab.hood, lift: lab.lift }} />
+                {!diagram && isolate && (
+                  <button
+                    onClick={() => {
+                      set({ isolate: false })
+                      api.current.reset()
+                    }}
+                  >
+                    {s.removed.includes(selected) ? 'Tray' : 'Isolated'} · {part?.name} · Return to
+                    assembly
+                  </button>
+                )}
+                <Service
+                  catalog={parts}
+                  {...{ s, selected, select, refresh, mode, hood: lab.hood, lift: lab.lift }}
+                />
               </>
             ) : (
               <Learn {...{ s, selected, select, refresh, parts, mode }} />

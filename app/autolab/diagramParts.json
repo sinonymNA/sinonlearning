@@ -1,0 +1,1703 @@
+[
+  {
+    "id": "crank",
+    "name": "Crankshaft",
+    "system": "Short block",
+    "car": false,
+    "description": "Offset journals turn rod force into torque. The two outside throws rise together, opposite the two middle throws."
+  },
+  {
+    "id": "flywheel",
+    "name": "Flywheel",
+    "system": "Short block",
+    "car": false,
+    "description": "Stores rotational energy to smooth the gaps between firing events. Its ring gear engages the starter."
+  },
+  {
+    "id": "mainCap1",
+    "name": "Main bearing cap 1",
+    "system": "Short block",
+    "car": false,
+    "description": "Supports the lower bearing shell. Cap position and orientation determine the alignment of the crankshaft tunnel."
+  },
+  {
+    "id": "mainBearing1",
+    "name": "Main bearing 1",
+    "system": "Short block",
+    "car": false,
+    "description": "Split bearing shells carry the crank on a film of pressurised oil. Loss of pressure permits damaging metal contact."
+  },
+  {
+    "id": "mainCap2",
+    "name": "Main bearing cap 2",
+    "system": "Short block",
+    "car": false,
+    "description": "Supports the lower bearing shell. Cap position and orientation determine the alignment of the crankshaft tunnel."
+  },
+  {
+    "id": "mainBearing2",
+    "name": "Main bearing 2",
+    "system": "Short block",
+    "car": false,
+    "description": "Split bearing shells carry the crank on a film of pressurised oil. Loss of pressure permits damaging metal contact."
+  },
+  {
+    "id": "mainCap3",
+    "name": "Main bearing cap 3",
+    "system": "Short block",
+    "car": false,
+    "description": "Supports the lower bearing shell. Cap position and orientation determine the alignment of the crankshaft tunnel."
+  },
+  {
+    "id": "mainBearing3",
+    "name": "Main bearing 3",
+    "system": "Short block",
+    "car": false,
+    "description": "Split bearing shells carry the crank on a film of pressurised oil. Loss of pressure permits damaging metal contact."
+  },
+  {
+    "id": "mainCap4",
+    "name": "Main bearing cap 4",
+    "system": "Short block",
+    "car": false,
+    "description": "Supports the lower bearing shell. Cap position and orientation determine the alignment of the crankshaft tunnel."
+  },
+  {
+    "id": "mainBearing4",
+    "name": "Main bearing 4",
+    "system": "Short block",
+    "car": false,
+    "description": "Split bearing shells carry the crank on a film of pressurised oil. Loss of pressure permits damaging metal contact."
+  },
+  {
+    "id": "mainCap5",
+    "name": "Main bearing cap 5",
+    "system": "Short block",
+    "car": false,
+    "description": "Supports the lower bearing shell. Cap position and orientation determine the alignment of the crankshaft tunnel."
+  },
+  {
+    "id": "mainBearing5",
+    "name": "Main bearing 5",
+    "system": "Short block",
+    "car": false,
+    "description": "Split bearing shells carry the crank on a film of pressurised oil. Loss of pressure permits damaging metal contact."
+  },
+  {
+    "id": "rod1",
+    "name": "Connecting rod 1",
+    "system": "Short block",
+    "car": false,
+    "description": "A stiff I-section joins the wrist pin to the offset crankpin. Rod angularity produces side thrust on the skirt."
+  },
+  {
+    "id": "rodBearing1",
+    "name": "Big-end bearing 1",
+    "system": "Short block",
+    "car": false,
+    "description": "An oil-fed plain bearing lets the crankpin rotate while the rod rocks through a limited angle."
+  },
+  {
+    "id": "piston1",
+    "name": "Piston 1",
+    "system": "Short block",
+    "car": false,
+    "description": "Gas pressure pushes on the crown. The skirt guides this aluminium piston in its bore while rings seal the combustion chamber."
+  },
+  {
+    "id": "pin1",
+    "name": "Wrist pin 1",
+    "system": "Short block",
+    "car": false,
+    "description": "This hollow pin pivots in the small end of the rod and transfers piston load through reinforced pin bosses."
+  },
+  {
+    "id": "rings1",
+    "name": "Piston ring pack 1",
+    "system": "Short block",
+    "car": false,
+    "description": "Two compression rings limit gas leakage. The lower oil control ring meters lubricant left on the cylinder wall."
+  },
+  {
+    "id": "liner1",
+    "name": "Cylinder liner 1",
+    "system": "Short block",
+    "car": false,
+    "description": "The honed iron bore retains an oil film for the rings. The near half is sectioned to expose piston travel."
+  },
+  {
+    "id": "rod2",
+    "name": "Connecting rod 2",
+    "system": "Short block",
+    "car": false,
+    "description": "A stiff I-section joins the wrist pin to the offset crankpin. Rod angularity produces side thrust on the skirt."
+  },
+  {
+    "id": "rodBearing2",
+    "name": "Big-end bearing 2",
+    "system": "Short block",
+    "car": false,
+    "description": "An oil-fed plain bearing lets the crankpin rotate while the rod rocks through a limited angle."
+  },
+  {
+    "id": "piston2",
+    "name": "Piston 2",
+    "system": "Short block",
+    "car": false,
+    "description": "Gas pressure pushes on the crown. The skirt guides this aluminium piston in its bore while rings seal the combustion chamber."
+  },
+  {
+    "id": "pin2",
+    "name": "Wrist pin 2",
+    "system": "Short block",
+    "car": false,
+    "description": "This hollow pin pivots in the small end of the rod and transfers piston load through reinforced pin bosses."
+  },
+  {
+    "id": "rings2",
+    "name": "Piston ring pack 2",
+    "system": "Short block",
+    "car": false,
+    "description": "Two compression rings limit gas leakage. The lower oil control ring meters lubricant left on the cylinder wall."
+  },
+  {
+    "id": "liner2",
+    "name": "Cylinder liner 2",
+    "system": "Short block",
+    "car": false,
+    "description": "The honed iron bore retains an oil film for the rings. The near half is sectioned to expose piston travel."
+  },
+  {
+    "id": "rod3",
+    "name": "Connecting rod 3",
+    "system": "Short block",
+    "car": false,
+    "description": "A stiff I-section joins the wrist pin to the offset crankpin. Rod angularity produces side thrust on the skirt."
+  },
+  {
+    "id": "rodBearing3",
+    "name": "Big-end bearing 3",
+    "system": "Short block",
+    "car": false,
+    "description": "An oil-fed plain bearing lets the crankpin rotate while the rod rocks through a limited angle."
+  },
+  {
+    "id": "piston3",
+    "name": "Piston 3",
+    "system": "Short block",
+    "car": false,
+    "description": "Gas pressure pushes on the crown. The skirt guides this aluminium piston in its bore while rings seal the combustion chamber."
+  },
+  {
+    "id": "pin3",
+    "name": "Wrist pin 3",
+    "system": "Short block",
+    "car": false,
+    "description": "This hollow pin pivots in the small end of the rod and transfers piston load through reinforced pin bosses."
+  },
+  {
+    "id": "rings3",
+    "name": "Piston ring pack 3",
+    "system": "Short block",
+    "car": false,
+    "description": "Two compression rings limit gas leakage. The lower oil control ring meters lubricant left on the cylinder wall."
+  },
+  {
+    "id": "liner3",
+    "name": "Cylinder liner 3",
+    "system": "Short block",
+    "car": false,
+    "description": "The honed iron bore retains an oil film for the rings. The near half is sectioned to expose piston travel."
+  },
+  {
+    "id": "rod4",
+    "name": "Connecting rod 4",
+    "system": "Short block",
+    "car": false,
+    "description": "A stiff I-section joins the wrist pin to the offset crankpin. Rod angularity produces side thrust on the skirt."
+  },
+  {
+    "id": "rodBearing4",
+    "name": "Big-end bearing 4",
+    "system": "Short block",
+    "car": false,
+    "description": "An oil-fed plain bearing lets the crankpin rotate while the rod rocks through a limited angle."
+  },
+  {
+    "id": "piston4",
+    "name": "Piston 4",
+    "system": "Short block",
+    "car": false,
+    "description": "Gas pressure pushes on the crown. The skirt guides this aluminium piston in its bore while rings seal the combustion chamber."
+  },
+  {
+    "id": "pin4",
+    "name": "Wrist pin 4",
+    "system": "Short block",
+    "car": false,
+    "description": "This hollow pin pivots in the small end of the rod and transfers piston load through reinforced pin bosses."
+  },
+  {
+    "id": "rings4",
+    "name": "Piston ring pack 4",
+    "system": "Short block",
+    "car": false,
+    "description": "Two compression rings limit gas leakage. The lower oil control ring meters lubricant left on the cylinder wall."
+  },
+  {
+    "id": "liner4",
+    "name": "Cylinder liner 4",
+    "system": "Short block",
+    "car": false,
+    "description": "The honed iron bore retains an oil film for the rings. The near half is sectioned to expose piston travel."
+  },
+  {
+    "id": "intakeCam",
+    "name": "Intake camshaft",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Each lobe presses a bucket follower once every two crank revolutions. Lobe shape sets opening duration and lift."
+  },
+  {
+    "id": "intakeValve1",
+    "name": "Intake valve 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide1",
+    "name": "Intake valve guide 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring1",
+    "name": "Intake return spring 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve1B",
+    "name": "Intake valve 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide1B",
+    "name": "Intake valve guide 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring1B",
+    "name": "Intake return spring 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve2",
+    "name": "Intake valve 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide2",
+    "name": "Intake valve guide 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring2",
+    "name": "Intake return spring 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve2B",
+    "name": "Intake valve 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide2B",
+    "name": "Intake valve guide 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring2B",
+    "name": "Intake return spring 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve3",
+    "name": "Intake valve 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide3",
+    "name": "Intake valve guide 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring3",
+    "name": "Intake return spring 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve3B",
+    "name": "Intake valve 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide3B",
+    "name": "Intake valve guide 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring3B",
+    "name": "Intake return spring 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve4",
+    "name": "Intake valve 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide4",
+    "name": "Intake valve guide 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring4",
+    "name": "Intake return spring 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "intakeValve4B",
+    "name": "Intake valve 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens near the end of exhaust. Fresh charge continues entering briefly after bottom dead centre."
+  },
+  {
+    "id": "intakeGuide4B",
+    "name": "Intake valve guide 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "intakeSpring4B",
+    "name": "Intake return spring 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustCam",
+    "name": "Exhaust camshaft",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Each lobe presses a bucket follower once every two crank revolutions. Lobe shape sets opening duration and lift."
+  },
+  {
+    "id": "exhaustValve1",
+    "name": "Exhaust valve 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide1",
+    "name": "Exhaust valve guide 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring1",
+    "name": "Exhaust return spring 1A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve1B",
+    "name": "Exhaust valve 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide1B",
+    "name": "Exhaust valve guide 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring1B",
+    "name": "Exhaust return spring 1B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve2",
+    "name": "Exhaust valve 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide2",
+    "name": "Exhaust valve guide 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring2",
+    "name": "Exhaust return spring 2A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve2B",
+    "name": "Exhaust valve 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide2B",
+    "name": "Exhaust valve guide 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring2B",
+    "name": "Exhaust return spring 2B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve3",
+    "name": "Exhaust valve 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide3",
+    "name": "Exhaust valve guide 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring3",
+    "name": "Exhaust return spring 3A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve3B",
+    "name": "Exhaust valve 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide3B",
+    "name": "Exhaust valve guide 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring3B",
+    "name": "Exhaust return spring 3B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve4",
+    "name": "Exhaust valve 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide4",
+    "name": "Exhaust valve guide 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring4",
+    "name": "Exhaust return spring 4A",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "exhaustValve4B",
+    "name": "Exhaust valve 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Opens before bottom dead centre to let spent gases expand into the exhaust port."
+  },
+  {
+    "id": "exhaustGuide4B",
+    "name": "Exhaust valve guide 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "A close-clearance sleeve keeps the stem concentric with its seat. Excess clearance allows oil to enter the port."
+  },
+  {
+    "id": "exhaustSpring4B",
+    "name": "Exhaust return spring 4B",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases."
+  },
+  {
+    "id": "plug1",
+    "name": "Spark plug 1",
+    "system": "Ignition",
+    "car": false,
+    "description": "An insulated centre electrode and a grounded strap form the gap where high voltage initiates combustion."
+  },
+  {
+    "id": "coil1",
+    "name": "Ignition coil 1",
+    "system": "Ignition",
+    "car": false,
+    "description": "The primary current builds a magnetic field. Switching it off induces the high voltage sent to this cylinder’s plug."
+  },
+  {
+    "id": "connector1",
+    "name": "Coil connector 1",
+    "system": "Ignition",
+    "car": false,
+    "description": "A keyed electrical plug carries primary power and the switching signal. A loose terminal can interrupt ignition."
+  },
+  {
+    "id": "coilBolt1",
+    "name": "Coil retaining bolt 1",
+    "system": "Ignition",
+    "car": false,
+    "description": "Secures the coil mounting ear so the boot stays seated against engine vibration."
+  },
+  {
+    "id": "charge1",
+    "name": "Cylinder 1 charge",
+    "system": "Combustion",
+    "car": false,
+    "description": "Colour indicates the moving charge. Blue marks intake, gold compression, orange expansion and grey exhaust. This is a timing illustration."
+  },
+  {
+    "id": "plug2",
+    "name": "Spark plug 2",
+    "system": "Ignition",
+    "car": false,
+    "description": "An insulated centre electrode and a grounded strap form the gap where high voltage initiates combustion."
+  },
+  {
+    "id": "coil2",
+    "name": "Ignition coil 2",
+    "system": "Ignition",
+    "car": false,
+    "description": "The primary current builds a magnetic field. Switching it off induces the high voltage sent to this cylinder’s plug."
+  },
+  {
+    "id": "connector2",
+    "name": "Coil connector 2",
+    "system": "Ignition",
+    "car": false,
+    "description": "A keyed electrical plug carries primary power and the switching signal. A loose terminal can interrupt ignition."
+  },
+  {
+    "id": "coilBolt2",
+    "name": "Coil retaining bolt 2",
+    "system": "Ignition",
+    "car": false,
+    "description": "Secures the coil mounting ear so the boot stays seated against engine vibration."
+  },
+  {
+    "id": "charge2",
+    "name": "Cylinder 2 charge",
+    "system": "Combustion",
+    "car": false,
+    "description": "Colour indicates the moving charge. Blue marks intake, gold compression, orange expansion and grey exhaust. This is a timing illustration."
+  },
+  {
+    "id": "plug3",
+    "name": "Spark plug 3",
+    "system": "Ignition",
+    "car": false,
+    "description": "An insulated centre electrode and a grounded strap form the gap where high voltage initiates combustion."
+  },
+  {
+    "id": "coil3",
+    "name": "Ignition coil 3",
+    "system": "Ignition",
+    "car": false,
+    "description": "The primary current builds a magnetic field. Switching it off induces the high voltage sent to this cylinder’s plug."
+  },
+  {
+    "id": "connector3",
+    "name": "Coil connector 3",
+    "system": "Ignition",
+    "car": false,
+    "description": "A keyed electrical plug carries primary power and the switching signal. A loose terminal can interrupt ignition."
+  },
+  {
+    "id": "coilBolt3",
+    "name": "Coil retaining bolt 3",
+    "system": "Ignition",
+    "car": false,
+    "description": "Secures the coil mounting ear so the boot stays seated against engine vibration."
+  },
+  {
+    "id": "charge3",
+    "name": "Cylinder 3 charge",
+    "system": "Combustion",
+    "car": false,
+    "description": "Colour indicates the moving charge. Blue marks intake, gold compression, orange expansion and grey exhaust. This is a timing illustration."
+  },
+  {
+    "id": "plug4",
+    "name": "Spark plug 4",
+    "system": "Ignition",
+    "car": false,
+    "description": "An insulated centre electrode and a grounded strap form the gap where high voltage initiates combustion."
+  },
+  {
+    "id": "coil4",
+    "name": "Ignition coil 4",
+    "system": "Ignition",
+    "car": false,
+    "description": "The primary current builds a magnetic field. Switching it off induces the high voltage sent to this cylinder’s plug."
+  },
+  {
+    "id": "connector4",
+    "name": "Coil connector 4",
+    "system": "Ignition",
+    "car": false,
+    "description": "A keyed electrical plug carries primary power and the switching signal. A loose terminal can interrupt ignition."
+  },
+  {
+    "id": "coilBolt4",
+    "name": "Coil retaining bolt 4",
+    "system": "Ignition",
+    "car": false,
+    "description": "Secures the coil mounting ear so the boot stays seated against engine vibration."
+  },
+  {
+    "id": "charge4",
+    "name": "Cylinder 4 charge",
+    "system": "Combustion",
+    "car": false,
+    "description": "Colour indicates the moving charge. Blue marks intake, gold compression, orange expansion and grey exhaust. This is a timing illustration."
+  },
+  {
+    "id": "headBolts",
+    "name": "Cylinder head bolt set",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Ten long bolts maintain clamping force across the deck. The training fixture stages the load evenly from the center out."
+  },
+  {
+    "id": "camSeal",
+    "name": "Valve cover gasket",
+    "system": "Lubrication",
+    "car": false,
+    "description": "The continuous elastomer seal retains oil mist where the cam cover meets the head. Hardening can leave a wet seam."
+  },
+  {
+    "id": "coverBolts",
+    "name": "Valve cover bolts",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "Shouldered bolts limit compression of the gasket. Even seating helps seal the long edges."
+  },
+  {
+    "id": "crankcase",
+    "name": "Crankcase section",
+    "system": "Short block",
+    "car": false,
+    "description": "The casting aligns the four bores and carries the main bearings. This training section splits at the crank centreline."
+  },
+  {
+    "id": "headRear",
+    "name": "Cylinder head section",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The head seals the chambers and carries the ports, valve guides and cam bearings. The section shows deck and cam supports."
+  },
+  {
+    "id": "coverRear",
+    "name": "Valve cover section",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The cam cover retains splashed oil. Its gasket seals the upper edge of the head."
+  },
+  {
+    "id": "gasketRear",
+    "name": "Head gasket section",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The clamped gasket keeps combustion gases, coolant and oil in their separate passages."
+  },
+  {
+    "id": "block",
+    "name": "Engine block",
+    "system": "Short block",
+    "car": false,
+    "description": "The casting aligns the four bores and carries the main bearings. This training section splits at the crank centreline."
+  },
+  {
+    "id": "head",
+    "name": "Cylinder head",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The head seals the chambers and carries the ports, valve guides and cam bearings. The section shows deck and cam supports."
+  },
+  {
+    "id": "cover",
+    "name": "Valve cover",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The cam cover retains splashed oil. Its gasket seals the upper edge of the head."
+  },
+  {
+    "id": "headGasket",
+    "name": "Head gasket",
+    "system": "Valvetrain",
+    "car": false,
+    "description": "The clamped gasket keeps combustion gases, coolant and oil in their separate passages."
+  },
+  {
+    "id": "sump",
+    "name": "Oil pan",
+    "system": "Lubrication",
+    "car": false,
+    "description": "A wet sump stores returning oil below the crankshaft. Baffles limit surge around the pump pickup."
+  },
+  {
+    "id": "drain",
+    "name": "Drain plug",
+    "system": "Lubrication",
+    "car": false,
+    "description": "The threaded plug seals the lowest part of the sump with a compressible washer."
+  },
+  {
+    "id": "oilFilter",
+    "name": "Oil filter",
+    "system": "Lubrication",
+    "car": false,
+    "description": "Pressurised oil passes through pleated media to trap particles before reaching the bearing galleries."
+  },
+  {
+    "id": "oilCap",
+    "name": "Oil filler cap",
+    "system": "Lubrication",
+    "car": false,
+    "description": "Seals the filler neck against vapour and contamination. Oil poured here returns to the sump by gravity."
+  },
+  {
+    "id": "dipstick",
+    "name": "Dipstick",
+    "system": "Lubrication",
+    "car": false,
+    "description": "Read the oil film against the marked range with the engine stopped and the vehicle level."
+  },
+  {
+    "id": "crankGear",
+    "name": "Crank sprocket",
+    "system": "Timing drive",
+    "car": false,
+    "description": "The timing chain links a small crank sprocket to two cam sprockets with twice the tooth count."
+  },
+  {
+    "id": "intakeGear",
+    "name": "Intake sprocket",
+    "system": "Timing drive",
+    "car": false,
+    "description": "The timing chain links a small crank sprocket to two cam sprockets with twice the tooth count."
+  },
+  {
+    "id": "exhaustGear",
+    "name": "Exhaust sprocket",
+    "system": "Timing drive",
+    "car": false,
+    "description": "The timing chain links a small crank sprocket to two cam sprockets with twice the tooth count."
+  },
+  {
+    "id": "chain",
+    "name": "Timing chain",
+    "system": "Timing drive",
+    "car": false,
+    "description": "Positive engagement holds the camshafts in phase with the crank. The illustrated pitch and guide clearances are schematic."
+  },
+  {
+    "id": "tensioner",
+    "name": "Timing tensioner and guides",
+    "system": "Timing drive",
+    "car": false,
+    "description": "The tensioner pushes a guide against the slack strand, limiting oscillation and skipped teeth."
+  },
+  {
+    "id": "oilPump",
+    "name": "Oil pump",
+    "system": "Lubrication",
+    "car": false,
+    "description": "A crank-driven rotor draws oil into expanding cavities. As the cavities shrink they deliver oil to the filter."
+  },
+  {
+    "id": "pickup",
+    "name": "Oil pickup",
+    "system": "Lubrication",
+    "car": false,
+    "description": "A coarse strainer below the oil surface catches debris. An air leak here can starve the pump."
+  },
+  {
+    "id": "intake",
+    "name": "Intake manifold",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A common plenum feeds four runners. Runner volume and length influence pressure waves at the intake valves."
+  },
+  {
+    "id": "throttle",
+    "name": "Throttle body",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "An electric motor turns a butterfly plate to meter airflow. Manifold pressure rises as the restriction opens."
+  },
+  {
+    "id": "butterfly",
+    "name": "Throttle plate",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "This disc pivots across the throttle bore. A small opening limits airflow at idle."
+  },
+  {
+    "id": "vacuumHose",
+    "name": "Intake vacuum hose",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "This hose carries intake vacuum to a diaphragm. A split downstream of the meter introduces unmeasured air."
+  },
+  {
+    "id": "fuelRail",
+    "name": "Fuel rail",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A pressurised gallery feeds each injector. Pressure loss limits delivered fuel even at normal injector pulse width."
+  },
+  {
+    "id": "injector1",
+    "name": "Fuel injector 1",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A short current pulse opens a metering valve. Its spray enters the intake port upstream of the inlet valves."
+  },
+  {
+    "id": "injector2",
+    "name": "Fuel injector 2",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A short current pulse opens a metering valve. Its spray enters the intake port upstream of the inlet valves."
+  },
+  {
+    "id": "injector3",
+    "name": "Fuel injector 3",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A short current pulse opens a metering valve. Its spray enters the intake port upstream of the inlet valves."
+  },
+  {
+    "id": "injector4",
+    "name": "Fuel injector 4",
+    "system": "Air and fuel",
+    "car": false,
+    "description": "A short current pulse opens a metering valve. Its spray enters the intake port upstream of the inlet valves."
+  },
+  {
+    "id": "shell",
+    "name": "Unibody",
+    "system": "Body",
+    "car": true,
+    "description": "The welded floor and pillars carry suspension loads around the passenger cell."
+  },
+  {
+    "id": "hood",
+    "name": "Hood",
+    "system": "Body",
+    "car": true,
+    "description": "Rear hinges expose the engine bay. Keep clear of rotating accessories."
+  },
+  {
+    "id": "roof",
+    "name": "Roof panel",
+    "system": "Body",
+    "car": true,
+    "description": "The crowned skin transfers load to the roof rails."
+  },
+  {
+    "id": "trunk",
+    "name": "Liftgate",
+    "system": "Body",
+    "car": true,
+    "description": "Top hinges swing the rear glass and latch panel outward."
+  },
+  {
+    "id": "bumper",
+    "name": "Front fascia",
+    "system": "Body",
+    "car": true,
+    "description": "Directs air through the heat exchangers and shields the crash beam."
+  },
+  {
+    "id": "dashboard",
+    "name": "Instrument panel",
+    "system": "Interior",
+    "car": true,
+    "description": "Carries instruments, outlets and the passenger restraint module."
+  },
+  {
+    "id": "steering",
+    "name": "Steering wheel",
+    "system": "Steering",
+    "car": true,
+    "description": "Driver torque passes through the column and pinion to move the rack."
+  },
+  {
+    "id": "light1",
+    "name": "Left light cluster",
+    "system": "Electrical",
+    "car": true,
+    "description": "LED optics spread the beam. The outer lens protects the reflectors."
+  },
+  {
+    "id": "door1",
+    "name": "Left front door",
+    "system": "Body",
+    "car": true,
+    "description": "An impact beam ties the hinge edge to the latch. The glass slides into the door shell."
+  },
+  {
+    "id": "seat1",
+    "name": "Left front seat",
+    "system": "Interior",
+    "car": true,
+    "description": "A supported seating position keeps the belt aligned across the pelvis and shoulder."
+  },
+  {
+    "id": "door3",
+    "name": "Left rear door",
+    "system": "Body",
+    "car": true,
+    "description": "An impact beam ties the hinge edge to the latch. The glass slides into the door shell."
+  },
+  {
+    "id": "seat3",
+    "name": "Left rear seat",
+    "system": "Interior",
+    "car": true,
+    "description": "A supported seating position keeps the belt aligned across the pelvis and shoulder."
+  },
+  {
+    "id": "light-1",
+    "name": "Right light cluster",
+    "system": "Electrical",
+    "car": true,
+    "description": "LED optics spread the beam. The outer lens protects the reflectors."
+  },
+  {
+    "id": "door2",
+    "name": "Right front door",
+    "system": "Body",
+    "car": true,
+    "description": "An impact beam ties the hinge edge to the latch. The glass slides into the door shell."
+  },
+  {
+    "id": "seat2",
+    "name": "Right front seat",
+    "system": "Interior",
+    "car": true,
+    "description": "A supported seating position keeps the belt aligned across the pelvis and shoulder."
+  },
+  {
+    "id": "door4",
+    "name": "Right rear door",
+    "system": "Body",
+    "car": true,
+    "description": "An impact beam ties the hinge edge to the latch. The glass slides into the door shell."
+  },
+  {
+    "id": "seat4",
+    "name": "Right rear seat",
+    "system": "Interior",
+    "car": true,
+    "description": "A supported seating position keeps the belt aligned across the pelvis and shoulder."
+  },
+  {
+    "id": "wheel1",
+    "name": "Front left wheel",
+    "system": "Wheels",
+    "car": true,
+    "description": "The tire carries load through inflation pressure. The bead seals against the rim flange."
+  },
+  {
+    "id": "lug1",
+    "name": "Front left wheel bolts",
+    "system": "Wheels",
+    "car": true,
+    "description": "Five bolts clamp the wheel face against the hub. Uneven preload can distort the joint."
+  },
+  {
+    "id": "rotor1",
+    "name": "Front left disc rotor",
+    "system": "Brakes",
+    "car": true,
+    "description": "The two faces absorb friction heat. Internal vanes move cooling air as the rotor spins."
+  },
+  {
+    "id": "pad1",
+    "name": "Front left brake pads",
+    "system": "Brakes",
+    "car": true,
+    "description": "Friction material slows the disc. Compare inner and outer thickness to detect a sticking slide."
+  },
+  {
+    "id": "caliper1",
+    "name": "Front left caliper",
+    "system": "Brakes",
+    "car": true,
+    "description": "Hydraulic piston force clamps the friction pads across the rotating disc."
+  },
+  {
+    "id": "bearing1",
+    "name": "Front left hub bearing",
+    "system": "Suspension",
+    "car": true,
+    "description": "Rolling elements carry radial and lateral loads while allowing the hub to turn."
+  },
+  {
+    "id": "speed1",
+    "name": "Front left wheel speed sensor",
+    "system": "Electrical",
+    "car": true,
+    "description": "Reads a rotating encoder. ABS compares wheel deceleration to detect impending lock."
+  },
+  {
+    "id": "strut1",
+    "name": "Front left strut",
+    "system": "Suspension",
+    "car": true,
+    "description": "The spring stores energy. Hydraulic resistance in the damper dissipates oscillation as heat."
+  },
+  {
+    "id": "arm1",
+    "name": "Front left control arm",
+    "system": "Suspension",
+    "car": true,
+    "description": "Elastomer bushings locate the suspension and isolate vibration."
+  },
+  {
+    "id": "axle1",
+    "name": "Front left CV axle",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "A plunging inner joint accommodates suspension travel. The outer joint transmits torque through steering angles."
+  },
+  {
+    "id": "wheel2",
+    "name": "Front right wheel",
+    "system": "Wheels",
+    "car": true,
+    "description": "The tire carries load through inflation pressure. The bead seals against the rim flange."
+  },
+  {
+    "id": "lug2",
+    "name": "Front right wheel bolts",
+    "system": "Wheels",
+    "car": true,
+    "description": "Five bolts clamp the wheel face against the hub. Uneven preload can distort the joint."
+  },
+  {
+    "id": "rotor2",
+    "name": "Front right disc rotor",
+    "system": "Brakes",
+    "car": true,
+    "description": "The two faces absorb friction heat. Internal vanes move cooling air as the rotor spins."
+  },
+  {
+    "id": "pad2",
+    "name": "Front right brake pads",
+    "system": "Brakes",
+    "car": true,
+    "description": "Friction material slows the disc. Compare inner and outer thickness to detect a sticking slide."
+  },
+  {
+    "id": "caliper2",
+    "name": "Front right caliper",
+    "system": "Brakes",
+    "car": true,
+    "description": "Hydraulic piston force clamps the friction pads across the rotating disc."
+  },
+  {
+    "id": "bearing2",
+    "name": "Front right hub bearing",
+    "system": "Suspension",
+    "car": true,
+    "description": "Rolling elements carry radial and lateral loads while allowing the hub to turn."
+  },
+  {
+    "id": "speed2",
+    "name": "Front right wheel speed sensor",
+    "system": "Electrical",
+    "car": true,
+    "description": "Reads a rotating encoder. ABS compares wheel deceleration to detect impending lock."
+  },
+  {
+    "id": "strut2",
+    "name": "Front right strut",
+    "system": "Suspension",
+    "car": true,
+    "description": "The spring stores energy. Hydraulic resistance in the damper dissipates oscillation as heat."
+  },
+  {
+    "id": "arm2",
+    "name": "Front right control arm",
+    "system": "Suspension",
+    "car": true,
+    "description": "Elastomer bushings locate the suspension and isolate vibration."
+  },
+  {
+    "id": "axle2",
+    "name": "Front right CV axle",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "A plunging inner joint accommodates suspension travel. The outer joint transmits torque through steering angles."
+  },
+  {
+    "id": "wheel3",
+    "name": "Rear left wheel",
+    "system": "Wheels",
+    "car": true,
+    "description": "The tire carries load through inflation pressure. The bead seals against the rim flange."
+  },
+  {
+    "id": "lug3",
+    "name": "Rear left wheel bolts",
+    "system": "Wheels",
+    "car": true,
+    "description": "Five bolts clamp the wheel face against the hub. Uneven preload can distort the joint."
+  },
+  {
+    "id": "rotor3",
+    "name": "Rear left disc rotor",
+    "system": "Brakes",
+    "car": true,
+    "description": "The two faces absorb friction heat. Internal vanes move cooling air as the rotor spins."
+  },
+  {
+    "id": "pad3",
+    "name": "Rear left brake pads",
+    "system": "Brakes",
+    "car": true,
+    "description": "Friction material slows the disc. Compare inner and outer thickness to detect a sticking slide."
+  },
+  {
+    "id": "caliper3",
+    "name": "Rear left caliper",
+    "system": "Brakes",
+    "car": true,
+    "description": "Hydraulic piston force clamps the friction pads across the rotating disc."
+  },
+  {
+    "id": "bearing3",
+    "name": "Rear left hub bearing",
+    "system": "Suspension",
+    "car": true,
+    "description": "Rolling elements carry radial and lateral loads while allowing the hub to turn."
+  },
+  {
+    "id": "speed3",
+    "name": "Rear left wheel speed sensor",
+    "system": "Electrical",
+    "car": true,
+    "description": "Reads a rotating encoder. ABS compares wheel deceleration to detect impending lock."
+  },
+  {
+    "id": "strut3",
+    "name": "Rear left spring and damper",
+    "system": "Suspension",
+    "car": true,
+    "description": "The spring stores energy. Hydraulic resistance in the damper dissipates oscillation as heat."
+  },
+  {
+    "id": "arm3",
+    "name": "Rear left control arm",
+    "system": "Suspension",
+    "car": true,
+    "description": "Elastomer bushings locate the suspension and isolate vibration."
+  },
+  {
+    "id": "wheel4",
+    "name": "Rear right wheel",
+    "system": "Wheels",
+    "car": true,
+    "description": "The tire carries load through inflation pressure. The bead seals against the rim flange."
+  },
+  {
+    "id": "lug4",
+    "name": "Rear right wheel bolts",
+    "system": "Wheels",
+    "car": true,
+    "description": "Five bolts clamp the wheel face against the hub. Uneven preload can distort the joint."
+  },
+  {
+    "id": "rotor4",
+    "name": "Rear right disc rotor",
+    "system": "Brakes",
+    "car": true,
+    "description": "The two faces absorb friction heat. Internal vanes move cooling air as the rotor spins."
+  },
+  {
+    "id": "pad4",
+    "name": "Rear right brake pads",
+    "system": "Brakes",
+    "car": true,
+    "description": "Friction material slows the disc. Compare inner and outer thickness to detect a sticking slide."
+  },
+  {
+    "id": "caliper4",
+    "name": "Rear right caliper",
+    "system": "Brakes",
+    "car": true,
+    "description": "Hydraulic piston force clamps the friction pads across the rotating disc."
+  },
+  {
+    "id": "bearing4",
+    "name": "Rear right hub bearing",
+    "system": "Suspension",
+    "car": true,
+    "description": "Rolling elements carry radial and lateral loads while allowing the hub to turn."
+  },
+  {
+    "id": "speed4",
+    "name": "Rear right wheel speed sensor",
+    "system": "Electrical",
+    "car": true,
+    "description": "Reads a rotating encoder. ABS compares wheel deceleration to detect impending lock."
+  },
+  {
+    "id": "strut4",
+    "name": "Rear right spring and damper",
+    "system": "Suspension",
+    "car": true,
+    "description": "The spring stores energy. Hydraulic resistance in the damper dissipates oscillation as heat."
+  },
+  {
+    "id": "arm4",
+    "name": "Rear right control arm",
+    "system": "Suspension",
+    "car": true,
+    "description": "Elastomer bushings locate the suspension and isolate vibration."
+  },
+  {
+    "id": "clutch",
+    "name": "Clutch disc",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "Friction couples the flywheel to the splined gearbox input shaft. Slipping converts power to heat."
+  },
+  {
+    "id": "pressurePlate",
+    "name": "Pressure plate",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "A diaphragm spring clamps the driven plate to the flywheel. The release bearing deflects the fingers to unload the disc."
+  },
+  {
+    "id": "releaseBearing",
+    "name": "Release bearing",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "The thrust bearing lets the stationary actuator push against the rotating diaphragm spring."
+  },
+  {
+    "id": "inputShaft",
+    "name": "Transaxle input shaft",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "Splines lock the friction disc to this shaft while allowing axial movement when the clutch disengages."
+  },
+  {
+    "id": "gearbox",
+    "name": "Five-speed transaxle",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "Synchronizers match gear speed before the selected gear locks to the shaft."
+  },
+  {
+    "id": "diff",
+    "name": "Front differential",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "The final drive splits torque while allowing the outside wheel to rotate faster."
+  },
+  {
+    "id": "rack",
+    "name": "Steering rack",
+    "system": "Steering",
+    "car": true,
+    "description": "Converts rotation into lateral motion. Tie rods pivot the front knuckles."
+  },
+  {
+    "id": "booster",
+    "name": "Brake booster",
+    "system": "Brakes",
+    "car": true,
+    "description": "Vacuum across a diaphragm assists pedal force."
+  },
+  {
+    "id": "master",
+    "name": "Master cylinder",
+    "system": "Brakes",
+    "car": true,
+    "description": "Tandem pistons turn pedal input into pressure in two brake circuits."
+  },
+  {
+    "id": "abs",
+    "name": "ABS modulator",
+    "system": "Brakes",
+    "car": true,
+    "description": "Solenoid valves hold or release hydraulic pressure at individual wheels."
+  },
+  {
+    "id": "tank",
+    "name": "Fuel tank",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Stores gasoline behind the passenger floor. A vent system controls vapor release."
+  },
+  {
+    "id": "fuelPump",
+    "name": "Fuel pump",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "An electric motor feeds the low-pressure supply line through a strainer."
+  },
+  {
+    "id": "fuelLine",
+    "name": "Fuel feed line",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Carries regulated fuel from the tank module to the injector rail."
+  },
+  {
+    "id": "exhaustManifold",
+    "name": "Exhaust manifold",
+    "system": "Exhaust",
+    "car": true,
+    "description": "Collects exhaust pulses from all four cylinders upstream of the oxygen sensor."
+  },
+  {
+    "id": "pipe",
+    "name": "Exhaust pipe",
+    "system": "Exhaust",
+    "car": true,
+    "description": "Routes hot gases under the floor while allowing engine movement."
+  },
+  {
+    "id": "converter",
+    "name": "Catalytic converter",
+    "system": "Exhaust",
+    "car": true,
+    "description": "A coated honeycomb promotes oxidation of CO and hydrocarbons and reduction of NOx."
+  },
+  {
+    "id": "oxygen",
+    "name": "Upstream oxygen sensor",
+    "system": "Exhaust",
+    "car": true,
+    "description": "Exhaust oxygen feedback lets the controller correct fuel delivery."
+  },
+  {
+    "id": "muffler",
+    "name": "Rear silencer",
+    "system": "Exhaust",
+    "car": true,
+    "description": "Chambers and perforated tubing attenuate exhaust pulses."
+  },
+  {
+    "id": "battery",
+    "name": "12 V battery",
+    "system": "Electrical",
+    "car": true,
+    "description": "Stores starting energy chemically. Terminal voltage can sag sharply under starter current."
+  },
+  {
+    "id": "terminalPos",
+    "name": "Positive cable",
+    "system": "Electrical",
+    "car": true,
+    "description": "Feeds the starter and fuse box. Avoid bridging this connection to the body."
+  },
+  {
+    "id": "terminalNeg",
+    "name": "Negative cable",
+    "system": "Electrical",
+    "car": true,
+    "description": "Completes the circuit through chassis ground. Isolating this first reduces accidental short risk."
+  },
+  {
+    "id": "batteryClamp",
+    "name": "Battery hold-down",
+    "system": "Electrical",
+    "car": true,
+    "description": "Secures the heavy case against vibration and terminal strain."
+  },
+  {
+    "id": "fuse",
+    "name": "Fuse box",
+    "system": "Electrical",
+    "car": true,
+    "description": "Fusible links open overloaded circuits to protect wiring."
+  },
+  {
+    "id": "alternator",
+    "name": "Alternator",
+    "system": "Electrical",
+    "car": true,
+    "description": "A belt-driven rotor induces alternating voltage. Diodes rectify it for the DC bus."
+  },
+  {
+    "id": "belt",
+    "name": "Accessory belt",
+    "system": "Drivetrain",
+    "car": true,
+    "description": "Transfers crankshaft power to accessories. Loss of grip reduces charging."
+  },
+  {
+    "id": "starter",
+    "name": "Starter motor",
+    "system": "Electrical",
+    "car": true,
+    "description": "A solenoid engages a pinion with the flywheel ring gear during cranking."
+  },
+  {
+    "id": "radiator",
+    "name": "Radiator",
+    "system": "Cooling",
+    "car": true,
+    "description": "Thin fins increase surface area, transferring heat from circulating coolant to air."
+  },
+  {
+    "id": "fan",
+    "name": "Radiator fan",
+    "system": "Cooling",
+    "car": true,
+    "description": "Forces airflow at low road speed, when the vehicle cannot drive enough air through the fins."
+  },
+  {
+    "id": "hose",
+    "name": "Upper radiator hose",
+    "system": "Cooling",
+    "car": true,
+    "description": "Carries hot coolant toward the radiator when the thermostat opens."
+  },
+  {
+    "id": "thermostat",
+    "name": "Thermostat housing",
+    "system": "Cooling",
+    "car": true,
+    "description": "A wax element regulates flow through the radiator as the engine warms."
+  },
+  {
+    "id": "waterPump",
+    "name": "Electric coolant pump",
+    "system": "Cooling",
+    "car": true,
+    "description": "An impeller maintains jacket circulation. Flow can continue during engine stop."
+  },
+  {
+    "id": "returnHose",
+    "name": "Radiator return hose",
+    "system": "Cooling",
+    "car": true,
+    "description": "Returns cooled fluid to the pump inlet."
+  },
+  {
+    "id": "reservoir",
+    "name": "Expansion tank",
+    "system": "Cooling",
+    "car": true,
+    "description": "Provides space for coolant expansion and returns liquid as the system cools."
+  },
+  {
+    "id": "tempSensor",
+    "name": "Coolant temperature sender",
+    "system": "Cooling",
+    "car": true,
+    "description": "A thermistor changes resistance as coolant temperature rises."
+  },
+  {
+    "id": "ecm",
+    "name": "Engine control module",
+    "system": "Electrical",
+    "car": true,
+    "description": "Combines sensor inputs to schedule spark and fuel delivery."
+  },
+  {
+    "id": "harness",
+    "name": "Engine wiring harness",
+    "system": "Electrical",
+    "car": true,
+    "description": "Protects low voltage sensor and actuator circuits from heat and vibration."
+  },
+  {
+    "id": "brakeLines",
+    "name": "Hydraulic brake lines",
+    "system": "Brakes",
+    "car": true,
+    "description": "Transmit modulated pressure to each caliper through rigid pipe and flexible wheel hoses."
+  },
+  {
+    "id": "blower",
+    "name": "HVAC blower",
+    "system": "HVAC",
+    "car": true,
+    "description": "A centrifugal impeller pressurizes the ventilation ducts."
+  },
+  {
+    "id": "heaterCore",
+    "name": "Heater core",
+    "system": "HVAC",
+    "car": true,
+    "description": "Transfers engine heat to cabin air through a compact coolant radiator."
+  },
+  {
+    "id": "airTray",
+    "name": "Lower air box",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Supports the filter seal and directs ambient air through the pleats."
+  },
+  {
+    "id": "airFilter",
+    "name": "Engine air filter",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Pleats increase the area available to trap dust without excessive restriction."
+  },
+  {
+    "id": "airBox",
+    "name": "Air cleaner lid",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Seals the clean side of the filter from unmetered dirt."
+  },
+  {
+    "id": "airClips",
+    "name": "Air box clips",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "Spring latches maintain clamping pressure on the cover seal."
+  },
+  {
+    "id": "maf",
+    "name": "Mass airflow sensor",
+    "system": "Fuel & air",
+    "car": true,
+    "description": "A heated film cools as air passes. The controller infers intake mass from the electrical power needed to maintain temperature."
+  },
+  {
+    "id": "cabinFilter",
+    "name": "Cabin air filter",
+    "system": "HVAC",
+    "car": true,
+    "description": "Traps dust upstream of the blower to protect interior air quality."
+  },
+  {
+    "id": "cabinDoor",
+    "name": "Cabin filter access door",
+    "system": "HVAC",
+    "car": true,
+    "description": "Closes the filter slot behind the glove box to prevent bypass."
+  },
+  {
+    "id": "liftFrame",
+    "name": "Lift bed",
+    "system": "Workshop",
+    "car": true,
+    "description": "Guides the scissor rollers. Check the safety locks before working below the vehicle."
+  },
+  {
+    "id": "link0",
+    "name": "Outer lift linkage",
+    "system": "Workshop",
+    "car": true,
+    "description": "Opposed levers convert hydraulic stroke into vertical motion."
+  },
+  {
+    "id": "link1",
+    "name": "Inner lift linkage",
+    "system": "Workshop",
+    "car": true,
+    "description": "Opposed levers convert hydraulic stroke into vertical motion."
+  },
+  {
+    "id": "liftPads",
+    "name": "Lift arms",
+    "system": "Workshop",
+    "car": true,
+    "description": "Four pads support the reinforced sill points. Center the load before raising."
+  }
+]

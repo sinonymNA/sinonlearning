@@ -4,6 +4,7 @@ import { statSync, readFileSync, writeFileSync } from 'node:fs'
 import { Group } from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { buildVehicle } from '../app/autolab/vehicle.js'
+import { workshop } from '../app/autolab/workshop.js'
 import { buildEngine } from '../app/autolab/engine.js'
 
 const registryFile = new URL('../docs/autolab/ASSET_REGISTRY.md', import.meta.url)
@@ -49,6 +50,9 @@ for (const [name, build] of [
   })
   measure(name, root, '../app/autolab/' + name + '.js')
 }
+const bay = workshop()
+measure('workshop', bay.room, '../app/autolab/workshop.js')
+bay.dispose()
 measure(
   'environment',
   new RoomEnvironment(),

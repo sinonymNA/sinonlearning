@@ -1,3 +1,5 @@
+import { benchOrders, benchTools, standGuide, standWork } from './overhaul.mjs'
+import { clutchTest } from './transaxle.mjs'
 import {
   supportJobs,
   fuelJobs,
@@ -235,6 +237,15 @@ const part = (name, requires = [], remove = hand, install = remove, access = 'ho
   access,
 })
 export const parts = {
+  gearbox: part(
+    'Transaxle assembly',
+    ['starter', 'axle1', 'axle2'],
+    'Bellhousing socket',
+    torque,
+    'lift',
+  ),
+  pressurePlate: part('Pressure plate', ['gearbox'], 'Diaphragm fixture', torque, 'lift'),
+  clutch: part('Clutch disc', ['pressurePlate'], hand, hand, 'lift'),
   airClips: part('Air box clips'),
   airBox: part('Air box lid', ['airClips']),
   airFilter: part('Air filter', ['airBox']),
@@ -340,8 +351,16 @@ for (const [job, entry] of Object.entries({ ...circuits, ...axleJobs })) {
   if (cases[fault]) cases[fault][6] = job
 }
 cases.thermostatOpen[6] = 'thermostat'
+cases.compression[6] = 'headSeal'
 
 export const orders = {
+  ...benchOrders,
+  clutch: [
+    'Clutch replacement',
+    'clutch',
+    'Support the powertrain and withdraw the transaxle. Center the disc before even clamping, then test torque transfer on rollers.',
+    'slip',
+  ],
   ...circuits,
   ...axleJobs,
   rotation: [
@@ -400,6 +419,7 @@ export const orders = {
 export const tools = [
   ...new Set([
     hand,
+    ...benchTools,
     inspect,
     ...Object.values(parts).flatMap((p) => [p.remove, p.install]),
     'Fuel recovery station',
@@ -407,6 +427,8 @@ export const tools = [
     'Priming pump',
     'Knuckle support',
     'Geometry fixture',
+    'Powertrain cradle',
+    'Centering arbor',
     'Coolant recovery unit',
     'Vacuum filler',
     'Pressure tester',
@@ -602,6 +624,16 @@ function remaining(w) {
 function ready(s) {
   const w = s.service
   const id = orders[w.job][1]
+  if (benchOrders[w.job])
+    return (
+      w.primed &&
+      w.timingPass &&
+      w.filled &&
+      !w.mounted &&
+      !s.removed.length &&
+      !s.fault &&
+      Math.min(...s.compression) > 1000
+    )
   return (
     (w.job !== 'rotation' || s.tires.every((t, i) => t.source === ((i + 2) % 4) + 1)) &&
     (w.job !== 'compressionTest' || w.surveyPass) &&
@@ -666,17 +698,20 @@ export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
       return refuse(
         'Start the engine and check charging, oil pressure and spark after one simulated second.',
       )
-    const error = checkRun(s)
+    const error = w.job === 'clutch' ? clutchTest(s) : checkRun(s)
     if (error) return refuse(error)
     return finish(s, now)
   }
   if (s.speed > 0) return refuse('Stop the vehicle before service.', true)
   if (active(s)) return refuse('Stop the engine. Pause does not isolate rotating parts.', true)
   if (action === 'lock') {
+    if (w.mounted) return refuse('The unit is already mounted.')
+    if (w.primed && benchOrders[w.job]) return refuse('Unit already commissioned. Start and verify.')
     w.locked = true
     return pass('Ignition secured · parking brake set · PPE on.')
   }
   if (!w.locked) return refuse('Secure ignition before service.', true)
+  if (benchOrders[w.job]) return standWork(s, { action, id, tool, hood, lift }, pass, refuse)
   if (action === 'swap' && w.job === 'rotation') {
     if (!lift || !['wheel1', 'wheel2'].includes(id) || tool !== 'Tire dolly')
       return refuse('Select the front corner and tire dolly on the locked lift.')
@@ -715,6 +750,24 @@ export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
       return refuse('Compare the lowest pressure against 90% of the highest training reading.')
     w.surveyPass = true
     return pass('Spread ' + ((1 - ratio) * 100).toFixed(1) + '% · reassemble and verify a restart.')
+  }
+  if (action === 'cradle' && w.job === 'clutch') {
+    if (!lift || id !== 'gearbox' || tool !== 'Powertrain cradle' || missing(s, 'gearbox'))
+      return refuse('Support the installed transaxle from the raised service fixture.', true)
+    w.cradle = true
+    return pass('Engine suspended and gearbox supported on the transmission jack.')
+  }
+  if (action === 'center' && w.job === 'clutch') {
+    if (
+      !lift ||
+      id !== 'clutch' ||
+      tool !== 'Centering arbor' ||
+      !missing(s, 'pressurePlate') ||
+      missing(s, 'clutch')
+    )
+      return refuse('Seat the driven disc with the pressure plate removed before centering.')
+    w.centered = true
+    return pass('Disc hub is coaxial with the crank. Secure the pressure plate evenly.')
   }
   if (action === 'support') {
     if (
@@ -860,7 +913,12 @@ export function work(s, { action, id, tool, hood, lift, now = Date.now() }) {
     s.oil = 4
     return pass('4 L added · dipstick at full.')
   }
+  if (id === 'gearbox' && (!w.cradle || w.job !== 'clutch'))
+    return refuse('Support the powertrain before removing the transaxle.', true)
+  if (id === 'pressurePlate' && ['install', 'replace'].includes(action) && !w.centered)
+    return refuse('Center the driven disc on the arbor before clamping.')
   if (action === 'remove' && !missing(s, id)) {
+    if (id === 'clutch') w.centered = false
     const first = part.requires.find((key) => !missing(s, key))
     if (first) return refuse('First release ' + parts[first].name + '.')
     if (tool !== part.remove) return refuse('Incorrect tool. Use ' + part.remove + '.')
@@ -928,6 +986,7 @@ function toolFor(id) {
 export function guide(s, { hood, lift }) {
   const w = s.service
   if (!w.job || w.done) return null
+  if (benchOrders[w.job]) return standGuide(s, { hood, lift })
   const target = remaining(w)[0] || orders[w.job][1]
   if (!w.locked) {
     if (ready(s)) {
@@ -957,6 +1016,7 @@ export function guide(s, { hood, lift }) {
     if (first) return take(first)
     if (/^(strut|arm|bearing|axle)/.test(id) && !w.supported?.[id.slice(-1)])
       return at('wheel' + id.slice(-1), 'support', 'Knuckle support', 'Support knuckle')
+    if (id === 'gearbox' && !w.cradle) return at(id, 'cradle', 'Powertrain cradle', 'Support powertrain')
     if (fuelParts.includes(id) && (!w.fuelSafe || s.fuelPressure > 0))
       return at('fuelLine', 'depressurize', 'Fuel recovery station', 'Recover fuel pressure')
     if (wetParts.includes(id) && s.coolant > 0)
@@ -1002,6 +1062,8 @@ export function guide(s, { hood, lift }) {
       : at(target, 'replace', parts[target].install, 'Fit new')
   }
   const id = s.removed.at(-1)
+  if (id === 'pressurePlate' && !w.centered)
+    return at('clutch', 'center', 'Centering arbor', 'Center driven disc')
   if (id === 'oilCap' && !s.oil) return at(id, 'fill', 'Funnel', 'Fill oil')
   if (id) return at(id, 'install', parts[id].install, 'Refit')
   if (supportJobs.includes(w.job) && !w.geometryPass)

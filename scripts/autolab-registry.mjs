@@ -84,3 +84,16 @@ if (process.argv.includes('--write')) {
       '\n',
   )
 }
+if (process.argv.includes('--write')) {
+  const catalog = [...registry.values()].map(({ id, name, system, parent, description }) => ({
+    id,
+    name,
+    system,
+    car: parent === 'Vehicle',
+    description,
+  }))
+  writeFileSync(
+    new URL('../app/autolab/diagramParts.json', import.meta.url),
+    JSON.stringify(catalog, null, 2) + '\n',
+  )
+}

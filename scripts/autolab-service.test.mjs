@@ -5,7 +5,7 @@ import { begin, cases, diagnose, guide, orders, parts, test, work } from '../app
 
 function complete(s) {
   const access = { hood: true, lift: false }
-  for (let i = 0; i < 70 && !s.service.done; i++) {
+  for (let i = 0; i < 360 && !s.service.done; i++) {
     const step = guide(s, access)
     if (!step.action) {
       access.lift = step.label.startsWith('Raise')

@@ -468,13 +468,44 @@ export function buildVehicle(add, low = false) {
     [-280, 0, 0],
   )
   cyl(clutch, dark, [-232, 0, 0], 105, 12, 0, 0, X)
-  cyl(clutch, steel, [-249, 0, 0], 107, 22, 0, 0, X)
+  const pressure = drive(
+    'pressurePlate',
+    'Pressure plate',
+    'A diaphragm spring clamps the driven plate to the flywheel. The release bearing deflects the fingers to unload the disc.',
+    [-345, 75, 0],
+  )
+  const release = drive(
+    'releaseBearing',
+    'Release bearing',
+    'The thrust bearing lets the stationary actuator push against the rotating diaphragm spring.',
+    [-390, 135, 0],
+  )
+  const shaft = drive(
+    'inputShaft',
+    'Transaxle input shaft',
+    'Splines lock the friction disc to this shaft while allowing axial movement when the clutch disengages.',
+    [-520, 155, 0],
+  )
+  cyl(pressure, steel, [-246, 0, 0], 111, 16, 0, 0, X)
+  ring(pressure, chrome, [-254, 0, 0], 94, 6, 0, X)
+  ring(release, steel, [-270, 0, 0], 27, 8, 0, X)
+  ring(release, dark, [-276, 0, 0], 26, 6, 0, X)
+  cyl(shaft, steel, [-326, 0, 0], 12, 202, 0, 0, X)
+  for (let i = 0; i < 18; i++) {
+    const a = (i * Math.PI) / 9,
+      radial = (x, r) => [x, r * Math.cos(a), r * Math.sin(a)]
+    box(pressure, chrome, radial(-258, 55), 6, 59, 8, 0, a)
+    box(shaft, chrome, radial(-248, 12), 44, 3, 2, 0, a)
+    if (i % 3 === 0) cyl(pressure, dark, radial(-258, 101), 4, 7, 0, 0, X)
+    if (i % 3 === 0) cyl(clutch, steel, radial(-232, 91), 2.4, 13, 0, 0, X)
+  }
   const gb = drive(
     'gearbox',
     'Five-speed transaxle',
     'Synchronizers match gear speed before the selected gear locks to the shaft.',
   )
-  cyl(gb, steel, [-354, 0, 0], 133, 190, 0, 0, X)
+  mesh(gb, steel, new T.CylinderGeometry(133, 133, 190, low ? 20 : 48, 1, true), [-354, 0, 0], 0, 0, X)
+  cyl(gb, steel, [-448, 0, 0], 132, 7, 0, 0, X)
   box(gb, steel, [-396, -64, -110], 200, 204, 292, 56)
   for (let j = 0; j < 5; j++) ring(gb, chrome, [-275 - j * 38, 0, 0], 133, 6, 0, X)
   cyl(
@@ -994,6 +1025,9 @@ export function buildVehicle(add, low = false) {
     }
   }
   return function update(options) {
+    pressure.rotation.x = ((options.angle || 0) * Math.PI) / 180
+    clutch.rotation.x = shaft.rotation.x = options.inputAngle || 0
+    release.position.x = (1 - (options.clutch ?? 1)) * 5
     for (const g of rollers) g.rotation.x = options.wheelAngle || 0
     for (const [g, key, axis, angle] of hinges) g.rotation[axis] = options[key] ? angle : 0
     frame.position.y = options.lift ? -1200 : 0

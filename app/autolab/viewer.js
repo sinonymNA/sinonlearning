@@ -1,3 +1,5 @@
+import { workshop } from './workshop'
+import { onStand } from './overhaul.mjs'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -53,6 +55,7 @@ export function mount(host, lab, refresh, select, progress) {
   light(-4, 6, 3, 0xfff1dd, 2.2)
   light(4, 2, -4, 0x9ccfff, 3)
   light(1, -1, 4, 0xcee4ff, 0.65)
+  let studio
   const floor = new T.GridHelper(16000, 160, 0x859ab1, 0x859ab1)
   floor.material.transparent = true
   floor.material.opacity = 0.125
@@ -206,7 +209,7 @@ export function mount(host, lab, refresh, select, progress) {
   function reset(snap = false) {
     hover = null
     const a = lab.car,
-      h = lab.lift ? 1200 : 0
+      h = lab.car && lab.lift ? 1200 : 0
     move(
       a ? new V(0, h + 160, -1370) : new V(0, 95, 0),
       a ? new V(0.95, 0.52, 1) : new V(0.57, 0.34, 1),
@@ -293,6 +296,7 @@ export function mount(host, lab, refresh, select, progress) {
     const path = paths[lab.path]
     const key = JSON.stringify([
       lab.path,
+      s.service?.mounted,
       car,
       selected,
       hidden,
@@ -310,7 +314,16 @@ export function mount(host, lab, refresh, select, progress) {
     ])
     world.position.y = car && lift ? 1200 : 0
     engine(s.angle, s.status === 'running', s.removed, s)
-    vehicle({ hood, doors, trunk, lift, wheelAngle: s.wheelAngle })
+    vehicle({
+      hood,
+      doors,
+      trunk,
+      lift,
+      angle: s.angle,
+      inputAngle: s.inputAngle,
+      clutch: s.clutch,
+      wheelAngle: s.wheelAngle,
+    })
     if (styleKey === key) return
     styleKey = key
     dirty = true
@@ -319,6 +332,12 @@ export function mount(host, lab, refresh, select, progress) {
       (software ? [0.45, 0.7, 1, 1.5] : [0.6, 1, 1.5, 2])[quality],
     )
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
+    if (car && !studio) {
+      studio = workshop()
+      scene.add(studio.room)
+    }
+    if (studio) studio.room.visible = car && !isolate
+    floor.visible = !car || isolate
     floor.position.y = car ? -501 : -196
     floor.scale.setScalar(car ? 4 : 0.5)
     shade.position.set(0, floor.position.y + 1, car ? -1350 : 0)
@@ -326,12 +345,17 @@ export function mount(host, lab, refresh, select, progress) {
     clip.constant = cut * (car ? 2200 : 170) - (car ? 1400 : 0)
     for (const p of list) {
       const active = p.id === selected
+      // A removed part can be examined alone without changing installation state.
+      const tray = active && isolate && s.removed.includes(p.id)
       p.frame.visible =
-        (car || !p.car) &&
-        (!isolate || active) &&
-        !hidden.includes(p.id) &&
-        !s.removed.includes(p.id) &&
-        !(p.id === 'coverRear' && s.removed.includes('cover'))
+        tray ||
+        ((car || !p.car) &&
+          (!isolate || active) &&
+          !hidden.includes(p.id) &&
+          !s.removed.includes(p.id) &&
+          !onStand(s, p.id) &&
+          !(s.removed.includes('gearbox') && ['releaseBearing', 'inputShaft', 'diff'].includes(p.id)) &&
+          !(p.id === 'coverRear' && s.removed.includes('cover')))
       p.frame.position.copy(p.offset).multiplyScalar(explode)
       for (const [src, m] of p.mats) {
         const tracked = path?.ids.includes(p.id)
@@ -360,6 +384,7 @@ export function mount(host, lab, refresh, select, progress) {
       live = !lab.paused && (['running', 'cranking'].includes(s.status) || s.speed > 0)
     if (
       !live &&
+      !s.service?.mounted &&
       !lab.paused &&
       s.status === 'off' &&
       (s.temp > 21 || s.oilTemp > 21 || s.fuelPressure > 0.05)
@@ -389,6 +414,8 @@ export function mount(host, lab, refresh, select, progress) {
     controls.update()
     if (!dirty) return
     synchronize()
+    if (studio && lab.car)
+      studio.room.visible = !lab.isolate && camera.position.z > -4200 && camera.position.y > -485
     renderer.render(scene, camera)
     if (!canvas.dataset.loaded) canvas.dataset.loaded = 'true'
     const tag = hover || index.get(lab.selected)
@@ -397,7 +424,7 @@ export function mount(host, lab, refresh, select, progress) {
       const v = new T.Box3().setFromObject(tag.group).getCenter(new V()).project(camera)
       if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) {
         label.hidden = false
-        label.textContent = tag.name
+        label.textContent = (lab.s.removed.includes(tag.id) ? 'Tray · ' : '') + tag.name
         label.style.left =
           Math.max(85, Math.min(host.clientWidth - 85, ((v.x + 1) * host.clientWidth) / 2)) + 'px'
         label.style.top = Math.max(58, ((1 - v.y) * host.clientHeight) / 2 - 34) + 'px'
@@ -437,6 +464,7 @@ export function mount(host, lab, refresh, select, progress) {
         m.geometry?.dispose()
         if (m.material) for (const mat of [m.material].flat()) mat.dispose()
       })
+      studio?.dispose()
       shade.material.map.dispose()
       env?.dispose()
       renderer.dispose()

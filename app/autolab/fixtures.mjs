@@ -97,6 +97,7 @@ export const circuits = {
 export const wetParts = ['thermostat', 'hose', 'radiator', 'returnHose', 'waterPump']
 export function bench(s, id) {
   const readings = {
+    clutch: 'Lining worn close to the rivets. Inspect the flywheel and replace the driven disc.',
     strut1:
       'Oil trails from the rod seal. Compare the complete loaded unit with the other front corner.',
     arm1: 'The rubber has separated from the rear sleeve. The ball joint boot is intact.',
@@ -149,7 +150,7 @@ export function checkRun(s) {
 
 // The S1 has non-integral rotors. A rotor order renews pads on both front
 // corners, so a single-corner swap cannot clear the axle complaint.
-export const supportJobs = ['strut', 'arm', 'bearing', 'axle']
+export const supportJobs = ['strut', 'arm', 'bearing', 'axle', 'clutch']
 export const axleJobs = {
   strut: [
     'Loaded front struts',

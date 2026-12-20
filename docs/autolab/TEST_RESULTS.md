@@ -7,3 +7,8 @@ After service expansion, all seven Node test files and targeted ESLint passed. T
 
 ## Checkpoint 24bc1e1
 All four Playwright scripts exited 0, run serially against Next development in headless /usr/bin/chromium with SwiftShader. The exploration script measured 1.002 RAF callbacks/s at 1280×800 DPR 0.6 after software-specific changes. Different CPU contention limits direct comparison. Neither short sample is a real GPU benchmark. The service script passed an air filter change with a rejected early removal, mid-job reload, installation, restart, score of 95, and an oil-pump diagnosis. Learn passed practical assessment with mastery persistence. Drive rejected an engaged shift, accelerated through 22.3 km/h and stopped under simulated braking at 8000 kPa. These do not establish every later UI action.
+
+## Extended service checks
+The e3fa328 production build passed. The Chromium guided harness completed tire rotation in 27 actions and injector service in 15. The next revision added timing, clutch, cylinder head, head gasket and rebuild rules. Eight Node files passed after correcting a test that allowed only 1.5 seconds including cranking. The running gate requires one full simulated second after cranking.
+
+With WebGL disabled in Chromium, the automatic schematic fallback showed four pistons. Tested travel between 0° and 180°, third piston selection, running, pause, save and reload. Reviewed the 1280×800 capture. The diagram shows one representative valve per side. In development mode, the Next indicator can overlap the lower component list. The guided diagram harness completed timing, clutch and head gasket service in 55, 37 and 68 actions. The first attempt timed out waiting for a stored running state. The fallback now saves during operation.

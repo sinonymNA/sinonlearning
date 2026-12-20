@@ -14,11 +14,34 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('sinon.autolab.1.guest')))
 const click = async (name) => {
-  const button = page.getByRole('button', { name, exact: true })
-  await button.waitFor()
-  await button.evaluate((el) => el.click())
+  await page.evaluate((label) => {
+    const choices = Array.from(document.querySelectorAll('button')).filter(
+      (el) =>
+        (el.getAttribute('aria-label') || el.textContent.trim()) === label &&
+        el.getClientRects().length &&
+        !el.disabled,
+    )
+    if (choices.length !== 1)
+      throw Error(
+        label +
+          ' found ' +
+          choices.length +
+          ' ' +
+          document.querySelector('.al-right [role=status]')?.textContent,
+      )
+    choices[0].click()
+  }, name)
 }
 const actions = {
+  mount: 'Mount unit',
+  localize: 'Leak-down',
+  tdc: 'Find TDC',
+  pin: 'Lock timing',
+  unpin: 'Release timing',
+  rotate: 'Turn 720°',
+  commission: 'Reconnect and fill',
+  center: 'Center disc',
+  cradle: 'Support powertrain',
   lock: 'Secure vehicle',
   unlock: 'Release lockout',
   verify: 'Verify repair',
@@ -45,7 +68,7 @@ const actions = {
 try {
   const response = await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
   assert.equal(response.status(), 200)
-  await page.locator('canvas[data-loaded]').waitFor()
+  await page.locator('canvas[data-loaded],.al-diagram').waitFor()
   await click('Repair')
   const jobs =
     process.env.ORDERS === 'all'
@@ -55,16 +78,18 @@ try {
     await page.getByLabel('Work order', { exact: true }).selectOption(job)
     await click('Start repair')
     let i = 0
-    for (; i < 75; i++) {
+    for (; i < 360; i++) {
       const lab = await state(),
         s = lab.s
       assert.equal(s.service.job, job)
-      assert.equal(
-        s.service.mistakes,
-        0,
-        job + ' ' + (await page.locator('.al-right [role=status]').textContent()),
-      )
+      if (s.service.mistakes)
+        assert.equal(
+          s.service.mistakes,
+          0,
+          job + ' ' + (await page.locator('.al-right [role=status]').textContent()),
+        )
       if (s.service.done) break
+      if (i % 40 === 0) console.log(job, i)
       const step = guide(s, lab)
       if (!step.action) {
         if (step.label.startsWith('Raise')) await click('Raise')
@@ -92,7 +117,13 @@ try {
         )
       }
       assert(actions[step.action], step.action)
-      await click(actions[step.action])
+      await click(
+        step.action === 'inspect' && step.id?.startsWith('liner')
+          ? 'Measure bore'
+          : step.action === 'prime' && ['rebuild', 'headService', 'headSeal', 'timing'].includes(job)
+            ? 'Prime galleries'
+            : actions[step.action],
+      )
     }
     const result = (await state()).s
     assert.equal(result.service.done, true)
@@ -101,6 +132,10 @@ try {
     if (result.status === 'running') await click('Stop')
   }
   assert.deepEqual(errors, [])
+} catch (error) {
+  const lab = await state()
+  if (lab) console.error(lab.s.status, lab.paused, lab.s.runTime, lab.s.service?.job, guide(lab.s, lab))
+  throw error
 } finally {
   console.log(errors)
   await browser.close()

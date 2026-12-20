@@ -10,3 +10,5 @@ The generator in `app/autolab/vehicle.js` builds in millimeters with crank origi
 - Brake pairs, lugs, sensor clusters, linkages and several service parts are selectable sets. The manual transaxle has an exterior housing and simplified clutch and differential. Gear stacks, pedal travel, operational lamps, belt motion, radiator fan drive, working HVAC and articulated suspension are unfinished.
 - The lowered lift uses compressed geometry. Hinge poses switch immediately. Interference between the drivetrain, accessories, tubing and service access must be audited against the full model before procedural certification.
 Wheel, lug and disc mesh pivots now follow the roller angle. The chassis remains stationary.
+
+The clutch pack includes separate pressure plate, release bearing and input shaft targets. The roller test uses the shared drivetrain integrator. Workshop scenery in workshop.js uses merged static geometry and a procedural floor and shadow. It is excluded from the part inventory. The stand and workshop tooling represent training fixtures and do not simulate rated load capacity.

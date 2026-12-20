@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { benchOrders } from './overhaul.mjs'
+import { useState, useMemo } from 'react'
 import {
   hintUsed,
   begin,
@@ -21,7 +22,7 @@ const options = (list) =>
     </option>
   ))
 
-export default function Service({ s, selected, select, refresh, mode, hood, lift }) {
+export default function Service({ catalog, s, selected, select, refresh, mode, hood, lift }) {
   const [order, setOrder] = useState('air')
   const [hyp, setHyp] = useState('battery')
   const [tool, setTool] = useState(tools[0])
@@ -33,6 +34,12 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
   const active = w && !w.done
   const job = active && orders[w.job]
   const next = job && guide(s, { hood, lift })
+  const stand = benchOrders[w?.job]
+  const catalogParts = useMemo(
+    () => (stand ? Object.fromEntries(catalog.map((p) => [p.id, p])) : parts),
+    [stand, catalog],
+  )
+  const partOptions = useMemo(() => options(catalogParts), [catalogParts])
   const removed = s.removed.includes(selected)
   const run = (result) => {
     setReport(result)
@@ -156,22 +163,48 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
           </button>
           <select
             aria-label="Service part"
-            value={parts[selected] ? selected : ''}
+            value={catalogParts[selected] ? selected : ''}
             onChange={(e) => select(e.target.value)}
           >
             <option value="" disabled>
               Select a part
             </option>
-            {options(parts)}
+            {partOptions}
           </select>
           {instrument}
-          {!removed ? (
+          {w.job === 'rebuild' && /^liner[1-4]$/.test(selected) ? (
+            <button onClick={() => apply('inspect')}>Measure bore</button>
+          ) : !removed ? (
             <button onClick={() => apply('remove')}>Remove</button>
           ) : (
             <>
               <button onClick={() => apply('inspect')}>Inspect in tray</button>
               <button onClick={() => apply('install')}>Refit original</button>
               <button onClick={() => apply('replace')}>Fit new part</button>
+            </>
+          )}
+          {stand && (
+            <>
+              <small>
+                {w.mounted ? 'On stand' : 'In chassis'} · {w.pinned ? 'Timing locked' : 'Pins released'}{' '}
+                · {w.checked.length} inspections
+              </small>
+              <div className="al-row">
+                {Object.entries({
+                  mount: 'Mount unit',
+                  localize: 'Leak-down',
+                  tdc: 'Find TDC',
+                  pin: 'Lock timing',
+                  unpin: 'Release timing',
+                  rotate: 'Turn 720°',
+                  commission: 'Reconnect and fill',
+                  prime: 'Prime galleries',
+                }).map(([action, label]) => (
+                  <button key={action} onClick={() => apply(action)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
             </>
           )}
           {w.job === 'rotation' && (
@@ -191,21 +224,29 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
               <button onClick={() => apply('uneven')}>Exceeds 10% spread</button>
             </>
           )}
-          {['arm', 'strut', 'bearing', 'axle'].includes(w.job) && (
+          {w.job === 'clutch' && (
+            <>
+              <button onClick={() => apply('cradle')}>Support powertrain</button>
+              <button onClick={() => apply('center')}>Center disc</button>
+            </>
+          )}
+          {['arm', 'strut', 'bearing', 'axle', 'clutch'].includes(w.job) && (
             <>
               <button onClick={() => apply('support')}>Support knuckle</button>
               <button onClick={() => apply('geometry')}>Loaded geometry check</button>
             </>
           )}
-          {selected === 'fuelLine' && (
+          {!stand && selected === 'fuelLine' && (
             <>
               <small>Fuel rail {s.fuelPressure.toFixed(1)} kPa</small>
               <button onClick={() => apply('depressurize')}>Recover fuel pressure</button>
               <button onClick={() => apply('leakTest')}>Check fuel seals</button>
             </>
           )}
-          {selected === 'oilPump' && <button onClick={() => apply('prime')}>Prime oil circuit</button>}
-          {selected === 'reservoir' && (
+          {!stand && selected === 'oilPump' && (
+            <button onClick={() => apply('prime')}>Prime oil circuit</button>
+          )}
+          {!stand && selected === 'reservoir' && (
             <>
               <button onClick={() => apply('recover')}>Recover coolant</button>
               <button onClick={() => apply('refill')}>Vacuum fill</button>
@@ -220,8 +261,10 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
           {['thermostat', 'waterPump', 'radiator', 'fan', 'oxygen'].includes(w.job) && (
             <button onClick={() => apply('warm')}>Stationary warm test</button>
           )}
-          {selected === 'drain' && <button onClick={() => apply('catch')}>Position pan</button>}
-          {selected === 'oilCap' && <button onClick={() => apply('fill')}>Fill oil</button>}
+          {!stand && selected === 'drain' && (
+            <button onClick={() => apply('catch')}>Position pan</button>
+          )}
+          {!stand && selected === 'oilCap' && <button onClick={() => apply('fill')}>Fill oil</button>}
           {['pads', 'rotor'].includes(w.job) && (
             <>
               <button onClick={() => apply('seat')}>Seat pads</button>
@@ -239,10 +282,10 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
           )}
           {s.removed.length > 0 && (
             <>
-              <h3>Parts tray</h3>
+              <h3>Parts tray · {s.removed.length}</h3>
               {s.removed.map((id) => (
                 <button key={id} onClick={() => select(id)}>
-                  {parts[id]?.name || id}
+                  {catalogParts[id]?.name || id}
                 </button>
               ))}
             </>
@@ -254,6 +297,9 @@ export default function Service({ s, selected, select, refresh, mode, hood, lift
         <small>
           {w.tests} tests · {w.mistakes} mistakes · {w.safety} safety errors
         </small>
+      )}
+      {w?.done && w.rollerKmh && (
+        <p>Roller test · {w.rollerKmh.toFixed(1)} km/h · disengagement verified</p>
       )}
       {w?.done && (
         <h3>

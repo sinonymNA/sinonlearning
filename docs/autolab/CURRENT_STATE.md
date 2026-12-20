@@ -1,7 +1,7 @@
-# Development checkpoint
+# Current development checkpoint
 
-Review branch codex/autolab-workshop based on 571edfe. Use /autolab and /autolab/credits. First combined cutaway, vehicle, simulation, repairs, diagnosis and learning flows implemented. Current registry and limitations are in COMPONENT_REGISTRY, SERVICE, SIMULATION_SPEC, VEHICLE and CURRICULUM. The commercial release criteria are open. No Railway deployment verified.
+Use the codex/autolab-workshop review branch based on 571edfe, PR 2 into claude/classroom-arcade-build-pfy4tb. The application and notices are at /autolab and /autolab/credits. /autolab?diagram=1 bypasses WebGL. Railway deployment is unverified. Commercial acceptance is open.
 
-22 service orders now include brake, electrical and coolant fixtures. 18 of 25 diagnoses have repair handoffs. All seven Node files and targeted lint passed. Software-specific graphics and camera presets added. Further browser runs in progress.
+The S1 training model has 243 selectable entries, including 231 physical groups after exclusions. The engine, transmission roller fixture, service graph, diagnosis and 50 lesson activities share a per-browser project. All 30 requested work-order topics plus eight additional jobs have rule paths. Each of the 25 single-fault diagnostic exercises leads to service. These counts describe training models with uneven depth and do not establish manufacturer accuracy, independent verification or production readiness.
 
-Expanded integration now has 33 training work orders, 24 diagnostic handoffs from 25 cases, 50 lesson paths, 227 physical component groups plus 12 auxiliary entries. Five named advanced tasks remain open. See SERVICE and TASK_BACKLOG. Rebuild under test. Latest browser evidence in TEST_RESULTS is checkpoint-specific.
+Read SERVICE, SIMULATION_SPEC, VEHICLE, CURRICULUM and COMPONENT_REGISTRY for assumptions and limits. TEST_RESULTS records the coverage of specific revisions.
