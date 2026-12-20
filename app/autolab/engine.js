@@ -8,7 +8,7 @@ const PI = Math.PI, rad = PI/180
 const steel=0xc4ced8, alloy=0x84919a, iron=0x4d5b69, dark=0x222936, rubber=0x101419
 const brass=0xe5af57, copper=0xcb7338, paint=0x164778, red=0xc73729, ceramic=0xf1efda
 
-export function buildEngine(add) {
+export function buildEngine(add,low=false) {
   const groups=[], motions=[], mats=new Map()
   function part(id,name,system,description,explode) {
     const group=add(id,name,system,description,explode)
@@ -29,11 +29,11 @@ export function buildEngine(add) {
     g.add(m)
     return m
   }
-  const cyl=(g,c,x,y,z,r,h,a='y',n=24)=>mesh(g,new T.CylinderGeometry(r,r,h,n),c,x,y,z,a)
+  const cyl=(g,c,x,y,z,r,h,a='y',n=24)=>mesh(g,new T.CylinderGeometry(r,r,h,low?Math.min(n,12):n),c,x,y,z,a)
   const bar=(g,c,x,y,z,w,h,d)=>mesh(g,new T.BoxGeometry(w,h,d),c,x,y,z)
   function turned(g,c,x,y,z,p,axis='y',segments=36) {
     const points=p.map(([u,v])=>new T.Vector2(u,v))
-    return mesh(g,new T.LatheGeometry(points,segments),c,x,y,z,axis)
+    return mesh(g,new T.LatheGeometry(points,low?Math.min(segments,16):segments),c,x,y,z,axis)
   }
   function tube(g,c,x,y,z,ri,ro,h,axis='y',n) {
     const l=h/2,b=Math.min(.8,l/2,(ro-ri)/3)
@@ -50,7 +50,7 @@ export function buildEngine(add) {
       hole.absarc(u,v,r,0,2*PI,true)
       shape.holes.push(hole)
     }
-    const geo=new T.ExtrudeGeometry(shape,{depth:depth-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:14})
+    const geo=new T.ExtrudeGeometry(shape,{depth:depth-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelSegments:low?1:2,curveSegments:low?5:14})
     geo.translate(0,0,-depth/2+bevel)
     if(axis==='x') geo.rotateY(PI/2)
     if(axis==='y') geo.rotateX(-PI/2)
@@ -165,7 +165,7 @@ export function buildEngine(add) {
         turned(guide,iron,x+dx,0,z,[[3.1,237],[5.6,237],[6.2,238],[6.2,247],[9.5,247],[9.5,249],[5,249],[5,253],[4,254],[3.1,254],[3.1,237]],'y',16)
         const spring=part(kind+'Spring'+suffix,label+' return spring '+n+(k?'B':'A'),top,'Stored spring energy closes the valve and keeps the follower in contact with the cam as lift decreases.',[0,126,sign*(k?113:70)])
         const helix=Array.from({length:81},(_,j)=>new T.Vector3(7*Math.cos(j*PI/8),j*25/80,7*Math.sin(j*PI/8)))
-        mesh(spring,new T.TubeGeometry(new T.CatmullRomCurve3(helix),80,1.45,6,false),copper,0,0,0)
+        mesh(spring,new T.TubeGeometry(new T.CatmullRomCurve3(helix),low?50:80,1.45,low?4:6,false),copper,0,0,0)
         spring.position.set(x+dx,250.5,z)
         motions.push(angle=>{
           const lift=cycle(angle,n)[kind]

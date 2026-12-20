@@ -9,8 +9,12 @@ import { advance } from "./sim.mjs"
 const V=T.Vector3
 export function mount(host, lab, refresh, select, progress){
  const canvas=document.createElement('canvas')
- if(!canvas.getContext('webgl2',{antialias:true,alpha:true}))throw Error('WebGL 2 unavailable. Enable hardware acceleration or try another browser.')
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ const gl=canvas.getContext('webgl2',{antialias:lab.quality>0,alpha:true})
+ if(!gl)throw Error('WebGL 2 unavailable. Enable hardware acceleration or try another browser.')
+ const debug=gl.getExtension('WEBGL_debug_renderer_info')
+ const software=!!debug && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+ lab.software=software
+ const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true})
  renderer.localClippingEnabled=true
  renderer.toneMapping=T.ACESFilmicToneMapping
  renderer.toneMappingExposure=1.02
@@ -21,11 +25,14 @@ export function mount(host, lab, refresh, select, progress){
  controls.enableDamping=false
  controls.minDistance=24
  controls.maxDistance=14000
+ let env
+ if(!software){
  const room=new RoomEnvironment(), generator=new T.PMREMGenerator(renderer)
- const env=generator.fromScene(room,0,.1,100,{size:32})
+ env=generator.fromScene(room,0,.1,100,{size:32})
  scene.environment=env.texture
  scene.environmentIntensity=.85
  generator.dispose();room.dispose()
+ }
  scene.add(new T.HemisphereLight(0xeef6ff,0xbacbea,.85))
  function light(x,y,z,c,p){
   const l=new T.DirectionalLight(c,p);l.position.set(x,y,z);scene.add(l)
@@ -50,10 +57,10 @@ export function mount(host, lab, refresh, select, progress){
   return group
  }
  progress('Machining engine')
- const engine=buildEngine(add)
+ const engine=buildEngine(add,software)
  car=true
  progress('Assembling chassis')
- const vehicle=buildVehicle(add)
+ const vehicle=buildVehicle(add,software)
  const clip=new T.Plane(new V(0,0,-1),0)
  for(const part of list){
   const mats=new Map()
@@ -61,7 +68,14 @@ export function mount(host, lab, refresh, select, progress){
    if(!m.isMesh)return
    m.userData.part=part
    function clone(mat){
-    if(!mats.has(mat))mats.set(mat,mat.clone())
+    if(!mats.has(mat)){
+     const copy=software ? new T.MeshPhongMaterial({
+       color:mat.color,emissive:mat.emissive,specular:new T.Color().setScalar(.08+.23*mat.metalness),
+       shininess:Math.round(80*(1-mat.roughness)),side:mat.side,transparent:mat.transparent,depthWrite:mat.depthWrite,opacity:mat.opacity
+     }) : mat.clone()
+     copy.forceSinglePass=true
+     mats.set(mat,copy)
+    }
     return mats.get(mat)
    }
    m.material=Array.isArray(m.material)?m.material.map(clone):clone(m.material)
@@ -107,7 +121,8 @@ export function mount(host, lab, refresh, select, progress){
  canvas.onwheel=()=>{aim=null}
  canvas.onpointermove=e=>{
   if(e.buttons||e.pointerType==='touch')return
-  hover=pick(e);canvas.style.cursor=hover?'pointer':'grab';invalidate()
+  const hit=pick(e);if(hit===hover)return
+  hover=hit;canvas.style.cursor=hover?'pointer':'grab';invalidate()
  }
  canvas.onpointerleave=()=>{hover=null;invalidate()}
  canvas.onpointerup=e=>{
@@ -126,7 +141,7 @@ export function mount(host, lab, refresh, select, progress){
   vehicle({hood,doors,trunk,lift,wheelAngle:s.wheelAngle})
   if(styleKey===key)return
   styleKey=key;dirty=true
-  const ratio=Math.min(devicePixelRatio,[.6,1,1.5,2][quality])
+  const ratio=Math.min(devicePixelRatio,(software?[.45,.7,1,1.5]:[.6,1,1.5,2])[quality])
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
   floor.position.y=car?-501:-196
   floor.scale.setScalar(car?4:.5)
@@ -161,7 +176,7 @@ export function mount(host, lab, refresh, select, progress){
    if(now-reported>90||!['running','cranking'].includes(s.status)){reported=now;refresh(false)}
   }
   if(aim){
-   const t=1-Math.exp(-dt*12)
+   const t=software||matchMedia("(prefers-reduced-motion: reduce)").matches?1:1-Math.exp(-dt*12)
    camera.position.lerp(eye,t);controls.target.lerp(aim,t)
    if(camera.position.distanceTo(eye)<.1)aim=null
   }
@@ -190,6 +205,6 @@ export function mount(host, lab, refresh, select, progress){
  dispose(){
   renderer.setAnimationLoop(null);controls.dispose();observer.disconnect()
   scene.traverse(m=>{m.geometry?.dispose();if(m.material)for(const mat of [m.material].flat())mat.dispose()})
-  shade.material.map.dispose();env.dispose();renderer.dispose();canvas.remove();label.remove()
+  shade.material.map.dispose();env?.dispose();renderer.dispose();canvas.remove();label.remove()
  }}
 }

@@ -6,8 +6,8 @@ Detail | 8/15 | 236 selectable groups. Transmission and fasteners simplified | C
 Accuracy | 8/15 | Slider-crank, timing and hinge tests. No clearance validation | Interference tests, instructor signoff
 Interaction | 5/10 | Selection tree, section and orbit implemented. End-to-end timeouts | Repeat camera and mobile flows
 Simulation | 6/10 | Fixed tick and shared fault tests. Empirical maps | Validate pressure and thermal curves
-Repair | 3/10 | Nine rule-tested orders. Missing most advanced service | Expand and verify safety
-Diagnostics | 5/10 | 25 tested hypotheses. Seven repair links | More measurement and handoff depth
+Repair | 3/10 | 22 rule-tested orders. Missing most advanced service | Expand and verify safety
+Diagnostics | 5/10 | 25 tested hypotheses. 18 repair links | More measurement and handoff depth
 Education | 3/5 | 50 activity paths tested in code. No instructor validation | Reference and classroom audit
 Performance | 1/5 | Merged meshes and selective render. Browser timeout under contention | Profile hardware
 Reliability and accessibility | 2/5 | Unit tests and credits keyboard pass. Main navigation and recovery unverified | Assistive technology and recovery checks

@@ -1,4 +1,5 @@
-import { fresh, injectFault, clearCodes } from './sim.mjs'
+import {axleJobs,frictionJob,brakeCheck,bench,checkRun,circuits,wetParts} from './fixtures.mjs'
+import { advance, fresh, injectFault, clearCodes } from './sim.mjs'
 
 // [finding, complaint, follow-up, tool, test point, positive evidence, repair order]
 // A complaint alone is intentionally insufficient for submitting a diagnosis.
@@ -47,7 +48,18 @@ export const parts = {
   oilFilter:part('Oil filter',['drain'],'Filter wrench',hand,'lift'),
   oilCap:part('Oil filler cap'),
   maf:part('Airflow meter',[],'Torx driver'),
-  fuse:part('Pump fuse',[],'Fuse puller')
+  belt:part('Drive belt',['terminalNeg'],'Tensioner bar'),
+  alternator:part('Alternator',['belt'],'14 mm ratchet',torque),
+  starter:part('Starter',['terminalNeg'],'14 mm ratchet',torque,'lift'),
+  oxygen:part('Oxygen sensor',['terminalNeg'],'Sensor socket',torque,'lift'),
+  fan:part('Fan module',['terminalNeg'],'10 mm ratchet',torque),
+  reservoir:part('Expansion tank'),
+  hose:part('Upper hose',[],'Clamp pliers'),
+  returnHose:part('Return hose',[],'Clamp pliers'),
+  thermostat:part('Thermostat',['hose'],'10 mm ratchet',torque),
+  radiator:part('Radiator',['fan','hose','returnHose'],'13 mm ratchet',torque),
+  waterPump:part('Water pump',['belt','returnHose'],'10 mm ratchet',torque),
+  fuse:part('Pump fuse',['terminalNeg'],'Fuse puller')
 }
 for (let n=1;n<=4;n++) {
   parts['connector'+n]=part('Coil lead '+n)
@@ -55,11 +67,25 @@ for (let n=1;n<=4;n++) {
   parts['coil'+n]=part('Coil '+n,['coilBolt'+n])
   parts['plug'+n]=part('Spark plug '+n,['coil'+n],'Plug socket',torque)
   parts['lug'+n]=part('Lug set '+n,[],'19 mm socket',torque,'lift')
+  if(n<3){
+    const side=n===1?'left':'right'
+    parts['caliper'+n]=part('Hang '+side+' caliper',['wheel'+n],'Slider socket + hook',torque,'lift')
+    parts['pad'+n]=part('Front '+side+' pads',['caliper'+n],hand,'Piston spreader','lift')
+    parts['rotor'+n]=part('Front '+side+' disc',['pad'+n],'Carrier socket',torque,'lift')
+    parts['speed'+n]=part('Wheel sensor '+n,['wheel'+n],'Torx driver',torque,'lift')
+  }
   parts['wheel'+n]=part('Wheel '+n,['lug'+n],hand,hand,'lift')
 }
 
 // Required order comes from the part graph, shared across jobs.
+for(const [job,entry] of Object.entries({...circuits,...axleJobs})) {
+  const fault=entry[3]
+  if(cases[fault]) cases[fault][6]=job
+}
+cases.thermostatOpen[6]='thermostat'
+
 export const orders = {
+  ...circuits,...axleJobs,
   air:['Engine air filter','airFilter','Restore inlet flow without letting dirt into the clean side. Seat the gasket evenly.'],
   cabin:['Cabin air filter','cabinFilter','Restore cabin ventilation. Match the airflow arrow to the duct.'],
   battery:['Battery replacement','battery','Replace a known failed unit. Isolate ground first to prevent tool-to-body shorts.'],
@@ -72,7 +98,7 @@ export const orders = {
 }
 
 export const tools=[...new Set([hand,inspect,...Object.values(parts).flatMap(p=>[p.remove,p.install]),
-  'Drain pan','Funnel','OBD-II scanner',...Object.values(cases).map(c=>c[3])])]
+  'Coolant recovery unit','Vacuum filler','Pressure tester','Drain pan','Funnel','OBD-II scanner',...Object.values(cases).map(c=>c[3])])]
 const failed = (w,message,safety=false)=>{
   w.mistakes++
   if(safety) w.safety++
@@ -90,7 +116,7 @@ export function begin(s,job,fault='',now=Date.now()){
   s.service={job,caseId:fault,started:now,history,locked:false,tests:0,mistakes:0,hints:0,safety:0,
     observed:[],removedOnce:[],checked:[],replaced:[],waste:0,unnecessary:0,incorrect:0}
   const preset={air:'airFilter',battery:'battery',terminal:'terminal',coil:'coil3',plug:'plug3',oil:'oilLeak',maf:'maf'}
-  injectFault(s,fault||preset[job]||'')
+  injectFault(s,fault||preset[job]||orders[job]?.[3]||'')
   return pass(fault?'Interview the customer and collect evidence.':'Training vehicle reset. Secure the vehicle before working.')
 }
 export function newCase(s,random=Math.random){
@@ -148,16 +174,21 @@ export function diagnose(s,id,now=Date.now()){
 const missing=(s,id)=>s.removed.includes(id)
 const info=(s,id)=> {
   const w=s.service
+  if(id===orders[w.job][1] && s.fault && bench(s,id))return bench(s,id)
+  if(id.startsWith('pad'))return 'Friction material '+s.padMm+' mm. Inspect for taper and replace across the axle.'
+  if(id.startsWith('rotor'))return 'Indicated runout '+(id==='rotor1'?s.runoutMm:0.025)+' mm. Verify the hub face is clean.'
   if (id==='cabinFilter') return 'Debris blocks the pleats. Fit a clean filter.'
   if (id.startsWith('wheel')) return 'No visible rim cracks or bead damage. Refit the wheel.'
   if(w.replaced.includes(id)) return 'New part. Compare fit and orientation before assembly.'
   const c=cases[s.fault]
   return c&&c[4]===id ? c[5] : 'No visible defect.'
 }
+function targets(w){return axleJobs[w.job]?.[4]||[orders[w.job][1]]}
+function remaining(w){return targets(w).filter(id=>!w.checked.includes(id)||(!refit(w.job)&&!w.replaced.includes(id)))}
 function ready(s){
   const w=s.service
   const id=orders[w.job][1]
-  return w.checked.includes(id) && !s.removed.length && !s.fault &&
+  return !remaining(w).length && (!frictionJob(w.job)||w.seated) && (!wetParts.includes(id)||w.pressurePass) && w.checked.includes(id) && !s.removed.length && !s.fault &&
     (refit(w.job)||w.replaced.includes(id)) &&
     (w.job!=='oil'||(w.waste>0 && s.oil===4))
 }
@@ -165,11 +196,26 @@ export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
   const w=s.service, part=parts[id]
   const refuse=(msg,safety=false)=>failed(w,msg,safety)
   if (!w?.job||w.done) return {ok:false,message:'Open a repair order first.'}
-  const target=orders[w.job][1]
+  if(action==='warm'){
+    if(!ready(s)||w.locked||lift||s.status!=='running'||s.gear||s.speed>0)return refuse('Reassemble and run at idle in neutral first.',true)
+    if(!['thermostat','waterPump','radiator','fan','oxygen'].includes(w.job))return refuse('No warm test specified.')
+    const saved=[s.throttle,s.load]
+    s.throttle=0;s.load=0
+    for(let i=0;i<480 && s.status==='running';i++){
+      advance(s,1)
+      if(i>=2&&!checkRun(s))break
+    }
+    ;[s.throttle,s.load]=saved
+    return pass('Stationary test · '+s.temp.toFixed(1)+' °C · radiator flow '+Math.round(s.circulation*100)+'% · fan '+(s.fan?'on':'off')+' · oxygen '+s.o2.toFixed(2)+' V')
+  }
   if(action==='verify'){
     if (w.locked||!ready(s)||lift) return refuse('Complete the job, release lockout and lower the lift first.')
-    if (w.job!=='wheel' && (s.status!=='running'||s.runTime<1||s.voltage<13||s.oilPressure<60||s.ignition.includes(false)))
+    if(brakeCheck(s))return refuse(brakeCheck(s))
+    if(w.job==='abs'&&s.absSpeed!==30)return refuse('Check the speed pickup against the roller reference.')
+    if (!axleJobs[w.job] && w.job!=='wheel' && (s.status!=='running'||s.runTime<1||s.voltage<13||s.oilPressure<60||s.ignition.includes(false)))
       return refuse('Start the engine and check charging, oil pressure and spark after one simulated second.')
+    const error=checkRun(s)
+    if(error)return refuse(error)
     return finish(s,now)
   }
   if (s.speed>0) return refuse('Stop the vehicle before service.',true)
@@ -179,15 +225,20 @@ export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
     return pass('Ignition secured · parking brake set · PPE on.')
   }
   if(!w.locked) return refuse('Secure ignition before service.',true)
+  if(action==='seat'){
+    if(!frictionJob(w.job)||s.removed.length||remaining(w).length||lift)return refuse('Complete both corners and lower the vehicle before seating the pads.',true)
+    w.seated=true
+    return pass('Pedal pumped to firm contact. Release lockout and hold pressure with the brake control.')
+  }
   if (action==='unlock'){
-    if(s.removed.length||s.oil<1.5) return refuse('Reassemble and restore safe fluid levels first.',true)
+    if(s.removed.length||s.oil<1.5||s.coolant<2||(w.coolantDrained&&!w.pressurePass)) return refuse('Reassemble and restore safe fluid levels first.',true)
     w.locked=false
     return pass('Lockout released. Lower lift before testing.')
   }
   if(!part) return refuse('Select a serviceable part.')
   if (!missing(s,id) && action==='inspect') return refuse('Remove the part for bench inspection first.')
   if(action==='inspect'){
-    if(tool!==inspect) return refuse('Use the flashlight for a bench check.')
+    if(tool!==toolFor(id)) return refuse('Use '+toolFor(id)+' for the bench check.')
     if(!w.checked.includes(id)) w.checked.push(id)
     return pass(info(s,id))
   }
@@ -195,6 +246,29 @@ export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
   if(part.access==='hood'&&(!hood||lift)) return refuse('Lower the lift and open the hood.',true)
   if((['drain','oilFilter','oilCap'].includes(id)||id.startsWith('plug'))&&Math.max(s.temp,s.oilTemp)>45)
     return refuse('Allow the engine to cool below 45 °C.',true)
+  if(id==='oxygen'&&(s.temp>45||s.oilTemp>45))return refuse('Allow the exhaust to cool. Run a full simulated cooldown.',true)
+  if(id==='reservoir'||wetParts.includes(id)){
+    if(s.temp>45||s.coolantPressure>16)return refuse('Do not open a hot or pressurized cooling circuit.',true)
+    if(id==='reservoir'){
+      if(action==='recover'&&tool==='Coolant recovery unit'&&s.coolant>0){
+        w.coolantDrained=(w.coolantDrained||0)+s.coolant
+        s.coolant=0;w.pressurePass=false
+        return pass('Cold coolant captured in the closed service fixture.')
+      }
+      if(wetParts.some(key=>missing(s,key)))return refuse('Seal all coolant connections first.')
+      if(action==='refill'&&tool==='Vacuum filler'&&s.coolant===0){
+        s.coolant=6
+        return pass('Vacuum fill complete · 6 L training mixture. Check for leaks before running.')
+      }
+      if(action==='pressure'&&tool==='Pressure tester'&&s.coolant===6){
+        if(['coolantLeak','radiatorLeak'].includes(s.fault))return refuse('Pressure drops. Locate the leak.')
+        w.pressurePass=true
+        return pass('Cold pressure fixture held 90 kPa for a simulated minute and vented.')
+      }
+      return refuse('Select the appropriate closed cooling fixture and check fill level.')
+    }
+    if(s.coolant!==0)return refuse('Recover cold coolant at the expansion tank first.',true)
+  }
   if(action==='catch'&&id==='drain'&&tool==='Drain pan'){
     w.pan=true
     return pass('Collection pan aligned below sump.')
@@ -213,6 +287,11 @@ export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
       w.waste+=s.oil
       s.oil=0
     }
+    if(/^(pad|caliper|rotor)/.test(id)){
+      if(!frictionJob(w.job))return refuse('Open an axle work order first.')
+      if(s.brake>0||s.brakePressure>0)return refuse('Release brake pressure before disassembly.',true)
+      w.seated=false
+    }
     s.removed.push(id)
     w.removedOnce.push(id)
     return pass(part.name+' placed in tray.')
@@ -221,26 +300,33 @@ export function work(s,{action,id,tool,hood,lift,now=Date.now()}) {
     const first=s.removed.find(key=>parts[key]?.requires.includes(id))
     if(first) return refuse('Refit '+parts[first].name+' first.')
     if(tool!==part.install) return refuse('Use '+part.install+' to fit this part.')
-    if(id===target&&!w.checked.includes(id)) return refuse('Inspect the removed part before assembly.')
+    if(targets(w).includes(id)&&!w.checked.includes(id)) return refuse('Inspect the removed part before assembly.')
     if(action==='replace'){
-      if(id!==target||refit(w.job))w.unnecessary++
+      if(!targets(w).includes(id)||refit(w.job))w.unnecessary++
       if(!w.replaced.includes(id))w.replaced.push(id)
       if(id==='battery')s.charge=.95
     }
     s.removed=s.removed.filter(key=>key!==id)
-    if(id===target&&(action==='replace'||refit(w.job))) injectFault(s,'')
+    if(targets(w).includes(id)&&!remaining(w).length&&(action==='replace'||refit(w.job))) injectFault(s,'')
     return pass(part.name+' fitted.'+(tool===torque?' Training torque applied.':''))
   }
   return refuse('Check the selected part, tool and action.')
 }
 
+function toolFor(id){
+ return id.startsWith('pad')?'Pad gauge':id.startsWith('rotor')?'Dial indicator':inspect
+}
 export function guide(s,{hood,lift}) {
   const w=s.service
   if(!w.job||w.done)return null
-  const target=orders[w.job][1]
+  const target=remaining(w)[0]||orders[w.job][1]
   if(!w.locked){
     if(ready(s)){
       if(lift) return {label:'Lower the lift'}
+      if(frictionJob(w.job)&&s.brakePressure<1000)return {action:'pressureHold',label:'Load panel · hold brake above 1,000 kPa'}
+      if(axleJobs[w.job])return {action:'verify',label:'Verify stationary fixture readings'}
+      if(checkRun(s)&&['thermostat','waterPump','radiator','fan','oxygen'].includes(w.job))
+        return {action:'warm',label:'Start in neutral and run the stationary warm test'}
       return {action:'verify',label:w.job==='wheel'?'Verify wheel fit':'Start and verify after 1 simulated second'}
     }
     return {action:'lock',label:'Stop and secure the vehicle'}
@@ -255,19 +341,23 @@ export function guide(s,{hood,lift}) {
     const p=parts[id]
     const first=p.requires.find(key=>!missing(s,key))
     if(first)return take(first)
+    if(wetParts.includes(id)&&s.coolant>0)return at('reservoir','recover','Coolant recovery unit','Recover cold coolant')
     if(id==='drain'&&!w.pan)return at(id,'catch','Drain pan','Position pan')
     return at(id,'remove',p.remove,'Remove')
   }
   if((!w.checked.includes(target)||(!refit(w.job)&&!w.replaced.includes(target)))&&!missing(s,target))
     return take(target)
-  if(missing(s,target)){
-    if(!w.checked.includes(target))return {id:target,action:'inspect',tool:inspect,label:'Inspect · '+parts[target].name}
+  if(missing(s,target)&&remaining(w).length){
+    if(!w.checked.includes(target))return {id:target,action:'inspect',tool:toolFor(target),label:'Inspect · '+parts[target].name}
     return refit(w.job)?at(target,'install',parts[target].install,'Refit'):at(target,'replace',parts[target].install,'Fit new')
   }
   const id=s.removed.at(-1)
   if(id==='oilCap'&&!s.oil)return at(id,'fill','Funnel','Fill oil')
   if(id)return at(id,'install',parts[id].install,'Refit')
+  if(frictionJob(w.job)&&!w.seated)return lift?{label:'Lower the lift'}:{action:'seat',label:'Seat pads with the pedal simulator'}
   if(!s.oil)return take('oilCap')
+  if(w.coolantDrained&&!s.coolant)return at('reservoir','refill','Vacuum filler','Refill and bleed')
+  if(w.coolantDrained&&!w.pressurePass)return at('reservoir','pressure','Pressure tester','Pressure test')
   return {action:'unlock',label:'Release lockout'}
 }
 export {clearCodes}

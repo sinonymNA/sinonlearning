@@ -68,8 +68,20 @@ export default function Service({s,selected,select,refresh,mode,hood,lift}) {
         <button onClick={()=>apply('install')}>Refit original</button>
         <button onClick={()=>apply('replace')}>Fit new part</button>
       </>}
+      {selected==='reservoir'&&<>
+        <button onClick={()=>apply('recover')}>Recover coolant</button>
+        <button onClick={()=>apply('refill')}>Vacuum fill</button>
+        <button onClick={()=>apply('pressure')}>Pressure test</button>
+      </>}
+      {w.coolantDrained>0&&<small>Coolant {s.coolant.toFixed(1)} L · Captured {w.coolantDrained.toFixed(1)} L</small>}
+      {['thermostat','waterPump','radiator','fan','oxygen'].includes(w.job)&&<button onClick={()=>apply('warm')}>Stationary warm test</button>}
       {selected==='drain'&&<button onClick={()=>apply('catch')}>Position pan</button>}
       {selected==='oilCap'&&<button onClick={()=>apply('fill')}>Fill oil</button>}
+      {['pads','rotor'].includes(w.job)&&<>
+       <button onClick={()=>apply('seat')}>Seat pads</button>
+       <small>Hydraulic pressure {Math.round(s.brakePressure)} kPa · {w.seated?'Pads seated':'Keep the pedal released until reassembled'}</small>
+      </>}
+      {w.job==='abs'&&<small>Roller reference 30 km/h · pickup {s.absSpeed} km/h</small>}
       {w.job==='oil'&&<small>Sump {s.oil.toFixed(2)} L · Collected {w.waste.toFixed(2)} L</small>}
       {s.removed.length>0&&<>
         <h3>Parts tray</h3>

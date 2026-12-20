@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useRef,useSyncExternalStore,useEffectEvent} from 'react'
-import {Boxes,Box,ChevronRight,Eye,EyeOff,Search,Maximize,Focus,RotateCcw,Settings,BookOpen,Wrench,Activity,ChartColumn,PanelLeft,PanelRight,Power,Pause,Play,StepForward,Layers,Tag,Scan,HelpCircle,Save,Car,SlidersHorizontal,LucideX,LocateFixed} from 'lucide-react'
+import {Boxes,Box,ChevronRight,Eye,EyeOff,Search,Maximize,Focus,RotateCcw,Settings,BookOpen,Wrench,Activity,ChartColumn,PanelLeft,PanelRight,Power,Pause,Play,StepForward,Layers,Tag,Scan,HelpCircle,Save,Car,SlidersHorizontal,LucideX,LocateFixed,Undo2,Redo2,Camera} from 'lucide-react'
 import {advance,start,stop,shift} from './sim.mjs'
 import {paths} from './paths.mjs'
 import {createLab,project,serialize,cutaway} from './project.mjs'
@@ -21,19 +21,53 @@ export default function Lab({owner}){
  useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot)
  const lab=store.getModel()
  const [mode,setMode]=useState('Explore'),[left,L]=useState(false),[right,R]=useState(false),[query,Q]=useState(''),[opened,O]=useState([]),[tool,T]=useState(''),[msg,M]=useState(''),[status,S]=useState('Loading 3D workspace'),[parts,P]=useState([]),[full,F]=useState(false)
+ const history=useRef({past:[],future:[]})
  const render=store.publish
  const host=useRef(),api=useRef(),timer=useRef(),side=useRef()
  function notify(x){M(x);clearTimeout(timer.current);timer.current=setTimeout(()=>M(''),4500)}
  function save(){try{localStorage.setItem(key,serialize(lab));return true}catch{return false}}
  function refresh(persist=true){api.current?.invalidate();render();if(persist&&!save())notify('Storage unavailable · changes are temporary')}
- function set(patch){Object.assign(lab,patch);refresh()}
+ function view(){
+  const {car,hidden,selected,isolate,opacity,explode,section,cut,path}=lab
+  return {layout:{car,hidden,selected,isolate,opacity,explode,section,cut,path},camera:api.current?.save()}
+ }
+ function restoreView({layout,camera}){
+  Object.assign(lab,layout)
+  if(camera)api.current?.recall(camera)
+  T('')
+  refresh()
+ }
+ function undo(back){
+  const {past,future}=history.current
+  const next=(back?past:future).pop()
+  if(!next)return notify('No more view changes')
+  ;(back?future:past).push(view())
+  restoreView(next)
+ }
+ function set(patch){
+  if(['car','hidden','section','isolate','opacity','explode'].some(k=>k in patch)){
+   history.current.past.push(view())
+   if(history.current.past.length>40)history.current.past.shift()
+   history.current.future=[]
+  }
+  Object.assign(lab,patch);refresh()
+ }
+ function preset(k){
+  const z=lab.lift?1200:0
+  const views={
+   Bay:[[550,1150,700],[0,60,0]],
+   Underbody:[[800,-1050,-430],[0,-100,-1100]],
+   Driver:[[410,590,-1480],[390,440,120]],
+   Tail:[[-1650,650,-5800],[0,200,-2400]]
+  }
+  set({car:true,path:null,hidden:[],selected:'',section:false,opacity:1,isolate:false,explode:0,hood:k==='Bay'||lab.hood})
+  api.current?.recall(views[k].map(([x,y,d])=>[x,y+z,d]))
+  T('')
+ }
  function select(id,focus=true){
   const a=api.current,p=a?.parts.find(x=>x.id===id)
   if(!p)return
-  if(p.car&&!lab.car)lab.car=true
-  if(lab.selected!==id)lab.isolate=false
-  if(lab.path&&!paths[lab.path]?.ids.includes(id))lab.path=null;lab.selected=id;lab.hidden=lab.hidden.filter(x=>x!==id)
-  if(/^piston[1-4]$/.test(id))lab.cylinder=+id.slice(-1)
+  store.choose(p)
   if(focus)a.focus(id)
   if(window.innerWidth<1000)L(false)
   if(side.current)side.current.scrollTop=0
@@ -49,7 +83,7 @@ export default function Lab({owner}){
   import('./viewer').then(({mount})=>{
    if(cancelled)return
    L(window.innerWidth>=1000);R(window.innerWidth>=760)
-   const a=mount(host.current,lab,onRefresh,onSelect,S)
+   const a=mount(host.current,lab,(...args)=>onRefresh(...args),(...args)=>onSelect(...args),S)
    api.current=a;P(a.parts);O([a.parts[0]?.system]);S('')
    interval=setInterval(()=>{if(!lab.paused&&lab.s.status==='running')persist()},3000)
    window.addEventListener('pagehide',persist)
@@ -86,7 +120,7 @@ export default function Lab({owner}){
  {left&&<aside>
  <div className="al-between"><h3>Components</h3><Icon t="Close components" i={PanelLeft} fn={()=>L(false)}/></div>
  <label className="al-search"><Search size={16}/><input type="search" aria-label="Search components" placeholder="Search components" value={query} onChange={e=>Q(e.target.value)}/></label>
- <div className="al-between"><small>{parts.length} entries</small><button onClick={()=>set({hidden:[],isolate:false,opacity:1,path:null})}>Show all</button></div>
+ <div className="al-between"><small>{parts.length} entries</small><button onClick={()=>set({hidden:[],isolate:false,opacity:1,path:null,section:false})}>Show all</button></div>
  <div className="al-tree">
  {Object.entries(systems).map(([sys,items])=>{
  const open=query||opened.includes(sys)
@@ -104,7 +138,7 @@ export default function Lab({owner}){
  <option value="Cutaway">I4 · Cutaway</option><option value="Engine">I4 · Complete</option><option value="Vehicle">S1 · Vehicle</option></select>
  <div className={'al-state '+s.status}>{paused&&live?'Paused':s.status}</div>
  {!right&&<Icon i={PanelRight} t="Inspector" fn={()=>{R(true);if(mobile())L(false)}}/>}</div>
- <div className="al-rail"><Icon i={RotateCcw} t="Reset camera" fn={()=>api.current?.reset()}/><Icon t="Focus selected" i={Focus} fn={()=>selected?api.current?.focus(selected):notify('Select a part first')}/><Icon i={Tag} t="Labels" on={lab.labels} fn={()=>set({labels:!lab.labels})}/><Icon i={LocateFixed} t="Restore assembly" fn={()=>restore()}/></div>
+ <div className="al-rail"><Icon i={Camera} t="Camera views" fn={()=>choose('Camera views')}/><Icon i={RotateCcw} t="Reset camera" fn={()=>api.current?.reset()}/><Icon t="Focus selected" i={Focus} fn={()=>selected?api.current?.focus(selected):notify('Select a part first')}/><Icon i={Tag} t="Labels" on={lab.labels} fn={()=>set({labels:!lab.labels})}/><Icon i={LocateFixed} t="Restore assembly" fn={()=>restore()}/></div>
  {status&&<div className="al-status">{status}</div>}
  {msg&&<div className="al-notice" role="status">{msg}</div>}
  {tool&&<div className="al-pop">
@@ -113,14 +147,20 @@ export default function Lab({owner}){
  {tool==='X-ray'&&<Slider name="Opacity" min={.04} value={opacity} fn={v=>set({opacity:v})}/>}
  {tool==='Section'&&<Slider name="Depth" min={-1} value={lab.cut} fn={v=>set({cut:v})}/>}
  {tool==='Access'&&accessButtons}
+ {tool==='Camera views'&&<>
+ <div className="al-row">{['Bay','Underbody','Driver','Tail'].map(k=><button key={k} onClick={()=>preset(k)}>{k}</button>)}</div>
+ <div className="al-row"><button onClick={()=>undo(true)}><Undo2 size={14}/>Undo view</button><button onClick={()=>undo(false)}><Redo2 size={14}/>Redo view</button></div>
+ <button onClick={()=>set({captured:view()})}>Save view</button>
+ {lab.captured&&<button onClick={()=>restoreView(lab.captured)}>Recall view</button>}
+ </>}
  {tool==='Help'&&<><p>Drag to orbit. Right-drag to pan. Scroll or pinch to zoom. Double-click a part to focus it. Search across the engine and car.</p><p>Scrub to pause at any angle. Start at 1×, then slow down to watch valve events. The S1 is fictional. Training only. Never use these exercises as service instructions.</p><a href="/autolab/credits">Credits & licenses</a></>}
  {tool==='Settings'&&<><select aria-label="Graphics" value={quality} onChange={e=>set({quality:+e.target.value})}>{['Low','Medium','High','Ultra'].map((q,i)=><option key={q} value={i}>{q}</option>)}</select>
- <p>{owner==='guest'?'Guest':'Account'} · device storage · {lab.fps||0} rendered fps</p>
+ <p>{owner==='guest'?'Guest':'Account'} · device storage · {lab.software?'Software graphics':'WebGL 2'} · {lab.fps||0} rendered fps</p>
  <div className="al-row"><button onClick={()=>set({bookmark:api.current?.save()})}>Save camera</button>{lab.bookmark&&<button onClick={()=>api.current?.recall(lab.bookmark)}>Recall</button>}<button onClick={()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('.al').requestFullscreen?.()}>Fullscreen</button></div></>}
  {tool==='Dynamometer'&&<>
- <Slider name="Load" value={s.load} fn={v=>{s.load=v;refresh()}} unit={Math.round(s.load*100)+'%'}/>
- <Slider name="Clutch engagement" value={s.clutch} fn={v=>{s.clutch=v;refresh()}} unit={Math.round(s.clutch*100)+'%'}/>
- <Slider name="Brake" value={s.brake} fn={v=>{s.brake=v;s.brakePressure=8000*v;refresh()}} unit={Math.round(s.brake*100)+'%'}/>
+ <Slider name="Load" value={s.load} fn={v=>{store.input("load",v);refresh()}} unit={Math.round(s.load*100)+'%'}/>
+ <Slider name="Clutch engagement" value={s.clutch} fn={v=>{store.input("clutch",v);refresh()}} unit={Math.round(s.clutch*100)+'%'}/>
+ <Slider name="Brake" value={s.brake} fn={v=>{store.input("brake",v);refresh()}} unit={Math.round(s.brake*100)+'%'}/>
  <div className="al-row">{[0,1,2,3,4,5].map(g=><button key={g} aria-pressed={g===s.gear} onClick={()=>{const err=shift(s,g);if(err)notify(err);refresh()}}>{g||'N'}</button>)}</div>
  <small>Rollers · {s.speed.toFixed(1)} km/h · {Math.round(s.brakePressure)} kPa</small></>}
  </div>}
@@ -136,14 +176,14 @@ export default function Lab({owner}){
  <Icon i={paused?Play:Pause} t={paused?'Resume':'Pause'} fn={()=>set({paused:!paused})}/><Icon i={StepForward} t="Step 5 degrees" fn={()=>scrub(s.angle+5)}/>
  <select aria-label="Speed" value={lab.speed} onChange={e=>set({speed:+e.target.value})}>{[1,.25,.05,.01].map(v=><option value={v} key={v}>{v}×</option>)}</select>
  <strong>{Math.round(s.rpm)} <small>RPM</small></strong>
- <Slider name="Throttle" value={s.throttle} fn={v=>{s.throttle=v;refresh()}} unit={Math.round(100*s.throttle)+'%'}/></div>
+ <Slider name="Throttle" value={s.throttle} fn={v=>{store.input("throttle",v);refresh()}} unit={Math.round(100*s.throttle)+'%'}/></div>
  <Slider name="Crank" value={s.angle} max={720} step={1} fn={scrub} unit={Math.floor(s.angle)+'° / 720°'}/>
  </footer></section>
  {right&&<aside className="al-right" ref={side}>
  <div className="al-between"><h3>{mode==='Explore'?'Inspector':mode}</h3><Icon i={PanelRight} t="Close inspector" fn={()=>R(false)}/></div>
  {mode==='Explore'?<>
  {part?<><div className="al-cap">{part.system}</div><h2>{part.name}</h2><p>{part.description}</p>
- <div className="al-row"><button onClick={()=>set({isolate:!isolate})} aria-pressed={isolate}>Isolate</button><button onClick={()=>toggle(selected)}>{hidden.includes(selected)?'Show':'Hide'}</button><button onClick={()=>set({selected:'',isolate:false})}>Deselect</button></div></>:<><div className="al-cap">Sinon S1 / Powertrain</div><h2>Inline-four</h2><p>1.8 L · DOHC · 16 valves · Gasoline</p></>}
+ <div className="al-row"><button onClick={()=>set({isolate:!isolate})} aria-pressed={isolate}>Isolate</button><button onClick={()=>toggle(selected)}>{hidden.includes(selected)?'Show':'Hide'}</button><button onClick={()=>set({selected:'',isolate:false})}>Deselect</button></div></>:<><div className="al-cap">Sinon S1 / Powertrain</div><h2>Inline-four</h2><p>1.8 L · DOHC · 16 valves · Gasoline</p><small>Training simulation · Fictional specifications</small></>}
  <hr/>
  <select aria-label="Trace system" value={lab.path||''} onChange={e=>{
   const id=e.target.value

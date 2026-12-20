@@ -78,7 +78,7 @@ export function injectFault(s,id) {
 const missing = (s,id) => s.removed.includes(id);
 function electrical(s) {
   const connected = !['battery','terminalNeg','terminalPos'].some(id => missing(s,id));
-  const charging = s.status === 'running' && s.fault !== 'alternator' &&
+  const charging = s.status === 'running' && !['alternator','beltSlip'].includes(s.fault) &&
     !missing(s,'alternator') && !missing(s,'belt');
   s.chargingVoltage = charging ? 14.15 : 0;
   const rest = 11.4 + 1.37*s.charge;
@@ -103,7 +103,7 @@ function unsafe(s) {
   if (s.service?.locked) return 'Release the service lock after reassembly.';
   if (s.oil < 1.5 || s.oil > 4.5) return 'Check the oil level before starting.';
   if (s.coolant < 2 || s.temp >= 115) return 'Cool the engine and check the coolant level.';
-  const absent = s.removed.find(id => /^(battery|terminalNeg|terminalPos|sump|drain|oilCap|oilFilter|airBox|airFilter|belt|wheel[1-4]|lug[1-4]|plug[1-4]|head|crank|chain|cover|block|flywheel)$/.test(id));
+  const absent = s.removed.find(id => /^(battery|terminalNeg|terminalPos|sump|drain|oilCap|oilFilter|alternator|starter|hose|returnHose|fan|radiator|waterPump|thermostat|airBox|airFilter|belt|wheel[1-4]|lug[1-4]|plug[1-4]|head|crank|chain|cover|block|flywheel)$/.test(id));
   return absent ? 'Refit ' + absent + ' before starting.' : '';
 }
 
@@ -167,19 +167,20 @@ function monitor(s) {
 
 function temperatures(s,running) {
   const flow = clamp(s.rpm / 950) * clamp((s.coolant-0.5)/4) *
-    (missing(s,'belt') || missing(s,'waterPump') ? 0 : 1);
+    (missing(s,'belt') || missing(s,'waterPump') || s.fault==='pumpFailure' ? 0 : 1);
   const thermostat = s.fault === 'thermostat' ? 0 :
     s.fault === 'thermostatOpen' ? 1 : clamp((s.temp-82)/12);
   s.circulation = flow*thermostat;
   s.fan = running && s.fault !== 'fan' && !missing(s,'fan') && s.temp > (s.fan ? 93 : 99);
+  if(s.fan && s.service?.job==='fan' && s.service.replaced.includes('fan')) s.service.fanPass=true
   const heat = running ? 0.34 + 0.28*s.throttle + 0.36*s.load : 0;
   const exchange = s.circulation*(s.temp-s.radiatorTemp)*0.05;
   const cooling = (s.radiatorTemp-20)*(0.0016 + (s.fan ? 0.019 : 0) + s.speed*0.00014);
   s.temp += dt * (heat / (0.5+0.5*flow) - exchange - (s.temp-20)*0.0012);
   s.radiatorTemp += dt * (exchange-cooling) * 3;
   s.oilTemp += dt * (s.temp + heat*26 - s.oilTemp) * 0.025;
-  s.coolantPressure = clamp((s.temp-35)*1.55,0,s.fault === 'coolantLeak' ? 28 : 110);
-  if (running && s.fault === 'coolantLeak') s.coolant = Math.max(0,s.coolant-dt*0.013);
+  s.coolantPressure = clamp((s.temp-35)*1.55,0,['coolantLeak','radiatorLeak'].includes(s.fault) ? 28 : 110);
+  if (running && ['coolantLeak','radiatorLeak'].includes(s.fault)) s.coolant = Math.max(0,s.coolant-dt*0.013);
 }
 
 function stall(s,reason) {

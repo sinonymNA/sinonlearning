@@ -1,3 +1,4 @@
+import {paths} from './paths.mjs'
 import { fresh } from './sim.mjs'
 export const cutaway=['block','head','cover','headGasket']
 export function project(data){
@@ -18,6 +19,18 @@ export function createLab(){
  const listeners=new Set()
  return {
   getModel:()=>lab,
+  choose({id,car}){
+   if(car)lab.car=true
+   if(lab.selected!==id)lab.isolate=false
+   if(lab.path&&!paths[lab.path]?.ids.includes(id))lab.path=null
+   lab.selected=id
+   lab.hidden=lab.hidden.filter(x=>x!==id)
+   if(/^piston[1-4]$/.test(id))lab.cylinder=+id.slice(-1)
+  },
+  input(key,value){
+    lab.s[key]=value
+    if(key==="brake")lab.s.brakePressure=8000*value
+  },
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
   snapshot:()=>version,
   publish(){version++;for(const fn of listeners)fn()}

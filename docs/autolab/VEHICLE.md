@@ -7,5 +7,6 @@ The generator in `app/autolab/vehicle.js` builds in millimeters with crank origi
 ## Fidelity limits
 
 - This original training model is schematic. Seat scale, the curved skin, suspension pickup points, hose routing and attachment clearances require mechanical review. Some panel seams have gaps. There is no collision solver.
-- Brake pairs, lugs, sensor clusters, linkages and several service parts are selectable sets. The manual transaxle has an exterior housing and simplified clutch and differential. Gear stacks, wheel rotation, pedal travel, operational lamps, belt motion, radiator fan drive, working HVAC and articulated suspension are unfinished.
+- Brake pairs, lugs, sensor clusters, linkages and several service parts are selectable sets. The manual transaxle has an exterior housing and simplified clutch and differential. Gear stacks, pedal travel, operational lamps, belt motion, radiator fan drive, working HVAC and articulated suspension are unfinished.
 - The lowered lift uses compressed geometry. Hinge poses switch immediately. Interference between the drivetrain, accessories, tubing and service access must be audited against the full model before procedural certification.
+Wheel, lug and disc mesh pivots now follow the roller angle. The chassis remains stationary.

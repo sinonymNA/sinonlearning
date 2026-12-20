@@ -5,10 +5,14 @@ import {begin,cases,diagnose,guide,orders,parts,test,work} from '../app/autolab/
 
 function complete(s){
   const access={hood:true,lift:false}
-  for(let i=0;i<32&&!s.service.done;i++){
+  for(let i=0;i<48&&!s.service.done;i++){
     const step=guide(s,access)
     if(!step.action){access.lift=step.label.startsWith('Raise'); continue}
-    if(step.action==='verify'&&s.service.job!=='wheel'){
+    if(step.action==='pressureHold'){
+      s.brake=.5;advance(s,.2)
+      continue
+    }
+    if(['verify','warm'].includes(step.action)&&!['wheel','pads','rotor','abs'].includes(s.service.job)){
       assert.equal(start(s),'')
       advance(s,2)
     }
@@ -98,3 +102,35 @@ it('All service and diagnostic targets resolve to actual mesh groups, with no de
   for(const id of Object.keys(parts))check(id)
 })
 
+
+it('Cold coolant isolation and pump drive lockout',()=>{
+  const s=fresh()
+  begin(s,'thermostat')
+  const act=(action,id,tool)=>work(s,{action,id,tool,hood:true})
+  act('lock')
+  s.temp=88
+  assert.equal(act('recover','reservoir','Coolant recovery unit').ok,false)
+  assert.equal(s.coolant,6)
+  s.temp=20
+  assert.equal(act('remove','hose','Clamp pliers').ok,false)
+  assert.ok(act('recover','reservoir','Coolant recovery unit').ok)
+  assert.ok(act('remove','hose','Clamp pliers').ok)
+  assert.equal(act('refill','reservoir','Vacuum filler').ok,false)
+  assert.equal(act('unlock').ok,false)
+  assert.equal(act('remove','belt','Tensioner bar').ok,false)
+  assert.equal(s.coolant,0)
+})
+
+it('A single corner cannot resolve an axle complaint or pass a pressure test',()=>{
+ const s=fresh()
+ begin(s,'pads')
+ const lift={hood:false,lift:true}
+ for(let i=0;i<12&&!s.service.replaced.includes('pad1');i++){
+  const step=guide(s,lift)
+  assert(work(s,{...step,...lift}).ok,step.label)
+ }
+ assert.deepEqual(s.service.replaced,['pad1'])
+ assert.equal(s.fault,'pads')
+ assert.equal(work(s,{action:'seat'}).ok,false)
+ assert.equal(work(s,{action:'verify'}).ok,false)
+})

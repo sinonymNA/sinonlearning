@@ -4,7 +4,7 @@ import {chromium} from 'playwright'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',
   args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try{
-  const page=await browser.newPage({viewport:{width:1440,height:930}})
+  const page=await browser.newPage({deviceScaleFactor:0.5,viewport:{width:1440,height:930}})
   const errors=[]
   page.setDefaultTimeout(95000)
   page.on('pageerror',e=>errors.push(e.message))

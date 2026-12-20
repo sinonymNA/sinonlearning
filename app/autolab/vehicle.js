@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const X = Math.PI/2
-export function buildVehicle(add) {
+export function buildVehicle(add,low=false) {
  const mat=(color,metalness=.4,roughness=.38,opacity=1)=>new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide,opacity,transparent:opacity<1,depthWrite:opacity===1})
  const paint=mat(0x1062ca,.57,.23),dark=mat(0x151b24,.2),steel=mat(0x949eac,.74),chrome=mat(0xe3e9f0,.8,.22),red=mat(0xcb2635),amber=mat(0xf9ac42),rubber=mat(0x18191e,0,.76),glass=mat(0x193751,.56,.12,.71),cloth=mat(0x364457,0,.92),lamp=mat(0xdaefff)
  lamp.emissive.setHex(0x88cfff)
@@ -25,11 +25,11 @@ export function buildVehicle(add) {
    return o
  }
  const box=(g,m,p,w,h,d,r=0,...rot)=>mesh(g,m,r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),p,...rot)
- const cyl=(g,m,p,r,h,...rot)=>mesh(g,m,new T.CylinderGeometry(r,r,h,32),p,...rot)
- const ring=(g,m,p,r,t,...rot)=>mesh(g,m,new T.TorusGeometry(r,t,10,48),p,...rot)
+ const cyl=(g,m,p,r,h,...rot)=>mesh(g,m,new T.CylinderGeometry(r,r,h,low?12:32),p,...rot)
+ const ring=(g,m,p,r,t,...rot)=>mesh(g,m,new T.TorusGeometry(r,t,low?5:10,low?24:48),p,...rot)
  function tube(g,m,r,...points){
    const curve=new T.CatmullRomCurve3(points.map(vec))
-   mesh(g,m,new T.TubeGeometry(curve,points.length*4,r,8),[0,0,0])
+   mesh(g,m,new T.TubeGeometry(curve,points.length*4,r,low?5:8),[0,0,0])
  }
  // Loft smooth panels with shared vertices, including curved wheel openings.
  function loft(g,m,u,v,fn){
