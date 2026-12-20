@@ -7,3 +7,5 @@ The S1 training model has 243 selectable entries, including 231 physical groups 
 Read SERVICE, SIMULATION_SPEC, VEHICLE, CURRICULUM and COMPONENT_REGISTRY for assumptions and limits. TEST_RESULTS records the coverage of specific revisions.
 
 Checkpoint 64d5c32 introduced per-position fastener passes and recovery for interrupted service and damaged local records. The two initially blocked pump paths share a fix verified through the diagnosis-to-repair browser flow. This supersedes the earlier pump limitation. The unassisted workflow, geometry and device acceptance criteria still need separate verification.
+
+The latest application build at 64d5c32 passed. Across two revisions, browser coverage includes the complete set of guided diagram orders, cases and 50 lesson paths, plus focused 3D, history and recovery checks. Standalone pump, head removal, gasket and rebuild have been rerun with the revised code. Full 3D service coverage remains open. The provisional audit is 52/100. See TEST_RESULTS before using any counts as acceptance evidence.

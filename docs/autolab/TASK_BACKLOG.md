@@ -10,7 +10,7 @@ A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scen
 A07 | P1 | Workshop | A02 | Finished surfaces, lift, tools, shadows, no major intersections | IN PROGRESS | IN PROGRESS | Review workshop on hardware and verify occlusion
 A08 | P1 | Camera and overlays | A01 | Inspect all systems, trace connections and save views | IN PROGRESS | IN PROGRESS | Review walk and fly controls, outline and flow direction
 A09 | P1 | Learner records | A05 | Account isolation, local resume, review recommendations | IN PROGRESS | IN PROGRESS | Exercise recovery in Chromium and test signed-in account separation
-A10 | P0 | Release | A01–A09 | Production build, licenses, target devices, Railway and audit ≥95 | IN PROGRESS | NOT STARTED | Complete gates before release
+A10 | P0 | Release | A01–A09 | Production build, licenses, target devices, Railway and audit ≥95 | IN PROGRESS | NOT STARTED | Build passed. Complete remaining gates before release
 A11 | P1 | Safety and access | A03 | No unsafe lift, hot or moving service, keyboard and touch parity | IN PROGRESS | IN PROGRESS | Individual fasteners, lift positions, accessibility audit
 A12 | P1 | Vehicle systems | A02 | All listed subassemblies and measured interactions | IN PROGRESS | IN PROGRESS | HVAC, fuel regulation, manual gearbox internals, emissions and suspension
 A13 | P0 | Clutch service | A03 | Transmission support and axle extraction, alignment, pressure plate seating and controlled drive retest | IMPLEMENTED | IN PROGRESS | Review clutch fixture and transmission support
@@ -19,9 +19,9 @@ A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head 
 A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and prove compression and pressure | IN PROGRESS | IN PROGRESS | Distinguish leak paths and measure actual pressure loss
 A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | IN PROGRESS | IN PROGRESS | Model bearing clearance and out-of-range corrections
 A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | NOT STARTED | Automotive instructor review
-A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Retest pump service and altered head procedures, exercise unguided paths and 3D
+A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Extend 3D and unguided negative coverage. Diagram paths passed across revisions
 A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with shared lift interlocks | IMPLEMENTED | VERIFIED | Keep seeded recovery and diagnosis in regression runs
-A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Mobile visibility and rebuild rerun. Gasket case passed in Chromium
+A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Mobile visibility. Head service, gasket and rebuild passed in Chromium
 A22 | P1 | Local recovery | A09 | Preserve a bad project before a clean save and retain valid active work | IMPLEMENTED | VERIFIED | Test quota errors separately under A09
 A23 | P1 | Lesson browser regression | A05 | All 50 activities and restored mastery history pass in diagram mode | IMPLEMENTED | VERIFIED | Extend coverage to small touch devices
 A24 | P1 | Post-mastery feedback | A05 | A learner who passes all activities sees a suitable review option | NOT STARTED | NOT STARTED | Replace empty recommendation section

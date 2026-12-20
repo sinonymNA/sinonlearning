@@ -35,3 +35,25 @@ With ALL_LESSONS=1, the Chromium diagram run completed all 50 practical sequence
 The RESUME_PUMP=1 regression uses a seeded incomplete job matching the earlier order of operations in an isolated browser. It confirmed that lowering was blocked, then completed the original work order and verification in 27 guided actions without discarding the project.
 
 The 3D exploration test on 64d5c32 passed in Chromium against development with SwiftShader, DPR 0.6, during build and test contention. Time to the tree was 50.104 s. A short running sample averaged 0.528 RAF callbacks/s. No page or console errors were collected. These numbers include software rendering and contention and fall far below the desktop target. Reviewed captures of the engine, vehicle, raised lift and engine at 820×1024 and 390×844 CSS pixels. The new floor and tools are visible. The Access panel overlays part of the raised vehicle. Engine cutaway leaves unsupported-looking bolt shanks and hoses visible. The dev indicator overlaps the lower left. Panel reopening and document bounds passed at both smaller sizes. Physical mobile touch, thermal behavior, hardware GPU performance and real workshop dimensions remain unverified.
+
+The build of the application at 64d5c32 passed compilation, type checks and 87/87 static page generation. The route report shows dynamic /autolab and static /autolab/credits. Reuse the same Next.js start command for local production testing. No Railway deployment is implied.
+
+For reproducible browser coverage run these commands sequentially in a separate terminal with the server on port 3000.
+
+```sh
+node scripts/autolab-e2e.mjs
+node scripts/autolab-diagram-e2e.mjs
+node scripts/autolab-service-e2e.mjs
+node scripts/autolab-drive-e2e.mjs
+node scripts/autolab-recovery-e2e.mjs
+ALL_LESSONS=1 node scripts/autolab-learn-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+ORDERS=all node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+CASES=all node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+RESUME_PUMP=1 node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+```
+
+The default profile in each test is ephemeral. The local production server uses no existing user profile. The browser suite requires Playwright and Chromium. The two complete service sweeps cover both standalone and customer-initiated work orders.
+
+Final targeted reruns at 64d5c32 passed. A fresh Chromium session using the development diagram completed the updated cylinder head order in 107 guided actions, standalone pump in 25 and rebuild in 264, including reload during fastener release. On the local production server, the WebGL-disabled fallback check passed and a deterministic customer sweep repeated oil pump and cylinder 3 compression loss through service, restart and verification in 26 and 108 guided actions respectively.
+
+Across 2e980cb and 64d5c32 all 38 standalone work orders and 25 diagnosis paths have completed in the rendered diagram interface. This combines the earlier sweep and changed-order reruns, not a single pass of every job on the final commit. Only a subset has browser evidence in 3D. Complete final-commit testing on representative hardware and independent negative tests are outstanding.
