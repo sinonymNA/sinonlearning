@@ -1,0 +1,83 @@
+.al .rb-tool {
+  display: grid;
+  grid-template-columns: 1.05fr minmax(176px, 1fr);
+  align-items: center;
+  width: min(860px, 100%);
+  gap: clamp(6px, 1vw, 18px);
+  padding: clamp(6px, 1.5vw, 24px);
+}
+.rb-tool > svg {
+  width: 100%;
+  max-height: calc(100dvh - 66px);
+}
+.al .rb-tool small {
+  display: block;
+  color: #a8caef;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.al .rb-tool b {
+  display: block;
+  color: #ffdc87;
+  font-size: clamp(15px, 1.45vw, 20px);
+}
+.al .rb-tool p {
+  font-size: clamp(13px, 1.25vw, 17px);
+  line-height: 1.3;
+  color: #eef3fc;
+  margin: 6px 0 9px;
+}
+.al .rb-tool button {
+  margin: 4px 0 0;
+  min-height: 38px;
+  color: white;
+  border-color: #679fda;
+  background: #244e7b;
+  font-size: clamp(13px, 1.2vw, 16px);
+  font-weight: 700;
+}
+.al .rb-tool label {
+  display: block;
+  font-weight: 650;
+}
+.al .rb-tool input {
+  width: 100%;
+  margin: 0;
+  display: block;
+  height: 34px;
+  touch-action: none;
+}
+.rb-tool label:has(:disabled) {
+  opacity: 0.6;
+}
+.al .rb-tool .rb-window {
+  accent-color: #fbc55c;
+}
+.al .rb-tool .rb-window:enabled {
+  appearance: none;
+  background: linear-gradient(to right, #496c93 42%, #7febad 42% 58%, #bc6969 58%) center/100% 8px
+    no-repeat;
+}
+.rb-window:enabled::-webkit-slider-thumb {
+  appearance: none;
+  background: #e7f3fd;
+  width: 18px;
+  height: 25px;
+  border-radius: 5px;
+  box-shadow: 0 1px 6px #0a2033;
+}
+.al .rb-tool :focus-visible {
+  outline: 2px solid #ffcb57;
+  outline-offset: 2px;
+}
+@media (max-height: 360px) {
+  .al .rb-tool p {
+    margin: 3px 0 6px;
+  }
+  .al .rb-tool button {
+    padding: 5px 7px;
+    min-height: 34px;
+  }
+}

@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { project, serialize } from '../app/autolab/project.mjs'
 import { chapters } from '../app/autolab/career.mjs'
 import { enroll, lessons } from '../app/autolab/curriculum.mjs'
-import { fixture } from '../app/autolab/toolkit.mjs'
+import { fixture, stationaryOrders, equipment } from '../app/autolab/toolkit.mjs'
 import { begin, guide } from '../app/autolab/service.mjs'
 const url = process.argv[2] || 'http://127.0.0.1:3045/autolab?diagram=1'
 import { readFileSync } from 'node:fs'
@@ -53,8 +53,8 @@ export async function exerciseTools(page, journey = false) {
     await page.getByText('Click! Release now.', { exact: true }).waitFor()
     await page.keyboard.up('Space')
   }
-  const ratchet = async (size = 10) => {
-    if (size !== 16 && size !== 22) await click('Socket ratchet')
+  const ratchet = async (size = 10, attached = false) => {
+    if (!attached && size !== 16 && size !== 22) await click('Socket ratchet')
     await click(size === 10 ? '8 mm socket' : size - 3 + ' mm socket')
     const slider = page.getByRole('slider', { name: 'Ratchet handle' })
     assert.equal(await slider.getAttribute('aria-disabled'), 'true')
@@ -65,8 +65,168 @@ export async function exerciseTools(page, journey = false) {
       await slider.press(key)
   }
   async function operate(f) {
+    const fill = (label, n) => page.getByLabel(label, { exact: true }).fill(String(n))
+    if (['cradle', 'bell', 'diaphragm', 'arbor'].includes(f.id)) {
+      await click(equipment[f.id].name)
+      if (f.id === 'cradle') {
+        await click('Lock engine beam')
+        await fill('Jack position', 60)
+        await fill('Jack height', 100)
+        await click('Strap gearbox')
+      }
+      if (f.id === 'bell') {
+        await ratchet(17, true)
+        await fill('Transaxle travel', 100)
+        await click('Park transaxle')
+      }
+      if (f.id === 'diaphragm') {
+        await click('Capture cover')
+        await shot('diaphragm')
+        for (let i = 0; i < 2; i++) for (const n of [1, 4, 2, 5, 3, 6]) await click('Cover bolt ' + n)
+        await fill('Spring release', 100)
+        await click('Lift cover')
+      }
+      if (f.id === 'arbor') {
+        await fill('Horizontal offset', 0)
+        await fill('Vertical offset', 0)
+        await fill('Arbor depth', 100)
+        await click('Hold centered')
+      }
+      return
+    }
+    if (['support', 'strut', 'separator', 'hub', 'axle', 'geometry'].includes(f.id)) {
+      await click(equipment[f.id].name)
+      if (f.id === 'support') {
+        await fill('Saddle position', 50)
+        await fill('Saddle lift', 100)
+        await shot('support')
+        await click('Lock support')
+      }
+      if (f.id === 'strut') {
+        await click('Secure cradle')
+        await click('Outer mounts')
+        await fill('Cradle travel', 100)
+        await shot('strut')
+        await click('Store assembly')
+      }
+      if (f.id === 'separator') {
+        await click('Protect threads')
+        await fill('Jaw position', 50)
+        await fill('Forcing screw', 100)
+        await click('Release tool')
+      }
+      if (f.id === 'hub') {
+        await click('Bolt on bridge')
+        await fill('Puller axis', 50)
+        await fill('Hub travel', 100)
+        await shot('hub')
+        await click('Lift hub clear')
+      }
+      if (f.id === 'axle') {
+        await click('Fit seal guard')
+        await click('Release inner clip')
+        await fill('Axle travel', 100)
+        await shot('axle')
+        await click('Place on rack')
+      }
+      if (f.id === 'geometry') {
+        await click('Set ride height')
+        await fill('Steering center', 0)
+        await click('Measure play')
+        await shot('geometry')
+        await click('Within limit')
+      }
+      return
+    }
+    if (f.lugs || f.id === 'lug') {
+      await click(equipment[f.id].name)
+      if (f.install) await fill('Wheel torque', 110)
+      else await click('19 mm')
+      if (!journey) await shot('lugs')
+      for (const n of [1, 3, 5, 2, 4]) {
+        await click('Wheel bolt ' + n)
+        await fill('Socket travel', f.install ? 110 : 100)
+      }
+      return
+    }
+    if (f.rim) {
+      await click('Flashlight')
+      await fill('Rim sweep', 360)
+      await click('No visible damage')
+      return
+    }
+    if (f.id === 'tread') {
+      await click('Tread gauge')
+      await click('Seat gauge')
+      await fill('Tread probe', 10)
+      await click('Record depth')
+      return
+    }
+    if (f.id === 'dolly') {
+      await click('Tire dolly')
+      await click(f.part === 'wheel1' ? 'Rear left' : 'Rear right')
+      await fill('Dolly travel', 100)
+      return
+    }
+    if (['hook', 'carrier', 'padGauge', 'spreader', 'dial'].includes(f.id)) {
+      await click(equipment[f.id].name)
+      if (f.id === 'hook') {
+        await click('Attach hook')
+        await ratchet(14, true)
+        await click('Hang caliper')
+      }
+      if (f.id === 'carrier') {
+        await click('Support disc')
+        await ratchet(17, true)
+      }
+      if (f.id === 'padGauge') {
+        await fill('Gauge position', 75)
+        await click('Lower probe')
+        await shot('pads')
+        await click((await saved()).padMm < 5 ? 'Below 5 mm' : 'At least 5 mm')
+      }
+      if (f.id === 'spreader') {
+        await click('Check reservoir')
+        await fill('Spreader travel', 100)
+        await click('Seat pads')
+      }
+      if (f.id === 'dial') {
+        await click('Zero dial')
+        await fill('Disc rotation', 360)
+        await shot('dial')
+        await click(
+          f.part === 'rotor1' && (await saved()).runoutMm > 0.08 ? 'Above 0.08 mm' : 'Within 0.08 mm',
+        )
+      }
+      return
+    }
     if (f.id === 'socket') return ratchet(f.size)
     if (f.id === 'torque') return torque(f.target)
+    if (['coolant', 'vacuumFill', 'pressure'].includes(f.id)) {
+      await click(equipment[f.id].name)
+      await click('Couple station')
+      const slider = page.getByLabel('Coolant control')
+      if (f.id === 'pressure') {
+        await slider.fill('105')
+        assert(await button('Test for decay').isDisabled())
+        await slider.fill('90')
+        await click('Test for decay')
+        await shot('pressure')
+        await click('Vent fixture')
+      } else {
+        if (f.id === 'vacuumFill') {
+          await slider.fill('65')
+          await click('Isolate vacuum')
+        }
+        await slider.fill('50')
+        const end = f.id === 'coolant' ? 'Seal waste tank' : 'Check level'
+        assert(await button(end).isDisabled())
+        await shot(f.id)
+        await slider.fill('100')
+        await click(end)
+      }
+      return
+    }
     if (f.id === 'recovery' || f.id === 'seal') {
       const test = f.id === 'seal'
       await click(test ? 'Seal tester' : 'Fuel recovery station')
@@ -202,6 +362,18 @@ export async function exerciseTools(page, journey = false) {
       for (const x of [0.25, 0.5, 0.75]) await page.mouse.click(b.x + b.width * x, b.y + b.height / 2)
       await click(
         {
+          speed1: 'Compare wheel signals',
+          bearing1: 'Dial indicator',
+          strut1: 'Damper oil',
+          strut2: 'The loaded spring',
+          arm1: 'Rear bushing',
+          axle1: 'Grease out, grit in',
+          clutch: 'Lining near the rivets',
+          hose: 'Loses coolant and pressure',
+          thermostat: 'Radiator path opens',
+          radiator: 'Increase heat transfer area',
+          fan: 'Power isolated',
+          waterPump: 'Circulates coolant',
           oxygen: 'After warm-up',
           fuelPump: 'Check flow against pressure',
           maf: 'Look without touching',
@@ -307,8 +479,21 @@ export async function exerciseTools(page, journey = false) {
       } else if (step.action === 'warm') {
         if (lab.s.status !== 'running') await click('Start')
         await click('Run warm test')
+      } else if (step.action === 'seat') {
+        const pedal = page.getByLabel('Pedal stroke')
+        for (let j = 0; j < 3; j++) {
+          await pedal.fill('100')
+          await pedal.fill('0')
+        }
+      } else if (step.action === 'pressureHold') {
+        await page.getByLabel('Brake pressure hold').fill('30')
       } else if (step.action === 'verify') {
-        if (lab.s.status !== 'running') await click('Start')
+        if (!stationaryOrders.includes(id) && lab.s.status !== 'running') await click('Start')
+        if (id === 'clutch') {
+          await click('Secure rollers')
+          await click('Run drive cycle')
+          await shot('rollers')
+        }
         await click('Verify repair')
         await click('View career')
         assert((await saved()).service.done)
@@ -389,26 +574,23 @@ export async function exerciseTools(page, journey = false) {
       }
       if (process.env.ENGINE) {
         const first = process.env.ENGINE
-        const jobs = chapters.slice(2, 5).flatMap((ch) => ch.jobs)
-        assert(jobs.indexOf(first) > 0)
+        const index = chapters.findIndex((c) => c.jobs.includes(first))
+        assert(index >= 2)
+        const jobs = chapters.slice(2, index + 1).flatMap((ch) => ch.jobs)
         lab.s.service.history.push(
           ...jobs
             .slice(0, jobs.indexOf(first))
             .map((job) => ({ job, score: 100, safety: 0, unnecessary: 0 })),
         )
-        Object.assign(lab.s.toolSkills, { pan: true, filter: true, funnel: true })
-        if (first !== 'oilPump') lab.s.toolSkills.primer = true
-        if (chapters[4].jobs.includes(first)) {
-          Object.assign(lab.s.toolSkills, { plug: true, compression: true })
-          if (first !== 'maf') lab.s.toolSkills.torx = true
-          if (!['maf', 'vacuum'].includes(first)) lab.s.toolSkills.pliers = true
-          lab.s.learning.credits.push(
-            ...chapters.slice(3, 5).flatMap((c) => c.topics.map((i) => lessons[i].title)),
-          )
-        }
+        for (const [id, t] of Object.entries(equipment))
+          if (t.chapter <= index) lab.s.toolSkills[id] = true
+        lab.s.learning.credits.push(
+          ...chapters.slice(3, index + 1).flatMap((c) => c.topics.map((i) => lessons[i].title)),
+        )
+        if (index === 2) Object.assign(lab.s.toolSkills, { pan: true, filter: true, funnel: true })
+        if (first === 'gasket') lab.s.toolSkills.primer = true
         if (first === 'compressionTest') lab.s.toolSkills.plug = true
-        if (['coil', 'plug', 'compressionTest'].includes(first))
-          lab.s.learning.credits.push(...chapters[3].topics.map((i) => lessons[i].title))
+        if (first === 'vacuum') lab.s.toolSkills.torx = true
       }
       await page.addInitScript(
         ([k, data]) => {
@@ -419,7 +601,18 @@ export async function exerciseTools(page, journey = false) {
       await page.goto(url)
     }
     await click('Career')
-    if (process.env.ENGINE === 'maf' && process.env.INTAKE) {
+    if (process.env.GROUP) {
+      const index = Number(process.env.GROUP) - 1
+      assert.equal(process.env.ENGINE, chapters[index].jobs[0])
+      for (const id of chapters[index].jobs) await job(id)
+      await page.getByRole('heading', { name: chapters[index + 1].name }).waitFor()
+      await page.reload()
+      const s = await saved()
+      for (const [id, t] of Object.entries(equipment))
+        if (t.chapter === index + 1) assert(s.toolSkills[id], id)
+      assert(s.service.done && s.removed.length === 0)
+      console.log('Passed chapter', index + 1)
+    } else if (process.env.ENGINE === 'maf' && process.env.INTAKE) {
       for (const id of chapters[4].jobs) await job(id)
       await page.getByRole('heading', { name: chapters[5].name }).waitFor()
       await page.reload()

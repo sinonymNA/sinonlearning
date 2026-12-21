@@ -1,5 +1,13 @@
 # Current development checkpoint
 
+## Latest save · Guided Career through Chapter 9
+
+**34 of 38 career repairs (89%)** have passed the guided browser flow across revisions. **42 tools** are registered. The full quality estimate remains **54/100**. Hardware, mechanical review and release verification remain open. See [the next action](NEXT_SESSION.md), [development log](DEVELOPMENT_LOG.md), [test evidence](TEST_RESULTS.md) and [remaining work](TASK_BACKLOG.md).
+
+Chapters 1–4 passed together from an empty profile. Later chapter runs seeded earlier credits and tested actual job transitions in the landscape diagram view. Chapter 10 has four existing workshop orders. Five new fixture modules are saved but still need wiring into the guided interface. Chapter 11 retains the Expert customer files.
+
+## Repository and earlier milestones
+
 Use the codex/autolab-workshop review branch based on 571edfe, PR 2 into claude/classroom-arcade-build-pfy4tb. The application and notices are at /autolab and /autolab/credits. /autolab?diagram=1 bypasses WebGL. Railway deployment is unverified. Commercial acceptance is open.
 
 The S1 training model has 243 selectable entries, including 231 physical groups after exclusions. The engine, transmission roller fixture, service graph, diagnosis and 50 lesson activities share a per-browser project. All 30 requested work-order topics plus eight additional jobs have rule paths. Each of the 25 single-fault diagnostic exercises leads to service. These counts describe training models with uneven depth and do not establish manufacturer accuracy, independent verification or production readiness.
@@ -18,4 +26,4 @@ The game menu defers 3D mounting until a player chooses a workspace. Leo introdu
 
 Guided Career shares the saved vehicle with Free Lab. Finishing an interactive lesson requires the original condition and assessment checks. Chapter one now includes both filter repairs in the in-view controls and unlocks Tools and starting at 350 XP for a new player.
 
-Landscape checkpoint supersedes the portrait layout on phones. Twenty-one interactive tools and the first nineteen career services now use the guided fixtures. The provisional quality assessment is 54/100. See TEST_RESULTS and QUALITY_AUDIT. No Railway verification.
+Landscape checkpoint supersedes the portrait layout on phones. Forty-two interactive tools and the first 34 career services now use the guided fixtures. The provisional quality assessment is 54/100. See TEST_RESULTS and QUALITY_AUDIT. No Railway verification.

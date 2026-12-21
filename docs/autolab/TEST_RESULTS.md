@@ -109,3 +109,16 @@ In development Chromium at 844 × 390, individual diagram orders maf, vacuum, in
 
 ENGINE=maf INTAKE=1 node scripts/autolab-tools-e2e.mjs in development diagram mode passed all five Chapter 5 orders in sequence. It seeds earlier work and the Chapter 5 lessons, checks clearing an empty search result, uses all nine new tools, reaches Managing heat and verifies 21 tool credits after reload.
 The Chapter 5 production build generated all 87 static pages.
+
+## Guided Chapters 6–9
+
+The development Chromium diagram runs below each reached the next chapter and checked saved chapter tools, a completed service and an empty tray after reload. The harness seeds prior credits and lesson completion. It uses an 844 × 390 touch-enabled viewport with pointer, slider and keyboard operations. Chapter 6 passed five jobs, Chapter 7 passed five, Chapter 8 passed three and Chapter 9 passed two. These were successive runs during integration.
+
+```sh
+ENGINE=hose GROUP=6 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/autolab?diagram=1'
+ENGINE=wheel GROUP=7 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/autolab?diagram=1'
+ENGINE=bearing GROUP=8 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/autolab?diagram=1'
+ENGINE=axle GROUP=9 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/autolab?diagram=1'
+```
+
+The 14 Node test files passed at the save checkpoint. The previous 6ccf4bf production exploration passed with 4018 ms ready time and 5.50 software RAF callbacks/s. The new engine stand controls have no integrated browser result yet.

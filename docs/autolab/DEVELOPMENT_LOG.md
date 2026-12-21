@@ -18,3 +18,11 @@ A36–37 added fuse and belt operation, battery, starter and charging jobs and o
 A38–40. Extended the guided repair controls through ignition and compression. Added a chapter-by-chapter tool list to the career map, original connector, primer, plug and pressure fixtures, and a regression that derives tool coverage from the service graph. The engine job script accepts ENGINE=<order ID>. Added an unseeded four-chapter Playwright path using JOURNEY=1 CHAPTER=1.
 
 A40–42. Completed the unseeded first four chapters in production diagram mode. Added airflow comparisons, a searchable toolbox, job-based tool awards and five more guided repairs. The inlet knowledge check records incorrect conclusions and survives project serialization. The workshop remains available for expert cases and later orders.
+
+## Checkpoint after 6ccf4bf · Chapters 6–9
+
+- Added cold coolant recovery, vacuum fill, pressure hold and warm checks. The wheel and brake fixtures teach star order, tread and runout measurement, caliper support, brake seating and hydraulic checks.
+- Added loaded suspension handling, hub extraction, axle protection, geometry checks, clutch centering and guarded roller verification. Leo now previews chapter goals, tool unlocks and retry reasons.
+- The four chapter runs added 15 guided repairs, bringing coverage to 34/38 (89%) across revisions. This is guided job coverage only. The development quality estimate stays at 54/100.
+- Preserved five Chapter 10 fixture modules with their CSS. They are not yet connected to Career. See NEXT_SESSION for wiring and verification steps.
+- Added ongoing checkpoint instructions to the repository. Keep backups on the review branch, with no automatic merge or deployment.

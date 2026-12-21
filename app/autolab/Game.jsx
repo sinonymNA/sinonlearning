@@ -17,9 +17,9 @@ import {
   RotateCw,
 } from 'lucide-react'
 import { project } from './project.mjs'
-import { lessons } from './curriculum.mjs'
+import { orders } from './service.mjs'
 import { equipment, trained } from './toolkit.mjs'
-import { career } from './career.mjs'
+import { briefing, career } from './career.mjs'
 import Lab from './Lab'
 import { Mechanic } from './Coach'
 
@@ -87,8 +87,15 @@ function GameScreen({ owner, direct }) {
     const task = progress.stages[progress.level]?.next
     read({
       ...progress,
+      guidance: briefing(s, progress.stages[progress.level]),
       tools: Object.entries(equipment).map(([id, tool]) => ({ ...tool, earned: trained(s, id) })),
-      resume: s.service && !s.service.done,
+      resume:
+        task && task.type !== 'lesson' && s.service && !s.service.done
+          ? s.service.caseId
+            ? 'Customer diagnosis'
+            : orders[s.service.job]?.[0] || 'Workshop service'
+          : null,
+      hasLight: trained(s, 'light'),
       active: s.learning?.index === task?.id && s.learning?.active,
     })
     say(progress.earned || progress.graduated || s.learning?.active ? 1 : 0)
@@ -100,24 +107,13 @@ function GameScreen({ owner, direct }) {
   const stage = record?.stages[record.level]
   const mission = stage?.next
   const service = mission?.type !== 'lesson'
-  const first = stage && stage.completed === 0
-  const dialogue = record?.graduated
-    ? 'You earned the S1 master mechanic rank! Keep practicing here and build hands-on skills with a qualified instructor.'
-    : line === 0
-      ? 'Welcome to the garage! I’m Leo, your lead mechanic. I’ll show you how every system works, one job at a time.'
-      : line === 1
-        ? first
-          ? stage.brief
-          : service
-            ? record.resume
-              ? 'You’ve got a job in progress. Let’s finish it before we start another.'
-              : mission.type === 'case'
-                ? 'You’re running the bay today. Interview the customer, collect evidence and verify your repair.'
-                : 'Time to put those skills to work. I’ll help you pick the right tools and check each step.'
-            : record.active
-              ? 'Let’s pick up where we left off. You can inspect each part before you check your answer.'
-              : lessons[mission.id].beginner
-        : 'We’ll start with the basics. Even with the engine off, a fan can start unexpectedly. Let’s find out where that power comes from.'
+  const dialogue = [
+    'Welcome to the garage! I’m Leo. We’ll learn one system at a time, earn tools and use them on jobs. Eventually you’ll diagnose cars on your own.',
+    record?.guidance,
+    record?.hasLight
+      ? 'Even with the engine off, a fan can start unexpectedly. Find the battery and the motor that turns the engine.'
+      : 'Even with the engine off, a fan can start unexpectedly. Aim your flashlight at the battery, then the air cleaner. I’ll show you where to look.',
+  ][line]
   return (
     <main className={'ag ' + (screen === 'brief' ? 'ag-brief' : '')}>
       <div className="ag-art" />
@@ -179,8 +175,9 @@ function GameScreen({ owner, direct }) {
               </button>
             </div>
             <p>
-              Earn 50 XP for a clean lesson, 100 for a qualifying repair and 150 for each Expert case.
-              Each mission pays once.
+              Finish a lesson without hints or mistakes for 50 XP. Score 85 or more with no safety errors
+              or unnecessary replacements for 100 XP per job. A correct first diagnosis and qualifying
+              Expert repair earn 150 XP per file. Each mission pays once.
             </p>
             <p className="ag-tool-count">
               Toolbox · {record.tools.filter((t) => t.earned).length} / {record.tools.length} earned
@@ -212,7 +209,11 @@ function GameScreen({ owner, direct }) {
                     </div>
                   ))}
                 {chapter.tasks.map((t) => (
-                  <div key={t.label} className={t.done ? 'ag-earned' : ''}>
+                  <div
+                    key={t.label}
+                    aria-current={i === record.level && t === chapter.next ? 'step' : undefined}
+                    className={t.done ? 'ag-earned' : ''}
+                  >
                     {t.done ? <CheckCircle2 size={15} /> : <Target size={15} />}
                     {t.label}
                   </div>
@@ -229,7 +230,14 @@ function GameScreen({ owner, direct }) {
             </span>
             <h1>{stage?.name || 'S1 master mechanic'}</h1>
             {stage && (
-              <div className="ag-track">
+              <div
+                className="ag-track"
+                role="progressbar"
+                aria-label="Chapter missions completed"
+                aria-valuenow={stage.completed}
+                aria-valuemin={0}
+                aria-valuemax={stage.tasks.length}
+              >
                 {stage.tasks.map((t) => (
                   <i className={t.done ? 'complete' : t === mission ? 'now' : ''} key={t.label} />
                 ))}
@@ -246,7 +254,8 @@ function GameScreen({ owner, direct }) {
               {!!line && mission && (
                 <strong>
                   <Target size={17} />
-                  {mission.label}
+                  <span>{record.resume || mission.label}</span>
+                  {!record.resume && <small>+{mission.xp || 150} XP</small>}
                 </strong>
               )}
               <button

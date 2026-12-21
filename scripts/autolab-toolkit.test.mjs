@@ -85,6 +85,10 @@ test('Every guided job can be reassembled using only earned fixtures or hand ope
         continue
       }
       if (['verify', 'warm'].includes(step.action)) break
+      if (step.action === 'pressureHold') {
+        vehicle.brakePressure = 1500
+        continue
+      }
       const f = fixture(step)
       if (step.id && step.tool !== 'By hand') {
         assert(f && (vehicle.toolSkills[f.id] || equipment[f.id].onJob), job + ' missing ' + step.tool)

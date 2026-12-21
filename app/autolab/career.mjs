@@ -1,76 +1,123 @@
 import { lessons, enroll } from './curriculum.mjs'
 import { begin, cases, orders } from './service.mjs'
 import { mastered } from './review.mjs'
+import { equipment, requiredPractice } from './toolkit.mjs'
 
 // Teaching order is independent of the free-practice menus.
 export const chapters = [
   [
     'First day in the bay',
-    'Prevent a surprise start, recognize stored heat and service both air filters.',
+    'Find two parts with a flashlight. We’ll learn to prevent surprise starts, spot stored heat and change both air filters.',
     [0, 1, 40],
     'air cabin',
   ],
   [
     'Tools and starting',
-    'Follow current from the battery to the starter. Distinguish a poor connection from a failed motor.',
+    'The car won’t crank. Check voltage with a multimeter, then use the readings to tell a weak battery from a bad connection.',
     [2, 3, 22, 23, 24, 25],
     'terminal battery fuse starter belt alternator',
   ],
   [
     'Inside the engine',
-    'Track the motion of the piston, trace the oil supply and restore oil pressure.',
+    'Follow a piston down to the crankshaft. We’ll see why moving parts need oil, then use a drain pan and filter wrench to service them.',
     [4, 5, 6, 18, 19],
     'oil oilPump gasket',
   ],
   [
     'The four strokes',
-    'Trace two crank revolutions. Use compression and ignition tests to explain a weak cylinder.',
+    'Turn the crank through two full revolutions. Watch the valves, then test the spark and compression a cylinder needs to fire.',
     [7, 8, 9, 10, 11, 12, 13, 16, 17],
     'coil plug compressionTest',
   ],
   [
     'Air, fuel and emissions',
-    'Trace mixture control from intake to exhaust and distinguish air leaks from fuel faults.',
+    'The engine runs lean. Follow air and fuel to the cylinders, then compare meter readings and injector flow to find out why.',
     [14, 15, 26, 42, 43, 44, 45],
     'maf vacuum injector fuelPump oxygen',
   ],
   [
     'Managing heat',
-    'Investigate a hot engine. Restore circulation, heat rejection and airflow.',
+    'Why does the engine overheat in traffic? Trace coolant through the radiator, work on a cold system and test the fan after repair.',
     [20, 21, 41],
     'hose thermostat fan radiator waterPump',
   ],
   [
     'Contact with the road',
-    'Support the car, inspect tire wear and trace hydraulic pressure to both front wheels.',
+    'Trace pedal force to the brake pads. Then support the car, measure tire wear and learn why wheel nuts need a star pattern.',
     [33, 34, 35],
     'wheel rotation pads rotor abs',
   ],
   [
     'Steering and ride',
-    'Separate steering geometry, wheel play and damping faults.',
+    'One wheel feels loose. Follow the steering linkage, check bearing play and see how the struts control bouncing.',
     [36, 37, 38, 39],
     'bearing strut arm',
   ],
   [
     'Delivering torque',
-    'Compare transmissions, trace torque through a turn and prove the clutch releases.',
+    'Trace engine torque through the clutch, gearbox and front axles. After fitting a clutch, use the rollers to check power transfer.',
     [27, 28, 29, 30, 31, 32],
     'axle clutch',
   ],
   [
     'Engine builder',
-    'Use evidence to localize leakage. Restore timing and rebuild the S1 on the stand.',
+    'Locate a weak cylinder. Then line up the crank and cams, inspect the cylinder head and rebuild the engine on the stand.',
     [46, 47],
     'timing headService headSeal rebuild',
   ],
   [
     'Customer workshop',
-    'Compare electric and combustion systems. Solve the S1 customer files without a named fault.',
+    'Compare the S1 with an electric car. Then you’ll take customer complaints, choose your own tests and prove your repairs.',
     [48, 49],
     '',
   ],
 ].map(([name, brief, topics, jobs]) => ({ name, brief, topics, jobs: jobs ? jobs.split(' ') : [] }))
+// Describe the next playable step without opening a job or changing the save.
+export function briefing(s, stage) {
+  const task = stage?.next
+  if (!task)
+    return 'You earned the S1 master mechanic rank! Keep practicing here and build hands-on skills with a qualified instructor.'
+  if (task.type === 'lesson') {
+    if (s.learning?.index === task.id && s.learning.active)
+      return 'Let’s pick up where you left off. ' + lessons[task.id].task
+    return stage.completed === 0 ? stage.brief : lessons[task.id].task
+  }
+  const order = s.service
+  if (order && !order.done) {
+    if (order.caseId)
+      return 'Your customer is waiting. Review the evidence you’ve collected before choosing your next step.'
+    if (s.removed.length)
+      return 'You’ve got parts in the tray. Check what’s still off the car before you continue. Keep the engine off until it’s safe.'
+    return 'Your last job is still open. Check the vehicle’s condition, finish the repair and verify your work.'
+  }
+  const last = order?.history?.at(-1)
+  if (last && !last.abandoned && (task.type === 'case' ? last.exam : task.id === last.job)) {
+    if (last.safety)
+      return 'A safety check kept the last job from earning credit. Pause before each step and check that the car is safe to work on.'
+    if (last.unnecessary)
+      return 'An unnecessary replacement cost you credit. Use the inspection results to decide which parts you can reuse.'
+    if (last.score < 85)
+      return 'You verified the repair, but you need 85 points for credit. Check the tool and the order of work before each step.'
+    if (task.type === 'case' && last.incorrect)
+      return 'The last file needs another attempt. Test competing explanations before you commit to a diagnosis.'
+  }
+  if (task.type === 'case')
+    return 'You’re running the bay. Interview the customer, test your theory and get the diagnosis right the first time for credit.'
+  const train = requiredPractice({ toolSkills: s.toolSkills, service: { job: task.id } }, 'Repair')
+  if (train) {
+    if (train === 'socket')
+      return 'First earn the ratchet and torque wrench. You’ll use them to release a clamp and tighten it to the S1 setting.'
+    if (train === 'pan')
+      return 'Earn a drain pan, filter wrench and funnel. Then catch the old oil, change the filter and check pressure after refilling.'
+    return 'Let’s earn the ' + equipment[train].name.toLowerCase() + '. ' + equipment[train].description
+  }
+  if (task.id === 'air')
+    return 'Your first filter job! Secure the car, release both clips and use your flashlight to check the pleats. Then fit a clean filter.'
+  if (task.id === 'injector')
+    return 'Learn each tool as you use it. Recover fuel pressure before opening the line, compare injector flow and test the seals.'
+  return orders[task.id][2]
+}
+
 const qualifies = (r) => !r.abandoned && r.score >= 85 && r.safety === 0 && !r.unnecessary
 export function career(s) {
   const p = s.learning || enroll()

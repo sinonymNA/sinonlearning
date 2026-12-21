@@ -876,6 +876,10 @@ export default function Lab({ owner, entry, home, briefing }) {
           )}
           {trainingJob && (
             <FirstService
+              brake={(v) => {
+                store.input('brake', v)
+                refresh()
+              }}
               {...{
                 s,
                 hood: lab.hood,

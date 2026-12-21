@@ -1,6 +1,8 @@
+import { RollerCheck } from './ClutchTools'
 import { InletCheck } from './Intake'
 import { inletCases, inletReading } from './intake.mjs'
-import { fixture } from './toolkit.mjs'
+import { SeatPedal } from './BrakeTools'
+import { fixture, stationaryOrders } from './toolkit.mjs'
 import Clips from './Clips'
 import { useState } from 'react'
 import { ChevronRight, Lightbulb } from 'lucide-react'
@@ -194,7 +196,18 @@ const operations = {
     'Tap Start below. Let the engine run for one simulated second, then verify the repair.',
   ],
 }
-export function FirstService({ s, hood, lift, access, select, selected, refresh, briefing, setKit }) {
+export function FirstService({
+  brake,
+  s,
+  hood,
+  lift,
+  access,
+  select,
+  selected,
+  refresh,
+  briefing,
+  setKit,
+}) {
   const w = s.service
   const [report, tell] = useState(null)
   const [prepared, equip] = useState('')
@@ -223,6 +236,7 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
     refresh()
     return r.ok
   }
+  const stationary = stationaryOrders.includes(w.job)
   const inlet = inletCases[w.job]
   if (
     inlet &&
@@ -235,6 +249,29 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
   )
     return <InletCheck order={w} refresh={refresh} />
   function guidance() {
+    if (w.job === 'clutch' && next?.action === 'verify')
+      return live
+        ? 'Check drive and release on the guarded roller stand.'
+        : 'Start in neutral for the roller check.'
+    if (next?.id === 'gearbox' && next.action === 'install' && ready)
+      return 'With the cover tight, remove the arbor. Align the splines and seat the housing before tightening. Never pull it in with bolts.'
+    if (w.done && stationary) return 'The stationary checks passed. Review your score before moving on.'
+    if (next?.action === 'seat')
+      return 'Before moving the car, use the pedal fixture to bring both pad sets into contact with the discs.'
+    if (next?.action === 'pressureHold')
+      return 'Use the brake control below. Hold at least 1,000 kPa on the stationary S1 fixture.'
+    if (stationary && next?.action === 'verify' && !live)
+      return w.job === 'abs'
+        ? 'The roller fixture is at 30 km/h. The replaced pickup reads ' +
+            s.absSpeed +
+            ' km/h. Verify the match.'
+        : w.seated
+          ? 'The pads are seated. Keep pressure on the pedal while verifying.'
+          : 'Wheels fitted. Verify the stationary assembly with the engine off.'
+    if (next?.action === 'warm' && w.job !== 'oxygen')
+      return w.job === 'fan'
+        ? 'Start in neutral and run the warm test to check whether the fan switches on automatically.'
+        : 'Start in neutral. The warm test checks whether coolant can flow through the radiator as the thermostat opens.'
     if (next?.action === 'warm')
       return 'Start in neutral, then run the warm test. A cold oxygen sensor cannot give a useful switching signal.'
     if (inlet && w.done)
@@ -292,6 +329,7 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
     if (next.action === 'replace')
       return (
         {
+          clutch: 'Seat the driven disc in its marked orientation. Keep grease off the friction faces.',
           battery:
             'Lower the charged battery into the tray in the original orientation. Check polarity before connecting any leads.',
           oilFilter:
@@ -339,6 +377,25 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
             >
               Inspect part
             </button>
+          ) : w.job === 'clutch' &&
+            next.action === 'verify' &&
+            s.status === 'running' &&
+            s.runTime >= 1 ? (
+            <RollerCheck s={s} onComplete={action} />
+          ) : next.action === 'seat' ? (
+            <SeatPedal onComplete={action} />
+          ) : next.action === 'pressureHold' ? (
+            <label>
+              Brake · {Math.round(s.brakePressure)} kPa
+              <input
+                type="range"
+                min="0"
+                max="100"
+                aria-label="Brake pressure hold"
+                value={Math.round(s.brake * 100)}
+                onChange={(e) => brake(+e.target.value / 100)}
+              />
+            </label>
           ) : next.action === 'warm' ? (
             <button disabled={s.status !== 'running'} onClick={action}>
               Run warm test
@@ -356,7 +413,9 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
             <Clips key={key} installing={next.action === 'install'} onComplete={action} />
           ) : (
             <button
-              disabled={next.action === 'verify' ? s.status !== 'running' || s.runTime < 1 : live}
+              disabled={
+                next.action === 'verify' && !stationary ? s.status !== 'running' || s.runTime < 1 : live
+              }
               onClick={action}
             >
               {button}

@@ -1,0 +1,142 @@
+.aw-station {
+  display: grid;
+  width: min(100%, 800px);
+  height: min(100%, 460px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  min-height: 225px;
+}
+.aw-station svg {
+  max-height: 100%;
+  width: 100%;
+  min-height: 0;
+}
+.aw-wheel {
+  position: relative;
+  width: min(100%, 75vh);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.aw-wheel svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.al .aw-wheel button.aw-bolt {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: 20%;
+  height: 20%;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #f3f7fd;
+  background: #14283e;
+  border: 2px solid #617b98;
+  isolation: isolate;
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 850;
+}
+.aw-bolt i {
+  position: absolute;
+  inset: 9%;
+  z-index: -1;
+  background: #354e6b;
+  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+}
+.al .aw-wheel button.aw-next,
+.al .aw-wheel button.aw-seated {
+  border-color: #ffd167;
+  color: #182334;
+  background: #98712b;
+  opacity: 1;
+}
+.aw-next i,
+.aw-seated i {
+  background: #ffcc59;
+}
+.al .aw-wheel button.aw-done {
+  background: #103d31;
+  border-color: #6fe2b2;
+  opacity: 1;
+  color: #8af2c6;
+}
+.aw-done i {
+  background: none;
+}
+.al .aw-station b {
+  font-size: 15px;
+  color: #ffd475;
+  font-weight: 800;
+}
+.al .aw-station p {
+  margin: 9px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #f2f6ff;
+}
+.al .aw-station label {
+  font-size: 13px;
+  color: #b9ddff;
+  font-weight: 700;
+}
+.aw-station .aw-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.al .aw-station input[type='number'] {
+  width: 78px;
+  border-radius: 5px;
+  color: #fff;
+  background: #102337;
+  border: 1px solid #90aecd;
+  padding: 7px;
+  font-size: 16px;
+}
+.al .aw-station input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 37px;
+  accent-color: #52a9ff;
+  touch-action: none;
+}
+.al .aw-station button {
+  padding: 7px;
+  min-height: 36px;
+  color: white;
+  font-weight: 700;
+  background: #234778;
+  border-color: #679ec8;
+}
+.al .aw-station button[aria-pressed='true'] {
+  background: #ffcc59;
+  color: #192738;
+  opacity: 1;
+}
+.al .aw-station :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+@media (max-height: 350px), (max-width: 730px) {
+  .aw-station {
+    padding: 6px;
+    gap: 8px;
+  }
+  .al .aw-station b,
+  .al .aw-station p {
+    font-size: 13px;
+  }
+  .al .aw-station button {
+    padding: 4px;
+  }
+  .al .aw-station p {
+    margin: 5px 0;
+  }
+}

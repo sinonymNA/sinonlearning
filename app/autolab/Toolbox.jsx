@@ -1,9 +1,33 @@
+import ClutchTools from './ClutchTools'
+import Suspension from './Suspension'
 import { useState, useEffect, useRef } from 'react'
+import { LugSet, TreadGauge, TireDolly, RimCheck } from './WheelTools'
+import BrakeTools from './BrakeTools'
+import Cooling from './Cooling'
+import { fresh } from './sim.mjs'
 import { Recovery, Retainer, Balance, Ring, SensorSocket } from './Fuel'
 import { Driver, Pliers } from './Intake'
 import { PlugSocket, Compression } from './Ignition'
 import { Primer, Pan, FilterWrench, Funnel } from './Oil'
 import {
+  Forklift,
+  Component as BellIcon,
+  Disc3,
+  Locate,
+  MoveVertical,
+  ArrowUpFromLine,
+  Crosshair,
+  Target,
+  Axis3d,
+  Compass,
+  CircleDot,
+  Ruler,
+  Truck,
+  Anchor,
+  Layers,
+  ArrowLeftRight,
+  Cog,
+  Timer,
   Fuel,
   Unplug,
   Paperclip,
@@ -11,6 +35,9 @@ import {
   ShieldCheck,
   Disc,
   PlugZap as SensorIcon,
+  Droplets,
+  Thermometer,
+  Wind,
   Hexagon,
   Scissors,
   Zap,
@@ -56,6 +83,24 @@ const icons = {
   compression: Activity,
   torx: Hexagon,
   pliers: Scissors,
+  cradle: Forklift,
+  bell: BellIcon,
+  diaphragm: Disc3,
+  arbor: Locate,
+  support: MoveVertical,
+  strut: ArrowUpFromLine,
+  separator: Crosshair,
+  hub: Target,
+  axle: Axis3d,
+  geometry: Compass,
+  lug: CircleDot,
+  tread: Ruler,
+  dolly: Truck,
+  hook: Anchor,
+  padGauge: Layers,
+  spreader: ArrowLeftRight,
+  carrier: Cog,
+  dial: Timer,
   recovery: Fuel,
   coupling: Unplug,
   clip: Paperclip,
@@ -63,6 +108,9 @@ const icons = {
   seal: ShieldCheck,
   ring: Disc,
   sensor: SensorIcon,
+  coolant: Droplets,
+  vacuumFill: Wind,
+  pressure: Thermometer,
 }
 const tips = {
   torx: 'Ignition and connector isolated. Hold the bit straight. The captive fastener has a quarter-turn stop on this training fixture.',
@@ -232,8 +280,37 @@ export default function Toolbox({ s, free, request, viewer, refresh, close, noti
                 )
               })}
             </div>
+          ) : ['cradle', 'bell', 'diaphragm', 'arbor'].includes(active) ? (
+            <ClutchTools mode={active} onComplete={complete} />
+          ) : ['support', 'strut', 'separator', 'hub', 'axle', 'geometry'].includes(active) ? (
+            <Suspension
+              mode={active}
+              s={request.apply ? s : undefined}
+              part={request.part}
+              onComplete={complete}
+            />
+          ) : active === 'lug' || request.lugs ? (
+            <LugSet install={request.install} onComplete={complete} />
+          ) : request.rim ? (
+            <RimCheck onComplete={complete} />
+          ) : active === 'tread' ? (
+            <TreadGauge
+              tread={request.apply ? s.tires?.[Number(request.part.slice(-1)) - 1]?.tread : undefined}
+              onComplete={complete}
+            />
+          ) : active === 'dolly' ? (
+            <TireDolly corner={request.part === 'wheel2' ? 2 : 1} onComplete={complete} />
+          ) : ['hook', 'carrier', 'padGauge', 'spreader', 'dial'].includes(active) ? (
+            <BrakeTools
+              mode={active}
+              part={request.part}
+              s={request.apply ? s : undefined}
+              onComplete={complete}
+            />
           ) : active === 'connector' ? (
             <Connector install={request.install} onComplete={complete} />
+          ) : ['coolant', 'vacuumFill', 'pressure'].includes(active) ? (
+            <Cooling mode={active} s={request.apply ? s : fresh()} onComplete={complete} />
           ) : active === 'recovery' || active === 'seal' ? (
             <Recovery
               pressure={request.apply ? s.fuelPressure : 350}
@@ -324,7 +401,11 @@ export default function Toolbox({ s, free, request, viewer, refresh, close, noti
                 : cases
                   ? 'These are recorded measurements from three simulated cars. Use the healthy S1 for comparison.'
                   : active
-                    ? tips[active] || info?.description
+                    ? request.lugs
+                      ? 'Use a star pattern on the S1 training hub. Support the wheel and check every fastener.'
+                      : request.rim
+                        ? 'Sweep the complete circumference. Look for impact damage and cracks.'
+                        : tips[active] || info?.description
                     : request.apply
                       ? 'Choose the right tool for this step. ' + request.label
                       : required

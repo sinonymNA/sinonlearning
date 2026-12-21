@@ -948,3 +948,17 @@
   margin: 4px 0;
   font-size: 13px;
 }
+
+.ag-speech strong svg {
+  flex: none;
+}
+.ag-speech strong small {
+  margin-left: auto;
+  color: #88e8bc;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.ag-map details [aria-current='step'] {
+  color: var(--gold);
+  font-weight: 700;
+}

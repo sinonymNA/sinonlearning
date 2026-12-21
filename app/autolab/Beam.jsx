@@ -1,3 +1,5 @@
+import { ChassisTray, chassisSamples } from './ChassisTray'
+import { CoolingTray, coolingSamples } from './CoolingTray'
 import { useState } from 'react'
 
 // Bench illustration for diagram mode. WebGL uses the live S1 geometry.
@@ -43,6 +45,8 @@ function Bay() {
   )
 }
 const samples = {
+  ...chassisSamples,
+  ...coolingSamples,
   fuelPump: {
     labels: ['power socket', 'pump body', 'strainer'],
     q: 'Voltage holds but delivery falls under load. What next?',
@@ -134,7 +138,11 @@ function BenchArt({ part }) {
           <stop offset="1" stopColor="#36485b" />
         </linearGradient>
       </defs>
-      {part === 'oxygen' ? (
+      {chassisSamples[part] ? (
+        <ChassisTray part={part} />
+      ) : coolingSamples[part] ? (
+        <CoolingTray part={part} />
+      ) : part === 'oxygen' ? (
         <>
           <path d="M56 114Q146 90 155 148H323" stroke="#141a23" fill="none" strokeWidth="18" />
           <rect x="207" y="102" width="311" height="91" fill="url(#kit-chrome)" rx="19" />

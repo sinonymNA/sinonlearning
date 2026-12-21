@@ -1,0 +1,78 @@
+.at-tool {
+  width: min(100%, 830px);
+  height: 100%;
+  min-height: 240px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  padding: 10px 14px;
+  gap: 14px;
+}
+.at-tool > svg {
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+}
+.al .at-tool b {
+  display: block;
+  color: #ffcd6e;
+  font-size: 16px;
+}
+.al .at-tool p {
+  color: #e2eaf5;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 8px 0;
+}
+.at-tool output {
+  display: block;
+  color: #8edfff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.at-tool input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 38px;
+  touch-action: none;
+}
+.at-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.al .at-tool button {
+  padding: 7px 9px;
+  min-height: 38px;
+  font-size: 14px;
+  line-height: 1.2;
+  margin-top: 6px;
+}
+.al .at-tool button:enabled {
+  background: #204c7b;
+  color: white;
+  border-color: #67b7f3;
+}
+.al .at-tool button[aria-pressed='true'],
+.al .at-tool > div > button:enabled {
+  background: #ffd066;
+  color: #1d202b;
+  font-weight: 750;
+  border-color: #ffeaa3;
+}
+@media (max-height: 365px), (max-width: 730px) {
+  .at-tool {
+    padding: 8px;
+    gap: 8px;
+    grid-template-columns: 42% 1fr;
+  }
+  .al .at-tool p {
+    font-size: 13px;
+    margin: 5px 0;
+  }
+  .al .at-tool button {
+    font-size: 13px;
+    padding: 6px;
+    min-height: 34px;
+  }
+}
