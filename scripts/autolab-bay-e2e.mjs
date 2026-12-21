@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 // Exercise the rendered guide. Use the same labels available to a learner.
 // Reads saved state for assertions, never assigns completion. The optional
 // RESUME_PUMP regression starts from the old incomplete job in a fresh profile.
@@ -123,7 +124,7 @@ try {
       serialize(lab),
     )
   }
-  const response = await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  const response = await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   assert.equal(response.status(), 200)
   await page.locator('canvas[data-loaded],.al-diagram').waitFor()
   const diagnostic = Boolean(process.env.CASES)

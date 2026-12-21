@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 // Seed only earlier credits in a disposable browser. Play the last exam through the UI.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -34,7 +35,7 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const read = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
   const pick = (name, id) => page.getByLabel(name, { exact: true }).selectOption(id)
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3122/autolab?diagram=1')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3122/autolab?diagram=1'))
   for (const wrong of [true, false]) {
     await click('Meet customer')
     for (const id of ['battery', 'airFilter']) {

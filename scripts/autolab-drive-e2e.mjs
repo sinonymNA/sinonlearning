@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -19,7 +20,7 @@ try {
       const speed = Number(text.match(/([\d.]+) km\/h/)?.[1])
       return v > 0 ? speed >= v : speed === 0
     }, above)
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   await page.locator('[data-id]').first().waitFor()
   await page.locator('[data-id]').first().click()
   await page.getByRole('button', { name: 'Isolate', exact: true }).click()

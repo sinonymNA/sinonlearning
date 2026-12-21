@@ -10,3 +10,4 @@
 - 5b759a8 deferred chassis geometry, reduced engine draw calls, moved Access controls, and added saved component review rounds.
 - Added the S1 career path, Expert customer exams, a persistent test notebook, pinned timing gauges and a manual two-revolution check. Removed diagnostic instrument prompts from exams after reviewing the first graduation run. Retested with manual point selection and a reload.
 - 4dd51fa passed the course opening, Expert credit retry and all customer service paths across two diagram runs. Fixed the test harness after a head-service reload and documented six public sources.
+- Built the illustrated menu, free exploration entry, chapter dialogue, map, three Leo poses and interactive lesson coach. Corrected battery occlusion, added in-context inspection and moved the two filter jobs into the guided viewport. Retained the prior workstation for practice and regression suites.

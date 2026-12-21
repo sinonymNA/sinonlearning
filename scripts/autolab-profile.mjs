@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 // Compare the same headless Chromium, viewport and pixel ratio on both builds.
 // Measure submissions directly since RAF callbacks can occur without a render.
 import assert from 'node:assert/strict'
@@ -34,7 +35,7 @@ try {
     }
     requestAnimationFrame(record)
   })
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   await page.waitForFunction(() => window.autoLabSample.frames.length)
   const read = () =>
     page.evaluate(() => {

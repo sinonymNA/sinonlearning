@@ -1,3 +1,4 @@
+import { Mechanic } from './Coach'
 import TimingStand from './TimingStand'
 import { deckLayout, clampOrder, boltState } from './deck.mjs'
 import { benchOrders } from './overhaul.mjs'
@@ -26,6 +27,7 @@ const options = (list) =>
 
 export default function Service({
   changeMode,
+  guided,
   catalog,
   s,
   selected,
@@ -73,6 +75,24 @@ export default function Service({
 
   return (
     <div style={{ display: 'grid', gap: 10, minWidth: 0 }}>
+      {guided && w && (
+        <div className="ag-helper">
+          <Mechanic pose={w.done ? 2 : w.exam ? 1 : 0} />
+          <div>
+            <b>LEO</b>
+            <p>
+              {w.done
+                ? 'The repair passed verification. Tap View career to check your score.'
+                : w.exam
+                  ? 'You’re in charge. Check your evidence carefully before you submit.'
+                  : next && level === 'Guided'
+                    ? (next.id ? 'Tap Select part and tool, then use the matching action below. ' : '') +
+                      next.label
+                    : 'Follow the work order. Check the parts tray as you go.'}
+            </p>
+          </div>
+        </div>
+      )}
       {report && (
         <p role="status" style={{ color: report.ok ? '#82e2bb' : '#ffba6b', margin: 0 }}>
           {report.message}

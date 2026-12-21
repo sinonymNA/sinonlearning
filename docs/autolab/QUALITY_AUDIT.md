@@ -15,3 +15,5 @@ Reliability and accessibility | 2/5 | Reload, damaged-save backup, Expert interl
 52/100. Internal development estimate. No release approval. TEST_RESULTS qualifies the versions and conditions behind the scores.
 
 Career checkpoint retains the conservative estimate. The 25 Expert UI paths passed across two scripted diagram runs. A separate seeded final case verifies denial, retry and graduation. This gives no evidence about long-term learning or independent diagnosis across the whole catalog. Technical and device review remain outstanding.
+
+Title screen audit retains 52/100 pending independent review. The opening journey now has an illustrated garage and contextual coach. The small-screen repair panel still obscures much of the model on later orders. The two introductory orders instead use controls beneath the model. Emulated browser screenshots cannot establish physical mobile performance.

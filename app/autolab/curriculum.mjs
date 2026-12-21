@@ -673,7 +673,7 @@ export function startPractice(p, now) {
 export function accepts(id, selected) {
   return id === selected || (/^(intake|exhaust)Valve\d$/.test(id) && selected === id + 'B')
 }
-export function assess(s, action, value, now) {
+export function assess(s, action, value, now = Date.now()) {
   const p = s.learning,
     l = lessons[p.index],
     a = p.active

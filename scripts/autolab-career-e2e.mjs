@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { lessons } from '../app/autolab/curriculum.mjs'
@@ -12,7 +13,7 @@ page.on('pageerror', (err) => errors.push(err.message))
 const click = (name) => page.getByRole('button', { name, exact: true }).click()
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('sinon.autolab.1.guest')).s)
 try {
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3022/autolab?diagram=1')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3022/autolab?diagram=1'))
   await page.locator('.al-diagram, canvas[data-loaded]').waitFor()
   await page.getByText('First day in the bay', { exact: true }).waitFor()
   await page.screenshot({ path: '/tmp/firstday.png' })

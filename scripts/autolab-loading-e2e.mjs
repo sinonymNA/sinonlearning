@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -24,7 +25,7 @@ async function checkAccess() {
   await click('Close access')
 }
 try {
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3020/autolab')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3020/autolab'))
   await scene.waitFor()
   assert.equal(await scene.getAttribute('data-models'), 'engine')
   await title('Camera views')

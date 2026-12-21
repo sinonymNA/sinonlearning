@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { lessons } from '../app/autolab/curriculum.mjs'
@@ -13,7 +14,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const ready = () => page.locator('[data-id]').first().waitFor()
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   await ready()
   await click('Learn')
   await click('Start practice')

@@ -40,3 +40,12 @@ Before adopting a candidate, use an authorized download, archive its license evi
 ## Verification
 
 On the Next development server, `node scripts/autolab-credits.mjs` returned HTTP 200 on the credits route and opened all five notices by keyboard at 390, 768 and 1366 CSS pixels without horizontal scrolling or page errors. Mobile and tablet screenshots showed legible disclosures and an unobscured return link. Set `AUTOLAB_SHOTS` to an existing directory to repeat captures. The eight root-layout Inter and Fraunces font copyright fields were matched against the notices. The asset script checks for duplicate IDs across both models. Its ID total includes display effects and cutaway fragments, so it cannot establish the count of meaningful components.
+
+## Title and dialogue illustrations
+
+The player supplied an AutoLab phone capture and illustrated mechanic sprite sheet in this task. Generated adaptations were made with the OpenAI image tool using those references. The original grid sheet is not served. No outside stock downloads, URLs or third-party license grants are claimed. The source references are user-provided, with permission for this project. Independent upstream provenance has not been established. Review rights before separate redistribution.
+
+Asset | Creator and source | Preparation | Runtime file | Geometry
+---|---|---|---|---
+Blue S1 garage | AI-generated for this project using the supplied car as reference | WebP conversion, 1672 × 941, 295272 bytes | public/autolab/garage.webp | 2D illustration, no mechanical measurements
+Leo | AI adaptation of the provided mechanic | Transparent three-pose strip, 1500 × 500 WebP, 150962 bytes | public/autolab/mentor.webp | CSS frames, no 3D mesh

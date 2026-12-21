@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 // Separate empty profile. Validate recovery behavior without touching a real project.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -13,7 +14,7 @@ const key = 'sinon.autolab.1.guest'
 const click = (name) => page.getByRole('button', { name, exact: true }).click()
 const ready = () => page.locator('.al-diagram').waitFor()
 try {
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab?diagram=1')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab?diagram=1'))
   await ready()
   await click('Repair')
   await page.getByLabel('Work order', { exact: true }).selectOption('air')

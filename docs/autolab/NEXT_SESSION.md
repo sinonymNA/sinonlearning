@@ -5,3 +5,5 @@ Use codex/autolab-workshop from sinonymNA/sinonlearning. Read CURRENT_STATE, TES
 Next implement A30. Start with a battery versus alternator challenge using two stored observations and require a prediction before showing an explanation. Test a reversed inference, preserve an in-progress response and keep existing credits. For A29 repeat the Expert sweep with a touch viewport and test representative jobs in 3D. See TEST_RESULTS for seed conditions and the completed diagram runs.
 
 A06 still needs GPU frame-time and readability measurements. Check the distant vehicle simplification in an open-bay service view. Before release have an instructor review the timing fixture, tool selections, pressure, lift and electrical assumptions. No deployment verified.
+
+For game work, first run CHAPTER=1 node scripts/autolab-game-e2e.mjs against /autolab?diagram=1. It covers both filters and unlocks chapter two. Extend the focused controls to terminal service. Check A32 and A33. Free Lab and the original direct workstation must still work.

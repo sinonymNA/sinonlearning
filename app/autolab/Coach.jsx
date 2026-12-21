@@ -1,0 +1,268 @@
+import { useState } from 'react'
+import { ChevronRight, Lightbulb } from 'lucide-react'
+import { assess, startPractice, lessons, observed } from './curriculum.mjs'
+import { guide, work, orders } from './service.mjs'
+import { stop } from './sim.mjs'
+import { mastered } from './review.mjs'
+
+export function Mechanic({ pose = 0 }) {
+  return <span aria-hidden="true" className={'ag-mentor pose' + pose} />
+}
+const conditions = {
+  off: 'Tap Stop and wait for zero RPM.',
+  bottom: 'Drag Crank to 180°.',
+  intake: 'Drag Crank to 450°.',
+  compression: 'Drag Crank to 650°.',
+  power: 'Drag Crank to 65°.',
+  exhaust: 'Drag Crank to 270°.',
+  overlap: 'Drag Crank to 360°.',
+  spark: 'Drag Crank to 715°.',
+  injection: 'Drag Crank to 390°.',
+  pressure: 'Start the engine and watch for oil pressure.',
+  charging: 'Start the engine and wait for charging voltage above 13 V.',
+}
+export function Coach({ s, refresh, parts, select, selected, briefing }) {
+  const p = s.learning,
+    l = lessons[p.index],
+    a = p.active
+  const [step, set] = useState(a ? 'practice' : 'teach')
+  const [message, tell] = useState('')
+  const target = a && l.ids[a.step]
+  const item = (id) => parts.find((x) => x.id === id)
+  const done = step === 'result'
+  const result = p.results[l.title]
+  const passed = done && mastered(result)
+  const ready = !target || a.step !== l.ids.length - 1 || observed(l.condition, s)
+  const practice = () => {
+    startPractice(p, Date.now())
+    refresh()
+    tell('')
+    set('practice')
+  }
+  function handleCheck(action, value) {
+    const reply = assess(s, action, value)
+    if (action === 'answer') {
+      set('result')
+      tell('')
+    } else if (action === 'hint') {
+      select(target)
+      tell('I’ve focused on ' + item(target).name + '. Try a clean round afterward to earn XP.')
+    } else
+      tell(
+        reply === 'Correct selection.'
+          ? 'Exactly! ' + item(value).description
+          : item(value).name + ' — ' + item(value).description + ' Try a different part.',
+      )
+    refresh()
+  }
+  const choices = target
+    ? [
+        item(target),
+        ...parts
+          .filter((x) => x.id !== target && x.name !== item(target).name)
+          .sort(
+            (x, y) =>
+              Number(y.system === item(target).system) - Number(x.system === item(target).system),
+          )
+          .slice(0, 2),
+      ]
+    : []
+  if (target) choices.splice((a.step + p.index + 1) % 3, 0, choices.shift())
+  const answers = [l.answer, l.wrong]
+  if ((p.history.length + p.index) % 2 === 0) answers.reverse()
+  const first = p.index === 0
+  const prompt = first
+    ? a?.step === 0
+      ? 'Tap the 12 V battery below, then tap Check. It stores the energy we need to start the engine.'
+      : 'Now find the starter motor. It uses battery power to turn the crankshaft.'
+    : l.task + ' Pick part ' + (a?.step + 1) + ' of ' + l.ids.length + ' and tap Check.'
+  return (
+    <section key={step + '-' + (a?.step || 0)} className="ag-coach" aria-label="Guided lesson">
+      <div className="ag-wrap">
+        <div className="ag-words" aria-live="polite">
+          <Mechanic
+            pose={
+              passed || message.startsWith('Exactly') ? 2 : done || message || (a && !target) ? 1 : 0
+            }
+          />
+          <div>
+            <b>
+              Leo ·{' '}
+              {done
+                ? passed
+                  ? 'MISSION COMPLETE'
+                  : 'TRY AGAIN'
+                : a
+                  ? target
+                    ? 'PART ' + (a.step + 1) + ' / ' + l.ids.length
+                    : 'KNOWLEDGE CHECK'
+                  : l.title}
+            </b>
+            <p>
+              {done
+                ? passed
+                  ? 'Great work! +50 XP. ' + l.advanced
+                  : (result.pass
+                      ? 'You got it with some help. Try again without hints or mistakes for credit. '
+                      : 'The answer is ' + l.answer + '. ') + l.intermediate
+                : step === 'teach'
+                  ? l.beginner
+                  : step === 'explain'
+                    ? l.intermediate
+                    : a && target
+                      ? prompt
+                      : l.question}
+            </p>
+          </div>
+        </div>
+        {step === 'explain' && (
+          <small>
+            First we’ll find the parts. Then you’ll answer a question. Finish without hints or mistakes
+            for 50 XP.
+          </small>
+        )}
+        {message && <small>{message}</small>}
+        {target && !ready && <strong>{conditions[l.condition]}</strong>}
+        <div className="ag-options">
+          {done ? (
+            <button onClick={passed ? briefing : practice}>
+              {passed ? 'Continue career' : 'Retry lesson'}
+              <ChevronRight />
+            </button>
+          ) : !a ? (
+            <button onClick={() => (step === 'teach' ? set('explain') : practice())}>
+              {step === 'teach' ? 'How does it work?' : 'Try it on the car'}
+              <ChevronRight />
+            </button>
+          ) : target ? (
+            <>
+              {choices.map((x) => (
+                <button key={x.id} aria-pressed={x.id === selected} onClick={() => select(x.id)}>
+                  {x.name}
+                </button>
+              ))}
+              <button aria-label="Hint" onClick={() => handleCheck('hint')}>
+                <Lightbulb size={17} /> Hint
+              </button>
+              <button
+                disabled={!item(selected) || !ready}
+                onClick={() => handleCheck('identify', selected)}
+              >
+                {item(selected) ? 'Check · ' + item(selected).name : 'Choose a part'}
+              </button>
+            </>
+          ) : (
+            answers.map((x) => (
+              <button key={x} onClick={() => handleCheck('answer', x)}>
+                {x}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// The two introductory work orders keep the model visible while players
+// learn the same parts, tools and lockout used by the full workshop.
+const operations = {
+  lock: [
+    'Secure vehicle',
+    'First, prevent a surprise start. Secure the ignition, apply the parking brake and put on protective equipment.',
+  ],
+  remove: ['Remove', 'Lift the part out and put it in your parts tray.'],
+  inspect: [
+    'Inspect in tray',
+    'Shine the flashlight through the filter. Look for debris blocking the pleats.',
+  ],
+  replace: [
+    'Fit new part',
+    'Fit the clean filter in the same direction. Check that the seal sits flat all the way around.',
+  ],
+  install: ['Refit original', 'Reuse the undamaged part from your tray. Make sure it seats securely.'],
+  unlock: [
+    'Release lockout',
+    'Check that every part is back in place. Clear your tools and release the lockout.',
+  ],
+  verify: [
+    'Verify repair',
+    'Tap Start below. Let the engine run for one simulated second, then verify the repair.',
+  ],
+}
+export function FirstService({ s, hood, lift, access, select, selected, refresh, briefing }) {
+  const w = s.service
+  const [report, tell] = useState(null)
+  const [prepared, equip] = useState('')
+  const next = guide(s, { hood, lift })
+  const key = next?.action + '-' + next?.id
+  const ready = next?.id === selected && prepared === key
+  const [button, explanation] = operations[next?.action] || []
+  const live = ['running', 'cranking'].includes(s.status)
+  const action = () => {
+    const r = work(s, { action: next.action, id: next.id, tool: next.tool, hood, lift })
+    tell(r)
+    if (r.ok) {
+      equip('')
+      if (w.done) stop(s)
+    }
+    refresh()
+  }
+  const prompt = w.done
+    ? 'The engine passed the running checks. I’ve switched it off. Let’s see how you scored.'
+    : lift
+      ? 'Lower the lift before you continue.'
+      : !next.action
+        ? 'Open the hood so we can reach the filter housing.'
+        : live && next.action !== 'verify'
+          ? 'Tap Stop below. Pausing the animation does not make the car safe.'
+          : next.id && !ready
+            ? next.label +
+              '. Tap Select part and tool to inspect it. We’ll use ' +
+              (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
+              '.'
+            : next.action === 'verify' && live
+              ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
+              : explanation
+  return (
+    <section className="ag-coach" aria-label="Guided service">
+      <div className="ag-wrap">
+        <div className="ag-words" aria-live="polite">
+          <Mechanic pose={w.done ? 2 : report && !report.ok ? 1 : 0} />
+          <div>
+            <b>Leo · {orders[w.job][0]}</b>
+            <p>{prompt}</p>
+          </div>
+        </div>
+        {report && <small role="status">{report.message}</small>}
+        <div className="ag-options">
+          {w.done ? (
+            <button onClick={briefing}>
+              View career <ChevronRight />
+            </button>
+          ) : lift ? (
+            <button onClick={() => access('lift')}>Lower</button>
+          ) : !next.action ? (
+            <button onClick={() => access('hood')}>Open hood</button>
+          ) : next.id && !ready ? (
+            <button
+              onClick={() => {
+                select(next.id)
+                equip(key)
+              }}
+            >
+              Select part and tool
+            </button>
+          ) : (
+            <button
+              disabled={next.action === 'verify' ? s.status !== 'running' || s.runTime < 1 : live}
+              onClick={action}
+            >
+              {button}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 const browser = await chromium.launch({
@@ -25,7 +26,7 @@ const snap = async (name) => {
 }
 try {
   const time = Date.now()
-  await p.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  await p.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   await ready()
   console.log('Ready ms', Date.now() - time)
   await snap('engine')

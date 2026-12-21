@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 const browser = await chromium.launch({
@@ -9,7 +10,7 @@ page.setDefaultTimeout(60000)
 const errors = []
 page.on('pageerror', (err) => errors.push(err.message))
 try {
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3000/autolab')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3000/autolab'))
   const pistons = page.locator('.al-diagram g[style*="cursor"]')
   await pistons.first().waitFor()
   assert.equal(await pistons.count(), 4)

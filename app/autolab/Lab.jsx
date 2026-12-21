@@ -42,7 +42,9 @@ import Service from './Service'
 import { liftError } from './service.mjs'
 import Learn from './Learn'
 import Career from './Career'
-import { Award } from 'lucide-react'
+import { Coach, FirstService } from './Coach'
+import { launch } from './career.mjs'
+import { Award, Home } from 'lucide-react'
 import Timing from './Timing'
 
 function Icon({ i: I, t, fn, on }) {
@@ -77,13 +79,15 @@ const tabs = {
   Learn: BookOpen,
   Progress: ChartColumn,
 }
-export default function Lab({ owner }) {
+export default function Lab({ owner, entry, home, briefing }) {
   const key = 'sinon.autolab.1.' + owner
   const [diagram, setDiagram] = useState(false)
   const [store] = useState(createLab)
   useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot)
   const lab = store.getModel()
-  const [mode, setMode] = useState('Career'),
+  const [mode, setMode] = useState(
+      entry === 'free' ? 'Explore' : entry === 'review' ? 'Progress' : 'Career',
+    ),
     [left, L] = useState(false),
     [right, R] = useState(false),
     [query, Q] = useState(''),
@@ -105,10 +109,11 @@ export default function Lab({ owner }) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => M(''), 4500)
   }
+  const freeView = useRef(null)
   function save() {
     if (protectSave.current) return false
     try {
-      localStorage.setItem(key, serialize(lab))
+      localStorage.setItem(key, serialize(freeView.current ? { ...lab, ...freeView.current } : lab))
       return true
     } catch {
       return false
@@ -147,6 +152,12 @@ export default function Lab({ owner }) {
     }
     Object.assign(lab, patch)
     refresh()
+  }
+  function showContext() {
+    if (lab.isolate) {
+      set({ isolate: false, hood: lab.car || lab.hood, opacity: 0.16, hidden: [] })
+      api.current?.reset()
+    } else select(lab.selected)
   }
   function preset(k) {
     const z = lab.lift ? 1200 : 0
@@ -187,6 +198,15 @@ export default function Lab({ owner }) {
       p = a?.parts.find((x) => x.id === id)
     if (!p) return
     store.choose(p)
+    if (freeView.current && !diagram)
+      Object.assign(lab, {
+        isolate: true,
+        opacity: 1,
+        section: false,
+        path: null,
+        explode: 0,
+        car: !!p.car,
+      })
     if (focus && !diagram) {
       if (lab.s.removed.includes(id)) {
         Object.assign(lab, { isolate: true, section: false, path: null, explode: 0 })
@@ -198,6 +218,69 @@ export default function Lab({ owner }) {
     if (side.current) side.current.scrollTop = 0
     refresh()
   }
+  const guided = entry === 'guided'
+  const [coaching, guideLesson] = useState(false)
+  const lesson = coaching && mode === 'Learn' && lab.s.learning
+  const trainingJob =
+    guided &&
+    mode === 'Repair' &&
+    !lab.s.service?.caseId &&
+    ['air', 'cabin'].includes(lab.s.service?.job)
+  const training = lesson || trainingJob
+  const initialized = useRef(false)
+  const enter = useEffectEvent(() => {
+    if (initialized.current) return
+    initialized.current = true
+    if (entry === 'review') R(true)
+    if (!guided) return
+    const result = launch(lab.s)
+    if (result.error) {
+      R(true)
+      notify(result.error)
+      return
+    }
+    if (result.mode === 'Learn') {
+      freeView.current = { ...view().layout, hood: lab.hood }
+      Object.assign(lab, {
+        selected: '',
+        isolate: false,
+        car: false,
+        path: null,
+        section: false,
+        opacity: 1,
+        explode: 0,
+        hidden: [...cutaway],
+      })
+      api.current?.reset?.()
+      L(false)
+      R(false)
+      guideLesson(true)
+      setMode('Learn')
+    } else {
+      setMode(result.mode)
+      if (
+        result.mode === 'Repair' &&
+        !lab.s.service?.caseId &&
+        ['air', 'cabin'].includes(lab.s.service?.job)
+      ) {
+        freeView.current = view().layout
+        Object.assign(lab, {
+          car: true,
+          hidden: [],
+          selected: '',
+          isolate: false,
+          path: null,
+          opacity: 1,
+          section: false,
+          explode: 0,
+        })
+        api.current?.reset?.()
+        L(false)
+        R(false)
+      } else R(true)
+    }
+    refresh()
+  })
   const onSelect = useEffectEvent(select)
   const onRefresh = useEffectEvent(refresh)
   const onSave = useEffectEvent(save)
@@ -229,10 +312,11 @@ export default function Lab({ owner }) {
         .then(({ default: catalog }) => {
           if (cancelled) return
           setDiagram(true)
-          L(window.innerWidth >= 1000)
-          R(window.innerWidth >= 760)
+          L(!guided && window.innerWidth >= 1000)
+          R(!guided && window.innerWidth >= 760)
           S('')
           P(catalog)
+          enter()
           O([catalog[0].system])
           let previous = performance.now(),
             lastSave = previous,
@@ -274,8 +358,8 @@ export default function Lab({ owner }) {
           S('3D renderer loaded · preparing geometry')
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
           if (cancelled) return
-          L(window.innerWidth >= 1000)
-          R(window.innerWidth >= 760)
+          L(!guided && window.innerWidth >= 1000)
+          R(!guided && window.innerWidth >= 760)
           const a = mount(
             host.current,
             lab,
@@ -296,6 +380,7 @@ export default function Lab({ owner }) {
           )
           api.current = a
           P(a.parts)
+          enter()
           O([a.parts[0]?.system])
           S('Geometry ready · drawing first frame')
           interval = setInterval(() => {
@@ -317,7 +402,7 @@ export default function Lab({ owner }) {
       clearInterval(interval)
       window.removeEventListener('pagehide', persist)
     }
-  }, [key, lab])
+  }, [key, lab, guided])
   const { s, car, selected, hidden, isolate, opacity, section, explode, quality, paused } = lab
   const path = paths[lab.path]
   const part = parts.find((x) => x.id === selected)
@@ -348,6 +433,17 @@ export default function Lab({ owner }) {
     T(tool === t ? '' : t)
   }
   function changeMode(t) {
+    if (t === 'Career' && entry !== 'workshop' && entry !== 'review') {
+      save()
+      briefing()
+      return
+    }
+    if (t === 'Learn' && coaching) {
+      R(false)
+      L(false)
+      setMode(t)
+      return
+    }
     setMode(t)
     R(true)
     if (mobile()) L(false)
@@ -389,20 +485,31 @@ export default function Lab({ owner }) {
     </div>
   )
   return (
-    <main className={'al ' + (full ? 'al-full' : '')}>
+    <main className={'al ' + (full ? 'al-full ' : '') + (training ? 'ag-lesson' : '')}>
       <header>
         <div className="al-logo">
-          <Layers size={26} color="#53adff" strokeWidth={2.6} />
+          <Icon
+            i={Home}
+            t="Main menu"
+            fn={() => {
+              if (parts.length) save()
+              home()
+            }}
+          />
           AutoLab <small>SINON LABS</small>
         </div>
-        <nav>
-          {Object.entries(tabs).map(([t, I]) => (
-            <button key={t} aria-pressed={t === mode} onClick={() => changeMode(t)}>
-              <I size={16} />
-              {t}
-            </button>
-          ))}
-        </nav>
+        {training ? (
+          <button onClick={briefing}>Career</button>
+        ) : (
+          <nav>
+            {Object.entries(tabs).map(([t, I]) => (
+              <button key={t} aria-pressed={t === mode} onClick={() => changeMode(t)}>
+                <I size={16} />
+                {t}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="al-row">
           <Icon
             i={Save}
@@ -525,7 +632,7 @@ export default function Lab({ owner }) {
                 </select>
               )}
               <div className={'al-state ' + s.status}>{paused && live ? 'Paused' : s.status}</div>
-              {!right && (
+              {!right && !training && (
                 <Icon
                   i={PanelRight}
                   t="Inspector"
@@ -548,6 +655,11 @@ export default function Lab({ owner }) {
                 <Icon i={Tag} t="Labels" on={lab.labels} fn={() => set({ labels: !lab.labels })} />
                 <Icon i={LocateFixed} t="Restore assembly" fn={() => restore()} />
               </div>
+            )}
+            {training && selected && !diagram && (
+              <button className="ag-context" onClick={showContext}>
+                {isolate ? 'Show in ' + (car ? 'vehicle' : 'engine') : 'Inspect part'}
+              </button>
             )}
             {status && <div className="al-status">{status}</div>}
             {msg && (
@@ -747,6 +859,12 @@ export default function Lab({ owner }) {
               <Icon i={LucideX} t="Close access" fn={() => T('')} />
             </div>
           )}
+          {trainingJob && (
+            <FirstService
+              {...{ s, hood: lab.hood, lift: lab.lift, access, select, selected, refresh, briefing }}
+            />
+          )}
+          {lesson && <Coach {...{ s, refresh, parts, select, selected, briefing }} />}
           <footer>
             <div className="al-actions">
               <button
@@ -804,7 +922,7 @@ export default function Lab({ owner }) {
             />
           </footer>
         </section>
-        {right && (
+        {right && !training && (
           <aside className="al-right" ref={side}>
             <div className="al-between">
               <h3>{mode === 'Explore' ? 'Inspector' : mode}</h3>
@@ -916,6 +1034,7 @@ export default function Lab({ owner }) {
                 )}
                 <Service
                   changeMode={changeMode}
+                  guided={guided}
                   catalog={parts}
                   {...{ s, selected, select, refresh, mode, hood: lab.hood, lift: lab.lift }}
                 />

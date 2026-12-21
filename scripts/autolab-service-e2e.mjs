@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { cases } from '../app/autolab/service.mjs'
@@ -31,7 +32,7 @@ async function start() {
   )
 }
 try {
-  await page.goto(url)
+  await page.goto(workshopUrl(url))
   await waitReady()
   await click('Repair')
   await click('Start repair')

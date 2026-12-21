@@ -1,3 +1,4 @@
+import { workshopUrl } from './autolab-workshop-url.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import catalog from '../app/autolab/diagramParts.json' with { type: 'json' }
@@ -21,7 +22,7 @@ async function progress() {
   await click('Progress')
 }
 try {
-  await page.goto(process.argv[2] || 'http://127.0.0.1:3020/autolab?diagram=1')
+  await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3020/autolab?diagram=1'))
   await page.locator('.al-diagram').waitFor()
   await click('Learn')
   await click('Start practice')
