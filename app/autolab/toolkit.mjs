@@ -378,7 +378,9 @@ export const benchOrders = [
 export function requiredPractice(s, mode) {
   const needed =
     mode === 'Learn'
-      ? s.learning?.index === 2
+      ? s.learning?.study
+        ? []
+        : s.learning?.index === 2
         ? ['light', 'meter']
         : ['light']
       : mode === 'Repair' &&

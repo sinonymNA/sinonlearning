@@ -41,3 +41,10 @@ Confirmed the code revision on GitHub on codex/autolab-workshop. Production buil
 ### Learning path review
 
 User testing: "there is no teaching… it's quizzing on random stuff you don't know". Measured 38/50 lessons whose answers are absent from the text shown before the question. Wrote LEARNING_PATH.md (lesson format v2, ten milestones from zero to graduation, engine stand as an elective, model audit). Added A50/A51 and lowered A49. No code changed.
+
+### A50 · Lesson engine v2 and Milestones 0–1
+
+- New `path.mjs` (lessons, glossary, beat state machine), `Scenes.jsx` (8 interactive SVG explainers), `Study.jsx` and `study.css` (lesson screen). Chapter 1 now teaches what a car does and why an engine runs before the filter jobs.
+- The content test enforces the rule the old lessons broke: every answer is taught on screen first, and no word is used before it is defined. Two of the new drafts failed it (gearbox and radiator used too early) and were fixed.
+- Grandfathering keeps old saves in place; veterans gain 250 XP. Workshop mode now opens path lessons too (it would otherwise have shown the old panel).
+- Updated the game, tools, career and exam e2e for the new Chapter 1 and added `autolab-path-e2e.mjs`. Screenshot review fixed the four-needs art (lines crossed the label) and an ambiguous wrong-part hint.

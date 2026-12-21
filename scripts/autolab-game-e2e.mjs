@@ -1,4 +1,5 @@
 import { equipment } from '../app/autolab/toolkit.mjs'
+import { pathLessons } from '../app/autolab/path.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -56,9 +57,10 @@ try {
   await click('Next')
   await click('Tell me more')
   await click('Start lesson')
-  await page.getByRole('button', { name: 'Flashlight', exact: true }).waitFor()
-  await shot('drawer')
-  await click('Flashlight')
+  // Chapter 1 is the learning path: a lesson, never a tool drill first.
+  await page.getByRole('button', { name: 'Show me', exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Flashlight', exact: true }).count(), 0)
+  await shot('lesson')
   const aim = async (x, y) => {
     const b = await page.locator('.kit-aim').boundingBox()
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
@@ -66,62 +68,33 @@ try {
     await page.mouse.move(b.x + b.width * x, b.y + b.height * y, { steps: 5 })
     await page.mouse.up()
   }
-  await page.waitForTimeout(950)
-  await shot('beam')
-  await aim(0.79, 0.5)
-  await shot('aim')
-  await aim(0.21, 0.5)
-  await shot('aim2')
-  await click('Intake air')
-  await click('Continue')
-  await click('How does it work?')
-  await click('Try it on the car')
-  await click('12 V battery')
-  await shot('battery')
-  if (await page.locator('canvas[data-loaded]').count()) {
-    await click('Show in vehicle')
-    await shot('context')
-    await click('Inspect part')
-  }
-  await click('Check · 12 V battery')
-  await click('Starter motor')
-  await click('Check · Starter motor')
-  await shot('quiz')
-  await click('An electric fan')
-  await click('Continue career')
-  await page.getByText('50 XP', { exact: true }).waitFor()
+  await click('Leave lesson')
+  await click('Career')
+  await page.getByText('0 XP', { exact: true }).waitFor()
   await shot('passed')
   if (process.env.CHAPTER) {
-    await click('Start lesson')
-    await click('How does it work?')
-    await click('Try it on the car')
-    await click('Hint')
-    await click('Check · Radiator')
-    await click('Main menu')
+    // scripts/autolab-path-e2e.mjs plays the eight lessons; start after them.
+    await page.evaluate((ids) => {
+      const key = 'sinon.autolab.1.guest'
+      const lab = JSON.parse(localStorage.getItem(key))
+      lab.s.learning.studied = ids
+      delete lab.s.learning.study
+      localStorage.setItem(key, JSON.stringify(lab))
+    }, pathLessons.map((l) => l.id))
+    await page.reload()
     await click('Career')
-    await click('Resume lesson')
-    await click('Upper radiator hose')
-    await click('Check · Upper radiator hose')
-    await click('The pressure drops')
-    await click('Retry lesson')
-    for (const [parts, answer] of [
-      [['Radiator', 'Upper radiator hose'], 'The pressure drops'],
-      [['Cabin air filter', 'Engine air filter'], 'Cabin element'],
-    ]) {
-      if (answer === 'Cabin element') {
-        await click('Start lesson')
-        await click('How does it work?')
-        await click('Try it on the car')
-      }
-      for (const part of parts) {
-        await click(part)
-        await click('Check · ' + part)
-      }
-      await click(answer)
-      await click('Continue career')
-    }
-    await page.getByText('150 XP', { exact: true }).waitFor()
+    await page.getByText('400 XP', { exact: true }).waitFor()
     await click('Start job')
+    // The flashlight is the first tool, trained right before the first job.
+    await page.getByRole('button', { name: 'Flashlight', exact: true }).waitFor()
+    await shot('drawer')
+    await click('Flashlight')
+    await page.waitForTimeout(950)
+    await shot('beam')
+    await aim(0.79, 0.5)
+    await aim(0.21, 0.5)
+    await click('Intake air')
+    await click('Continue')
     await page.getByLabel('Guided service').waitFor()
     await click('Secure vehicle')
     await click('Open hood')
@@ -176,7 +149,7 @@ try {
     await click('Start')
     await click('Verify repair')
     await click('View career')
-    await page.getByText('250 XP', { exact: true }).waitFor()
+    await page.getByText('500 XP', { exact: true }).waitFor()
     await click('Start job')
     await click('Secure vehicle')
     for (const cmd of ['Remove', 'Remove', 'Inspect in tray', 'Fit new part', 'Refit original']) {
@@ -197,7 +170,7 @@ try {
   await click('Main menu')
   await page.reload()
   await click('Career')
-  await page.getByText(process.env.CHAPTER ? '350 XP' : '50 XP', { exact: true }).waitFor()
+  await page.getByText(process.env.CHAPTER ? '600 XP' : '0 XP', { exact: true }).waitFor()
   await click('Main menu')
   await click('Free Lab')
   await page.locator('.al-diagram,canvas[data-loaded]').waitFor()

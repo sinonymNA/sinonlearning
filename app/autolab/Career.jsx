@@ -68,8 +68,10 @@ export default function Career({ s, refresh, changeMode, notify }) {
                     : 'Meet customer'}
             </button>
             <small>
-              {stage.next.type === 'lesson'
-                ? 'Find the parts and pass the question without hints or mistakes. Retry as often as needed.'
+              {stage.next.type === 'lesson' && typeof stage.next.id === 'string'
+                ? 'Watch, try it yourself, answer three questions, then find it on the car. Mistakes are explained.'
+                : stage.next.type === 'lesson'
+                  ? 'Find the parts and pass the question without hints or mistakes. Retry as often as needed.'
                 : resume
                   ? 'Finish the open job before starting another.'
                   : 'Starts a fresh training vehicle. Earn 85 or higher with no safety errors or unrelated replacements.'}

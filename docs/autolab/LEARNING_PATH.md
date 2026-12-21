@@ -58,6 +58,8 @@ The 3D S1 is a simplified training model (243 selectable entries). Making it com
 
 ## Build order
 
+Status: steps 1 and 2 are done (see CURRENT_STATE). Lessons introduce at most 5 new words, credit is given on completion and every mistake is explained.
+
 1. Lesson engine v2 (five beats, multi-choice with per-choice feedback, evidence rule, term order) plus the content test. Keep old lessons playable until replaced.
 2. Milestones 0 and 1 in full (the first 30 minutes decide whether anyone keeps playing). Browser-test them from an empty profile on phone landscape.
 3. Milestones 2–6, rewriting the 50 lessons into the new format and reusing their part IDs.

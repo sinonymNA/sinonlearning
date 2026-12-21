@@ -2,6 +2,7 @@ import { paths } from './paths.mjs'
 import { fresh } from './sim.mjs'
 import { cases, orders } from './service.mjs'
 import { lessons } from './curriculum.mjs'
+import { validStudy } from './path.mjs'
 import { clampOrder } from './deck.mjs'
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -69,6 +70,7 @@ function validLearning(p) {
   )
     return false
   if (!['beginner', 'intermediate', 'advanced'].includes(p.level)) return false
+  if (!validStudy(p)) return false
   return (
     !p.active ||
     (Number.isInteger(p.active.step) &&

@@ -1,0 +1,366 @@
+/* Learning path lesson. Full-screen card over the lab; the find step uses the
+   shared .ag-coach panel so the car stays visible. */
+.ls {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: radial-gradient(120% 90% at 20% 0%, #17375c, #08162a 60%);
+  color: #fff;
+  font-family: var(--font-inter), sans-serif;
+}
+.ls-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+  border-bottom: 1px solid #2d4d70;
+}
+.ls-head > span {
+  display: grid;
+  min-width: 0;
+}
+.ls-head small {
+  color: #ffcf5a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.ls-head b {
+  font-size: 17px;
+}
+.ls-head ol {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+.ls-head li {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8fb1d2;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid #2d4d70;
+  white-space: nowrap;
+}
+.ls-head li.ls-past {
+  color: #76edb1;
+  border-color: #2f6a55;
+}
+.ls-head li[aria-current='step'] {
+  color: #241909;
+  background: #ffcf5a;
+  border-color: #ffcf5a;
+}
+.ls-head > button {
+  background: none;
+  border: 1px solid #3f6489;
+  color: #cfe2f3;
+  border-radius: 9px;
+  width: 40px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+.ls-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  padding: 12px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+.ls-scene {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 0;
+  background: #0b1a2c;
+  border: 1px solid #284a6c;
+  border-radius: 14px;
+  padding: 8px;
+}
+.ls-art {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.ls-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.ls-controls label {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #cfe2f3;
+}
+.ls-controls input[type='range'] {
+  width: 100%;
+  accent-color: #ffcf5a;
+  min-height: 28px;
+}
+.ls-controls button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  background: #173765;
+  color: #fff;
+  border: 1px solid #6ca4dc;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.ls-controls button[aria-pressed='true'] {
+  background: #1269ce;
+  border-color: #fff;
+}
+.ls-controls button:disabled {
+  opacity: 0.4;
+}
+.ls-controls .ls-go {
+  background: linear-gradient(#ffe178, #ffb622);
+  color: #241909;
+  border-color: #ffec93;
+}
+.ls-grid button {
+  flex-basis: calc(33% - 7px);
+}
+.ls-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ls-leo {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.ls-leo .ag-mentor {
+  width: clamp(56px, 10vh, 96px);
+  flex: none;
+}
+.ls-leo b {
+  font-size: 12px;
+  color: #ffcf5a;
+  letter-spacing: 0.5px;
+}
+.ls-leo p {
+  margin: 4px 0 0;
+  font-size: clamp(15px, 2.3vh + 6px, 20px);
+  line-height: 1.4;
+  font-weight: 600;
+}
+.ls-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ls-words::before {
+  content: 'New words';
+  font-size: 11px;
+  font-weight: 800;
+  color: #8fb1d2;
+  text-transform: uppercase;
+}
+.ls-words button {
+  background: #10294a;
+  color: #9fd2ff;
+  border: 1px dashed #5c9bd6;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.ls-words p {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #dceaf7;
+}
+.ls-goal {
+  color: #76edb1;
+  font-weight: 700;
+  font-size: 13px;
+}
+.ls-feedback {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid #ff8a6b;
+  background: #2a1d24;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ls-actions {
+  display: grid;
+  gap: 7px;
+  margin-top: auto;
+}
+.ls-choice {
+  min-height: 44px;
+  text-align: left;
+  background: #173765;
+  color: #fff;
+  border: 1px solid #6ca4dc;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.ls-next {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(#ffe178, #ffb622);
+  border: 1px solid #ffec93;
+  color: #241909;
+  font-weight: 850;
+  font-size: 16px;
+  border-radius: 10px;
+  box-shadow: 0 3px #9d550c;
+}
+.ls-next:disabled {
+  background: #22384f;
+  color: #8fb1d2;
+  border-color: #35577a;
+  box-shadow: none;
+}
+.ls-done {
+  margin: auto;
+  max-width: 620px;
+  padding: 18px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  overflow: auto;
+  max-height: 100dvh;
+}
+.ls-done .ag-mentor {
+  width: 90px;
+}
+.ls-done b {
+  color: #76edb1;
+  font-size: 18px;
+}
+.ls-done ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+.ls-done p {
+  margin: 0;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ls-spin {
+    animation: ls-spin var(--t, 1s) linear infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .ls-flow,
+  .ls-belt {
+    animation: ls-dash 0.7s linear infinite;
+  }
+  .ls-fire {
+    animation: ls-flash 0.5s ease-out;
+  }
+  .ls-steam {
+    animation: ls-rise 1s ease-out infinite;
+  }
+  .ls-shake {
+    animation: ls-shake 0.18s linear infinite;
+  }
+  .ls-leo {
+    animation: ag-enter 0.25s ease-out both;
+  }
+}
+@keyframes ls-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes ls-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes ls-flash {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes ls-rise {
+  from {
+    translate: 0 8px;
+    opacity: 0.2;
+  }
+}
+@keyframes ls-shake {
+  50% {
+    translate: 1px -1px;
+  }
+}
+/* Portrait and narrow: stack the scene above the talk panel. */
+@media (max-aspect-ratio: 1/1) {
+  .ls-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(180px, 44dvh) minmax(0, 1fr);
+  }
+  .ls-head ol li:not([aria-current='step']) {
+    display: none;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .ls-head {
+    padding-block: 4px;
+  }
+  .ls-head b {
+    font-size: 14px;
+  }
+  .ls-head small {
+    font-size: 10px;
+  }
+  .ls-head li {
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+  .ls-body {
+    padding-top: 6px;
+    gap: 10px;
+  }
+  .ls-leo p {
+    font-size: 14px;
+  }
+  .ls-leo .ag-mentor {
+    width: 50px;
+  }
+  .ls-choice {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  .ls-next {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .ls-controls button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+}

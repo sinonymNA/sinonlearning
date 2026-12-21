@@ -712,7 +712,8 @@ export async function exerciseTools(page, journey = false) {
         unnecessary: 0,
       }))
       lab.s.learning = enroll()
-      lab.s.learning.credits = chapters[0].topics.map((i) => lessons[i].title)
+      lab.s.learning.credits = []
+      lab.s.learning.studied = chapters[0].topics.filter((t) => typeof t === 'string')
       lab.s.toolSkills = { light: true }
       if (process.env.OIL || process.env.ENGINE) {
         lab.s.service.history.push(

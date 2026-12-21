@@ -96,7 +96,9 @@ function GameScreen({ owner, direct }) {
             : orders[s.service.job]?.[0] || 'Workshop service'
           : null,
       hasLight: trained(s, 'light'),
-      active: s.learning?.index === task?.id && s.learning?.active,
+      active:
+        (s.learning?.index === task?.id && s.learning?.active) || s.learning?.study?.id === task?.id,
+      study: typeof task?.id === 'string' && task.type === 'lesson',
     })
     say(progress.earned || progress.graduated || s.learning?.active ? 1 : 0)
     go('brief')
@@ -110,9 +112,11 @@ function GameScreen({ owner, direct }) {
   const dialogue = [
     'Welcome to the garage! I’m Leo. We’ll learn one system at a time, earn tools and use them on jobs. Eventually you’ll diagnose cars on your own.',
     record?.guidance,
-    record?.hasLight
-      ? 'Even with the engine off, a fan can start unexpectedly. Find the battery and the motor that turns the engine.'
-      : 'Even with the engine off, a fan can start unexpectedly. Aim your flashlight at the battery, then the air cleaner. I’ll show you where to look.',
+    record?.study
+      ? 'You don’t need to know anything yet. I’ll show you each idea, you’ll try it yourself, then we’ll find it on the real car.'
+      : record?.hasLight
+        ? 'Even with the engine off, a fan can start unexpectedly. Find the battery and the motor that turns the engine.'
+        : 'Even with the engine off, a fan can start unexpectedly. Aim your flashlight at the battery, then the air cleaner. I’ll show you where to look.',
   ][line]
   return (
     <main className={'ag ' + (screen === 'brief' ? 'ag-brief' : '')}>

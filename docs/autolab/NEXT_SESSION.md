@@ -6,9 +6,13 @@ Use sinonymNA/sinonlearning, branch codex/autolab-workshop, [draft PR 2](https:/
 
 All four Chapter 10 orders run in guided Career through the toolbox. toolkit.mjs registers 21 stand tools (chapter 10, `onJob`, with `stand` family and a Free Lab `sample`). `fixture()` returns `{ stand, step }` for them, maps Bench ratchet to the socket ratchet and Pre-oiler to the priming pump, and routes the first head bolt pass (Torque wrench) to the deck fixture. Toolbox.jsx renders StandFixture.jsx, which passes the live `s.service` and `s.angle`. Coach.jsx forwards `next.bolt`, keeps the tool fitted for the next bolt in a pass and for further quarter turns, and uses `standAdvice` (overhaul.mjs) for hand operations instead of the generic filter wording.
 
-## Next action · A50 learning path (priority over A49)
+## Done · A50 steps 1–2
 
-User testing found the game does not teach: 38 of 50 lessons quiz on content shown only after the question, there is no starting point for a beginner, and the incomplete 3D model is the only picture of each idea. Follow [LEARNING_PATH.md](LEARNING_PATH.md): build lesson engine v2 with its content test, then Milestones 0 and 1, tested from an empty profile. The engine stand becomes an elective.
+Lesson engine v2 (`path.mjs`, `Scenes.jsx`, `Study.jsx`, `study.css`) and Milestones 0–1 replace Chapter 1's lessons. See CURRENT_STATE for the rules and the grandfathering.
+
+## Next action · A50 step 3, Milestone 2 "Keeping it alive"
+
+Write the Milestone 2 lessons in `path.mjs` (friction and oil, oil path, heat and coolant, thermostat, radiator and fan), with one scene each in `Scenes.jsx`. Put their ids in the oil and cooling chapter's topics in `career.mjs`, with `replaces` listing the old lessons they supersede so saves keep credit. Keep `autolab-learning.test.mjs` green (evidence and term rules) and extend `autolab-path-e2e.mjs` to play them. Then do Milestones 3–6 the same way. Update any e2e that seeds old credits for a changed chapter (pattern: seed `studied`).
 
 ## Later · A49 then A48
 
@@ -26,6 +30,7 @@ npm run build
 npm run start -- --hostname 127.0.0.1 -p 3160
 node scripts/autolab-e2e.mjs http://127.0.0.1:3160/autolab
 CHAPTER=1 node scripts/autolab-game-e2e.mjs 'http://127.0.0.1:3160/autolab?diagram=1'
+node scripts/autolab-path-e2e.mjs 'http://127.0.0.1:3160/autolab?diagram=1'   # SHOTS=<dir> saves screenshots
 ENGINE=timing GROUP=10 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3160/autolab?diagram=1'   # about 12 minutes
 ENGINE=timing node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3160/autolab?diagram=1'            # timing only
 ```

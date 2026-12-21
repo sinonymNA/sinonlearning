@@ -84,13 +84,13 @@ try {
     assert((await read()).s.service.done)
     await page.reload()
     if (wrong) {
-      await page.getByText('9,900 XP', { exact: true }).waitFor()
+      await page.getByText('10,150 XP', { exact: true }).waitFor()
       assert.equal((await read()).s.service.history.at(-1).incorrect, 1)
       console.log('Incorrect diagnosis denied final credit despite verified repair')
     }
   }
   await page.getByText('S1 master mechanic', { exact: true }).waitFor()
-  await page.getByText('10,050 XP', { exact: true }).waitFor()
+  await page.getByText('10,300 XP', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Final customer, Expert controls, repair, graduation and saved XP passed')
 } finally {

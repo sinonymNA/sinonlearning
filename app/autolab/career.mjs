@@ -1,4 +1,5 @@
 import { lessons, enroll } from './curriculum.mjs'
+import { pathById, openStudy } from './path.mjs'
 import { begin, cases, orders } from './service.mjs'
 import { mastered } from './review.mjs'
 import { equipment, requiredPractice } from './toolkit.mjs'
@@ -6,9 +7,9 @@ import { equipment, requiredPractice } from './toolkit.mjs'
 // Teaching order is independent of the free-practice menus.
 export const chapters = [
   [
-    'First day in the bay',
-    'Find two parts with a flashlight. We’ll learn to prevent surprise starts, spot stored heat and change both air filters.',
-    [0, 1, 40],
+    'What a car is and why it runs',
+    'No tools yet. First see what each part of a car does and why an engine runs. Then change both air filters yourself.',
+    ['car-jobs', 'power-flow', 'bay-rules', 'fire-push', 'push-spin', 'four-strokes', 'four-needs', 'air-paths'],
     'air cabin',
   ],
   [
@@ -78,6 +79,11 @@ export function briefing(s, stage) {
   if (!task)
     return 'You earned the S1 master mechanic rank! Keep practicing here and build hands-on skills with a qualified instructor.'
   if (task.type === 'lesson') {
+    const study = pathById[task.id]
+    if (study) {
+      if (s.learning?.study?.id === task.id) return 'Let’s pick up where you left off. ' + study.hook
+      return stage.completed === 0 ? stage.brief : study.hook
+    }
     if (s.learning?.index === task.id && s.learning.active)
       return 'Let’s pick up where you left off. ' + lessons[task.id].task
     return stage.completed === 0 ? stage.brief : lessons[task.id].task
@@ -130,15 +136,33 @@ export function career(s) {
   )
   const remaining = Object.keys(cases).filter((id) => !solved.has(id))
   const count = Object.keys(cases).length - remaining.length
+  const studied = new Set(Array.isArray(p.studied) ? p.studied : [])
   const stages = chapters.map((ch, i) => {
+    // A learner who already qualified this chapter's repairs, or passed the
+    // old lessons a new one replaces, keeps that progress.
+    const legacy = ch.jobs.length > 0 && ch.jobs.every((j) => jobs.has(j))
     const tasks = [
-      ...ch.topics.map((index) => ({
-        type: 'lesson',
-        id: index,
-        label: lessons[index].title,
-        done: passed.has(lessons[index].title),
-        xp: 50,
-      })),
+      ...ch.topics.map((index) => {
+        const study = pathById[index]
+        if (study)
+          return {
+            type: 'lesson',
+            id: index,
+            label: study.title,
+            done:
+              studied.has(index) ||
+              legacy ||
+              (!!study.replaces && study.replaces.every((k) => passed.has(lessons[k].title))),
+            xp: 50,
+          }
+        return {
+          type: 'lesson',
+          id: index,
+          label: lessons[index].title,
+          done: passed.has(lessons[index].title),
+          xp: 50,
+        }
+      }),
       ...ch.jobs.map((id) => ({ type: 'job', id, label: orders[id][0], done: jobs.has(id), xp: 100 })),
     ]
     if (i === chapters.length - 1)
@@ -165,6 +189,12 @@ export function launch(s, random = Math.random) {
   if (!task) return { error: 'Career complete.' }
   if (task.type === 'lesson') {
     const p = (s.learning ??= enroll())
+    if (pathById[task.id]) {
+      delete p.active
+      openStudy(p, task.id)
+      return { mode: 'Learn' }
+    }
+    delete p.study
     if (p.index !== task.id) {
       delete p.active
       p.index = task.id

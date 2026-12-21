@@ -1,6 +1,17 @@
 # Current development checkpoint
 
-## Latest save · Guided Career through Chapter 10 (A47)
+## Latest save · Learning path v2, Milestones 0–1 (A50 steps 1–2)
+
+Chapter 1 of Career is now **"What a car is and why it runs"**: 8 new lessons from zero knowledge, then the two filter jobs. Milestone 0: What a car does, Following the power, Rules of the bay. Milestone 1: Fire pushes a piston, From push to spin, Four strokes, The four needs, Two kinds of air filter. **8 of 8 path lessons** pass in Chromium from an empty profile. Chapters 2–11 still use the old lessons (about 8 of 45 planned path lessons exist). Quality estimate unchanged at 54/100.
+
+- Lesson engine v2 (`app/autolab/path.mjs`, pure ESM): five beats (Why, See it, Try it, Check, Find it) and a done screen. Progress is saved per beat in `s.learning.study`; finished ids go in `s.learning.studied`. A wrong answer shows that choice's own explanation and a retry. Credit comes on completion: mistakes are explained, not punished.
+- Content rules are tested (`scripts/autolab-learning.test.mjs`): every check answer cites the see/play lines that teach it, and its key words must appear there. A lesson may only use words it or an earlier lesson defines (22 glossary terms, at most 5 new per lesson). Find-it targets are real part ids.
+- `Scenes.jsx`: one original interactive SVG explainer per lesson. The learner must reach its goal before "I've got it" unlocks. The four-strokes scene runs the real `cycle()` from sim.mjs. `Study.jsx` and `study.css` are the lesson screen (landscape, small-height layout, reduced motion guarded). It opens from guided Career and from the Workshop (`?play=workshop`).
+- Old saves keep their place. A path lesson counts as done if studied, if Chapter 1's jobs are already qualified, or if every old lesson it replaces was credited (bay-rules replaces lessons 0–1, air-paths replaces lesson 40). Eight lessons at 50 XP replace three, so a veteran's total rises by 250 XP (seeded graduate: 9,900 to 10,150).
+- No tool drill blocks a lesson now. The flashlight is trained just before the first filter job.
+- Not verified: find-it in 3D/WebGL, physical phones, screen readers, instructor review of the lesson text.
+
+## Previous save · Guided Career through Chapter 10 (A47)
 
 **38 of 38 career repairs (100%)** have passed the guided browser flow across revisions. This counts feature coverage, not release quality. **63 tools** are registered (21 new Chapter 10 stand tools). The full quality estimate stays at **54/100** until the acceptance audit is repeated. Hardware, mechanical review and release verification remain open. See [the next action](NEXT_SESSION.md), [development log](DEVELOPMENT_LOG.md), [test evidence](TEST_RESULTS.md) and [remaining work](TASK_BACKLOG.md).
 

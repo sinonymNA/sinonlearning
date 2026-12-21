@@ -46,6 +46,7 @@ import Toolbox from './Toolbox'
 import './toolbox.css'
 import { benchOrders, requiredPractice } from './toolkit.mjs'
 import { Coach, FirstService } from './Coach'
+import Study from './Study'
 import { launch } from './career.mjs'
 import { Award, Home } from 'lucide-react'
 import Timing from './Timing'
@@ -228,7 +229,8 @@ export default function Lab({ owner, entry, home, briefing }) {
   const lesson = coaching && mode === 'Learn' && lab.s.learning
   const trainingJob =
     guided && mode === 'Repair' && !lab.s.service?.caseId && benchOrders.includes(lab.s.service?.job)
-  const training = lesson || trainingJob
+  const studying = mode === 'Learn' && Boolean(lab.s.learning?.study)
+  const training = lesson || trainingJob || studying
   const initialized = useRef(false)
   const enter = useEffectEvent(() => {
     if (initialized.current) return
@@ -893,7 +895,12 @@ export default function Lab({ owner, entry, home, briefing }) {
               }}
             />
           )}
-          {lesson && <Coach {...{ s, refresh, parts, select, selected, briefing }} />}
+          {/* Path lessons open from the guided game and the workshop alike. */}
+          {studying ? (
+            <Study {...{ s, refresh, select, selected, briefing }} leave={home} />
+          ) : (
+            lesson && <Coach {...{ s, refresh, parts, select, selected, briefing }} />
+          )}
           <footer>
             <div className="al-actions">
               <button

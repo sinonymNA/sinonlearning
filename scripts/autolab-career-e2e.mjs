@@ -1,7 +1,7 @@
 import { workshopUrl } from './autolab-workshop-url.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { lessons } from '../app/autolab/curriculum.mjs'
+import { pathLessons } from '../app/autolab/path.mjs'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader'],
@@ -15,25 +15,26 @@ const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('sinon.a
 try {
   await page.goto(workshopUrl(process.argv[2] || 'http://127.0.0.1:3022/autolab?diagram=1'))
   await page.locator('.al-diagram, canvas[data-loaded]').waitFor()
-  await page.getByText('First day in the bay', { exact: true }).waitFor()
+  await page.getByText('What a car is and why it runs', { exact: true }).waitFor()
   await page.screenshot({ path: '/tmp/firstday.png' })
-  for (const index of [0, 1, 40]) {
-    const lesson = lessons[index]
-    await click('Open lesson')
-    assert.equal(await page.getByLabel('Lesson', { exact: true }).inputValue(), String(index))
-    await click('Start practice')
-    for (const id of lesson.ids) {
-      await page.getByLabel('Search components').fill(id)
-      await page.locator('[data-id="' + id + '"]').click()
-      await click(/^Check ·/)
-    }
-    await click(lesson.answer)
-    await click('View career')
-    console.log('Passed', lesson.title)
-  }
+  // The workshop opens the same path lesson screen as the guided game.
+  await click('Open lesson')
+  await page.getByRole('dialog', { name: /What a car does/ }).waitFor()
+  await click('Show me')
+  await page.getByText('Leo · 1 / ', { exact: false }).waitFor()
+  await page.screenshot({ path: '/tmp/workshop-lesson.png' })
+  await click('Leave lesson')
+  // scripts/autolab-path-e2e.mjs plays all eight lessons; seed them here.
+  await page.evaluate((ids) => {
+    const key = 'sinon.autolab.1.guest'
+    const lab = JSON.parse(localStorage.getItem(key))
+    lab.s.learning.studied = ids
+    delete lab.s.learning.study
+    localStorage.setItem(key, JSON.stringify(lab))
+  }, pathLessons.map((l) => l.id))
   await page.reload()
   await page.locator('.al-diagram, canvas[data-loaded]').waitFor()
-  await page.getByText('150 XP', { exact: true }).waitFor()
+  await page.getByText('400 XP', { exact: true }).waitFor()
   await click('Take work order')
   await click('Secure vehicle')
   await click('Open hood')
@@ -58,7 +59,7 @@ try {
   await click('Stop')
   assert((await saved()).service.done)
   await click('View career')
-  await page.getByText('250 XP', { exact: true }).waitFor()
+  await page.getByText('500 XP', { exact: true }).waitFor()
   await click('Take work order')
   assert.equal((await saved()).service.job, 'cabin')
   await page.setViewportSize({ width: 390, height: 844 })
