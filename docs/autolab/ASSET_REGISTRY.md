@@ -51,3 +51,7 @@ Blue S1 garage | AI-generated for this project using the supplied car as referen
 Leo | AI adaptation of the provided mechanic | Transparent three-pose strip, 1500 × 500 WebP, 150962 bytes | public/autolab/mentor.webp | CSS frames, no 3D mesh
 
 Tool illustrations in Beam, Meter, Ratchet, Torque, Clips, Accessories, Oil, Ignition, Intake and Fuel are original inline SVG and CSS generated in this repository. They illustrate the operation and are not calibrated CAD assets. Menu icons reuse the existing lucide-react dependency. No external meshes or downloads.
+
+## Career fixtures saved at 4f852d0
+
+Cooling, CoolingTray, WheelTools, BrakeTools, Suspension, ChassisTray and ClutchTools use original inline SVG and CSS. DeckTools, EngineGauge, RebuildTools, StandTools and TimingTools are saved workshop illustrations awaiting guided integration. All are in app/autolab. No third-party mesh, download, texture or new attribution is associated with these additions. The drawings illustrate the fictional S1 exercises. They have no polygon inventory or manufacturer validation.

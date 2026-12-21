@@ -26,3 +26,7 @@ A40–42. Completed the unseeded first four chapters in production diagram mode.
 - The four chapter runs added 15 guided repairs, bringing coverage to 34/38 (89%) across revisions. This is guided job coverage only. The development quality estimate stays at 54/100.
 - Preserved five Chapter 10 fixture modules with their CSS. They are not yet connected to Career. See NEXT_SESSION for wiring and verification steps.
 - Added ongoing checkpoint instructions to the repository. Keep backups on the review branch, with no automatic merge or deployment.
+
+### Saved checkpoint 4f852d0
+
+Confirmed the code revision on GitHub on codex/autolab-workshop. Production build, exploration and Chapter 1 replay passed. Guided repair browser coverage across revisions stands at 34/38 (89%). Resume A47 by integrating the Chapter 10 timing order into Career. See NEXT_SESSION.md for the fixtures, remaining orders and verification steps.

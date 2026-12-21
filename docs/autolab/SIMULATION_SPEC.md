@@ -47,3 +47,11 @@ A closed training stand uses three complete primer strokes after oil pump replac
 Inlet evidence uses warm deterministic S1 stand runs at zero and half throttle. Indicated mg/rev equals g/s × 60,000 / rpm. The simulated meter reports 48% of modeled airflow under bias. An intake leak instead raises trim most at closed throttle. During verification the guided display uses live readings. The two training cases do not establish a general diagnostic rule.
 
 Fuel station movement previews a pressure change until work() checks isolation or seal readiness. The 350 kPa hold and equal-pulse injector volumes of 18, 17, 9 and 19 mL are training samples. They do not model fluid dynamics. The S1 captive air-meter screw uses a T20 quarter turn. Its sensor socket uses a fictional 22 mm drive and 40 N·m setting. Never apply these to an actual vehicle.
+
+## Guided chassis fixtures at 4f852d0
+
+The cooling service graph refuses recovery above 45 °C or 16 kPa. The S1 training station uses a −65 kPa vacuum setting, 6 L fill and a 90 kPa pressure check. The visual control previews the operation. The service rules commit the recovered or filled quantity. The hold is a simplified result.
+
+The five-lug wheel fixture uses an S1 star pattern of 1, 3, 5, 2, 4 and a fictional 110 N·m setting. A complete pass updates the lug group. Partial fixture gestures reset when the tool closes. The friction jobs compare lining thickness and disc runout against S1 thresholds of 5 mm and 0.08 mm. Three training pedal strokes seat the pads. The brake pressure condition is at least 1,000 kPa. Suspension geometry uses simulated play. It does not measure real alignment angles. The guarded clutch exercise runs the drive-and-release check on a state copy before service verification.
+
+Other torque settings in toolkit.mjs are fictional and sometimes represent a group of fasteners. Do not use any of these values for a real vehicle.

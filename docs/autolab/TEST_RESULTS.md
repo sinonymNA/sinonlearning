@@ -122,3 +122,5 @@ ENGINE=axle GROUP=9 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/au
 ```
 
 The 14 Node test files passed at the save checkpoint. The previous 6ccf4bf production exploration passed with 4018 ms ready time and 5.50 software RAF callbacks/s. The new engine stand controls have no integrated browser result yet.
+
+At 4f852d0 scoped ESLint passed and the production build generated 87/87 static pages. Production workstation exploration passed with no collected errors, 2790 ms ready time and 4.96 animation frame callbacks/s under software rendering. The Chapter 1 production diagram replay passed, including guided filter jobs, 350 XP, reload and Free Lab. This run did not verify a physical GPU or Railway deployment.

@@ -26,3 +26,15 @@ CHAPTER=1 node scripts/autolab-game-e2e.mjs 'http://127.0.0.1:3160/autolab?diagr
 ```
 
 Set CHROMIUM_PATH if necessary. Regenerate inventory with node scripts/autolab-registry.mjs --write and node scripts/autolab-assets.mjs --write after model changes. Save a new scoped checkpoint after each milestone and before limits.
+
+## Integration notes for 4f852d0
+
+The saved stand files have default exports. Pass the current guide step and an onComplete callback. DeckTools also receives w (s.service). TimingTools also receives w and angle (s.angle). Check the existing tool names against overhaul.mjs before registering. The bench uses Bench ratchet instead of a size-specific tool name and Pre-oiler instead of Priming pump. Map those explicitly. Never rely on the generic air-filter replacement message on a stand job.
+
+The following selector notes describe intended interactions for future browser coverage. They have not been verified in a full Career session.
+
+- StandTools uses stand load transfer, hoist balance and travel, or oil and coolant volumes. The mount exercise requires isolation and fluid recovery before load transfer.
+- TimingTools covers the crank travel, crank and cam pins, one-tooth trial offsets, the three chain references and plunger travel. Confirm all eight quarter turns in the timing order.
+- DeckTools uses Head bolt plus the current bolt ID, Bolt stroke, and Bolt rack lift. Check a wrong bolt and reload during the second pass.
+- EngineGauge has separate measurement fixtures. Derive expected values from the S1 stand data, including the four different ring gaps. Check rejection of incorrect interpretations.
+- RebuildTools handles spring travel, ring opening, piston travel, bore alignment and pin travel. Releasing stored tension and keeping matched parts indexed are essential.
