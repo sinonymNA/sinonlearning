@@ -56,7 +56,29 @@ import {
   Check,
   X,
   BriefcaseBusiness,
+  Warehouse,
+  ArrowDownToLine,
+  Beaker,
+  RotateCw,
+  Pin,
+  Magnet,
+  Link2,
+  Spline,
+  RulerDimensionLine,
+  Bubbles,
+  ScanLine,
+  Microscope,
+  SquareStack,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Shrink,
+  Expand,
+  ArrowBigDownDash,
+  Drill,
+  RefreshCcw,
+  Repeat2,
 } from 'lucide-react'
+import StandFixture from './StandFixture'
 import { equipment, trained, earn } from './toolkit.mjs'
 import { Mechanic } from './Coach'
 import Beam from './Beam'
@@ -111,6 +133,27 @@ const icons = {
   coolant: Droplets,
   vacuumFill: Wind,
   pressure: Thermometer,
+  stand: Warehouse,
+  hoist: ArrowDownToLine,
+  fill: Beaker,
+  turnBar: RotateCw,
+  pins: Pin,
+  tensionPin: Magnet,
+  timingGauge: Link2,
+  chainGauge: Spline,
+  straightedge: RulerDimensionLine,
+  leakDown: Bubbles,
+  boreGauge: ScanLine,
+  micrometer: Microscope,
+  feeler: SquareStack,
+  springCompressor: ChevronsDownUp,
+  ringExpander: ChevronsUpDown,
+  rodGuide: Shrink,
+  ringCompressor: Expand,
+  pinPuller: ArrowBigDownDash,
+  pinPress: Drill,
+  deckSocket: RefreshCcw,
+  angleFixture: Repeat2,
 }
 const tips = {
   torx: 'Ignition and connector isolated. Hold the bit straight. The captive fastener has a quarter-turn stop on this training fixture.',
@@ -143,7 +186,10 @@ const tips = {
 }
 export default function Toolbox({ s, free, request, viewer, refresh, close, notify }) {
   const manual = request.id === 'connector'
-  const [active, setActive] = useState(manual ? 'connector' : '')
+  // A repeated stand step (the next bolt or quarter turn) keeps the tool fitted.
+  const [active, setActive] = useState(
+    manual ? 'connector' : request.repeat && trained(s, request.id) ? request.id : '',
+  )
   const [search, filter] = useState('')
   const visible = Object.entries(icons).filter(([id]) =>
     equipment[id].name.toLowerCase().includes(search.toLowerCase().trim()),
@@ -155,6 +201,7 @@ export default function Toolbox({ s, free, request, viewer, refresh, close, noti
   const drawer = useRef(null)
   const required = request.id
   const info = equipment[active || required]
+  const standKind = request.stand && active === required ? request.stand : equipment[active]?.stand
   const liveBay = active === 'light' && !request.part && viewer?.beam && !s.removed.length
   const beam = liveBay ? viewer : null
   useEffect(() => {
@@ -280,6 +327,14 @@ export default function Toolbox({ s, free, request, viewer, refresh, close, noti
                 )
               })}
             </div>
+          ) : standKind ? (
+            <StandFixture
+              kind={standKind}
+              {...(request.stand && request.apply
+                ? { step: request.step, w: s.service, angle: s.angle }
+                : equipment[active].sample)}
+              onComplete={complete}
+            />
           ) : ['cradle', 'bell', 'diaphragm', 'arbor'].includes(active) ? (
             <ClutchTools mode={active} onComplete={complete} />
           ) : ['support', 'strut', 'separator', 'hub', 'axle', 'geometry'].includes(active) ? (

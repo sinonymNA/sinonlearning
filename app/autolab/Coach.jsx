@@ -2,7 +2,8 @@ import { RollerCheck } from './ClutchTools'
 import { InletCheck } from './Intake'
 import { inletCases, inletReading } from './intake.mjs'
 import { SeatPedal } from './BrakeTools'
-import { fixture, stationaryOrders } from './toolkit.mjs'
+import { fixture, stationaryOrders, standOrders } from './toolkit.mjs'
+import { standAdvice } from './overhaul.mjs'
 import Clips from './Clips'
 import { useState } from 'react'
 import { ChevronRight, Lightbulb } from 'lucide-react'
@@ -212,7 +213,16 @@ export function FirstService({
   const [report, tell] = useState(null)
   const [prepared, equip] = useState('')
   const next = guide(s, { hood, lift })
-  const key = next?.action + '-' + next?.id
+  const standJob = standOrders.includes(w.job)
+  const stepKey = (n) =>
+    n?.action + '-' + n?.id + (n?.action === 'bolt' ? '-' + n.operation + n.pass : '')
+  const key = stepKey(next)
+  // The next bolt in a pass and each further quarter turn keep the tool fitted.
+  const repeat =
+    standJob &&
+    (next?.action === 'bolt'
+      ? (w.deck?.[next.operation]?.length || 0) % 10 > 0
+      : next?.action === 'quarter' && (w.sweep || 0) > 0)
   const ready = next?.id === selected && prepared === key
   const [button, explanation] = operations[next?.action] || []
   const toolTask = fixture(next)
@@ -225,12 +235,14 @@ export function FirstService({
       action: choice === 'uneven' ? choice : next.action,
       id: next.id,
       tool: next.tool,
+      bolt: next.bolt,
       hood,
       lift,
     })
     tell(r)
     if (r.ok) {
-      equip('')
+      // A repeated stand operation on the same part needs no fresh inspection.
+      if (!standJob || stepKey(guide(s, { hood, lift })) !== key) equip('')
       if (w.done) stop(s)
     }
     refresh()
@@ -322,6 +334,7 @@ export function FirstService({
             : ''
       return 'Open the toolbox. ' + next.label + ' · ' + next.tool + '.' + caution
     }
+    if (standJob && standAdvice(next)) return standAdvice(next)
     if (clips)
       return next.action === 'install'
         ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
@@ -406,7 +419,9 @@ export function FirstService({
               <button onClick={() => action('uneven')}>Outside 10%</button>
             </>
           ) : toolTask && !live ? (
-            <button onClick={() => setKit({ ...toolTask, label: next.label, apply: action })}>
+            <button
+              onClick={() => setKit({ ...toolTask, label: next.label, repeat, apply: action })}
+            >
               {toolTask.id === 'connector' ? 'Handle plug' : 'Choose tool'}
             </button>
           ) : clips && !live ? (

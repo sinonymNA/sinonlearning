@@ -332,3 +332,29 @@ export function onStand(s, id) {
   if (s.service?.mounted && id.startsWith('charge')) return true
   return false
 }
+// Coach wording for hand operations on the stand. Tool steps are explained by
+// their fixtures. Never fall back to the generic filter or lid wording here.
+const renewal = {
+  camSeal: 'Clean both sealing surfaces. Seat the new seal in its groove without twisting it.',
+  headGasket:
+    'Clean both deck faces. Lay the new gasket over the dowels with its marked side up. Never reuse a crushed fire ring.',
+  headBolts:
+    'Start the new stretch bolts by hand. They yield when tightened, so the old set is never reused.',
+  oilFilter: 'Oil the new seal and hand-tighten the filter to its training mark.',
+  mainBearing:
+    'Seat the new shell with its tab in the saddle notch. Oil only the running face, never the back.',
+}
+export function standAdvice(step) {
+  if (!step?.action) return ''
+  if (step.action === 'replace')
+    return renewal[step.id.replace(/\d+$/, '')] || 'Fit the new part from the overhaul kit.'
+  if (step.action === 'remove')
+    return 'Lift it free by hand and place it in its indexed tray slot. Matched parts must return to the same position.'
+  if (step.action === 'install')
+    return 'Take it from its indexed tray slot. Refit it in the same position and orientation.'
+  if (step.action === 'unlock')
+    return 'Both circuits are filled and the galleries primed. Clear the stand and release the lockout.'
+  if (step.action === 'lock')
+    return 'The S1 is coming off the car onto the stand. Secure the ignition and set the parking brake first.'
+  return ''
+}

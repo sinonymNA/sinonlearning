@@ -26,4 +26,4 @@ The Chapter 5 checkpoint adds a continuous unseeded four-chapter test and a sepa
 
 ## Review checkpoint 4f852d0
 
-34 of 38 career orders passed guided workflows across revisions. This raises guided browser coverage to 89%. The remaining four are engine stand jobs with existing workstation rules and unconnected guided UI. Retain the conservative 54/100 development score. Cohort testing, technical validation, individual fasteners, broader 3D coverage, assistive technology and physical GPU measurements remain outstanding. No production designation.
+38 of 38 career orders have now passed guided workflows across revisions (Chapter 10 added at the A47 checkpoint, seeded credits, diagram mode). Guided browser coverage is 100% of orders. The audit itself has not been repeated. Retain the conservative 54/100 development score. Cohort testing, technical validation, individual fasteners, broader 3D coverage, assistive technology and physical GPU measurements remain outstanding. No production designation.

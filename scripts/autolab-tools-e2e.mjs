@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { project, serialize } from '../app/autolab/project.mjs'
 import { chapters } from '../app/autolab/career.mjs'
 import { enroll, lessons } from '../app/autolab/curriculum.mjs'
-import { fixture, stationaryOrders, equipment } from '../app/autolab/toolkit.mjs'
+import { fixture, stationaryOrders, standOrders, equipment } from '../app/autolab/toolkit.mjs'
 import { begin, guide } from '../app/autolab/service.mjs'
 const url = process.argv[2] || 'http://127.0.0.1:3045/autolab?diagram=1'
 import { readFileSync } from 'node:fs'
@@ -64,8 +64,148 @@ export async function exerciseTools(page, journey = false) {
     for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'])
       await slider.press(key)
   }
-  async function operate(f) {
+  const misses = new Set()
+  // Chapter 10 stand fixtures. Each family tries one wrong choice the first
+  // time it appears and checks that the fixture refuses it.
+  async function stand(f, fitted) {
     const fill = (label, n) => page.getByLabel(label, { exact: true }).fill(String(n))
+    const once = (k) => !misses.has(k) && misses.add(k)
+    const decide = async (wrong, right) => {
+      if (once(wrong)) {
+        await click(wrong)
+        assert(await button(right).isVisible())
+      }
+      await click(right)
+    }
+    const st = f.step
+    if (!fitted) await click(equipment[f.id].name)
+    if (f.id === 'stand') {
+      await click('Isolate supplies')
+      await click('Recover fluids')
+      assert(await page.getByLabel('Stand load transfer', { exact: true }).isDisabled())
+      await click('Left latch')
+      await click('Right latch')
+      await fill('Stand load transfer', 100)
+      await shot('stand')
+      await click('Lock stand')
+    } else if (f.id === 'hoist') {
+      await click('Left sling')
+      await click('Right sling')
+      await fill('Hoist balance', 20)
+      assert(await page.getByLabel('Hoist travel', { exact: true }).isDisabled())
+      await fill('Hoist balance', 50)
+      await fill('Hoist travel', 100)
+      await click('Secure load')
+    } else if (f.id === 'fill') {
+      await click('Lock mounts')
+      await fill('Oil volume', 4.5)
+      await fill('Coolant volume', 6)
+      assert(await button('Fill circuits').isDisabled())
+      await fill('Oil volume', 4)
+      await click('Fill circuits')
+      await click('Pressure test')
+      await click('Vent station')
+    } else if (f.id === 'turnBar') {
+      if (!(await page.getByLabel('Crank travel').count())) await click('Fit turning bar')
+      await fill('Crank travel', 100)
+      await click('Check marks')
+    } else if (f.id === 'pins') {
+      for (const n of ['Crank', 'Intake', 'Exhaust']) await click(n + ' pin')
+      await click('Check pins')
+    } else if (f.id === 'tensionPin') {
+      if (st.action === 'remove') {
+        await fill('Plunger travel', 60)
+        assert(await button('Insert pin').isDisabled())
+        await fill('Plunger travel', 80)
+        await click('Insert pin')
+      } else {
+        await click('Seat tensioner')
+        await click('Withdraw pin')
+        await fill('Plunger travel', 0)
+        await click('Check tension')
+      }
+    } else if (f.id === 'timingGauge' && st.action.endsWith('Mark')) {
+      const right = st.action === 'retardMark' ? 'Retard 1 tooth' : 'Advance 1 tooth'
+      if (once('trial')) {
+        await click(right === 'Retard 1 tooth' ? 'Advance 1 tooth' : 'Retard 1 tooth')
+        assert(await button('Apply offset').isDisabled())
+      }
+      await click(right)
+      await click('Apply offset')
+    } else if (f.id === 'timingGauge') {
+      assert(await button('Intake link').isDisabled())
+      for (const n of ['Crank', 'Intake', 'Exhaust']) await click(n + ' link')
+      await shot('chain')
+      await click('Seat chain')
+    } else if (f.id === 'chainGauge') {
+      await click('Tension span')
+      await fill('Chain span', 100)
+      await decide('Reuse chain', 'Replace chain')
+    } else if (f.id === 'straightedge') {
+      await click('Lay straightedge')
+      await fill('Blade thickness', 3)
+      await click('Test blade')
+      await decide('Over 0.05 mm', 'Within 0.05 mm')
+    } else if (f.id === 'leakDown') {
+      await click(st.action === 'localize' ? 'Lock cylinder 3' : 'Clamp seal sample')
+      await fill('Test air', 100)
+      await decide('Intake port', 'Coolant jacket')
+      await fill('Test air', 0)
+      await click('Disconnect tester')
+    } else if (f.id === 'boreGauge') {
+      await click('Zero at 82 mm')
+      await fill('Bore depth', 100)
+      await decide('Above 0.03 mm', 'Within 0.03 mm')
+    } else if (f.id === 'micrometer') {
+      await click('Check zero')
+      await fill('Micrometer spindle', 100)
+      await click('Move to end B')
+      await fill('Micrometer spindle', 100)
+      await decide('Above 0.01 mm', 'Within 0.01 mm')
+    } else if (f.id === 'feeler') {
+      // The fixture reads the same per-cylinder gap as the overhaul record.
+      const n = Number(st.id.slice(-1))
+      const gap = Math.round(Number((0.68 + n * 0.025).toFixed(2)) * 100)
+      await click('Square ring')
+      await fill('Leaf size', gap + 2)
+      await click('Test leaf')
+      await page.getByText('The leaf will not enter. Try a thinner size.').waitFor()
+      await fill('Leaf size', gap)
+      await click('Test leaf')
+      await decide('Reuse rings', 'Renew pack')
+    } else if (f.id === 'springCompressor') {
+      await fill('Spring travel', 100)
+      await click(st.action === 'remove' ? 'Collect keepers' : 'Fit keepers')
+      await fill('Spring travel', 0)
+    } else if (f.id === 'ringExpander') {
+      await fill('Ring opening', 70)
+      assert(await button(st.action === 'remove' ? 'Lift ring' : 'Seat ring').isDisabled())
+      await fill('Ring opening', 50)
+      await click(st.action === 'remove' ? 'Lift ring' : 'Seat ring')
+      await fill('Ring opening', 0)
+    } else if (f.id === 'rodGuide' || f.id === 'ringCompressor') {
+      await click(f.id === 'rodGuide' ? 'Fit guide' : 'Close band')
+      await fill('Piston travel', 100)
+    } else if (f.id === 'pinPuller') {
+      await click('Support bosses')
+      await fill('Pin travel', 100)
+    } else if (f.id === 'pinPress') {
+      await fill('Bore alignment', 50)
+      await fill('Pin travel', 100)
+    } else if (st.action === 'bolt') {
+      if (once('bolt')) {
+        await click('Head bolt ' + (st.bolt === 'A1' ? 'E2' : 'A1'))
+        assert(await page.getByLabel('Bolt stroke').isDisabled())
+      }
+      await click('Head bolt ' + st.bolt)
+      await fill('Bolt stroke', 100)
+    } else if (f.id === 'deckSocket') {
+      await fill('Bolt rack lift', 100)
+    } else assert.fail('stand ' + f.id)
+  }
+  async function operate(f, fitted = false) {
+    const fill = (label, n) => page.getByLabel(label, { exact: true }).fill(String(n))
+    if (f.stand) return stand(f, fitted)
     if (['cradle', 'bell', 'diaphragm', 'arbor'].includes(f.id)) {
       await click(equipment[f.id].name)
       if (f.id === 'cradle') {
@@ -465,7 +605,13 @@ export async function exerciseTools(page, journey = false) {
       await click('Continue')
     }
     await button('Secure vehicle').waitFor()
-    for (let i = 0; i < 50; i++) {
+    // One guided step per part on the stand. Counts come from autolab-toolkit.test.mjs.
+    const limit = { timing: 75, headService: 120, headSeal: 120, rebuild: 290 }[id] || 50
+    const standJob = standOrders.includes(id)
+    const stepKey = (n) =>
+      n?.action + '-' + n?.id + (n?.action === 'bolt' ? '-' + n.operation + n.pass : '')
+    let lastKey = ''
+    for (let i = 0; i < limit; i++) {
       const lab = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
       assert.equal(lab.s.service.job, id)
       const step = guide(lab.s, lab)
@@ -500,16 +646,28 @@ export async function exerciseTools(page, journey = false) {
         assert.equal((await saved()).fault, '')
         return
       } else if (step.id) {
-        await click('Inspect part')
+        // Coach.jsx keeps a repeated stand operation prepared and its tool fitted.
+        const again = standJob && stepKey(step) === lastKey
+        if (!again) await click('Inspect part')
+        lastKey = stepKey(step)
         const f = fixture(step)
+        const w = lab.s.service
+        const fitted =
+          again &&
+          (step.action === 'bolt'
+            ? w.deck[step.operation].length % 10 > 0
+            : step.action === 'quarter' && w.sweep > 0)
         if (f) {
           await click(f.id === 'connector' ? 'Handle plug' : 'Choose tool')
-          await operate(f)
+          await operate(f, fitted)
         } else
           await click(
             { remove: 'Remove', replace: 'Fit new part', install: 'Refit original' }[step.action],
           )
-      } else await click(step.action === 'lock' ? 'Secure vehicle' : 'Release lockout')
+      } else {
+        lastKey = ''
+        await click(step.action === 'lock' ? 'Secure vehicle' : 'Release lockout')
+      }
     }
     assert.fail(id)
   }

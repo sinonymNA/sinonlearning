@@ -124,3 +124,14 @@ ENGINE=axle GROUP=9 node scripts/autolab-tools-e2e.mjs 'http://127.0.0.1:3055/au
 The 14 Node test files passed at the save checkpoint. The previous 6ccf4bf production exploration passed with 4018 ms ready time and 5.50 software RAF callbacks/s. The new engine stand controls have no integrated browser result yet.
 
 At 4f852d0 scoped ESLint passed and the production build generated 87/87 static pages. Production workstation exploration passed with no collected errors, 2790 ms ready time and 4.96 animation frame callbacks/s under software rendering. The Chapter 1 production diagram replay passed, including guided filter jobs, 350 XP, reload and Free Lab. This run did not verify a physical GPU or Railway deployment.
+
+## Checkpoint A47 · guided engine stand
+
+Production build at this revision, local server on 127.0.0.1:3160, headless Chromium (/opt/pw-browsers/chromium), diagram mode, 844×390 touch viewport.
+
+- `node --test scripts/autolab*.test.mjs`: 126/126 passed. New toolkit tests: every stand tool step maps to a fixture that receives the full step. Hand steps have stand-specific advice. A wrong head bolt is refused. A reload at bolt 14 of the tightening passes restores the exact deck log and next step. All 21 Free Lab examples are accepted by their fixtures. Guided step counts: timing 63, headService 105, headSeal 107, rebuild 263. The existing every-job loop now includes the four stand orders and still sees every registered tool.
+- ESLint on app/autolab and scripts/autolab*.mjs: clean. `npm run build`: passed.
+- `ENGINE=timing GROUP=10 autolab-tools-e2e.mjs`: exit 0. All four orders completed in one session with earlier chapters seeded, then a reload confirmed all 21 Chapter 10 tool credits, an empty tray and the Chapter 11 heading. Logged browser actions: timing 248, headService 349, headSeal 360, rebuild 918. The run tried a wrong choice once per fixture family (wrong trial-mark direction, reuse chain, deck over limit, intake leak path, bore and journal over limit, reuse rings, an oversize feeler leaf, wrong head bolt, unbalanced hoist, overfilled oil, over-spread ring) and checked the refusal before continuing. All eight quarter turns were made through the turning bar.
+- `ENGINE=timing` alone: passed. Regression: `autolab-e2e.mjs` passed (running RAF 24.3/s, not a GPU benchmark), `CHAPTER=1 autolab-game-e2e.mjs` passed, `EXTENDED=1 autolab-tools-e2e.mjs` passed, `ENGINE=axle GROUP=9` passed.
+- Free Lab, ad hoc Playwright script (not committed): Stand hoist, Timing gauge, Bore gauge, Pin press, Angle torque fixture and Reverse-sequence socket each completed their training example with no page errors.
+- Not run: Chapter 10 from an empty profile, 3D/WebGL, physical devices, assistive technology, Railway.

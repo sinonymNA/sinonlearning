@@ -30,3 +30,10 @@ A40–42. Completed the unseeded first four chapters in production diagram mode.
 ### Saved checkpoint 4f852d0
 
 Confirmed the code revision on GitHub on codex/autolab-workshop. Production build, exploration and Chapter 1 replay passed. Guided repair browser coverage across revisions stands at 34/38 (89%). Resume A47 by integrating the Chapter 10 timing order into Career. See NEXT_SESSION.md for the fixtures, remaining orders and verification steps.
+
+### A47 · Chapter 10 guided engine stand
+
+- Registered 21 stand tools in toolkit.mjs with fixture families and Free Lab examples. The stand orders joined the guided order list, so Career opens them in the in-view coach.
+- Added StandFixture.jsx and routed the five saved fixtures from the toolbox with the live service record and crank angle. The bench ratchet, priming pump and torque wrench are reused.
+- Coach.jsx forwards the head bolt ID, keeps the fitted tool for repeated bolts and quarter turns, and has stand-specific wording for hand steps (standAdvice in overhaul.mjs).
+- Unit and browser tests cover all four orders, wrong choices, resume during the second bolt pass and the tool credits. Guided coverage is 38/38 orders across revisions (diagram mode, seeded credits). Quality estimate unchanged at 54/100. Open: stand pacing (A49), empty-profile and 3D runs, devices and deployment.

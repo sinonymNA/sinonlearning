@@ -1,3 +1,4 @@
+import { clampOrder, deckStep } from './deck.mjs'
 // Tool checkouts are persistent learning records. Opening the drawer does not
 // award credit. Free Lab runs the same fixtures without changing this record.
 export const equipment = {
@@ -281,7 +282,53 @@ export const equipment = {
     lesson: 'Align the clutch',
     description: 'Center the driven disc before tightening the cover.',
   },
+  ...standEquipment(),
 }
+// Chapter 10 power-unit stand. Each entry names the service tool exactly as
+// overhaul.mjs does, the fixture family that draws it and a safe Free Lab
+// example (a step plus the minimum service record that fixture reads).
+function standEquipment() {
+  const fresh = { deck: { release: [], tighten: [] }, replaced: [] }
+  const angled = { deck: { release: [], tighten: [...clampOrder] }, replaced: ['headBolts'] }
+  const rows = [
+    ['stand', 'Power unit stand', 'rig', 'Transfer the load', 'Isolate, recover fluids and lower the unit onto a pinned stand.', { id: 'block', action: 'mount' }],
+    ['hoist', 'Stand hoist', 'rig', 'Lift a heavy part', 'Use both slings, level the load and lower it into its cradle.', { id: 'head', action: 'remove' }],
+    ['fill', 'Closed fill station', 'rig', 'Refill sealed circuits', 'Meter separate oil and coolant fills, then prove the seal.', { id: 'reservoir', action: 'commission' }],
+    ['turnBar', 'Crank turning bar', 'timing', 'Turn the crank by hand', 'Find firing TDC. One crank turn moves the cams only halfway.', { id: 'crank', action: 'tdc' }],
+    ['pins', 'Timing pins', 'timing', 'Lock the references', 'Pin the crank and both cams before releasing chain tension.', { id: 'crank', action: 'pin' }],
+    ['tensionPin', 'Tensioner pin', 'timing', 'Restrain the plunger', 'Compress the spring and pin it before the tensioner comes out.', { id: 'tensioner', action: 'remove' }],
+    ['timingGauge', 'Timing gauge', 'timing', 'Register the chain', 'Correct trial marks one tooth at a time with the shafts pinned.', { id: 'intakeGear', action: 'retardMark' }],
+    ['chainGauge', 'Chain gauge', 'gauge', 'Measure chain stretch', 'Compare ten pin pitches with the 100 mm reference.', { id: 'chain', action: 'inspect' }],
+    ['straightedge', 'Straightedge', 'gauge', 'Check deck flatness', 'Find the thickest blade that fits under the straightedge.', { id: 'head', action: 'inspect' }],
+    ['leakDown', 'Leak-down tester', 'gauge', 'Trace escaping air', 'Pressurize a locked cylinder and follow where the air leaves.', { id: 'plug3', action: 'localize' }],
+    ['boreGauge', 'Bore gauge', 'gauge', 'Measure bore taper', 'Zero on the master, then compare top and bottom diameters.', { id: 'liner2', action: 'inspect' }],
+    ['micrometer', 'Outside micrometer', 'gauge', 'Measure a journal', 'Close the spindle at both ends of the journal to find taper.', { id: 'crank', action: 'inspect' }],
+    ['feeler', 'Feeler gauge', 'gauge', 'Gap a piston ring', 'Square the ring in its bore and find the leaf with light drag.', { id: 'rings1', action: 'inspect' }],
+    ['springCompressor', 'Spring compressor', 'rebuild', 'Capture valve keepers', 'Compress the spring to its stop before touching the keepers.', { id: 'intakeSpring1', action: 'remove' }],
+    ['ringExpander', 'Ring expander', 'rebuild', 'Spread a ring safely', 'Open the ring only into the green zone to avoid distortion.', { id: 'rings1', action: 'remove' }],
+    ['rodGuide', 'Rod guide', 'rebuild', 'Push out a piston', 'Guard the journal and bore while the piston leaves the deck.', { id: 'piston1', action: 'remove' }],
+    ['ringCompressor', 'Ring compressor', 'rebuild', 'Insert a piston', 'Close the band around the rings before pressing into the bore.', { id: 'piston1', action: 'install' }],
+    ['pinPuller', 'Pin puller', 'rebuild', 'Draw out a gudgeon pin', 'Support both bosses before drawing the pin.', { id: 'pin1', action: 'remove' }],
+    ['pinPress', 'Pin press', 'rebuild', 'Press in a gudgeon pin', 'Center the small end between the bosses, then press straight.', { id: 'pin1', action: 'install' }],
+    ['deckSocket', 'Reverse-sequence socket', 'deck', 'Release head bolts', 'Unload the head bolts in reverse sequence, in two passes.', deckStep(fresh, 'release'), fresh],
+    ['angleFixture', 'Angle torque fixture', 'deck', 'Finish by angle', 'Turn each fresh head bolt through the marked angle in sequence.', deckStep(angled, 'tighten'), angled],
+  ]
+  return Object.fromEntries(
+    rows.map(([id, name, stand, lesson, description, step, w = {}]) => [
+      id,
+      {
+        name,
+        chapter: 10,
+        onJob: true,
+        stand,
+        lesson,
+        description,
+        sample: { step: { tool: name, ...step }, w },
+      },
+    ]),
+  )
+}
+export const standOrders = ['timing', 'headService', 'headSeal', 'rebuild']
 export const stationaryOrders = [
   'wheel',
   'rotation',
@@ -326,6 +373,7 @@ export const benchOrders = [
   'waterPump',
   ...stationaryOrders,
   'clutch',
+  ...standOrders,
 ]
 export function requiredPractice(s, mode) {
   const needed =
@@ -379,13 +427,21 @@ export function fixture(step) {
     }
   if (/^wheel/.test(step.id) && step.tool === 'Flashlight')
     return { id: 'light', rim: true, part: step.id }
+  // The first head bolt pass uses the ordinary torque wrench on the deck fixture.
+  if (step.action === 'bolt' && step.tool === 'Torque wrench')
+    return { id: 'torque', stand: 'deck', step }
   const station = Object.entries(equipment).find(([, t]) => t.onJob && t.name === step.tool)
   if (station)
     return {
       id: station[0],
       part: step.id,
       install: step.action === 'install' || step.action === 'replace',
+      ...(station[1].stand && { stand: station[1].stand, step }),
     }
+  // The stand bench names generic tools. Reuse the trained ratchet and primer.
+  if (step.tool === 'Bench ratchet')
+    return { id: 'socket', size: (trainerSettings[step.id.replace(/\d+$/, '')] || [10])[0] }
+  if (step.tool === 'Pre-oiler') return { id: 'primer' }
   if (step.tool === 'Torx driver') return { id: 'torx', install: step.action !== 'remove' }
   if (step.tool === 'Clamp pliers') return { id: 'pliers', install: step.action !== 'remove' }
   if (step.tool === 'Plug socket') return { id: 'plug' }
@@ -426,4 +482,9 @@ const trainerSettings = {
   axle: [30, 180],
   pressurePlate: [12, 20],
   gearbox: [17, 60],
+  // Power-unit stand refits.
+  mainCap: [17, 60],
+  rodBearing: [12, 25],
+  flywheel: [17, 70],
+  sump: [10, 10],
 }

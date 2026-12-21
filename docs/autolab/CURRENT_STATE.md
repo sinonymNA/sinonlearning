@@ -1,10 +1,10 @@
 # Current development checkpoint
 
-## Latest save · Guided Career through Chapter 9
+## Latest save · Guided Career through Chapter 10 (A47)
 
-**34 of 38 career repairs (89%)** have passed the guided browser flow across revisions. **42 tools** are registered. The full quality estimate remains **54/100**. Hardware, mechanical review and release verification remain open. See [the next action](NEXT_SESSION.md), [development log](DEVELOPMENT_LOG.md), [test evidence](TEST_RESULTS.md) and [remaining work](TASK_BACKLOG.md).
+**38 of 38 career repairs (100%)** have passed the guided browser flow across revisions. This counts feature coverage, not release quality. **63 tools** are registered (21 new Chapter 10 stand tools). The full quality estimate stays at **54/100** until the acceptance audit is repeated. Hardware, mechanical review and release verification remain open. See [the next action](NEXT_SESSION.md), [development log](DEVELOPMENT_LOG.md), [test evidence](TEST_RESULTS.md) and [remaining work](TASK_BACKLOG.md).
 
-Chapters 1–4 passed together from an empty profile. Later chapter runs seeded earlier credits and tested actual job transitions in the landscape diagram view. Chapter 10 has four existing workshop orders. Five new fixture modules are saved but still need wiring into the guided interface. Chapter 11 retains the Expert customer files.
+Chapters 1–4 passed together from an empty profile. Later chapter runs seeded earlier credits and tested actual job transitions in the landscape diagram view. Chapter 10 now runs in guided Career. Timing, head service, head gasket and rebuild passed in one Chromium run with earlier credits seeded (diagram mode, 844×390 touch viewport). The run then reloaded and confirmed all 21 Chapter 10 tool credits. The five stand fixtures (StandTools, TimingTools, DeckTools, EngineGauge, RebuildTools) open from the toolbox through StandFixture.jsx. Each tool has a Free Lab training example. Not yet verified: Chapter 10 from an empty profile, in 3D/WebGL or on a physical device. The rebuild takes 263 guided steps (about 900 browser actions), which is too long for a class period. See KNOWN_ISSUES. Chapter 11 retains the Expert customer files and was not touched.
 
 ## Repository and earlier milestones
 
