@@ -1,3 +1,5 @@
+import {fixture} from './toolkit.mjs'
+import Clips from './Clips'
 import { useState } from 'react'
 import { ChevronRight, Lightbulb } from 'lucide-react'
 import { assess, startPractice, lessons, observed } from './curriculum.mjs'
@@ -190,7 +192,7 @@ const operations = {
     'Tap Start below. Let the engine run for one simulated second, then verify the repair.',
   ],
 }
-export function FirstService({ s, hood, lift, access, select, selected, refresh, briefing }) {
+export function FirstService({ s, hood, lift, access, select, selected, refresh, briefing, setKit }) {
   const w = s.service
   const [report, tell] = useState(null)
   const [prepared, equip] = useState('')
@@ -198,6 +200,8 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
   const key = next?.action + '-' + next?.id
   const ready = next?.id === selected && prepared === key
   const [button, explanation] = operations[next?.action] || []
+  const toolTask=fixture(next)
+  const clips = next?.id === 'airClips' && ['remove', 'install'].includes(next.action)
   const live = ['running', 'cranking'].includes(s.status)
   const action = () => {
     const r = work(s, { action: next.action, id: next.id, tool: next.tool, hood, lift })
@@ -218,12 +222,17 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
           ? 'Tap Stop below. Pausing the animation does not make the car safe.'
           : next.id && !ready
             ? next.label +
-              '. Tap Select part and tool to inspect it. We’ll use ' +
+              '. Tap Inspect part to see it up close. We’ll use ' +
               (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
               '.'
-            : next.action === 'verify' && live
-              ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
-              : explanation
+            : toolTask?'Open the toolbox. '+next.label+' · '+next.tool+'. '+(toolTask.id==='socket'&&next.id==='terminalNeg'?'Disconnect ground first to reduce the risk of a short to the chassis.':'')
+            : clips
+              ? next.action === 'install'
+                ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
+                : 'The lid is held by spring clips. Drag both handles outward to free the lid.'
+              : next.action === 'verify' && live
+                ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
+                : explanation
   return (
     <section className="ag-coach" aria-label="Guided service">
       <div className="ag-wrap">
@@ -251,8 +260,12 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
                 equip(key)
               }}
             >
-              Select part and tool
+              Inspect part
             </button>
+          ) : toolTask && !live ? (
+            <button onClick={()=>setKit({...toolTask,label:next.label,apply:action})}>Choose tool</button>
+          ) : clips && !live ? (
+            <Clips key={key} installing={next.action === 'install'} onComplete={action} />
           ) : (
             <button
               disabled={next.action === 'verify' ? s.status !== 'running' || s.runTime < 1 : live}

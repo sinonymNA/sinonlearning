@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   ChevronRight,
   ArrowLeft,
@@ -13,6 +13,8 @@ import {
   X,
   Lock,
   Target,
+  Smartphone,
+  RotateCw,
 } from 'lucide-react'
 import { project } from './project.mjs'
 import { lessons } from './curriculum.mjs'
@@ -20,7 +22,56 @@ import { career } from './career.mjs'
 import Lab from './Lab'
 import { Mechanic } from './Coach'
 
-export default function Game({ owner, direct }) {
+// A native modal keeps controls inert, even when a map is already open.
+// Rotating never unmounts a lesson or reloads the WebGL renderer.
+function RotationPrompt() {
+  const prompt = useRef(null)
+  useEffect(() => {
+    const dialog = prompt.current
+    const portrait = window.matchMedia('(orientation: portrait) and (max-width: 600px)')
+    const sync = () => {
+      if (portrait.matches && !dialog.open) dialog.showModal()
+      else if (!portrait.matches && dialog.open) dialog.close()
+    }
+    sync()
+    portrait.addEventListener('change', sync)
+    return () => {
+      portrait.removeEventListener('change', sync)
+      dialog.close()
+    }
+  }, [])
+  return (
+    <dialog
+      ref={prompt}
+      className="ag-rotate"
+      aria-labelledby="ag-turn"
+      aria-describedby="ag-direction"
+      onCancel={(event) => event.preventDefault()}
+    >
+      <div>
+        <span aria-hidden="true">
+          <RotateCw size={100} strokeWidth={1.25} />
+          <Smartphone size={54} strokeWidth={1.8} />
+        </span>
+        <h1 id="ag-turn">Turn your phone sideways</h1>
+        <p id="ag-direction">
+          AutoLab plays in landscape. If the screen stays upright, turn off rotation lock.
+        </p>
+      </div>
+    </dialog>
+  )
+}
+
+export default function Game(props) {
+  return (
+    <>
+      {!props.direct && <RotationPrompt />}
+      <GameScreen {...props} />
+    </>
+  )
+}
+
+function GameScreen({ owner, direct }) {
   const map = useRef(null)
   const [screen, go] = useState(direct ? 'workshop' : 'menu')
   const [record, read] = useState(null)

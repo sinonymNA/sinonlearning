@@ -239,7 +239,7 @@ export function mount(host, lab, refresh, select, progress, onLost) {
       .find(
         (x) =>
           (x.object.visible || x.object.userData.instanceProxy) &&
-          (!lab.section || clip.distanceToPoint(x.point) >= 0),
+          (inspection || !lab.section || clip.distanceToPoint(x.point) >= 0),
       )?.object.userData.part
   }
   canvas.onpointerdown = (e) => {
@@ -273,6 +273,8 @@ export function mount(host, lab, refresh, select, progress, onLost) {
     if (p) focus(p.id)
   }
   controls.addEventListener('change', invalidate)
+  // Temporary inspection camera. Leave the saved vehicle and free camera alone.
+  let inspection=null
   function synchronize() {
     const {
       s,
@@ -289,15 +291,15 @@ export function mount(host, lab, refresh, select, progress, onLost) {
       hood,
       doors,
       trunk,
-    } = lab
-    const path = paths[lab.path]
-    const exterior = exteriorView(lab, camera.position)
+    } = inspection ? {...lab,car:true,hood:true,lift:false,selected:'',hidden:[],opacity:1,section:false,isolate:false,explode:0} : lab
+    const path = inspection?null:paths[lab.path]
+    const exterior = !inspection && exteriorView(lab, camera.position)
     if (car && !hasVehicle()) {
       ensureVehicle()
       canvas.dataset.models = 'vehicle'
     }
     const key = JSON.stringify([
-      lab.path,
+      !!inspection,lab.path,
       exterior,
       s.service?.mounted,
       car,
@@ -423,7 +425,11 @@ export function mount(host, lab, refresh, select, progress, onLost) {
       controls.target.lerp(aim, t)
       if (camera.position.distanceTo(eye) < 0.1) aim = null
     }
-    fly(dt)
+    if(inspection){
+      const d=Math.max(1460,2400/camera.aspect)
+      camera.position.set(0,280+d,122+d*.06)
+      controls.target.set(0,280,122)
+    }else fly(dt)
     controls.update()
     if (!dirty) return
     synchronize()
@@ -432,7 +438,7 @@ export function mount(host, lab, refresh, select, progress, onLost) {
     const base = (software ? [0.45, 0.7, 1, 1.5] : [0.6, 1, 1.5, 2])[lab.quality]
     const ratio = Math.min(devicePixelRatio, base) * (live ? adaptive : 1)
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
-    const batch = !lab.car && !lab.selected && !lab.path && lab.opacity === 1 && !lab.section
+    const batch = !inspection && !lab.car && !lab.selected && !lab.path && lab.opacity === 1 && !lab.section
     if (batch) world.updateMatrixWorld(true)
     updateInstances(batch)
     renderer.render(scene, camera)
@@ -442,7 +448,7 @@ export function mount(host, lab, refresh, select, progress, onLost) {
     }
     const tag = hover || index.get(lab.selected)
     label.hidden = true
-    if (tag?.frame.visible && lab.labels) {
+    if (!inspection && tag?.frame.visible && lab.labels) {
       const v = new T.Box3().setFromObject(tag.group).getCenter(new V()).project(camera)
       if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) {
         label.hidden = false
@@ -468,6 +474,22 @@ export function mount(host, lab, refresh, select, progress, onLost) {
   renderer.setAnimationLoop(frame)
   return {
     parts: catalog,
+    beam(on){
+      if(on&&!inspection){
+        inspection=[camera.position.clone(), controls.target.clone()]
+        aim=null
+        hover=null
+      }else if(!on&&inspection){
+        camera.position.copy(inspection[0])
+        controls.target.copy(inspection[1])
+        inspection=null
+      }
+      invalidate()
+    },
+    beamHit(x,y){
+      const rect=canvas.getBoundingClientRect()
+      return pick({clientX:rect.left+x*rect.width/100,clientY:rect.top+y*rect.height/100})?.id
+    },
     invalidate,
     reset,
     focus,

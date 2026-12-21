@@ -32,3 +32,7 @@ The JSON object returned by fresh() is mutated by start(), stop(), shift(), adva
 ## Reproducible checks
 
 Run `node scripts/autolab-sim.test.mjs`. Eight tests cover all integer crank degrees, firing offset and lift assumptions, starter states, charge and fluid effects, fault clearing, JSON continuation under two frame cadences, restriction and roller dynamics. These numerical invariants do not certify the rendered mesh, browser controls, real vehicle behavior or real-world safety.
+
+S1 electrical exercise values are relative to normalized starter resistance 1. Loaded voltage at the posts now excludes losses along the ground connection. Internal resistance follows the existing empirical charge curve. A loose terminal adds 1.7 normalized resistance units. Voltage at the starter is the resting voltage divided by total resistance. Voltage at the posts also includes the voltage across the cable. This stand omits real inrush, temperature and battery chemistry. electrical.mjs samples a fresh independent S1 at rest, 0.2 seconds into a start attempt and after another 2 seconds. No customer state is changed by an exercise.
+
+The simplified torque training compares a fictional setting to a displayed target, then checks the release time after the click. It does not model clamping load. The ratchet counts only forward strokes. All settings are specific to the exercise.

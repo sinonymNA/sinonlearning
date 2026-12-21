@@ -1,0 +1,75 @@
+import {useState} from 'react'
+
+// Bench illustration for diagram mode. WebGL uses the live S1 geometry.
+function Bay(){
+ return <svg className="kit-bay" viewBox="0 0 600 300" preserveAspectRatio="none" role="img" aria-label="Training engine bay from above">
+ <rect width="600" height="300" fill="#32465c"/>
+ <path d="M0 25 H600 M30 40 V265 H570 V40" stroke="#1671bb" fill="none" strokeWidth="27"/>
+ <path stroke="#0c1621" strokeWidth="21" fill="none" d="M110 160Q120 50 295 65T450 150 M350 165Q470 260 225 257"/>
+ <rect x="209" y="80" width="182" height="124" rx="12" fill="#b4c3cc"/>
+ {[0,1,2,3].map(i=><rect key={i} x={240+i*36} y="106" width="25" height="66" fill="#151d28"/>)}
+ <rect x="61" y="94" width="110" height="100" rx="10" fill="#101923"/>
+ {Array.from({length:8},(_,i)=><path key={i} d={'M74 '+(109+i*10)+' h84'} stroke="#546372" strokeWidth="4"/>)}
+ <rect x="419" y="94" width="110" height="100" rx="5" fill="#121b22" stroke="#708699" strokeWidth="4"/>
+ <rect x="426" y="135" width="95" height="15" fill="#748394"/>
+ <circle cx="442" cy="112" r="11" fill="silver"/><circle cx="442" cy="175" r="11" fill="#f13537"/>
+ </svg>
+}
+function Sample({part}){
+ const filter=part.endsWith('Filter')
+ return <svg className="kit-bay" viewBox="0 0 600 300" preserveAspectRatio="none" aria-label="Inspection tray" role="img">
+ <rect width="600" height="300" fill="#3b5266"/>
+ <rect x="72" y="42" width="456" height="216" rx="17" fill={filter?'#d78322':'#161f2a'} stroke="#0b1421" strokeWidth="7"/>
+ {filter?Array.from({length:29},(_,i)=><g key={i}><rect x={95+14*i} y="62" width="14" height="175" fill="#b5a787"/><rect x={95+14*i} y="62" width="6" height="175" fill="#f7e9c5"/></g>):<>
+ <circle cx="164" cy="147" r="48" fill="#a4b1bc" stroke="#647886" strokeWidth="12"/><circle cx="164" cy="147" r="24" fill="#202937"/>
+ <rect x="210" y="130" width="230" height="35" fill="#778999"/><circle cx="419" cy="147" r="39" fill="#c3c8ca"/></>}
+ {filter&&Array.from({length:145},(_,i)=><circle key={i} cx={108+(i*247)%382} cy={71+(i*47)%154} r={i%5+1} fill="#584328" opacity=".78"/>)}
+ {!filter&&<text x="286" y="213" fontSize="17" fill="#f3f5fb" textAnchor="middle">S1 · 12 V</text>}
+ </svg>
+}
+export default function Beam({part,view,onComplete}){
+ const [pos,aim]=useState([50,75])
+ const [found,mark]=useState([])
+ const [note,say]=useState('')
+ const filter=part?.endsWith('Filter')
+ const count=part?3:2
+ const goal=found.length
+ const labels=filter?['left pleats','center pleats','right pleats']:['left contact','connection','right contact']
+ function hit([x,y]){
+  if(part)return y>27&&y<73&&x>15&&x<85?Math.floor((x-15)/23.34):-1
+  if(view){
+    const id=view.beamHit(x,y)
+    if(['battery','batteryClamp','terminalNeg','terminalPos'].includes(id))return 0
+    if(['airBox','airClips'].includes(id))return 1
+    return -1
+  }
+  return y>31&&y<65?(x>69&&x<89?0:x>10&&x<29?1:-1):-1
+ }
+ function inspect(p){
+  if(goal>=count)return
+  if(hit(p)!==goal){say('Try again. Center the beam on the requested area.');return}
+  mark([...found,goal]);say(!part&&goal===0?'Battery located. Now look for the wide air cleaner lid on the left.':'')
+ }
+ function move(e){
+  const r=e.currentTarget.getBoundingClientRect()
+  const p=[(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100].map(n=>Math.max(0,Math.min(n,100)))
+  aim(p);return p
+ }
+ const target=part?labels[goal]:['12 V battery · right side','Air cleaner lid · left side'][goal]
+ const answer=filter?'Dirt in the pleats':part?'Check fit and condition':'Intake air'
+ return <div className="kit-beam">
+ <div className="kit-aim" tabIndex={0} role="application" aria-label="Flashlight beam" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);move(e)}} onPointerMove={e=>{if(e.buttons)move(e)}} onPointerUp={e=>inspect(move(e))} onKeyDown={e=>{
+ const delta={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key]
+ if(delta){e.preventDefault();aim(pos.map((n,i)=>Math.max(0,Math.min(100,n+delta[i]))))}
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(pos)}
+ }}>
+ {part?<Sample part={part}/>:!view?<Bay/>:null}
+ <div className="kit-glow" style={{background:'radial-gradient(circle at '+pos[0]+'% '+pos[1]+'%,#fff7b729 0%,#fff5c21f 9%,#061122c9 28%,#020919e6 70%)'}}/>
+ <i style={{left:pos[0]+'%',top:pos[1]+'%'}}/>
+ </div>
+ <div className="kit-beam-label" role="status">
+ {goal===count?<><span>{filter?'What blocked the filter?':part?'What should you do next?':'What passes through the air cleaner?'}</span>
+ {[answer,filter?'Broken belt':part?'Skip inspection':'Coolant'].map(a=><button key={a} onClick={()=>a===answer?onComplete():say('Look again. Trace what this part connects to.')}>{a}</button>)}</>:<b>{goal+1} / {count} · {target}</b>}
+ {note&&<small>{note}</small>}</div>
+ </div>
+}

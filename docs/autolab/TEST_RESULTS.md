@@ -82,3 +82,10 @@ Final npm run build included /autolab and /autolab/credits and completed generat
 CHAPTER=1 node scripts/autolab-game-e2e.mjs http://127.0.0.1:3135/autolab passed on the local Next production server. The WebGL run included a component close-up, vehicle view, resumed lesson, retry, restored filter disassembly, engine verification for both jobs, Tools and starting unlocked at 350 XP, reload, Free Lab and return to the main menu.
 
 The separate production workstation regression scripts/autolab-e2e.mjs passed with no collected errors. The software renderer reported 2304 ms ready time and 5.01 RAF callbacks/s while running. This is below the target and is not a physical GPU benchmark.
+
+## Landscape and first four tools
+CHAPTER=1 node scripts/autolab-game-e2e.mjs http://127.0.0.1:3045/autolab passed in development Chromium. Covered phone rotation, Leo, both flashlight targets via 3D picking, a wrong answer recovery path via hint and retry, clips by drag and keyboard, handoff to service, both filter inspections, saved progress and chapter two at 350 XP.
+
+node scripts/autolab-tools-e2e.mjs http://127.0.0.1:3045/autolab passed with prior chapter credits seeded. Checked both meter readings, reversed diagnostic conclusion and retry, three electrical comparisons, wrong tool, incorrect socket, ratchet strokes and timed torque, terminal repair and persistent earned tools. The earlier diagram run covered the meter before the comparison questions. This automation uses simulated viewports, keys and pointer actions.
+
+The first four-tool production build passed with all 87 static pages. Fourteen Node test files and scoped ESLint passed.

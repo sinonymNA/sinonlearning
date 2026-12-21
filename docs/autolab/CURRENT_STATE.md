@@ -17,3 +17,5 @@ At 4dd51fa the production build passed. All 25 Expert UI paths were exercised in
 The game menu defers 3D mounting until a player chooses a workspace. Leo introduces each chapter and presents the existing 50 lessons through dialogue, part selection and knowledge checks. The two introductory filter orders use a simplified set of action buttons in the viewport. Later guided repairs have a mentor in the workshop panel. Expert diagnosis keeps the player responsible for the evidence. The shared device save still uses the existing account or guest key. Direct workstation access for the original training interface is /autolab?play=workshop.
 
 Guided Career shares the saved vehicle with Free Lab. Finishing an interactive lesson requires the original condition and assessment checks. Chapter one now includes both filter repairs in the in-view controls and unlocks Tools and starting at 350 XP for a new player.
+
+Landscape checkpoint supersedes the portrait layout on phones. Four interactive tools and the first four career services now use the guided fixtures. The provisional quality assessment is 54/100. See TEST_RESULTS and QUALITY_AUDIT. No Railway verification.

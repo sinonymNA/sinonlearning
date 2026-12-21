@@ -712,3 +712,227 @@
     font-size: 11px;
   }
 }
+
+/* Cover the first paint while the native dialog hydrates. */
+.ag-rotate {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 24px;
+  border: 0;
+  background:
+    linear-gradient(#091428bc, #051226ed),
+    url('/autolab/garage.webp') 67% center / cover;
+  text-align: center;
+  font-family: var(--font-inter), sans-serif;
+  color: white;
+}
+.ag-rotate::backdrop {
+  background: #081428;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .ag-rotate {
+    display: grid;
+    place-items: center;
+    z-index: 100;
+  }
+  .ag-rotate:not([open]) + main {
+    visibility: hidden;
+  }
+}
+.ag-rotate span {
+  display: grid;
+  place-items: center;
+  color: #ffc953;
+  margin-bottom: 28px;
+}
+.ag-rotate svg {
+  grid-area: 1/1;
+}
+.ag-rotate svg:last-child {
+  color: white;
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ag-rotate svg:last-child {
+    animation: ag-turn 2.8s ease-in-out 3;
+  }
+  @keyframes ag-turn {
+    0%,
+    10% {
+      transform: rotate(0);
+    }
+    50%,
+    100% {
+      transform: rotate(90deg);
+    }
+  }
+}
+.ag-rotate h1 {
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-size: clamp(26px, 8vw, 38px);
+  line-height: 1.08;
+  max-width: 14ch;
+  margin: 0 auto;
+}
+.ag-rotate p {
+  margin: 16px auto 0;
+  max-width: 31ch;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #d4e7fb;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .ag {
+    min-height: 0;
+    --edge: max(4vw, env(safe-area-inset-left));
+    --right: max(4vw, env(safe-area-inset-right));
+    --bottom: max(4dvh, env(safe-area-inset-bottom));
+    --top: max(8px, env(safe-area-inset-top));
+  }
+  .ag .ag-bar {
+    left: var(--edge);
+    right: var(--right);
+    top: var(--top);
+  }
+  .ag-title {
+    left: var(--edge);
+    top: 15dvh;
+  }
+  .ag-title h1 {
+    font-size: clamp(38px, min(9vw, 16dvh), 84px);
+  }
+  .ag-buttons {
+    left: var(--edge);
+    top: 46dvh;
+    width: clamp(226px, 33vw, 318px);
+  }
+  .ag-buttons button {
+    min-height: clamp(46px, 16dvh, 72px);
+    padding-inline: 4%;
+    gap: 6px;
+  }
+  .ag-buttons span {
+    font-size: clamp(18px, 5dvh, 24px);
+  }
+  .ag-buttons small {
+    font-size: 11px;
+  }
+  .ag-credits {
+    bottom: max(2dvh, env(safe-area-inset-bottom));
+  }
+  .ag button.ag-map-open {
+    top: var(--top);
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    white-space: nowrap;
+  }
+  .ag-brief .ag-bar button,
+  .ag-brief .ag-bar span,
+  .ag-brief button.ag-map-open {
+    padding: 8px 12px;
+    min-height: 40px;
+  }
+  .ag-brief .ag-chapter {
+    left: var(--edge);
+    top: calc(var(--top) + 13dvh + 9px);
+    width: 29%;
+  }
+  .ag-chapter h1 {
+    font-size: clamp(19px, min(3.7vw, 7dvh), 31px);
+    margin: 5px 0 9px;
+  }
+  .ag-chapter span {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .ag-conversation {
+    inset: calc(var(--top) + 51px) var(--right) var(--bottom) var(--edge);
+    transform: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: auto;
+  }
+  .ag-conversation > .ag-mentor {
+    position: absolute;
+    left: 0;
+    bottom: calc(-1 * var(--bottom));
+    width: min(31%, 41dvh);
+  }
+  .ag-speech {
+    flex: 0 0 64%;
+    max-height: 100%;
+    padding: clamp(10px, 3.6dvh, 20px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .ag-speech b {
+    position: static;
+    width: max-content;
+    font-size: 13px;
+    padding: 4px 10px;
+    border-width: 1px;
+    margin-bottom: 9px;
+  }
+  .ag-speech p {
+    font-size: clamp(14px, 4dvh, 18px);
+    line-height: 1.35;
+  }
+  .ag-speech button {
+    min-height: 40px;
+    margin-bottom: 6px;
+  }
+  .ag-lesson .al-middle {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .ag-lesson .ag-coach {
+    min-height: 0;
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+  .ag-lesson .ag-words p {
+    font-size: 14px;
+  }
+  .ag-lesson .ag-words .ag-mentor {
+    width: clamp(53px, 9vw, 82px);
+  }
+  .al.ag-lesson header,
+  .al.ag-lesson footer {
+    padding: 5px 10px;
+    padding-left: max(10px, env(safe-area-inset-left));
+  }
+  .al.ag-lesson header {
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .al.ag-lesson footer {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .al.ag-lesson .al-actions {
+    margin-bottom: 4px;
+  }
+  .al.ag-lesson .al-actions strong {
+    min-width: 50px;
+    font-size: 12px;
+  }
+  .al.ag-lesson .al-actions button,
+  .al.ag-lesson .al-actions select {
+    padding-inline: 6px;
+  }
+  .al.ag-lesson .al-actions > .al-slide {
+    margin: 0;
+    flex-basis: 100%;
+  }
+  .al.ag-lesson .al-diagram {
+    inset: 6px;
+    gap: 2px;
+  }
+}

@@ -7,3 +7,5 @@ Next implement A30. Start with a battery versus alternator challenge using two s
 A06 still needs GPU frame-time and readability measurements. Check the distant vehicle simplification in an open-bay service view. Before release have an instructor review the timing fixture, tool selections, pressure, lift and electrical assumptions. No deployment verified.
 
 For game work, first run CHAPTER=1 node scripts/autolab-game-e2e.mjs against /autolab?diagram=1. It covers both filters and unlocks chapter two. Extend the focused controls to terminal service. Check A32 and A33. Free Lab and the original direct workstation must still work.
+
+The landscape checkpoint completes the initial A30 and A35 exercises. Next run the emerging A36 accessory fixtures, then apply tool actions to oil service and more customer jobs. Do not remove prior tool credits or free practice.

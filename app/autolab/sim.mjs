@@ -139,15 +139,17 @@ function electrical(s) {
     !missing(s, 'belt')
   s.chargingVoltage = charging ? 14.15 : 0
   const rest = 11.4 + 1.37 * s.charge
-  s.starterVoltage = connected
-    ? Math.max(0, rest - 1.8 - 4 * (1 - s.charge) ** 3 - (s.fault === 'terminal' ? 6.5 : 0))
-    : 0
+  // The meter at the posts excludes the drop across a loose ground.
+  // S1 fixture approximates the starter as a fixed resistance at engagement.
+  const internal = (1.8 + 4 * (1 - s.charge) ** 3) / Math.max(0.1,rest - 1.8 - 4 * (1 - s.charge) ** 3)
+  const cable = s.fault === 'terminal' ? 1.7 : 0
+  s.starterVoltage = connected ? rest / (1 + internal + cable) : 0
   s.voltage = charging
     ? s.chargingVoltage
     : !connected
       ? 0
       : s.status === 'cranking'
-        ? s.starterVoltage
+        ? s.starterVoltage * (1 + cable)
         : rest
 }
 

@@ -42,6 +42,9 @@ import Service from './Service'
 import { liftError } from './service.mjs'
 import Learn from './Learn'
 import Career from './Career'
+import Toolbox from './Toolbox'
+import './toolbox.css'
+import {benchOrders,requiredPractice} from './toolkit.mjs'
 import { Coach, FirstService } from './Coach'
 import { launch } from './career.mjs'
 import { Award, Home } from 'lucide-react'
@@ -218,6 +221,8 @@ export default function Lab({ owner, entry, home, briefing }) {
     if (side.current) side.current.scrollTop = 0
     refresh()
   }
+  const [viewer,setViewer]=useState(null)
+  const [kit,setKit]=useState(null)
   const guided = entry === 'guided'
   const [coaching, guideLesson] = useState(false)
   const lesson = coaching && mode === 'Learn' && lab.s.learning
@@ -225,7 +230,7 @@ export default function Lab({ owner, entry, home, briefing }) {
     guided &&
     mode === 'Repair' &&
     !lab.s.service?.caseId &&
-    ['air', 'cabin'].includes(lab.s.service?.job)
+    benchOrders.includes(lab.s.service?.job)
   const training = lesson || trainingJob
   const initialized = useRef(false)
   const enter = useEffectEvent(() => {
@@ -239,6 +244,8 @@ export default function Lab({ owner, entry, home, briefing }) {
       notify(result.error)
       return
     }
+    const skill=requiredPractice(lab.s,result.mode)
+    if(skill)setKit({id:skill,required:true})
     if (result.mode === 'Learn') {
       freeView.current = { ...view().layout, hood: lab.hood }
       Object.assign(lab, {
@@ -261,7 +268,7 @@ export default function Lab({ owner, entry, home, briefing }) {
       if (
         result.mode === 'Repair' &&
         !lab.s.service?.caseId &&
-        ['air', 'cabin'].includes(lab.s.service?.job)
+        benchOrders.includes(lab.s.service?.job)
       ) {
         freeView.current = view().layout
         Object.assign(lab, {
@@ -311,6 +318,7 @@ export default function Lab({ owner, entry, home, briefing }) {
       return import('./diagramParts.json')
         .then(({ default: catalog }) => {
           if (cancelled) return
+          setViewer(null)
           setDiagram(true)
           L(!guided && window.innerWidth >= 1000)
           R(!guided && window.innerWidth >= 760)
@@ -379,6 +387,7 @@ export default function Lab({ owner, entry, home, briefing }) {
             },
           )
           api.current = a
+          setViewer(a)
           P(a.parts)
           enter()
           O([a.parts[0]?.system])
@@ -485,8 +494,8 @@ export default function Lab({ owner, entry, home, briefing }) {
     </div>
   )
   return (
-    <main className={'al ' + (full ? 'al-full ' : '') + (training ? 'ag-lesson' : '')}>
-      <header>
+    <main className={'al '+(kit?'kit-open ':'') + (full ? 'al-full ' : '') + (training ? 'ag-lesson' : '')}>
+      <header inert={kit&&!kit.required?true:undefined}>
         <div className="al-logo">
           <Icon
             i={Home}
@@ -498,6 +507,7 @@ export default function Lab({ owner, entry, home, briefing }) {
           />
           AutoLab <small>SINON LABS</small>
         </div>
+        {entry!=='workshop'&&<button className="kit-launch" disabled={!parts.length||!!kit} onClick={()=>setKit({})}>Toolbox</button>}
         {training ? (
           <button onClick={briefing}>Career</button>
         ) : (
@@ -529,7 +539,7 @@ export default function Lab({ owner, entry, home, briefing }) {
           />
         </div>
       </header>
-      <div className="al-main">
+      <div className="al-main" inert={kit?true:undefined}>
         {left && (
           <aside>
             <div className="al-between">
@@ -861,7 +871,7 @@ export default function Lab({ owner, entry, home, briefing }) {
           )}
           {trainingJob && (
             <FirstService
-              {...{ s, hood: lab.hood, lift: lab.lift, access, select, selected, refresh, briefing }}
+              {...{ s, hood: lab.hood, lift: lab.lift, access, select, selected, refresh, briefing, setKit }}
             />
           )}
           {lesson && <Coach {...{ s, refresh, parts, select, selected, briefing }} />}
@@ -1056,6 +1066,10 @@ export default function Lab({ owner, entry, home, briefing }) {
           </aside>
         )}
       </div>
+      {kit&&<Toolbox s={s} free={entry==='free'} request={kit} viewer={diagram?null:viewer} refresh={refresh} close={cancel=>{ if(cancel&&kit.required)return home();
+         const next=kit.required&&requiredPractice(s,mode)
+         setKit(next?{id:next,required:true}:null)
+      }} key={kit.id||'practice'}/>}
     </main>
   )
 }
