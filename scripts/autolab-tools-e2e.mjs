@@ -54,7 +54,7 @@ export async function exerciseTools(page, journey = false) {
     await page.keyboard.up('Space')
   }
   const ratchet = async (size = 10) => {
-    if (size !== 16) await click('Socket ratchet')
+    if (size !== 16 && size !== 22) await click('Socket ratchet')
     await click(size === 10 ? '8 mm socket' : size - 3 + ' mm socket')
     const slider = page.getByRole('slider', { name: 'Ratchet handle' })
     assert.equal(await slider.getAttribute('aria-disabled'), 'true')
@@ -67,6 +67,86 @@ export async function exerciseTools(page, journey = false) {
   async function operate(f) {
     if (f.id === 'socket') return ratchet(f.size)
     if (f.id === 'torque') return torque(f.target)
+    if (f.id === 'recovery' || f.id === 'seal') {
+      const test = f.id === 'seal'
+      await click(test ? 'Seal tester' : 'Fuel recovery station')
+      await click('Lock couplings')
+      const valve = page.getByLabel('Station valve')
+      await valve.fill('50')
+      assert(await button(test ? 'Hold pressure' : 'Confirm zero').isDisabled())
+      await valve.fill(test ? '87.5' : '100')
+      await shot(f.id)
+      if (test) {
+        await click('Hold pressure')
+        await click('Accept seal test')
+      } else await click('Confirm zero')
+      return
+    }
+    if (f.id === 'balance') {
+      await click('Balance tester')
+      await click('Pulse injectors')
+      await click('#1')
+      await shot('balance')
+      await click('#3')
+      return
+    }
+    if (f.id === 'coupling' || f.id === 'clip') {
+      const clip = f.id === 'clip'
+      await click(clip ? 'Clip pliers' : 'Line release tool')
+      await click(clip ? 'Grip clip' : f.install ? 'Align fitting' : 'Seat sleeve')
+      await page.getByLabel('Retainer travel').fill('100')
+      await click(f.install ? 'Check retention' : 'Place in tray')
+      return
+    }
+    if (f.id === 'ring') {
+      await click('Lock ring fixture')
+      await click('Tab 1')
+      await click('Tab 3')
+      const r = page.getByLabel('Ring rotation')
+      assert(await r.isDisabled())
+      await click('Tab 2')
+      await shot('ring')
+      await r.fill('45')
+      return
+    }
+    if (f.id === 'sensor') {
+      await click('Sensor socket')
+      await click('Route lead')
+      await ratchet(22)
+      return
+    }
+    if (f.id === 'torx') {
+      if (!f.install) {
+        const query = page.getByLabel('Find a tool')
+        await query.fill('bad match')
+        await click('No tools found · Clear search')
+        await query.fill('torx')
+      }
+      await click('Torx driver')
+      const driver = page.getByLabel('Driver angle')
+      await click('T15')
+      assert(await driver.isDisabled())
+      await click('T20')
+      await driver.fill(f.install ? '-90' : '90')
+      assert.equal(await driver.inputValue(), '0')
+      await shot('driver')
+      await driver.fill(f.install ? '90' : '-90')
+      return
+    }
+    if (f.id === 'pliers') {
+      await click('Clamp pliers')
+      const grip = page.getByLabel('Jaw grip'),
+        slide = page.getByLabel('Clamp position')
+      assert(await slide.isDisabled())
+      await grip.fill('90')
+      await slide.fill('45')
+      await grip.fill('0')
+      assert(await slide.isEnabled())
+      await slide.fill('100')
+      await shot('pliers')
+      await grip.fill('0')
+      return
+    }
     if (f.id === 'plug') {
       await click('Plug socket')
       assert(await page.getByLabel('Socket depth').isDisabled())
@@ -122,6 +202,10 @@ export async function exerciseTools(page, journey = false) {
       for (const x of [0.25, 0.5, 0.75]) await page.mouse.click(b.x + b.width * x, b.y + b.height / 2)
       await click(
         {
+          oxygen: 'After warm-up',
+          fuelPump: 'Check flow against pressure',
+          maf: 'Look without touching',
+          vacuumHose: 'Unmetered air',
           plug: 'Wire gap gauge',
           oilPump: 'Prime the circuit',
           camSeal: 'Oil',
@@ -178,6 +262,15 @@ export async function exerciseTools(page, journey = false) {
   }
   async function job(id) {
     await click('Start job')
+    if (['maf', 'vacuum'].includes(id)) {
+      const maf = id === 'maf'
+      await operate({ id: maf ? 'torx' : 'pliers' })
+      await click('Continue')
+      await shot('reading')
+      await click(maf ? 'Replace the fuel pump' : 'Before the air filter')
+      assert(!(await saved()).service.inletCheck)
+      await click(maf ? 'Compare meter output' : 'Downstream of the meter')
+    }
     if (['plug', 'compressionTest'].includes(id)) {
       await operate({ id: id === 'plug' ? 'plug' : 'compression' })
       await click('Continue')
@@ -211,8 +304,11 @@ export async function exerciseTools(page, journey = false) {
         await click('Outside 10%')
         assert(!(await saved()).service.surveyPass)
         await click('Within 10%')
+      } else if (step.action === 'warm') {
+        if (lab.s.status !== 'running') await click('Start')
+        await click('Run warm test')
       } else if (step.action === 'verify') {
-        await click('Start')
+        if (lab.s.status !== 'running') await click('Start')
         await click('Verify repair')
         await click('View career')
         assert((await saved()).service.done)
@@ -293,7 +389,7 @@ export async function exerciseTools(page, journey = false) {
       }
       if (process.env.ENGINE) {
         const first = process.env.ENGINE
-        const jobs = ['oil', 'oilPump', 'gasket', 'coil', 'plug', 'compressionTest']
+        const jobs = chapters.slice(2, 5).flatMap((ch) => ch.jobs)
         assert(jobs.indexOf(first) > 0)
         lab.s.service.history.push(
           ...jobs
@@ -302,6 +398,14 @@ export async function exerciseTools(page, journey = false) {
         )
         Object.assign(lab.s.toolSkills, { pan: true, filter: true, funnel: true })
         if (first !== 'oilPump') lab.s.toolSkills.primer = true
+        if (chapters[4].jobs.includes(first)) {
+          Object.assign(lab.s.toolSkills, { plug: true, compression: true })
+          if (first !== 'maf') lab.s.toolSkills.torx = true
+          if (!['maf', 'vacuum'].includes(first)) lab.s.toolSkills.pliers = true
+          lab.s.learning.credits.push(
+            ...chapters.slice(3, 5).flatMap((c) => c.topics.map((i) => lessons[i].title)),
+          )
+        }
         if (first === 'compressionTest') lab.s.toolSkills.plug = true
         if (['coil', 'plug', 'compressionTest'].includes(first))
           lab.s.learning.credits.push(...chapters[3].topics.map((i) => lessons[i].title))
@@ -315,7 +419,15 @@ export async function exerciseTools(page, journey = false) {
       await page.goto(url)
     }
     await click('Career')
-    if (process.env.ENGINE) {
+    if (process.env.ENGINE === 'maf' && process.env.INTAKE) {
+      for (const id of chapters[4].jobs) await job(id)
+      await page.getByRole('heading', { name: chapters[5].name }).waitFor()
+      await page.reload()
+      const s = await saved()
+      assert.equal(Object.keys(s.toolSkills).length, 21)
+      assert(s.service.done && s.removed.length === 0)
+      console.log('Chapter 5 jobs and 21 tool credits passed')
+    } else if (process.env.ENGINE) {
       await job(process.env.ENGINE)
       await page.reload()
       assert.equal((await saved()).removed.length, 0)

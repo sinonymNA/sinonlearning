@@ -1,7 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
+import { Recovery, Retainer, Balance, Ring, SensorSocket } from './Fuel'
+import { Driver, Pliers } from './Intake'
 import { PlugSocket, Compression } from './Ignition'
 import { Primer, Pan, FilterWrench, Funnel } from './Oil'
 import {
+  Fuel,
+  Unplug,
+  Paperclip,
+  ChartColumn,
+  ShieldCheck,
+  Disc,
+  PlugZap as SensorIcon,
+  Hexagon,
+  Scissors,
   Zap,
   Activity,
   Syringe,
@@ -43,8 +54,21 @@ const icons = {
   primer: Syringe,
   plug: Zap,
   compression: Activity,
+  torx: Hexagon,
+  pliers: Scissors,
+  recovery: Fuel,
+  coupling: Unplug,
+  clip: Paperclip,
+  balance: ChartColumn,
+  seal: ShieldCheck,
+  ring: Disc,
+  sensor: SensorIcon,
 }
 const tips = {
+  torx: 'Ignition and connector isolated. Hold the bit straight. The captive fastener has a quarter-turn stop on this training fixture.',
+  pliers:
+    'Protect your eyes. Keep the spring restrained and keep fingers clear. Only the simulated fixture holds the clamp for you.',
+
   plug: 'Use a 16 mm deep socket for the S1 plug. Work on a cold engine and keep debris out of the cylinder.',
   compression:
     'Compare all cylinders under the same conditions. Cranking speed and throttle position affect the result.',
@@ -69,9 +93,13 @@ const tips = {
   torque:
     'Set the value on the job card. Pull smoothly and release when the wrench clicks. Values are fictional.',
 }
-export default function Toolbox({ s, free, request, viewer, refresh, close }) {
+export default function Toolbox({ s, free, request, viewer, refresh, close, notify }) {
   const manual = request.id === 'connector'
   const [active, setActive] = useState(manual ? 'connector' : '')
+  const [search, filter] = useState('')
+  const visible = Object.entries(icons).filter(([id]) =>
+    equipment[id].name.toLowerCase().includes(search.toLowerCase().trim()),
+  )
   const [message, say] = useState('')
   const [award, show] = useState('')
   const [running, run] = useState(false)
@@ -96,12 +124,15 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
       compare(true)
       return
     }
-    if (!free && earn(s, active)) refresh()
     if (request.apply) {
       close()
-      request.apply()
+      if (request.apply() && !free && earn(s, active)) {
+        refresh()
+        notify(equipment[active].name + ' added to your toolbox')
+      }
       return
     }
+    if (!free && earn(s, active)) refresh()
     show(active)
     setActive('')
   }
@@ -111,6 +142,7 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
       return
     }
     say('')
+    filter('')
     setActive(id)
   }
   return (
@@ -135,6 +167,16 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
               Object.keys(icons).length +
               ' EARNED'}
         </small>
+        {!active && !award && (
+          <input
+            type="search"
+            aria-label="Find a tool"
+            className="kit-search"
+            placeholder="Find a tool"
+            value={search}
+            onChange={(e) => filter(e.target.value)}
+          />
+        )}
         <button aria-label="Close toolbox" onClick={() => close(true)}>
           <X size={20} />
         </button>
@@ -150,7 +192,12 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
             </div>
           ) : !active ? (
             <div className="kit-drawer">
-              {Object.entries(icons).map(([id, Icon]) => {
+              {!visible.length && (
+                <button className="kit-clear" onClick={() => filter('')}>
+                  No tools found · Clear search
+                </button>
+              )}
+              {visible.map(([id, Icon]) => {
                 const locked = !free && !trained(s, id) && id !== required
                 return (
                   <button
@@ -187,6 +234,24 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
             </div>
           ) : active === 'connector' ? (
             <Connector install={request.install} onComplete={complete} />
+          ) : active === 'recovery' || active === 'seal' ? (
+            <Recovery
+              pressure={request.apply ? s.fuelPressure : 350}
+              test={active === 'seal'}
+              onComplete={complete}
+            />
+          ) : active === 'coupling' || active === 'clip' ? (
+            <Retainer install={request.install} clip={active === 'clip'} onComplete={complete} />
+          ) : active === 'balance' ? (
+            <Balance onComplete={complete} />
+          ) : active === 'ring' ? (
+            <Ring install={request.install} onComplete={complete} />
+          ) : active === 'sensor' ? (
+            <SensorSocket onComplete={complete} />
+          ) : active === 'torx' ? (
+            <Driver install={request.install} onComplete={complete} />
+          ) : active === 'pliers' ? (
+            <Pliers install={request.install} onComplete={complete} />
           ) : active === 'plug' ? (
             <PlugSocket onComplete={complete} />
           ) : active === 'compression' ? (
@@ -259,7 +324,7 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
                 : cases
                   ? 'These are recorded measurements from three simulated cars. Use the healthy S1 for comparison.'
                   : active
-                    ? tips[active]
+                    ? tips[active] || info?.description
                     : request.apply
                       ? 'Choose the right tool for this step. ' + request.label
                       : required

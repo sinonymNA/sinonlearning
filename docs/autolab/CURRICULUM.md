@@ -30,3 +30,5 @@ Chapter | New equipment | Practical evidence
 4 | Plug socket and compression tester | Protect plug insulation, collect four stable readings and assess cylinder spread
 
 Tool practice can be repeated. Choosing an incompatible tool or missing a practice gesture produces coaching and blocks the action. It does not deduct repair points. The compression comparison uses the work order mistake counter. Later chapters and customer exams still use the workshop controls. Grouped fasteners, simplified fixtures and automatic service checks need instructor review.
+
+Chapter 5 starts with before-service data on a warm training stand. Compare air per crank revolution and fuel trim at two throttle settings. Check a low-biased meter and a leak downstream of the meter. Train with a six-lobe driver and locking pliers. The remaining seven tools are awarded on their first successful use during an order. Use the closed fuel station, line release tool, retaining clip pliers, injector comparator, pump ring fixture, pressure tester and slotted exhaust socket. Free Lab also provides separate practice. Tool names can be searched in the drawer.

@@ -1,3 +1,5 @@
+import { InletCheck } from './Intake'
+import { inletCases, inletReading } from './intake.mjs'
 import { fixture } from './toolkit.mjs'
 import Clips from './Clips'
 import { useState } from 'react'
@@ -219,8 +221,37 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
       if (w.done) stop(s)
     }
     refresh()
+    return r.ok
   }
+  const inlet = inletCases[w.job]
+  if (
+    inlet &&
+    !w.inletCheck &&
+    !w.done &&
+    !w.locked &&
+    !s.removed.length &&
+    next?.action === 'lock' &&
+    !live
+  )
+    return <InletCheck order={w} refresh={refresh} />
   function guidance() {
+    if (next?.action === 'warm')
+      return 'Start in neutral, then run the warm test. A cold oxygen sensor cannot give a useful switching signal.'
+    if (inlet && w.done)
+      return (
+        'The engine passed. The mixture correction returned to ' +
+        s.fuelTrim.toFixed(0) +
+        '%. I switched the engine off.'
+      )
+    if (inlet && next?.action === 'lock' && !live) return inlet.reason + ' Secure the vehicle.'
+    if (inlet && next?.action === 'verify' && s.status === 'running')
+      return (
+        'Check the repaired engine. Air ' +
+        inletReading(s).mgPerRev +
+        ' mg per revolution · trim +' +
+        Math.round(s.fuelTrim) +
+        '%. Look for trim close to zero.'
+      )
     if (w.done)
       return 'The engine passed the running checks. I’ve switched it off. Let’s see how you scored.'
     if (lower) return 'Check that the area is clear. Lower the lift before you continue.'
@@ -267,6 +298,8 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
             'Clean the mounting face. Oil the new seal and hand-tighten this filter to its training mark.',
           camSeal:
             'Clean both sealing surfaces. Seat the new rubber seal in the groove without twisting it.',
+          injector3:
+            'Fit new seals to the replacement injector and seat the retaining clip. The fixture checks alignment.',
           coil3: 'Seat the new coil boot straight down over the plug. Keep the ignition isolated.',
         }[next.id] || explanation
       )
@@ -305,6 +338,10 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
               }}
             >
               Inspect part
+            </button>
+          ) : next.action === 'warm' ? (
+            <button disabled={s.status !== 'running'} onClick={action}>
+              Run warm test
             </button>
           ) : next.action === 'balanced' ? (
             <>

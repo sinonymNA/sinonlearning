@@ -84,16 +84,41 @@ test('Every guided job can be reassembled using only earned fixtures or hand ope
         if (!lift) hood = true
         continue
       }
-      if (step.action === 'verify') break
+      if (['verify', 'warm'].includes(step.action)) break
       const f = fixture(step)
       if (step.id && step.tool !== 'By hand') {
-        assert(f && vehicle.toolSkills[f.id], job + ' missing ' + step.tool)
+        assert(f && (vehicle.toolSkills[f.id] || equipment[f.id].onJob), job + ' missing ' + step.tool)
       }
       const result = work(vehicle, { hood, lift, ...step })
       assert(result.ok, job + ' ' + result.message)
+      if (f && equipment[f.id]?.onJob) {
+        earn(vehicle, f.id)
+        seen.add(f.id)
+      }
     }
     assert.deepEqual(vehicle.removed, [])
     assert.equal(vehicle.service.locked, false)
   }
   assert.deepEqual([...seen].sort(), Object.keys(equipment).sort())
+})
+
+test('Normalized meter output and positive trim separate biased metering from unmetered air', async () => {
+  const { inletTrace } = await import('../app/autolab/intake.mjs')
+  const normal = inletTrace(),
+    maf = inletTrace('maf'),
+    leak = inletTrace('vacuum')
+  assert(maf.every((sample, i) => sample.mgPerRev < normal[i].mgPerRev * 0.5))
+  assert(leak.every((sample, i) => sample.mgPerRev === normal[i].mgPerRev))
+  assert(leak[0].trim > leak[1].trim && leak[1].trim > normal[1].trim)
+})
+
+test('Compare inlet evidence, record a misdiagnosis and retain the corrected result', async () => {
+  const { assessInlet, inletCases } = await import('../app/autolab/intake.mjs')
+  const p = project()
+  begin(p.s, 'vacuum')
+  const w = p.s.service
+  assert(!assessInlet(w, inletCases.vacuum.wrong))
+  assert.equal(w.mistakes, 1)
+  assert(assessInlet(w, inletCases.vacuum.answer))
+  assert(project(serialize(p)).s.service.inletCheck)
 })

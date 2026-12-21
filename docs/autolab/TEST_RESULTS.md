@@ -101,3 +101,11 @@ Use ENGINE=oilPump, ENGINE=gasket, ENGINE=coil, ENGINE=plug or ENGINE=compressio
 
 The twelve-tool production build completed all 87 static pages. All fourteen Node files and scoped lint passed. CHAPTER=1 passed in production diagram mode with the empty and first-earned toolbox counts on the career map. The four-chapter integration test runs with JOURNEY=1 CHAPTER=1 node scripts/autolab-game-e2e.mjs and the diagram URL. It uses the exported S1 inventory to identify the correct choices.
 The production diagram spark plug regression passed, including socket alignment, extension depth, wrong size, torque, connector retention and restart.
+
+## Continuous play and Chapter 5
+The dd6327d production application passed the new-profile diagram JOURNEY run with CHAPTER=1. It completed 23 lessons and all 14 orders in Chapters 1 through 4, earned 12 tools and reached Chapter 5 in one browser profile without setting credits in test code. The test uses authored answers. Production workstation exploration passed with no collected errors, 3711 ms until ready and 4.65 RAF callbacks/s on software rendering with other testing in progress.
+
+In development Chromium at 844 × 390, individual diagram orders maf, vacuum, injector, fuelPump and oxygen passed with earlier credits provided. Tested incorrect airflow conclusions, incorrect Torx size and direction, clamp interlocks, invalid regulator settings, incorrect delivery choice, lock ring tabs, seal check and warm restart. Fourteen Node test files passed after the inlet assessment moved into the state model. Scoped ESLint passed.
+
+ENGINE=maf INTAKE=1 node scripts/autolab-tools-e2e.mjs in development diagram mode passed all five Chapter 5 orders in sequence. It seeds earlier work and the Chapter 5 lessons, checks clearing an empty search result, uses all nine new tools, reaches Managing heat and verifies 21 tool credits after reload.
+The Chapter 5 production build generated all 87 static pages.

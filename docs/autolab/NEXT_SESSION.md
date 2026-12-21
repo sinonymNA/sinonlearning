@@ -7,4 +7,4 @@ A06 still needs GPU frame-time and readability measurements. Check the distant v
 
 For game work, first run CHAPTER=1 node scripts/autolab-game-e2e.mjs against /autolab?diagram=1. It covers both filters and unlocks chapter two. Check A32 and A33. Free Lab and the original direct workstation must still work.
 
-Next implement A41. Use the isolated inlet fixture to compare reference and measured air at the same RPM and load. Require evidence before service. Run EXTENDED=1 node scripts/autolab-tools-e2e.mjs against /autolab?diagram=1 for all six Chapter 2 jobs and OIL=1 for the Chapter 3 oil service. Preserve previous toolbox credits, service prerequisites and unguided expert files.
+Next implement A43. Extend the guided fixtures to closed cooling recovery, filling and pressure testing. Inspect the five cooling orders in service.mjs and fixtures.mjs. Preserve independent Expert files. Use ENGINE=maf INTAKE=1 node scripts/autolab-tools-e2e.mjs with the diagram URL for the five intake, fuel and exhaust jobs.

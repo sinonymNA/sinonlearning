@@ -1,3 +1,4 @@
+import { equipment } from '../app/autolab/toolkit.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -47,7 +48,9 @@ try {
   await shot('phone')
   await click('Career map')
   assert.equal(await page.locator('dialog details').count(), 11)
-  await page.getByText('Toolbox · 0 / 12 earned', { exact: true }).waitFor()
+  await page
+    .getByText('Toolbox · 0 / ' + Object.keys(equipment).length + ' earned', { exact: true })
+    .waitFor()
   await shot('map')
   await click('Close map')
   await click('Next')
@@ -186,7 +189,9 @@ try {
     await page.getByRole('heading', { name: 'Tools and starting' }).waitFor()
     await shot('chapter2')
     await click('Career map')
-    await page.getByText('Toolbox · 1 / 12 earned', { exact: true }).waitFor()
+    await page
+      .getByText('Toolbox · 1 / ' + Object.keys(equipment).length + ' earned', { exact: true })
+      .waitFor()
     await click('Close map')
   }
   await click('Main menu')

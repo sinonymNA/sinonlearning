@@ -481,3 +481,31 @@
   color: #201707;
   opacity: 1;
 }
+
+.al .kit-search {
+  width: clamp(115px, 24vw, 260px);
+  min-width: 0;
+  border: 1px solid #516d89;
+  background: #1a3049;
+  color: #fff;
+  font-size: 16px;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.al .kit-search::placeholder {
+  color: #c2d0df;
+}
+.kit-clear {
+  grid-column: 1/-1;
+}
+@media (max-width: 640px) {
+  .kit-head {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .kit-head small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}

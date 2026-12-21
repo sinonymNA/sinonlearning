@@ -1083,6 +1083,7 @@ export default function Lab({ owner, entry, home, briefing }) {
       </div>
       {kit && (
         <Toolbox
+          notify={notify}
           s={s}
           free={entry === 'free'}
           request={kit}

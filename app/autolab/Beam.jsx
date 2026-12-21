@@ -43,6 +43,30 @@ function Bay() {
   )
 }
 const samples = {
+  fuelPump: {
+    labels: ['power socket', 'pump body', 'strainer'],
+    q: 'Voltage holds but delivery falls under load. What next?',
+    answer: 'Check flow against pressure',
+    wrong: 'Change the fuse',
+  },
+  oxygen: {
+    labels: ['wire lead', 'hex body', 'probe shield'],
+    q: 'When can we assess probe switching?',
+    answer: 'After warm-up',
+    wrong: 'Cold and disconnected',
+  },
+  maf: {
+    labels: ['plug contacts', 'sensor body', 'sensing film'],
+    q: 'How do you inspect the delicate film?',
+    answer: 'Look without touching',
+    wrong: 'Rub with a brush',
+  },
+  vacuumHose: {
+    labels: ['end fitting', 'split rubber', 'clamp seat'],
+    q: 'What enters through this split at idle?',
+    answer: 'Unmetered air',
+    wrong: 'Pressurized fuel',
+  },
   plug: {
     labels: ['terminal', 'insulator', 'electrode'],
     q: 'Which tool checks the spark gap?',
@@ -110,7 +134,43 @@ function BenchArt({ part }) {
           <stop offset="1" stopColor="#36485b" />
         </linearGradient>
       </defs>
-      {part === 'plug' ? (
+      {part === 'oxygen' ? (
+        <>
+          <path d="M56 114Q146 90 155 148H323" stroke="#141a23" fill="none" strokeWidth="18" />
+          <rect x="207" y="102" width="311" height="91" fill="url(#kit-chrome)" rx="19" />
+          <path d="M291 80h66l18 22v88l-18 22h-66l-16-22v-88Z" fill="#8e9ca9" />
+          {[420, 450, 480].map((x) => (
+            <rect key={x} x={x} y="124" width="13" height="46" rx="5" fill="#203040" />
+          ))}
+        </>
+      ) : part === 'fuelPump' ? (
+        <>
+          <rect x="76" y="111" width="172" height="73" rx="16" fill="#162637" />
+          <path d="M97 135h68M97 160h68" stroke="#cf9b49" strokeWidth="10" />
+          <rect x="167" y="68" width="231" height="164" fill="url(#kit-chrome)" rx="17" />
+          <path d="M395 174H435V93H540V217H435V190H395Z" fill="#d2bd8e" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <path key={i} d={'M445 ' + (102 + i * 11) + 'h87'} stroke="#806f52" strokeWidth="4" />
+          ))}
+        </>
+      ) : part === 'maf' ? (
+        <>
+          <rect x="74" y="88" width="188" height="120" fill="#18222c" rx="18" />
+          {[118, 149, 180].map((y) => (
+            <path key={y} d={'M100 ' + y + 'h104'} stroke="#e0b568" strokeWidth="11" />
+          ))}
+          <rect x="240" y="51" width="121" height="198" rx="25" fill="#0e161f" />
+          <path d="M340 105H507V195H340" stroke="#172534" strokeWidth="24" fill="none" />
+          <path d="M402 114v71m39-71v71" stroke="#eea262" strokeWidth="5" />
+        </>
+      ) : part === 'vacuumHose' ? (
+        <>
+          <path d="M58 154H535" stroke="#131c27" strokeWidth="92" />
+          <path d="M63 133H535" stroke="#283845" strokeWidth="18" />
+          <path d="M300 106l-18 29 27 25 -15 34" fill="none" stroke="#857973" strokeWidth="10" />
+          <path d="M125 104V204M474 104V204" stroke="url(#kit-chrome)" strokeWidth="34" />
+        </>
+      ) : part === 'plug' ? (
         <>
           <path d="M75 149H472" stroke="url(#kit-chrome)" strokeWidth="57" strokeLinecap="round" />
           <rect x="147" y="104" width="188" height="90" rx="21" fill="#eef3f3" />
