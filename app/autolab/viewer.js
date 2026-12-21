@@ -3,13 +3,12 @@ import { onStand } from './overhaul.mjs'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { buildEngine } from './engine'
-import { buildVehicle } from './vehicle'
+import { createAssemblies, exteriorView, enclosed } from './assemblies.mjs'
 import { paths } from './paths.mjs'
 import { advance } from './sim.mjs'
 
 const V = T.Vector3
-export function mount(host, lab, refresh, select, progress) {
+export function mount(host, lab, refresh, select, progress, onLost) {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: lab.quality > 0, alpha: true })
   if (!gl) throw Error('WebGL 2 unavailable. Enable hardware acceleration or try another browser.')
@@ -80,27 +79,19 @@ export function mount(host, lab, refresh, select, progress) {
   )
   shade.rotation.x = -Math.PI / 2
   scene.add(shade)
-  const list = [],
-    index = new Map()
-  let car = false
-  function add(id, name, system, description, explode = [0, 0, 0]) {
-    if (index.has(id)) throw Error('Duplicate component ' + id)
-    const frame = new T.Group(),
-      group = new T.Group()
-    frame.add(group)
-    world.add(frame)
-    const part = { id, name, system, description, car, frame, group, offset: new V(...explode) }
-    list.push(part)
-    index.set(id, part)
-    return group
-  }
   progress('Machining engine')
-  const engine = buildEngine(add, software)
-  car = true
-  progress('Assembling chassis')
-  const vehicle = buildVehicle(add, software)
   const clip = new T.Plane(new V(0, 0, -1), 0)
-  for (const part of list) {
+  const {
+    index,
+    parts: list,
+    catalog,
+    engine,
+    updateInstances,
+    ensureVehicle,
+    hasVehicle,
+  } = createAssemblies(world, software, prepare)
+  canvas.dataset.models = 'engine'
+  function prepare(part) {
     const mats = new Map()
     part.group.traverse((m) => {
       if (!m.isMesh) return
@@ -141,6 +132,9 @@ export function mount(host, lab, refresh, select, progress) {
     last = performance.now(),
     reported = last,
     frames = 0,
+    adaptive = 1,
+    slowFrames = 0,
+    fastFrames = 0,
     since = last
   function invalidate() {
     dirty = true
@@ -219,9 +213,9 @@ export function mount(host, lab, refresh, select, progress) {
   }
   function focus(id) {
     hover = null
+    synchronize()
     const p = index.get(id)
     if (!p) return
-    synchronize()
     world.updateMatrixWorld(true)
     const b = new T.Box3().setFromObject(p.group)
     if (!b.isEmpty())
@@ -242,8 +236,11 @@ export function mount(host, lab, refresh, select, progress) {
         list.filter((p) => p.frame.visible).map((p) => p.group),
         true,
       )
-      .find((x) => x.object.visible && (!lab.section || clip.distanceToPoint(x.point) >= 0))?.object
-      .userData.part
+      .find(
+        (x) =>
+          (x.object.visible || x.object.userData.instanceProxy) &&
+          (!lab.section || clip.distanceToPoint(x.point) >= 0),
+      )?.object.userData.part
   }
   canvas.onpointerdown = (e) => {
     canvas.focus({ preventScroll: true })
@@ -294,8 +291,14 @@ export function mount(host, lab, refresh, select, progress) {
       trunk,
     } = lab
     const path = paths[lab.path]
+    const exterior = exteriorView(lab, camera.position)
+    if (car && !hasVehicle()) {
+      ensureVehicle()
+      canvas.dataset.models = 'vehicle'
+    }
     const key = JSON.stringify([
       lab.path,
+      exterior,
       s.service?.mounted,
       car,
       selected,
@@ -313,26 +316,23 @@ export function mount(host, lab, refresh, select, progress) {
       trunk,
     ])
     world.position.y = car && lift ? 1200 : 0
-    engine(s.angle, s.status === 'running', s.removed, s)
-    vehicle({
-      hood,
-      doors,
-      trunk,
-      lift,
-      angle: s.angle,
-      inputAngle: s.inputAngle,
-      clutch: s.clutch,
-      wheelAngle: s.wheelAngle,
-    })
+    if (!exterior) engine(s.angle, s.status === 'running', s.removed, s)
+    if (car)
+      ensureVehicle()({
+        hood,
+        doors,
+        trunk,
+        lift,
+        angle: s.angle,
+        inputAngle: s.inputAngle,
+        clutch: s.clutch,
+        wheelAngle: s.wheelAngle,
+      })
     if (styleKey === key) return
     styleKey = key
     dirty = true
-    const ratio = Math.min(
-      devicePixelRatio,
-      (software ? [0.45, 0.7, 1, 1.5] : [0.6, 1, 1.5, 2])[quality],
-    )
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
-    if (car && !studio) {
+
+    if (car && !isolate && !studio) {
       studio = workshop()
       scene.add(studio.room)
     }
@@ -349,13 +349,15 @@ export function mount(host, lab, refresh, select, progress) {
       const tray = active && isolate && s.removed.includes(p.id)
       p.frame.visible =
         tray ||
-        ((car || !p.car) &&
+        ((!exterior || !enclosed(p)) &&
+          (car || !p.car) &&
           (!isolate || active) &&
           !hidden.includes(p.id) &&
           !s.removed.includes(p.id) &&
           !onStand(s, p.id) &&
           !(s.removed.includes('gearbox') && ['releaseBearing', 'inputShaft', 'diff'].includes(p.id)) &&
           !(p.id === 'coverRear' && s.removed.includes('cover')))
+      if (!p.frame.visible) continue
       p.frame.position.copy(p.offset).multiplyScalar(explode)
       for (const [src, m] of p.mats) {
         const tracked = path?.ids.includes(p.id)
@@ -396,6 +398,17 @@ export function mount(host, lab, refresh, select, progress) {
       }
     }
     if (live) {
+      // Lower only the drawing-buffer resolution during sustained slow motion.
+      // Restore full inspection resolution immediately on pause.
+      slowFrames = dt > 0.045 ? slowFrames + 1 : 0
+      fastFrames = dt < 0.02 ? fastFrames + 1 : 0
+      if (slowFrames >= 4) {
+        adaptive = Math.max(0.65, adaptive - 0.18)
+        slowFrames = 0
+      } else if (fastFrames >= 90) {
+        adaptive = Math.min(1, adaptive + 0.08)
+        fastFrames = 0
+      }
       advance(s, Math.min(0.5, dt) * lab.speed)
       dirty = true
       if (now - reported > 90 || !['running', 'cranking'].includes(s.status)) {
@@ -416,8 +429,17 @@ export function mount(host, lab, refresh, select, progress) {
     synchronize()
     if (studio && lab.car)
       studio.room.visible = !lab.isolate && camera.position.z > -4200 && camera.position.y > -485
+    const base = (software ? [0.45, 0.7, 1, 1.5] : [0.6, 1, 1.5, 2])[lab.quality]
+    const ratio = Math.min(devicePixelRatio, base) * (live ? adaptive : 1)
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
+    const batch = !lab.car && !lab.selected && !lab.path && lab.opacity === 1 && !lab.section
+    if (batch) world.updateMatrixWorld(true)
+    updateInstances(batch)
     renderer.render(scene, camera)
-    if (!canvas.dataset.loaded) canvas.dataset.loaded = 'true'
+    if (!canvas.dataset.loaded) {
+      canvas.dataset.loaded = 'true'
+      progress('')
+    }
     const tag = hover || index.get(lab.selected)
     label.hidden = true
     if (tag?.frame.visible && lab.labels) {
@@ -432,21 +454,20 @@ export function mount(host, lab, refresh, select, progress) {
     }
     frames++
     if (now - since > 1000) {
-      lab.fps = Math.round((frames * 1000) / (now - since))
+      lab.fps = +((frames * 1000) / (now - since)).toFixed(1)
       frames = 0
       since = now
     }
     dirty = false
   }
+  function contextLost(event) {
+    event.preventDefault()
+    onLost()
+  }
+  canvas.addEventListener('webglcontextlost', contextLost)
   renderer.setAnimationLoop(frame)
   return {
-    parts: list.map(({ id, name, system, description, car }) => ({
-      id,
-      name,
-      system,
-      description,
-      car,
-    })),
+    parts: catalog,
     invalidate,
     reset,
     focus,
@@ -457,13 +478,17 @@ export function mount(host, lab, refresh, select, progress) {
       invalidate()
     },
     dispose() {
+      canvas.removeEventListener('webglcontextlost', contextLost)
       renderer.setAnimationLoop(null)
       controls.dispose()
       observer.disconnect()
       scene.traverse((m) => {
+        if (m.isInstancedMesh) m.dispose()
         m.geometry?.dispose()
         if (m.material) for (const mat of [m.material].flat()) mat.dispose()
       })
+      const originals = new Set(list.flatMap((p) => Array.from(p.mats.keys())))
+      for (const mat of originals) mat.dispose()
       studio?.dispose()
       shade.material.map.dispose()
       env?.dispose()

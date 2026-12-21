@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { enroll } from '../app/autolab/curriculum.mjs'
 import { begin } from '../app/autolab/service.mjs'
-import { project, serialize } from '../app/autolab/project.mjs'
+import { createLab, cutaway, project, serialize } from '../app/autolab/project.mjs'
 test('save restores disassembly, inspection, progress and pauses simulation', () => {
   const lab = project()
   lab.s.removed.push('plug3')
@@ -42,4 +42,42 @@ test('Damaged nested state is preserved for recovery instead of crashing a panel
     )
     assert.equal(recovery, raw)
   }
+})
+
+test('Cutaway hides unsupported hardware and pipes while retaining independent selection', () => {
+  for (const id of [
+    'headBolts',
+    'coverBolts',
+    'camSeal',
+    'coilBolt3',
+    'vacuumHose',
+    'fuelRail',
+    'injector4',
+  ]) {
+    const store = createLab(),
+      lab = store.getModel()
+    assert(lab.hidden.includes(id))
+    store.choose({ id, car: false })
+    assert.equal(lab.selected, id)
+    assert(!lab.hidden.includes(id))
+    assert(lab.hidden.includes('head'))
+    if (id === 'injector4') assert(!lab.hidden.includes('fuelRail'))
+    if (id === 'fuelRail') assert(!lab.hidden.includes('injector4'))
+    assert.deepEqual(lab.s.removed, [])
+  }
+  for (const id of ['headRear', 'coverRear', 'crankcase', 'piston1', 'crank'])
+    assert(!cutaway.includes(id))
+})
+test('Vehicle search restores the cutaway preset without overwriting manual visibility or tray contents', () => {
+  const store = createLab(),
+    lab = store.getModel()
+  lab.s.removed = ['coverBolts']
+  store.choose({ id: 'battery', car: true })
+  assert(lab.car)
+  assert.deepEqual(lab.hidden, [])
+  assert.deepEqual(lab.s.removed, ['coverBolts'])
+  lab.car = false
+  lab.hidden = ['crank']
+  store.choose({ id: 'wheel1', car: true })
+  assert.deepEqual(lab.hidden, ['crank'])
 })

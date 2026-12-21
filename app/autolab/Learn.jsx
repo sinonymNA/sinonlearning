@@ -1,11 +1,149 @@
-import { useState } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
+import {
+  mastered,
+  recommendations,
+  reviews,
+  currentRound,
+  score,
+  reviewTargets,
+  startRound,
+  playRound,
+} from './review.mjs'
 import { assess, enroll, glossary, lessons, startPractice } from './curriculum.mjs'
 import { cycle } from './sim.mjs'
 
 const topics = [...new Set(lessons.map((l) => l.topic))]
 const row = { display: 'grid', gap: 9, overflowWrap: 'anywhere', minWidth: 0 }
 const muted = { fontSize: 12, color: '#a4b9d0' }
-const mastered = (r) => r?.pass && !r.hints && !r.misses
+function Countdown({ until, expire }) {
+  const [left, setLeft] = useState(null)
+  const tick = useEffectEvent(() => {
+    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    setLeft(seconds)
+    if (!seconds) expire()
+  })
+  useEffect(() => {
+    const interval = setInterval(tick, 250)
+    return () => clearInterval(interval)
+  }, [until])
+  return <small role="timer">{left == null ? 'Timed round' : left + ' s remaining'}</small>
+}
+
+function ComponentReview({ p, change, parts, selected, select }) {
+  const round = currentRound(p, parts)
+  const records = reviews(p, parts)
+  const latest = records[0]
+  const name = (id) => parts.find((part) => part.id === id)?.name
+  const text = (id) => parts.find((part) => part.id === id)?.description
+  const count = reviewTargets(p).length
+  const heading = useRef(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (refocus.current) heading.current?.focus()
+    refocus.current = false
+  })
+  if (!count || !parts.length) return null
+  function start(timed) {
+    refocus.current = true
+    change(() => {
+      startRound(p, parts, timed, Date.now())
+    })
+  }
+  function play(action, value) {
+    refocus.current = action !== 'timeout'
+    change(() => {
+      playRound(p, parts, action, value, Date.now())
+    })
+  }
+  if (round) {
+    const index = round.items.findIndex((item) => item.answered === undefined)
+    const item = round.items[index]
+    return (
+      <section style={row}>
+        <h3 ref={heading} tabIndex={-1}>
+          Component review · {index + 1} / {round.items.length}
+        </h3>
+        {round.until !== null ? (
+          <Countdown until={round.until} expire={() => play('timeout')} />
+        ) : (
+          <small>Untimed</small>
+        )}
+        {item.located === undefined ? (
+          <>
+            <strong role="status">Locate {name(item.id)}</strong>
+            <small>
+              Select the part in the model or component tree. Each selection gets one attempt.
+            </small>
+            <button disabled={!name(selected)} onClick={() => play('locate', selected)}>
+              Submit · {name(selected) || 'Select a part'}
+            </button>
+          </>
+        ) : (
+          <>
+            <strong role="status">
+              {item.located ? 'Correct location.' : 'Location missed.'} Which function matches{' '}
+              {name(item.id)}?
+            </strong>
+            {item.choices.map((id) => (
+              <button key={id} onClick={() => play('function', id)}>
+                {text(id)}
+              </button>
+            ))}
+          </>
+        )}
+        <button onClick={() => play('finish')}>End round and score</button>
+      </section>
+    )
+  }
+  return (
+    <section style={row}>
+      <h3 ref={heading} tabIndex={-1}>
+        Component review
+      </h3>
+      {latest && (
+        <>
+          <strong role="status">
+            {latest.expired ? 'Time expired · ' : 'Last round · '}
+            {score(latest.items)} / {2 * latest.items.length} points ·{' '}
+            {Math.round(latest.elapsed / 1000)} s
+          </strong>
+          {latest.items.map((item) => (
+            <details key={item.id}>
+              <summary>
+                {name(item.id)} · {score([item])}/2
+              </summary>
+              <small>
+                Location {item.located ? 'correct' : item.located === false ? 'missed' : 'skipped'} ·
+                function {item.answered ? 'correct' : item.answered === false ? 'missed' : 'skipped'}
+              </small>
+              <p>{text(item.id)}</p>
+              <button onClick={() => select(item.id)}>Inspect {name(item.id)}</button>
+            </details>
+          ))}
+        </>
+      )}
+      <small>
+        Earn one point for finding each part and one for its function. Missed parts return first. Timed
+        rounds keep counting when you leave this panel.
+      </small>
+      <div className="al-row">
+        <button onClick={() => start(false)}>Untimed review</button>
+        <button onClick={() => start(true)}>Timed · {count * 30} s</button>
+      </div>
+      {records.length > 1 && (
+        <details>
+          <summary>Review history · {records.length}</summary>
+          {records.map((r, i) => (
+            <div style={muted} key={i}>
+              {r.timed ? 'Timed' : 'Untimed'} · {score(r.items)}/{2 * r.items.length} ·{' '}
+              {Math.round(r.elapsed / 1000)} s
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  )
+}
 
 // Simulation snapshots are persisted by Lab.refresh on commands.
 function applyLearning(state, progress, action) {
@@ -96,8 +234,7 @@ export default function Learn({ s, selected, select, refresh, parts, mode }) {
     l = lessons[p.index],
     a = p.active
   const found = (id) => parts.find((part) => part.id === id)
-  const total = Object.values(p.results).filter(mastered).length
-  const review = lessons.filter((v) => p.results[v.title] && !mastered(p.results[v.title]))
+  const total = lessons.filter((v) => mastered(p.results[v.title])).length
   const result = p.results[l.title]
   function change(fn) {
     tell(applyLearning(s, p, fn) || '')
@@ -128,9 +265,13 @@ export default function Learn({ s, selected, select, refresh, parts, mode }) {
           {p.identified.length} parts identified · {p.history.reduce((n, r) => n + r.hints, 0)} hints in
           recent attempts
         </p>
+        {total === lessons.length && (
+          <strong>All lessons mastered. Test your recall or revisit your earliest practice.</strong>
+        )}
+        <ComponentReview {...{ p, change, parts, selected, select }} />
         <h3>Recommended practice</h3>
         <small>Choose a lesson here, then open Learn.</small>
-        {(review.length ? review : lessons.filter((v) => !p.results[v.title]).slice(0, 2)).map((v) => (
+        {recommendations(p).map((v) => (
           <button key={v.title} onClick={() => go(lessons.indexOf(v))}>
             {v === l ? 'Selected · ' : ''}
             {v.title}

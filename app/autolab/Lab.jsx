@@ -266,7 +266,10 @@ export default function Lab({ owner }) {
     if (requested) fallback()
     else
       import('./viewer')
-        .then(({ mount }) => {
+        .then(async ({ mount }) => {
+          if (cancelled) return
+          S('3D renderer loaded · preparing geometry')
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
           if (cancelled) return
           L(window.innerWidth >= 1000)
           R(window.innerWidth >= 760)
@@ -276,11 +279,22 @@ export default function Lab({ owner }) {
             (...args) => onRefresh(...args),
             (...args) => onSelect(...args),
             S,
+            () => {
+              if (cancelled) return
+              clearInterval(interval)
+              lab.paused = true
+              persist()
+              api.current?.dispose()
+              api.current = null
+              T('')
+              onNotice('Graphics context lost · paused in diagram view')
+              fallback()
+            },
           )
           api.current = a
           P(a.parts)
           O([a.parts[0]?.system])
-          S('')
+          S('Geometry ready · drawing first frame')
           interval = setInterval(() => {
             if (!lab.paused && lab.s.status === 'running') persist()
           }, 3000)
@@ -353,11 +367,22 @@ export default function Lab({ owner }) {
   }
   const accessButtons = (
     <div className="al-row">
-      {['hood', 'doors', 'trunk', 'lift'].map((k) => (
-        <button key={k} aria-pressed={lab[k]} onClick={() => access(k)}>
-          {k === 'lift' ? (lab[k] ? 'Lower' : 'Raise') : (lab[k] ? 'Close ' : 'Open ') + k}
-        </button>
-      ))}
+      {['hood', 'doors', 'trunk', 'lift'].map((k) => {
+        const action = lab[k] ? 'Close' : 'Open'
+        const label = k === 'lift' ? (lab[k] ? 'Lower' : 'Raise') : action + ' ' + k
+        return (
+          <button key={k} aria-pressed={lab[k]} aria-label={label} onClick={() => access(k)}>
+            {k === 'lift' ? (
+              label
+            ) : (
+              <span className="al-access-label">
+                <span>{action} </span>
+                {k}
+              </span>
+            )}
+          </button>
+        )
+      })}
     </div>
   )
   return (
@@ -527,7 +552,7 @@ export default function Lab({ owner }) {
                 {msg}
               </div>
             )}
-            {tool && (
+            {tool && tool !== 'Access' && (
               <div className="al-pop">
                 <div className="al-between">
                   <h3>{tool}</h3>
@@ -542,7 +567,6 @@ export default function Lab({ owner }) {
                 {tool === 'Section' && (
                   <Slider name="Depth" min={-1} value={lab.cut} fn={(v) => set({ cut: v })} />
                 )}
-                {tool === 'Access' && accessButtons}
                 {tool === 'Camera views' && (
                   <>
                     <button
@@ -714,6 +738,12 @@ export default function Lab({ owner }) {
                 ))}
             </div>
           </div>
+          {tool === 'Access' && (
+            <div className="al-access" role="group" aria-label="Vehicle access">
+              {accessButtons}
+              <Icon i={LucideX} t="Close access" fn={() => T('')} />
+            </div>
+          )}
           <footer>
             <div className="al-actions">
               <button
@@ -867,7 +897,7 @@ export default function Lab({ owner }) {
               </>
             ) : ['Repair', 'Diagnose'].includes(mode) ? (
               <>
-                {accessButtons}
+                {tool !== 'Access' && accessButtons}
                 {!diagram && isolate && (
                   <button
                     onClick={() => {

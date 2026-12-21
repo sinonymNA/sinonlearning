@@ -369,6 +369,40 @@
   pointer-events: none;
   border-color: #57adff;
 }
+/* The dock takes its own space. The renderer observes the resized stage. */
+.al-access {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 7px 8px;
+  background: #131c26;
+  border-top: 1px solid var(--border);
+}
+.al-access .al-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 0 1 440px;
+  min-width: 0;
+}
+.al-access .al-row button {
+  padding-inline: 3px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+@container (max-width: 425px) {
+  .al-access-label > span {
+    display: none;
+  }
+  .al-access-label {
+    text-transform: capitalize;
+  }
+  .al-access .al-row button {
+    min-height: 40px;
+  }
+}
 .al footer {
   border-top: 1px solid var(--border);
   padding: 14px 20px 16px;

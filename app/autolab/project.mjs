@@ -109,7 +109,27 @@ function validSave(p) {
   return true
 }
 
-export const cutaway = ['block', 'head', 'cover', 'headGasket']
+// The fuel rail includes the flexible feed. Keep its injector set together
+// when showing that assembly, and leave the rear casting halves in place.
+const portFuel = ['fuelRail', 'injector1', 'injector2', 'injector3', 'injector4']
+export const cutaway = [
+  'block',
+  'head',
+  'cover',
+  'headGasket',
+  'headBolts',
+  'coverBolts',
+  'camSeal',
+  'coilBolt1',
+  'coilBolt2',
+  'coilBolt3',
+  'coilBolt4',
+  'vacuumHose',
+  ...portFuel,
+]
+const isCutawayPreset = (hidden) =>
+  hidden.length === cutaway.length && cutaway.every((id) => hidden.includes(id))
+
 export function project(data, onRejected) {
   const defaults = {
     s: { ...fresh(), angle: 65 },
@@ -152,11 +172,17 @@ export function createLab() {
   return {
     getModel: () => lab,
     choose({ id, car }) {
-      if (car) lab.car = true
+      if (car) {
+        // A tree jump into the chassis should show an intact power unit.
+        // Keep custom visibility choices and removed inventory independent.
+        if (!lab.car && isCutawayPreset(lab.hidden)) lab.hidden = []
+        lab.car = true
+      }
       if (lab.selected !== id) lab.isolate = false
       if (lab.path && !paths[lab.path]?.ids.includes(id)) lab.path = null
       lab.selected = id
-      lab.hidden = lab.hidden.filter((x) => x !== id)
+      const reveal = portFuel.includes(id) && isCutawayPreset(lab.hidden) ? portFuel : [id]
+      lab.hidden = lab.hidden.filter((x) => !reveal.includes(x))
       if (/^piston[1-4]$/.test(id)) lab.cylinder = +id.slice(-1)
     },
     input(key, value) {
