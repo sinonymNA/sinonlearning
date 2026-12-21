@@ -14,4 +14,4 @@ Reliability and accessibility | 2/5 | Reload, damaged-save backup, Expert interl
 
 52/100. Internal development estimate. No release approval. TEST_RESULTS qualifies the versions and conditions behind the scores.
 
-Career checkpoint retains the conservative estimate. A seeded final case verifies the graduation path. It gives no evidence about long-term learning or independent diagnosis across the whole catalog. Technical and device review remain outstanding.
+Career checkpoint retains the conservative estimate. The 25 Expert UI paths passed across two scripted diagram runs. A separate seeded final case verifies denial, retry and graduation. This gives no evidence about long-term learning or independent diagnosis across the whole catalog. Technical and device review remain outstanding.

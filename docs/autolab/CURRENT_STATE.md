@@ -11,3 +11,5 @@ Checkpoint 64d5c32 introduced per-position fastener passes and recovery for inte
 The earlier application build at 64d5c32 passed. Across two revisions, browser coverage includes the complete set of guided diagram orders, cases and 50 lesson paths, plus focused 3D, history and recovery checks. Standalone pump, head removal, gasket and rebuild have been rerun with the revised code. Full 3D service coverage remains open. The provisional audit is 52/100. See TEST_RESULTS before using any counts as acceptance evidence.
 
 Career is the opening mode. At /autolab choose Career → Open lesson, complete part identification and the knowledge check, then View career. Chapter one leads to engine and cabin filter service. Free practice remains open. See CURRICULUM for credit rules and TEST_RESULTS for the scope of the seeded graduation run. Career data and measurement history live on this device. Performance remains below target in software rendering.
+
+At 4dd51fa the production build passed. All 25 Expert UI paths were exercised in diagram mode across two runs with preloaded earlier credits. Independent field review is open. REFERENCES records six public conceptual sources.

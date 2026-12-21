@@ -18,7 +18,7 @@ A14 | P0 | Timing chain service | A01 | Lock crank and cams, release tension, fi
 A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head sequence and protect deck | IN PROGRESS | IN PROGRESS | Verify individual bolt passes, physical deck protection and instructor review
 A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and prove compression and pressure | IN PROGRESS | IN PROGRESS | Distinguish leak paths and measure actual pressure loss
 A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | IN PROGRESS | IN PROGRESS | Model bearing clearance and out-of-range corrections
-A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | NOT STARTED | Automotive instructor review
+A18 | P1 | Training references | A05 | Trace safety and service assertions to reviewed public sources | IN PROGRESS | IN PROGRESS | Six public sources mapped in REFERENCES. Expand safety coverage and obtain instructor review
 A19 | P1 | End-to-end repair coverage | A03 | Every order executable by browser with negative gates | IN PROGRESS | IN PROGRESS | Extend 3D and unguided negative coverage. Diagram paths passed across revisions
 A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with shared lift interlocks | IMPLEMENTED | VERIFIED | Keep seeded recovery and diagnosis in regression runs
 A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Mobile visibility. Head service, gasket and rebuild passed in Chromium
@@ -29,4 +29,5 @@ A25 | P1 | Cutaway visibility | A01 | Engine cutaway suppresses unsupported head
 A26 | P1 | Raised vehicle framing | A07 | Lift, engine bay and wheels remain visible with access controls open | IMPLEMENTED | IN PROGRESS | Access moved. Review lift base clipping on narrow devices
 A27 | P0 | Mechanic career | A05, A19 | Map every lesson and order once, enforce XP gates, pass first order and seeded final exam in browser | IMPLEMENTED | VERIFIED | Expand independent play coverage under A29
 A28 | P1 | Test notebook | A27 | Compare two measurements after reload and cap history at 30 | IMPLEMENTED | VERIFIED | Consider archived summaries
-A29 | P0 | Independent customer exams | A27, A28 | All 25 files pass without guidance, with failed-credit retries and touch checks | IN PROGRESS | IN PROGRESS | One seeded final file passed in diagram mode. Exercise remaining files and wrong conclusions in browser
+A29 | P0 | Independent customer exams | A27, A28 | All 25 files pass without guidance, with failed-credit retries and touch checks | IN PROGRESS | IN PROGRESS | All 25 diagram files and a failed-credit retry passed across runs. Verify touch and 3D
+A30 | P1 | Diagnostic reasoning | A29 | Require a learner to explain why a recorded comparison excludes an alternative, with targeted feedback on the two readings | NOT STARTED | NOT STARTED | Start with battery versus charging and connector faults. Review instrument assumptions

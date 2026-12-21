@@ -103,6 +103,12 @@ try {
         localStorage.setItem('sinon.autolab.1.guest', save)
     }, serialize(lab))
   }
+  const equip = async (step) => {
+    if (exam) {
+      await page.getByLabel('Service part', { exact: true }).selectOption(step.id)
+      await page.getByLabel('Tool', { exact: true }).selectOption(step.tool)
+    } else await click('Select part and tool')
+  }
   const resume = process.env.RESUME_PUMP === '1'
   if (resume) {
     assert(!process.env.CASES && !process.env.ORDERS)
@@ -207,11 +213,7 @@ try {
         )
         continue
       }
-      if (step.id && (step.action !== 'bolt' || previousBoltTool !== step.tool))
-        if (exam) {
-          await page.getByLabel('Service part', { exact: true }).selectOption(step.id)
-          await page.getByLabel('Tool', { exact: true }).selectOption(step.tool)
-        } else await click('Select part and tool')
+      if (step.id && (step.action !== 'bolt' || previousBoltTool !== step.tool)) await equip(step)
       previousBoltTool = step.action === 'bolt' ? step.tool : null
       if (step.action === 'bolt') {
         if (s.service.deck?.release.length === 4 && step.operation === 'release') {
@@ -220,7 +222,7 @@ try {
           await page.locator('canvas[data-loaded],.al-diagram').waitFor()
           await click(diagnostic ? 'Diagnose' : 'Repair')
           assert.deepEqual((await state()).s.service.deck, s.service.deck)
-          await click('Select part and tool')
+          await equip(step)
         }
         await click('Turn bolt ' + step.bolt)
         continue
