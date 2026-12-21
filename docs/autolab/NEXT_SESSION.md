@@ -1,0 +1,7 @@
+# Resume
+
+Use codex/autolab-workshop from sinonymNA/sinonlearning. Read CURRENT_STATE, TEST_RESULTS and KNOWN_ISSUES. Use Node 24 and install locked dependencies with npm ci if needed. Run node --test scripts/autolab*.test.mjs and npm run build. Start npm run start on port 3000 after building. Set CHROMIUM_PATH if Chromium is outside /usr/bin. Run graphics suites serially on CPU-only hosts. Regenerate with node scripts/autolab-registry.mjs --write and node scripts/autolab-assets.mjs --write after model changes.
+
+Next implement A30. Start with a battery versus alternator challenge using two stored observations and require a prediction before showing an explanation. Test a reversed inference, preserve an in-progress response and keep existing credits. For A29 repeat the Expert sweep with a touch viewport and test representative jobs in 3D. See TEST_RESULTS for seed conditions and the completed diagram runs.
+
+A06 still needs GPU frame-time and readability measurements. Check the distant vehicle simplification in an open-bay service view. Before release have an instructor review the timing fixture, tool selections, pressure, lift and electrical assumptions. No deployment verified.

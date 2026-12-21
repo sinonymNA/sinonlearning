@@ -1,0 +1,73 @@
+# Verification log
+Initial Next production build completed including /autolab and /autolab/credits after allowing build-worker networking. A prior sandboxed build stalled. This predates the path overlay changes. node --test scripts/autolab*.test.mjs passed seven test files after combining wheel motion and path traces. See ASSET_REGISTRY and VEHICLE for initial Chromium inspection. Early concurrent SwiftShader runs timed out, including exploratory canvas capture. No physical device or Railway evidence.
+
+A stale development cache returned 404 after environment resume. A clean development compilation returned 200. The exploration script passed orbit, zoom, piston search, exploded restore, block hiding, clipping, start, throttle, pause, scrubbing, stepping, changed canvas, save/reload, lift, tablet and phone viewport checks. Inspected engine, car, raised, 820×1024 and 390×844 screenshots. The Next development badge overlaps the lower left on small screens. These were Chromium viewport tests at DPR 0.6, not mobile hardware tests. Running engine measured 0.563 requestAnimationFrame callbacks/s over the short sample on two shared CPU cores using SwiftShader and full PBR. This motivated lower segment counts and Phong shading on software renderers.
+
+After service expansion, all seven Node test files and targeted ESLint passed. This includes serialized guided paths for all 22 training orders, all 25 hypotheses and rejection of partial axle repairs and hot coolant access. Independent browser checks for each order are outstanding.
+
+## Checkpoint 24bc1e1
+All four Playwright scripts exited 0, run serially against Next development in headless /usr/bin/chromium with SwiftShader. The exploration script measured 1.002 RAF callbacks/s at 1280×800 DPR 0.6 after software-specific changes. Different CPU contention limits direct comparison. Neither short sample is a real GPU benchmark. The service script passed an air filter change with a rejected early removal, mid-job reload, installation, restart, score of 95, and an oil-pump diagnosis. Learn passed practical assessment with mastery persistence. Drive rejected an engaged shift, accelerated through 22.3 km/h and stopped under simulated braking at 8000 kPa. These do not establish every later UI action.
+
+## Extended service checks
+The e3fa328 production build passed. The Chromium guided harness completed tire rotation in 27 actions and injector service in 15. The next revision added timing, clutch, cylinder head, head gasket and rebuild rules. Eight Node files passed after correcting a test that allowed only 1.5 seconds including cranking. The running gate requires one full simulated second after cranking.
+
+With WebGL disabled in Chromium, the automatic schematic fallback showed four pistons. Tested travel between 0° and 180°, third piston selection, running, pause, save and reload. Reviewed the 1280×800 capture. The diagram shows one representative valve per side. In development mode, the Next indicator can overlap the lower component list. The guided diagram harness completed timing, clutch and head gasket service in 55, 37 and 68 actions. The first attempt timed out waiting for a stored running state. The fallback now saves during operation.
+
+## Checkpoint 2e980cb
+The production build completed with /autolab and /autolab/credits. The diagram guide passed cylinder head service in 66 actions and the revised rebuild in 225 actions on fresh projects. These counts predate individual head fastener passes.
+
+Two Chromium batches against the local production server at /autolab?diagram=1 exercised all 38 orders and 25 case paths. 37 orders and 24 diagnostic paths completed, including scored repair and verification. Both remaining runs exposed the same lift interlock conflict in pump service. The guide was trying to lower the vehicle while the sump was open. Generic rule tests had allowed impossible transitions. The follow-up now enforces the UI lift constraints in the automated order checks, and the browser harness detects a blocked transition immediately.
+
+These tests use visible DOM commands and the exported guide, exercise React and browser-local storage and assert the resulting service state. The case sweep fixes the customer draw during one click to cover every case, checks the complaint, scans and clears codes, checks the fault is retained, measures at the correct location and runs the repair. This tests the training workflow. It does not assess an unaided student's ability to infer the fault or exercise all 3D controls.
+
+## Follow-up verification
+All eight Node files and scoped ESLint passed after adding head fastener sequences, recovery checks and the oil pump fix. 71 service subtests include the older saved pump service state. The engine tests check the individual bolt poses. Stand tests reject skipped turns, incorrect tool choice, wrong locations and early timing release.
+
+## Checkpoint 64d5c32
+The first cold development request took 112 seconds during a competing build. The original 90-second timeout was too short. Retried with the server compiled. Chromium completed the oil-pump diagnosis through 26 guide actions with the shared lift rule. It then confirmed low compression and completed head gasket service through 108 actions. The test reloaded after four turns of the first pass and checked the exact stored deck array before continuing. The reduced-scale desktop diagram capture displayed all ten positions and a distinct highlighted target.
+
+Across the checkpoint runs, every diagnostic case has now completed a guided service handoff in a browser at least once. Head removal and rebuild have extra fastener gates since the first sweep and still require a fresh UI pass. No implication of full 3D, handheld or independent practice coverage.
+
+The dedicated recovery suite passed in Chromium. Expert mode rejected removal of the filter before releasing the clips. An Assisted hint and the removed clip group survived reload. Starting from a deliberately corrupted service history, the app saved a byte-identical recovery copy and wrote a clean, stopped project. Only the fresh anonymous browser context was modified. Storage quota exhaustion and signed-in identity switching have no browser evidence.
+
+With ALL_LESSONS=1, the Chromium diagram run completed all 50 practical sequences and knowledge checks using the authored answers, then verified 50 clean results in the restored history. Reviewed the Progress capture at 1440×930 CSS pixels, DPR 0.5. The run verifies controls, persistence and scoring. It does not establish content accuracy. The review section at full completion has no recommendation and could use a clearer end state.
+
+The RESUME_PUMP=1 regression uses a seeded incomplete job matching the earlier order of operations in an isolated browser. It confirmed that lowering was blocked, then completed the original work order and verification in 27 guided actions without discarding the project.
+
+The 3D exploration test on 64d5c32 passed in Chromium against development with SwiftShader, DPR 0.6, during build and test contention. Time to the tree was 50.104 s. A short running sample averaged 0.528 RAF callbacks/s. No page or console errors were collected. These numbers include software rendering and contention and fall far below the desktop target. Reviewed captures of the engine, vehicle, raised lift and engine at 820×1024 and 390×844 CSS pixels. The new floor and tools are visible. The Access panel overlays part of the raised vehicle. Engine cutaway leaves unsupported-looking bolt shanks and hoses visible. The dev indicator overlaps the lower left. Panel reopening and document bounds passed at both smaller sizes. Physical mobile touch, thermal behavior, hardware GPU performance and real workshop dimensions remain unverified.
+
+The build of the application at 64d5c32 passed compilation, type checks and 87/87 static page generation. The route report shows dynamic /autolab and static /autolab/credits. Reuse the same Next.js start command for local production testing. No Railway deployment is implied.
+
+For reproducible browser coverage run these commands sequentially in a separate terminal with the server on port 3000.
+
+```sh
+node scripts/autolab-e2e.mjs
+node scripts/autolab-diagram-e2e.mjs
+node scripts/autolab-service-e2e.mjs
+node scripts/autolab-drive-e2e.mjs
+node scripts/autolab-recovery-e2e.mjs
+ALL_LESSONS=1 node scripts/autolab-learn-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+ORDERS=all node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+CASES=all node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+RESUME_PUMP=1 node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3000/autolab?diagram=1'
+```
+
+The default profile in each test is ephemeral. The local production server uses no existing user profile. The browser suite requires Playwright and Chromium. The two complete service sweeps cover both standalone and customer-initiated work orders.
+
+Final targeted reruns at 64d5c32 passed. A fresh Chromium session using the development diagram completed the updated cylinder head order in 107 guided actions, standalone pump in 25 and rebuild in 264, including reload during fastener release. On the local production server, the WebGL-disabled fallback check passed and a deterministic customer sweep repeated oil pump and cylinder 3 compression loss through service, restart and verification in 26 and 108 guided actions respectively.
+
+Across 2e980cb and 64d5c32 all 38 standalone work orders and 25 diagnosis paths have completed in the rendered diagram interface. This combines the earlier sweep and changed-order reruns, not a single pass of every job on the final commit. Only a subset has browser evidence in 3D. Complete final-commit testing on representative hardware and independent negative tests are outstanding.
+
+## Career checkpoint
+- node --test scripts/autolab*.test.mjs passed all ten test files, including curriculum coverage, XP gates, invalid timing installation, hand rotation, wrong diagnosis, evidence limits and invalid save recovery. Scoped ESLint passed.
+- Chromium diagram mode, scripts/autolab-career-e2e.mjs passed three opening lessons, reload at 150 XP, filter service, verification, 250 XP and cabin order resume at 390 CSS pixels. Reviewed both desktop and mobile captures. scripts/autolab-exam-e2e.mjs seeded prior credits, compared battery and intake findings, reloaded the Expert repair, checked the log, selected tools manually through automation, verified the repair and restored graduation at 10,050 XP. These are focused checks with scripted answers.
+- ORDERS=timing in scripts/autolab-bay-e2e.mjs passed 65 guided actions in diagram mode. The earlier timed review run covered reload and expiration. The career build passed scripts/autolab-e2e.mjs in development and scripts/autolab-loading-e2e.mjs in production, including deferred battery selection, guided selection, dock bounds, camera and WebGL context loss. Reviewed engine and raised car captures. These tests preceded the final measurement log change.
+- Chromium SwiftShader production profile, 1280 × 800 DPR 1, scripts/autolab-profile.mjs. First cutaway submission at 1891 ms, 502 × 448 buffer, heap 23.95 MiB. Adaptive buffer 326 × 292. Cutaway 149 calls, 79,302 triangles, 10 frames over 3017 ms, 2.98 FPS, median/p95 300/500 ms and heap 26.51 MiB. Vehicle 151 calls, 102,378 triangles, 12 frames over 3017 ms, 3.65 FPS, median/p95 267/333 ms and heap 48 MiB. Short samples, JS heap only. Prior production sample used 274 and 489 calls respectively. Resolution and visible groups changed. No hardware performance conclusion.
+- Final career production build with the test log passed npm run build. All 87 static pages generated and the dynamic /autolab route was included.
+
+### Expert case sweep at 4dd51fa
+Run EXAM=1 CASES=all node scripts/autolab-bay-e2e.mjs 'http://127.0.0.1:3022/autolab?diagram=1' with the dev server on that port. Disposable profiles start with earlier lesson and job credits. The script forces each customer draw, selects the test point through search, scans and clears codes, obtains evidence, confirms the diagnosis and checks Expert controls. It uses the service rules as its answer key to choose tools and parts. This checks UI reachability and scoring, not independent human reasoning.
+
+The first 13 files (battery through fuelPump) completed. During compression the test harness attempted a Guided-only shortcut after reload. The corrected harness reselects the part and tool. A second run from compression through abs completed all 12 remaining files including 109 guide actions for headSeal. All 25 reported verified repair, cleared fault, installed inventory, full score and removal from the unsolved pool. No single uninterrupted run or complete 3D sweep claimed.
+
+The separate last-file test submitted an incorrect evidence-backed battery diagnosis, then repaired the air filter successfully. It confirmed no graduation at 9,900 XP. A clean repeat restored 10,050 XP and the rank after reload.
