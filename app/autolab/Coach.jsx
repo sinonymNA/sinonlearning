@@ -1,4 +1,4 @@
-import {fixture} from './toolkit.mjs'
+import { fixture } from './toolkit.mjs'
 import Clips from './Clips'
 import { useState } from 'react'
 import { ChevronRight, Lightbulb } from 'lucide-react'
@@ -166,7 +166,7 @@ export function Coach({ s, refresh, parts, select, selected, briefing }) {
   )
 }
 
-// The two introductory work orders keep the model visible while players
+// Introductory work orders keep the model visible while players
 // learn the same parts, tools and lockout used by the full workshop.
 const operations = {
   lock: [
@@ -200,7 +200,9 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
   const key = next?.action + '-' + next?.id
   const ready = next?.id === selected && prepared === key
   const [button, explanation] = operations[next?.action] || []
-  const toolTask=fixture(next)
+  const toolTask = fixture(next)
+  const raise = next?.label === 'Raise the lift'
+  const lower = lift && (!next?.action || next.action === 'verify' || next.action === 'lock')
   const clips = next?.id === 'airClips' && ['remove', 'install'].includes(next.action)
   const live = ['running', 'cranking'].includes(s.status)
   const action = () => {
@@ -214,25 +216,41 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
   }
   const prompt = w.done
     ? 'The engine passed the running checks. I’ve switched it off. Let’s see how you scored.'
-    : lift
-      ? 'Lower the lift before you continue.'
-      : !next.action
-        ? 'Open the hood so we can reach the filter housing.'
-        : live && next.action !== 'verify'
-          ? 'Tap Stop below. Pausing the animation does not make the car safe.'
-          : next.id && !ready
-            ? next.label +
-              '. Tap Inspect part to see it up close. We’ll use ' +
-              (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
-              '.'
-            : toolTask?'Open the toolbox. '+next.label+' · '+next.tool+'. '+(toolTask.id==='socket'&&next.id==='terminalNeg'?'Disconnect ground first to reduce the risk of a short to the chassis.':'')
-            : clips
-              ? next.action === 'install'
-                ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
-                : 'The lid is held by spring clips. Drag both handles outward to free the lid.'
-              : next.action === 'verify' && live
-                ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
-                : explanation
+    : lower
+      ? 'Check that the area is clear. Lower the lift before you continue.'
+      : raise
+        ? 'The S1 is positioned on the training lift. Real lifting requires approved support points and a stability check. Raise and lock it before working underneath.'
+        : !next.action
+          ? 'Open the hood to reach the engine bay.'
+          : live && next.action !== 'verify'
+            ? 'Tap Stop below. Pausing the animation does not make the car safe.'
+            : next.id && !ready
+              ? next.label +
+                '. Tap Inspect part to see it up close. We’ll use ' +
+                (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
+                '.'
+              : toolTask
+                ? 'Open the toolbox. ' +
+                  next.label +
+                  ' · ' +
+                  next.tool +
+                  '. ' +
+                  (toolTask.id === 'socket' && next.id === 'terminalNeg'
+                    ? 'Disconnect ground first to reduce the risk of a short to the chassis.'
+                    : '')
+                : clips
+                  ? next.action === 'install'
+                    ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
+                    : 'The lid is held by spring clips. Drag both handles outward to free the lid.'
+                  : next.action === 'verify' && live
+                    ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
+                    : next.action === 'replace' && next.id === 'oilFilter'
+                      ? 'Clean the mounting face. Oil the new seal and hand-tighten this filter to its training mark.'
+                      : next.action === 'remove' && next.id === 'oilCap'
+                        ? 'The drain plug and filter are secure. Clean around the cap and remove it.'
+                        : next.action === 'replace' && next.id === 'battery'
+                          ? 'Lower the charged battery into the tray in the original orientation. Check polarity before connecting any leads.'
+                          : explanation
   return (
     <section className="ag-coach" aria-label="Guided service">
       <div className="ag-wrap">
@@ -249,7 +267,9 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
             <button onClick={briefing}>
               View career <ChevronRight />
             </button>
-          ) : lift ? (
+          ) : raise ? (
+            <button onClick={() => access('lift')}>Raise</button>
+          ) : lower ? (
             <button onClick={() => access('lift')}>Lower</button>
           ) : !next.action ? (
             <button onClick={() => access('hood')}>Open hood</button>
@@ -263,7 +283,9 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
               Inspect part
             </button>
           ) : toolTask && !live ? (
-            <button onClick={()=>setKit({...toolTask,label:next.label,apply:action})}>Choose tool</button>
+            <button onClick={() => setKit({ ...toolTask, label: next.label, apply: action })}>
+              Choose tool
+            </button>
           ) : clips && !live ? (
             <Clips key={key} installing={next.action === 'install'} onComplete={action} />
           ) : (

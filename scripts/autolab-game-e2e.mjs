@@ -29,9 +29,9 @@ try {
   }
   await page.goto(process.argv[2] || 'http://127.0.0.1:3035/autolab?diagram=1')
   await page.waitForLoadState('load')
-  await page.getByRole('heading',{name:'Turn your phone sideways'}).waitFor()
+  await page.getByRole('heading', { name: 'Turn your phone sideways' }).waitFor()
   await shot('rotate')
-  await page.setViewportSize({width:844,height:390})
+  await page.setViewportSize({ width: 844, height: 390 })
   await shot('mobile')
   assert.equal(await page.locator('canvas').count(), 0)
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -43,7 +43,7 @@ try {
   await page.setViewportSize({ width: 320, height: 568 })
   await shot('compact')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.setViewportSize({width:844,height:390})
+  await page.setViewportSize({ width: 844, height: 390 })
   await shot('phone')
   await click('Career map')
   assert.equal(await page.locator('dialog details').count(), 11)
@@ -51,21 +51,21 @@ try {
   await click('Next')
   await click('Tell me more')
   await click('Start lesson')
-  await page.getByRole('button',{name:'Flashlight',exact:true}).waitFor()
+  await page.getByRole('button', { name: 'Flashlight', exact: true }).waitFor()
   await shot('drawer')
   await click('Flashlight')
-  const aim=async (x,y)=>{
-    const b=await page.locator('.kit-aim').boundingBox()
-    await page.mouse.move(b.x+b.width/2,b.y+b.height/2)
+  const aim = async (x, y) => {
+    const b = await page.locator('.kit-aim').boundingBox()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await page.mouse.down()
-    await page.mouse.move(b.x+b.width*x,b.y+b.height*y,{steps:5})
+    await page.mouse.move(b.x + b.width * x, b.y + b.height * y, { steps: 5 })
     await page.mouse.up()
   }
   await page.waitForTimeout(950)
   await shot('beam')
-  await aim(.79,.5)
+  await aim(0.79, 0.5)
   await shot('aim')
-  await aim(.21,.5)
+  await aim(0.21, 0.5)
   await shot('aim2')
   await click('Intake air')
   await click('Continue')
@@ -120,28 +120,28 @@ try {
     await page.getByLabel('Guided service').waitFor()
     await click('Secure vehicle')
     await click('Open hood')
-    const clips=async install=>{
-     for(const side of ['Left','Right']){
-      const slider=page.getByRole('slider',{name:side+' retaining clip'})
-      const dx=(side==='Left'?-1:1)*(install?-1:1)
-      if(install)await slider.press(dx>0?'ArrowRight':'ArrowLeft')
-      else{
-       const b=await slider.boundingBox()
-       await page.mouse.move(b.x+b.width/2,b.y+b.height/2)
-       await page.mouse.down()
-       await page.mouse.move(b.x+b.width/2+dx*62,b.y+b.height/2,{steps:5})
-       await page.mouse.up()
+    const clips = async (install) => {
+      for (const side of ['Left', 'Right']) {
+        const slider = page.getByRole('slider', { name: side + ' retaining clip' })
+        const dx = (side === 'Left' ? -1 : 1) * (install ? -1 : 1)
+        if (install) await slider.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
+        else {
+          const b = await slider.boundingBox()
+          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+          await page.mouse.down()
+          await page.mouse.move(b.x + b.width / 2 + dx * 62, b.y + b.height / 2, { steps: 5 })
+          await page.mouse.up()
+        }
       }
-     }
     }
-    const perform=async cmd=>{
-     await click('Inspect part')
-     if(cmd==='clips')return clips(true)
-     if(cmd!=='Inspect in tray')return click(cmd)
-     await click('Choose tool')
-     await click('Flashlight')
-     for(const x of [.24,.5,.76])await aim(x,.5)
-     await click('Dirt in the pleats')
+    const perform = async (cmd) => {
+      await click('Inspect part')
+      if (cmd === 'clips') return clips(true)
+      if (cmd !== 'Inspect in tray') return click(cmd)
+      await click('Choose tool')
+      await click('Flashlight')
+      for (const x of [0.24, 0.5, 0.76]) await aim(x, 0.5)
+      await click('Dirt in the pleats')
     }
     await click('Inspect part')
     await shot('clips')

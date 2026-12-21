@@ -1,29 +1,112 @@
 // Tool checkouts are persistent learning records. Opening the drawer does not
 // award credit. Free Lab runs the same fixtures without changing this record.
-export const equipment={
- light:{name:'Flashlight',chapter:1,lesson:'Sweep the bay',description:'Inspect two parts without touching the engine.'},
- meter:{name:'Multimeter',chapter:2,lesson:'Measure DC voltage',description:'Compare battery voltage with the alternator running.'},
- socket:{name:'Socket ratchet',chapter:2,lesson:'Break a clamp loose',description:'Fit a socket, choose direction and swing the handle.'},
- torque:{name:'Torque wrench',chapter:2,lesson:'Stop at the click',description:'Set the training torque and release at the click.'},
+export const equipment = {
+  light: {
+    name: 'Flashlight',
+    chapter: 1,
+    lesson: 'Sweep the bay',
+    description: 'Inspect two parts without touching the engine.',
+  },
+  meter: {
+    name: 'Multimeter',
+    chapter: 2,
+    lesson: 'Measure DC voltage',
+    description: 'Compare battery voltage with the alternator running.',
+  },
+  socket: {
+    name: 'Socket ratchet',
+    chapter: 2,
+    lesson: 'Break a clamp loose',
+    description: 'Fit a socket, choose direction and swing the handle.',
+  },
+  torque: {
+    name: 'Torque wrench',
+    chapter: 2,
+    lesson: 'Stop at the click',
+    description: 'Set the training torque and release at the click.',
+  },
+  puller: {
+    name: 'Fuse puller',
+    chapter: 2,
+    lesson: 'Replace a blade fuse',
+    description: 'Match the original rating and seat both blades.',
+  },
+  bar: {
+    name: 'Tensioner bar',
+    chapter: 2,
+    lesson: 'Control stored tension',
+    description: 'Relieve belt load, then slowly release spring tension.',
+  },
+  pan: {
+    name: 'Drain pan',
+    chapter: 3,
+    lesson: 'Catch used oil',
+    description: 'Align the pan under both ends of the drain path.',
+  },
+  filter: {
+    name: 'Filter wrench',
+    chapter: 3,
+    lesson: 'Release the filter',
+    description: 'Loosen a spin-on oil filter without crushing it.',
+  },
+  funnel: {
+    name: 'Funnel',
+    chapter: 3,
+    lesson: 'Measure the oil',
+    description: 'Meter the S1 service fill before pouring.',
+  },
 }
-export const trained=(s,id)=>Object.hasOwn(equipment,id)&&s.toolSkills?.[id]===true
-export function earn(s,id){
- if(!Object.hasOwn(equipment,id)||trained(s,id))return false
- s.toolSkills={...s.toolSkills,[id]:true}
- return true
+export const trained = (s, id) => Object.hasOwn(equipment, id) && s.toolSkills?.[id] === true
+export function earn(s, id) {
+  if (!Object.hasOwn(equipment, id) || trained(s, id)) return false
+  s.toolSkills = { ...s.toolSkills, [id]: true }
+  return true
 }
-export const benchOrders=['air','cabin','terminal','battery']
-export function requiredPractice(s,mode){
- const needed= mode==='Learn'?s.learning?.index===2?['light','meter']:['light']:
- mode==='Repair'&&['terminal','battery'].includes(s.service?.job)?['light','meter','socket','torque']:
- mode==='Repair'&&benchOrders.includes(s.service?.job)?['light']:[]
- return needed.find(id=>!trained(s,id))
+export const benchOrders = [
+  'air',
+  'cabin',
+  'terminal',
+  'battery',
+  'fuse',
+  'starter',
+  'belt',
+  'alternator',
+  'oil',
+]
+export function requiredPractice(s, mode) {
+  const needed =
+    mode === 'Learn'
+      ? s.learning?.index === 2
+        ? ['light', 'meter']
+        : ['light']
+      : mode === 'Repair' &&
+          ['terminal', 'battery', 'fuse', 'starter', 'belt', 'alternator'].includes(s.service?.job)
+        ? ['light', 'meter', 'socket', 'torque']
+        : mode === 'Repair' && benchOrders.includes(s.service?.job)
+          ? ['light']
+          : []
+  if (mode === 'Repair' && s.service?.job === 'oil')
+    needed.push('socket', 'torque', 'pan', 'filter', 'funnel')
+  if (mode === 'Repair' && s.service?.job === 'fuse') needed.push('puller')
+  if (mode === 'Repair' && ['belt', 'alternator'].includes(s.service?.job)) needed.push('bar')
+  return needed.find((id) => !trained(s, id))
 }
-export function fixture(step){
- if(!step?.id)return null
- const size=step.id==='batteryClamp'?13:10
- if(step.tool==='Flashlight')return {id:'light',part:step.id}
- if(step.tool==='Torque wrench')return {id:'torque',size,target:size===13?12:6}
- if(step.tool?.endsWith('mm ratchet'))return {id:'socket',size:parseInt(step.tool,10)}
- return null
+export function fixture(step) {
+  if (!step?.id) return null
+  if (step.tool === 'Drain pan') return { id: 'pan' }
+  if (step.tool === 'Filter wrench') return { id: 'filter' }
+  if (step.tool === 'Funnel') return { id: 'funnel' }
+  const size =
+    step.id === 'batteryClamp' ? 13 : ['starter', 'alternator', 'drain'].includes(step.id) ? 14 : 10
+  if (step.tool === 'Fuse puller') return { id: 'puller', install: step.action !== 'remove' }
+  if (step.tool === 'Tensioner bar') return { id: 'bar', install: step.action !== 'remove' }
+  if (step.tool === 'Flashlight') return { id: 'light', part: step.id }
+  if (step.tool === 'Torque wrench')
+    return {
+      id: 'torque',
+      size,
+      target: step.id === 'drain' ? 25 : size === 14 ? 30 : size === 13 ? 12 : 6,
+    }
+  if (step.tool?.endsWith('mm ratchet')) return { id: 'socket', size: parseInt(step.tool, 10) }
+  return null
 }

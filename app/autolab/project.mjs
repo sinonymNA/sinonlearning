@@ -111,8 +111,21 @@ function validSave(p) {
     (!validLayout(p.captured.layout) || (p.captured.camera && !camera(p.captured.camera)))
   )
     return false
-  if (s.circuits!==undefined&&(!object(s.circuits)||!Number.isInteger(s.circuits.stage)||s.circuits.stage<0||s.circuits.stage>3||!Number.isSafeInteger(s.circuits.misses)||s.circuits.misses<0))return false
-  if (s.toolSkills!==undefined&&(!object(s.toolSkills)||!Object.values(s.toolSkills).every(v=>typeof v==='boolean')))return false
+  if (
+    s.circuits !== undefined &&
+    (!object(s.circuits) ||
+      !Number.isInteger(s.circuits.stage) ||
+      s.circuits.stage < 0 ||
+      s.circuits.stage > 3 ||
+      !Number.isSafeInteger(s.circuits.misses) ||
+      s.circuits.misses < 0)
+  )
+    return false
+  if (
+    s.toolSkills !== undefined &&
+    (!object(s.toolSkills) || !Object.values(s.toolSkills).every((v) => typeof v === 'boolean'))
+  )
+    return false
   if (!validService(s) || !validLearning(s.learning)) return false
   for (const [key, value] of Object.entries(fresh())) {
     if (!Object.hasOwn(s, key)) continue

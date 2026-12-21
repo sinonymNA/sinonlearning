@@ -84,8 +84,12 @@ CHAPTER=1 node scripts/autolab-game-e2e.mjs http://127.0.0.1:3135/autolab passed
 The separate production workstation regression scripts/autolab-e2e.mjs passed with no collected errors. The software renderer reported 2304 ms ready time and 5.01 RAF callbacks/s while running. This is below the target and is not a physical GPU benchmark.
 
 ## Landscape and first four tools
-CHAPTER=1 node scripts/autolab-game-e2e.mjs http://127.0.0.1:3045/autolab passed in development Chromium. Covered phone rotation, Leo, both flashlight targets via 3D picking, a wrong answer recovery path via hint and retry, clips by drag and keyboard, handoff to service, both filter inspections, saved progress and chapter two at 350 XP.
+CHAPTER=1 node scripts/autolab-game-e2e.mjs http://127.0.0.1:3045/autolab passed in development Chromium. Covered phone rotation, Leo, both flashlight targets via 3D picking, a hint followed by a clean retry, clips by drag and keyboard, handoff to service, both filter inspections, saved progress and chapter two at 350 XP.
 
 node scripts/autolab-tools-e2e.mjs http://127.0.0.1:3045/autolab passed with prior chapter credits seeded. Checked both meter readings, reversed diagnostic conclusion and retry, three electrical comparisons, wrong tool, incorrect socket, ratchet strokes and timed torque, terminal repair and persistent earned tools. The earlier diagram run covered the meter before the comparison questions. This automation uses simulated viewports, keys and pointer actions.
 
 The first four-tool production build passed with all 87 static pages. Fourteen Node test files and scoped ESLint passed.
+
+## Accessories and oil
+Development Chromium at 844 × 390 with touch enabled passed EXTENDED=1 node scripts/autolab-tools-e2e.mjs in diagram mode for the six Chapter 2 jobs. It rejects a 20 A fuse and attempting belt transfer with the tensioner at rest. OIL=1 passed the guided oil job in diagram mode, including misaligned pan, unseated band and overfill prevention, used oil, 4 L restored and reload. Practice setups seed prerequisite credits and exercise real service transitions. Fourteen Node files passed. Physical gestures and workshop accuracy still require review.
+The nine-tool production build completed all 87 static pages. Scoped ESLint reported no findings.

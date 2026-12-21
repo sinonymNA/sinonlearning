@@ -1,0 +1,48 @@
+.aux-kit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  max-width: 740px;
+  width: 100%;
+  height: 100%;
+  min-height: 204px;
+  padding: 10px;
+  gap: 12px;
+}
+.aux-kit svg {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+.aux-kit p {
+  font-size: 14px;
+  color: #e4edf7;
+  line-height: 1.35;
+  margin: 10px 0;
+}
+.aux-kit b {
+  font-size: 15px;
+  color: #ffce65;
+}
+.aux-kit button {
+  margin: 5px 3px 0 0;
+}
+.aux-kit input[type='range'] {
+  height: 36px;
+  width: 100%;
+  display: block;
+  touch-action: none;
+}
+.aux-kit input.aux-band {
+  appearance: none;
+  background: linear-gradient(90deg, #486689 70%, #5ed795 70% 90%, #e25941 90%) no-repeat center / 100%
+    10px;
+}
+.aux-kit .aux-band::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 30px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 7px #071524;
+}
