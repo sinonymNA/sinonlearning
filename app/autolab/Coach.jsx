@@ -205,8 +205,14 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
   const lower = lift && (!next?.action || next.action === 'verify' || next.action === 'lock')
   const clips = next?.id === 'airClips' && ['remove', 'install'].includes(next.action)
   const live = ['running', 'cranking'].includes(s.status)
-  const action = () => {
-    const r = work(s, { action: next.action, id: next.id, tool: next.tool, hood, lift })
+  const action = (choice) => {
+    const r = work(s, {
+      action: choice === 'uneven' ? choice : next.action,
+      id: next.id,
+      tool: next.tool,
+      hood,
+      lift,
+    })
     tell(r)
     if (r.ok) {
       equip('')
@@ -214,43 +220,61 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
     }
     refresh()
   }
-  const prompt = w.done
-    ? 'The engine passed the running checks. I’ve switched it off. Let’s see how you scored.'
-    : lower
-      ? 'Check that the area is clear. Lower the lift before you continue.'
-      : raise
-        ? 'The S1 is positioned on the training lift. Real lifting requires approved support points and a stability check. Raise and lock it before working underneath.'
-        : !next.action
-          ? 'Open the hood to reach the engine bay.'
-          : live && next.action !== 'verify'
-            ? 'Tap Stop below. Pausing the animation does not make the car safe.'
-            : next.id && !ready
-              ? next.label +
-                '. Tap Inspect part to see it up close. We’ll use ' +
-                (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
-                '.'
-              : toolTask
-                ? 'Open the toolbox. ' +
-                  next.label +
-                  ' · ' +
-                  next.tool +
-                  '. ' +
-                  (toolTask.id === 'socket' && next.id === 'terminalNeg'
-                    ? 'Disconnect ground first to reduce the risk of a short to the chassis.'
-                    : '')
-                : clips
-                  ? next.action === 'install'
-                    ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
-                    : 'The lid is held by spring clips. Drag both handles outward to free the lid.'
-                  : next.action === 'verify' && live
-                    ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
-                    : next.action === 'replace' && next.id === 'oilFilter'
-                      ? 'Clean the mounting face. Oil the new seal and hand-tighten this filter to its training mark.'
-                      : next.action === 'remove' && next.id === 'oilCap'
-                        ? 'The drain plug and filter are secure. Clean around the cap and remove it.'
-                        : next.action === 'replace' && next.id === 'battery'
-                          ? 'Lower the charged battery into the tray in the original orientation. Check polarity before connecting any leads.'
-                          : explanation
+  function guidance() {
+    if (w.done)
+      return 'The engine passed the running checks. I’ve switched it off. Let’s see how you scored.'
+    if (lower) return 'Check that the area is clear. Lower the lift before you continue.'
+    if (raise)
+      return 'The S1 is positioned on the training lift. Real lifting requires approved support points and a stability check. Raise and lock it before working underneath.'
+    if (!next.action) return 'Open the hood to reach the engine bay.'
+    if (live)
+      return next.action === 'verify'
+        ? 'Watch the RPM settle. When the engine has run for a second, check the repair.'
+        : 'Tap Stop below. Pausing the animation does not make the car safe.'
+    if (next.action === 'balanced')
+      return (
+        'Peak readings in kPa · ' +
+        Object.values(w.samples).join(' / ') +
+        '. Does the lowest reach 90% of the highest?'
+      )
+    if (next.id && !ready)
+      return (
+        next.label +
+        '. Tap Inspect part to see it up close. We’ll use ' +
+        (next.tool === 'By hand' ? 'our hands' : next.tool.toLowerCase()) +
+        '.'
+      )
+    if (toolTask?.id === 'connector') return 'Work the plug by hand without straining the wiring.'
+    if (toolTask) {
+      const caution =
+        toolTask.id === 'socket' && next.id === 'terminalNeg'
+          ? ' Disconnect ground first to reduce the risk of a short to the chassis.'
+          : toolTask.id === 'torque' && next.id.startsWith('plug')
+            ? ' Start the threads by hand. Stop if the plug binds.'
+            : ''
+      return 'Open the toolbox. ' + next.label + ' · ' + next.tool + '.' + caution
+    }
+    if (clips)
+      return next.action === 'install'
+        ? 'Slide both clips inward to clamp the lid. An uneven seal can let dirt bypass the filter.'
+        : 'The lid is held by spring clips. Drag both handles outward to free the lid.'
+    if (next.action === 'replace')
+      return (
+        {
+          battery:
+            'Lower the charged battery into the tray in the original orientation. Check polarity before connecting any leads.',
+          oilFilter:
+            'Clean the mounting face. Oil the new seal and hand-tighten this filter to its training mark.',
+          camSeal:
+            'Clean both sealing surfaces. Seat the new rubber seal in the groove without twisting it.',
+          coil3: 'Seat the new coil boot straight down over the plug. Keep the ignition isolated.',
+        }[next.id] || explanation
+      )
+    if (next.action === 'remove' && next.id === 'oilCap' && w.job !== 'gasket')
+      return 'The drain plug and filter are secure. Clean around the cap and remove it.'
+    return explanation
+  }
+  const prompt = guidance()
   return (
     <section className="ag-coach" aria-label="Guided service">
       <div className="ag-wrap">
@@ -282,9 +306,14 @@ export function FirstService({ s, hood, lift, access, select, selected, refresh,
             >
               Inspect part
             </button>
+          ) : next.action === 'balanced' ? (
+            <>
+              <button onClick={() => action('balanced')}>Within 10%</button>
+              <button onClick={() => action('uneven')}>Outside 10%</button>
+            </>
           ) : toolTask && !live ? (
             <button onClick={() => setKit({ ...toolTask, label: next.label, apply: action })}>
-              Choose tool
+              {toolTask.id === 'connector' ? 'Handle plug' : 'Choose tool'}
             </button>
           ) : clips && !live ? (
             <Clips key={key} installing={next.action === 'install'} onComplete={action} />

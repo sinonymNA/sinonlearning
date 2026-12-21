@@ -93,3 +93,11 @@ The first four-tool production build passed with all 87 static pages. Fourteen N
 ## Accessories and oil
 Development Chromium at 844 × 390 with touch enabled passed EXTENDED=1 node scripts/autolab-tools-e2e.mjs in diagram mode for the six Chapter 2 jobs. It rejects a 20 A fuse and attempting belt transfer with the tensioner at rest. OIL=1 passed the guided oil job in diagram mode, including misaligned pan, unseated band and overfill prevention, used oil, 4 L restored and reload. Practice setups seed prerequisite credits and exercise real service transitions. Fourteen Node files passed. Physical gestures and workshop accuracy still require review.
 The nine-tool production build completed all 87 static pages. Scoped ESLint reported no findings.
+
+The c4ec920 production server passed EXTENDED=1 in Chromium diagram mode and OIL=1 with the 3D renderer. CHAPTER=1 passed in 3D including both air filters, XP recovery and Free Lab. Workstation exploration passed with no captured errors. Software rendering reported 3263 ms ready time and 5.50 animation callbacks per second. The targets for physical devices remain unverified.
+
+## Guided Chapters 3 and 4
+Use ENGINE=oilPump, ENGINE=gasket, ENGINE=coil, ENGINE=plug or ENGINE=compressionTest with node scripts/autolab-tools-e2e.mjs and a diagram URL. Each run seeds prior credits and exercises one real order. All five passed in development Chromium with a touch-enabled 844 × 390 viewport, keyboard and pointer input. Checked incomplete pump return, forced connector travel, complete refitting, compression comparison rejection then correction, restart and empty tray on reload. The first three runs predate the final plug and compression controls. No full four-chapter continuous unseeded test yet.
+
+The twelve-tool production build completed all 87 static pages. All fourteen Node files and scoped lint passed. CHAPTER=1 passed in production diagram mode with the empty and first-earned toolbox counts on the career map. The four-chapter integration test runs with JOURNEY=1 CHAPTER=1 node scripts/autolab-game-e2e.mjs and the diagram URL. It uses the exported S1 inventory to identify the correct choices.
+The production diagram spark plug regression passed, including socket alignment, extension depth, wrong size, torque, connector retention and restart.

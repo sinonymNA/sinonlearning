@@ -47,6 +47,8 @@ try {
   await shot('phone')
   await click('Career map')
   assert.equal(await page.locator('dialog details').count(), 11)
+  await page.getByText('Toolbox · 0 / 12 earned', { exact: true }).waitFor()
+  await shot('map')
   await click('Close map')
   await click('Next')
   await click('Tell me more')
@@ -183,6 +185,9 @@ try {
     await click('View career')
     await page.getByRole('heading', { name: 'Tools and starting' }).waitFor()
     await shot('chapter2')
+    await click('Career map')
+    await page.getByText('Toolbox · 1 / 12 earned', { exact: true }).waitFor()
+    await click('Close map')
   }
   await click('Main menu')
   await page.reload()
@@ -197,6 +202,11 @@ try {
   )
   await click('Main menu')
   await page.getByRole('button', { name: 'Free Lab' }).waitFor()
+  if (process.env.JOURNEY) {
+    assert(process.env.CHAPTER, 'Set CHAPTER=1 for the first four chapters')
+    const { exerciseTools } = await import('./autolab-tools-e2e.mjs')
+    await exerciseTools(page, true)
+  }
   assert.deepEqual(errors, [])
   console.log('Menu, guidance, mission, XP, reload and free lab passed')
 } finally {

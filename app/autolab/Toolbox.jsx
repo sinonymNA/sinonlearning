@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
-import { Pan, FilterWrench, Funnel } from './Oil'
+import { PlugSocket, Compression } from './Ignition'
+import { Primer, Pan, FilterWrench, Funnel } from './Oil'
 import {
+  Zap,
+  Activity,
+  Syringe,
   Container,
   Filter,
   Nut,
@@ -21,7 +25,7 @@ import Beam from './Beam'
 import Ratchet from './Ratchet'
 import Torque from './Torque'
 import Meter from './Meter'
-import { Fuse, Tensioner } from './Accessories'
+import { Connector, Fuse, Tensioner } from './Accessories'
 import CircuitCases from './CircuitCases'
 import { reference, saveCircuitResult } from './electrical.mjs'
 import './toolbox.css'
@@ -36,8 +40,19 @@ const icons = {
   pan: Container,
   filter: Nut,
   funnel: Filter,
+  primer: Syringe,
+  plug: Zap,
+  compression: Activity,
 }
 const tips = {
+  plug: 'Use a 16 mm deep socket for the S1 plug. Work on a cold engine and keep debris out of the cylinder.',
+  compression:
+    'Compare all cylinders under the same conditions. Cranking speed and throttle position affect the result.',
+
+  primer:
+    'Dry surfaces can wear before the engine builds pressure. Use full strokes on this closed S1 training circuit.',
+  connector:
+    'Use your fingers on the housing with ignition secured. Keep the connector lined up to protect the pins.',
   pan: 'Work only on a secured, cool training vehicle. Keep used oil in a closed container for recycling.',
   filter:
     'Use the wrench only to loosen this filter. Check that the old gasket came off before fitting a new one.',
@@ -55,7 +70,8 @@ const tips = {
     'Set the value on the job card. Pull smoothly and release when the wrench clicks. Values are fictional.',
 }
 export default function Toolbox({ s, free, request, viewer, refresh, close }) {
-  const [active, setActive] = useState('')
+  const manual = request.id === 'connector'
+  const [active, setActive] = useState(manual ? 'connector' : '')
   const [message, say] = useState('')
   const [award, show] = useState('')
   const [running, run] = useState(false)
@@ -139,6 +155,13 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
                 return (
                   <button
                     key={id}
+                    ref={
+                      required === id
+                        ? (node) => {
+                            if (node) node.scrollIntoView({ block: 'nearest' })
+                          }
+                        : undefined
+                    }
                     aria-label={equipment[id].name}
                     className={required === id ? 'kit-needed' : ''}
                     disabled={locked}
@@ -162,6 +185,18 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
                 )
               })}
             </div>
+          ) : active === 'connector' ? (
+            <Connector install={request.install} onComplete={complete} />
+          ) : active === 'plug' ? (
+            <PlugSocket onComplete={complete} />
+          ) : active === 'compression' ? (
+            <Compression
+              pressure={request.apply ? s.compression[request.cylinder - 1] : 1200}
+              cylinder={request.cylinder}
+              onComplete={complete}
+            />
+          ) : active === 'primer' ? (
+            <Primer onComplete={complete} />
           ) : active === 'pan' ? (
             <Pan onComplete={complete} />
           ) : active === 'filter' ? (
@@ -169,7 +204,11 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
           ) : active === 'funnel' ? (
             <Funnel onComplete={complete} />
           ) : active === 'puller' ? (
-            <Fuse install={request.install ?? true} onComplete={complete} />
+            <Fuse
+              reuse={request.apply && s.service?.job === 'compressionTest'}
+              install={request.install ?? true}
+              onComplete={complete}
+            />
           ) : active === 'bar' ? (
             <Tensioner install={request.install ?? false} onComplete={complete} />
           ) : active === 'light' ? (
@@ -209,7 +248,9 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
                   ? running
                     ? 'ENGINE RUNNING'
                     : 'ENGINE OFF'
-                  : info?.name || 'PRACTICE'}
+                  : manual
+                    ? 'COIL LEAD'
+                    : info?.name || 'PRACTICE'}
           </b>
           <p role="status">
             {message ||
@@ -229,7 +270,7 @@ export default function Toolbox({ s, free, request, viewer, refresh, close }) {
                           ' Select it to get started.'
                         : 'Choose any tool for a practice round on the training stand.')}
           </p>
-          {active && (
+          {active && !manual && (
             <button
               onClick={() => {
                 setActive('')

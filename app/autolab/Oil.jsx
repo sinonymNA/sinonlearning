@@ -140,3 +140,110 @@ export function Funnel({ onComplete }) {
     </section>
   )
 }
+
+// Hand pump on a closed training circuit. Each full return charges the
+// chamber. The discharge check valve holds oil between strokes.
+export function Primer({ onComplete }) {
+  const [linked, connect] = useState(false)
+  const [position, move] = useState(0)
+  const [strokes, count] = useState(0)
+  const [charged, charge] = useState(true)
+  const done = strokes === 3
+  const filled = strokes * 60 + (charged ? position * 0.6 : 0)
+  function pump(e) {
+    const value = +e.target.value
+    move(value)
+    if (value === 0) charge(true)
+    if (value === 100 && charged) {
+      charge(false)
+      count(strokes + 1)
+    }
+  }
+  return (
+    <section className="aux-kit">
+      <svg viewBox="0 0 265 240" role="img" aria-label="Hand primer and transparent oil gallery">
+        <path
+          d="M72 103v98h131V38"
+          stroke="#617e95"
+          strokeWidth="27"
+          fill="none"
+          strokeLinejoin="round"
+        />
+        <path d="M72 103v98h131V38" stroke="#162633" strokeWidth="19" fill="none" />
+        {linked && (
+          <path
+            d="M72 103v98h131V38"
+            stroke="#e7a034"
+            strokeWidth="17"
+            fill="none"
+            strokeDasharray={213 + filled + ' 500'}
+          />
+        )}
+        <rect
+          x="35"
+          y="104"
+          width="74"
+          height="82"
+          fill="#253b53"
+          stroke="#95aaba"
+          strokeWidth="6"
+          rx="8"
+        />
+        <rect
+          x="39"
+          y={116 + position * 0.6}
+          width="66"
+          height={64 - position * 0.6}
+          fill={linked ? '#dfa038' : '#53677c'}
+        />
+        <path
+          d="M72 27v84 M45 111h54"
+          stroke="#bacbd7"
+          strokeWidth="10"
+          transform={'translate(0 ' + position * 0.6 + ')'}
+        />
+        <path
+          d="M38 25h68"
+          stroke="#419be4"
+          strokeWidth="18"
+          strokeLinecap="round"
+          transform={'translate(0 ' + position * 0.6 + ')'}
+        />
+        <circle
+          cx="203"
+          cy="35"
+          r="15"
+          fill={done ? '#55d994' : '#9daec0'}
+          stroke="#19222e"
+          strokeWidth="5"
+        />
+      </svg>
+      <div>
+        <b>Pre-lubrication · {strokes} / 3</b>
+        <p role="status">
+          {!linked
+            ? 'Connect the oil-filled hand pump to the S1 service port. Keep the engine off.'
+            : done
+              ? 'Oil reached the gallery. Disconnect and seal the port before starting.'
+              : charged
+                ? 'Push the handle through a full stroke to displace air.'
+                : 'Return fully to draw oil into the pump chamber.'}
+        </p>
+        {!linked ? (
+          <button onClick={() => connect(true)}>Connect primer</button>
+        ) : done ? (
+          <button onClick={onComplete}>Seal port</button>
+        ) : (
+          <input
+            type="range"
+            aria-label="Primer stroke"
+            min="0"
+            max="100"
+            value={position}
+            onChange={pump}
+          />
+        )}
+      </div>
+    </section>
+  )
+}

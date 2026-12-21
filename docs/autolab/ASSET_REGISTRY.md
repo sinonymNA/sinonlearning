@@ -50,4 +50,4 @@ Asset | Creator and source | Preparation | Runtime file | Geometry
 Blue S1 garage | AI-generated for this project using the supplied car as reference | WebP conversion, 1672 × 941, 295272 bytes | public/autolab/garage.webp | 2D illustration, no mechanical measurements
 Leo | AI adaptation of the provided mechanic | Transparent three-pose strip, 1500 × 500 WebP, 150962 bytes | public/autolab/mentor.webp | CSS frames, no 3D mesh
 
-Tool illustrations in Beam, Meter, Ratchet, Torque, Clips, Accessories and Oil are original inline SVG and CSS generated in this repository. They illustrate the operation and are not calibrated CAD assets. Menu icons reuse the existing lucide-react dependency. No external meshes or downloads.
+Tool illustrations in Beam, Meter, Ratchet, Torque, Clips, Accessories, Oil and Ignition are original inline SVG and CSS generated in this repository. They illustrate the operation and are not calibrated CAD assets. Menu icons reuse the existing lucide-react dependency. No external meshes or downloads.

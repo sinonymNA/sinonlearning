@@ -18,4 +18,4 @@ The game menu defers 3D mounting until a player chooses a workspace. Leo introdu
 
 Guided Career shares the saved vehicle with Free Lab. Finishing an interactive lesson requires the original condition and assessment checks. Chapter one now includes both filter repairs in the in-view controls and unlocks Tools and starting at 350 XP for a new player.
 
-Landscape checkpoint supersedes the portrait layout on phones. Nine interactive tools and the first nine career services now use the guided fixtures. The provisional quality assessment is 54/100. See TEST_RESULTS and QUALITY_AUDIT. No Railway verification.
+Landscape checkpoint supersedes the portrait layout on phones. Twelve interactive tools and the first fourteen career services now use the guided fixtures. The provisional quality assessment is 54/100. See TEST_RESULTS and QUALITY_AUDIT. No Railway verification.

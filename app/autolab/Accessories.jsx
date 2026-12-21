@@ -25,7 +25,7 @@ function Blade({ rating, open = false, y = 80 }) {
     </g>
   )
 }
-export function Fuse({ install, onComplete }) {
+export function Fuse({ reuse, install, onComplete }) {
   const [rating, choose] = useState(install ? null : 15)
   const [grip, hold] = useState(false)
   const [travel, move] = useState(0)
@@ -53,7 +53,7 @@ export function Fuse({ install, onComplete }) {
           F7 · PUMP · 15 A
         </text>
         <g transform={'translate(0 ' + (install ? travel * 0.33 - 33 : -travel * 0.33) + ')'}>
-          {rating && <Blade rating={rating} open={!install} y={103} />}
+          {rating && <Blade rating={rating} open={!install && !reuse} y={103} />}
           <path
             d={
               grip
@@ -68,7 +68,7 @@ export function Fuse({ install, onComplete }) {
         </g>
       </svg>
       <div>
-        <b>F7 · {install ? 'Fit replacement' : 'Remove fuse'}</b>
+        <b>F7 · {install ? (reuse ? 'Refit original' : 'Fit replacement') : 'Remove fuse'}</b>
         {install && (
           <div>
             {[10, 15, 20].map((n) => (
@@ -80,7 +80,9 @@ export function Fuse({ install, onComplete }) {
         )}
         <p role="status">
           {!rating
-            ? 'The isolated circuit passed its short check. Match the specified rating.'
+            ? reuse
+              ? 'Select the original pump fuse for this isolated circuit.'
+              : 'The isolated circuit passed its short check. Match the specified rating.'
             : !correct
               ? rating > 15
                 ? 'Too high. The wiring may overheat before this fuse opens.'
@@ -181,6 +183,86 @@ export function Tensioner({ install, onComplete }) {
         <button disabled={changed || !slack} onClick={() => set(true)}>
           {install ? 'Route belt' : 'Slip belt off'}
         </button>
+      </div>
+    </section>
+  )
+}
+
+export function Connector({ install, onComplete }) {
+  const [released, release] = useState(false)
+  const [travel, move] = useState(0)
+  const [note, say] = useState('')
+  const fitted = install ? travel === 100 : travel === 0
+  return (
+    <section className="aux-kit">
+      <svg viewBox="0 0 270 190" role="img" aria-label="Coil harness connector with flexible latch">
+        <path d="M184 48h77v100h-77z" fill="#223047" stroke="#7d92a4" strokeWidth="5" />
+        <path d="M160 80h38m-38 32h38" stroke="#f4c777" strokeWidth="9" />
+        <g transform={'translate(' + (install ? travel - 100 : -travel) + ' 0)'}>
+          <path d="M-5 82H120" stroke="#4982be" strokeWidth="10" />
+          <path d="M-5 110H120" stroke="#dc6340" strokeWidth="10" />
+          <rect
+            x="111"
+            y="58"
+            width="82"
+            height="79"
+            rx="9"
+            fill="#566378"
+            stroke="#172437"
+            strokeWidth="5"
+          />
+          <path
+            d="M176 61v-13h-52"
+            stroke={released ? '#62e09d' : '#ffc751'}
+            strokeWidth="12"
+            transform={released ? 'rotate(-10 176 61)' : undefined}
+            fill="none"
+          />
+        </g>
+      </svg>
+      <div>
+        <b>{install ? 'Reconnect' : 'Free the connector'}</b>
+        <p role="status">
+          {note ||
+            (install
+              ? fitted
+                ? 'Check the latch with a gentle pull on the housing.'
+                : 'Align the keyed housing. Slide fully home until the latch seats.'
+              : released
+                ? 'Slide the plug straight out by the housing.'
+                : 'Do not pull the wires. Release the latch first.')}
+        </p>
+        {!install && (
+          <button
+            disabled={released}
+            onClick={() => {
+              release(true)
+              say('')
+            }}
+          >
+            Press latch
+          </button>
+        )}
+        <input
+          aria-label="Connector travel"
+          type="range"
+          value={travel}
+          min="0"
+          max="100"
+          onChange={(e) => {
+            if (!install && !released) {
+              say('The latch is holding the plug. Forcing it can break the retainer.')
+              return
+            }
+            move(+e.target.value)
+            if (!install && +e.target.value === 100) onComplete()
+          }}
+        />
+        {install && (
+          <button disabled={!fitted} onClick={onComplete}>
+            Check latch
+          </button>
+        )}
       </div>
     </section>
   )

@@ -936,3 +936,15 @@
     gap: 2px;
   }
 }
+
+.ag-map .ag-tool-count {
+  color: #ffce62;
+  font-weight: 800;
+}
+.ag-map details .ag-map-skill {
+  border-left: 3px solid #598abe;
+  background: #203955;
+  padding: 7px;
+  margin: 4px 0;
+  font-size: 13px;
+}

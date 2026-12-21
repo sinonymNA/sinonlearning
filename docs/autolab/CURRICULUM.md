@@ -19,3 +19,14 @@ Progress displays latest lesson mastery. Career preserves earned lesson credits 
 Start in Career. The career map shows completed and upcoming missions across all 11 chapters. An introduction and operating principle lead to a hands-on exercise. Pick a named component or select the model, then tap Check. On the last part, a required operating state must also be present. A hint highlights the correct part. A clean retry is required for credit after assistance or a mistake. The first service jobs explain the purpose of lockout, inspection, fitting and verification while the player performs each action. Later service orders use the existing workshop toolbox. Free Lab provides direct practice without a briefing.
 
 The introductory career path teaches the flashlight before the safety lesson. Players aim at the battery and air cleaner, then interpret what passes through the housing. Filter work reuses the tool on removed media and requires both retaining clips. Chapter two teaches DC voltage and polarity, asks the learner to interpret three pairs of simulated measurements, then unlocks the ratchet and torque wrench when preparing to service a terminal. Prior credits remain valid. Free Lab allows practice without awarding Career tools.
+
+### Guided equipment progression
+
+Chapter | New equipment | Practical evidence
+---|---|---
+1 | Flashlight | Locate the battery and air cleaner, inspect both filter elements
+2 | Multimeter, ratchet, torque wrench, fuse puller, tensioner bar | Compare starter and charging readings, select sizes and directions, manage fuse protection and stored belt tension
+3 | Pan, filter wrench, funnel, primer | Capture waste, inspect seals, meter oil, prime the replacement pump and reseat four coil plugs during cover service
+4 | Plug socket and compression tester | Protect plug insulation, collect four stable readings and assess cylinder spread
+
+Tool practice can be repeated. Choosing an incompatible tool or missing a practice gesture produces coaching and blocks the action. It does not deduct repair points. The compression comparison uses the work order mistake counter. Later chapters and customer exams still use the workshop controls. Grouped fasteners, simplified fixtures and automatic service checks need instructor review.

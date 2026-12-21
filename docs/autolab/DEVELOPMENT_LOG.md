@@ -14,3 +14,5 @@
 - Added landscape rotation gating, Leo's persistent toolbox, live 3D flashlight picking, clip manipulation and electrical training. Evidence comparison exposed and corrected a model error where starter cable loss was being included in voltage at the battery posts. Extended guided service to terminal and battery work.
 
 A36–37 added fuse and belt operation, battery, starter and charging jobs and oil service. Corrected an overlap in the belt diagram after reviewing the tensioner at 80% travel. The same service state machine handles diagram and 3D career sessions. Automated fixtures seed earlier lesson credit in an isolated Chromium context.
+
+A38–40. Extended the guided repair controls through ignition and compression. Added a chapter-by-chapter tool list to the career map, original connector, primer, plug and pressure fixtures, and a regression that derives tool coverage from the service graph. The engine job script accepts ENGINE=<order ID>. Added an unseeded four-chapter Playwright path using JOURNEY=1 CHAPTER=1.

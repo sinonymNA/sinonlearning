@@ -435,11 +435,11 @@
   overflow: auto;
 }
 .al .kit-drawer button {
-  min-height: clamp(62px, 20vh, 130px);
+  min-height: clamp(62px, 17vh, 130px);
 }
 @media (max-height: 420px) {
   .al .kit-drawer button {
-    min-height: clamp(54px, 19vh, 79px);
+    min-height: clamp(54px, 17vh, 79px);
     padding: 5px 9px;
   }
   .kit-drawer {

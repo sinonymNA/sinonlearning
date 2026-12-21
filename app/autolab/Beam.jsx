@@ -43,6 +43,30 @@ function Bay() {
   )
 }
 const samples = {
+  plug: {
+    labels: ['terminal', 'insulator', 'electrode'],
+    q: 'Which tool checks the spark gap?',
+    answer: 'Wire gap gauge',
+    wrong: 'Multimeter',
+  },
+  oilPump: {
+    labels: ['inlet', 'rotors', 'outlet'],
+    q: 'Before restarting a dry pump?',
+    answer: 'Prime the circuit',
+    wrong: 'Rev the engine',
+  },
+  camSeal: {
+    labels: ['left radius', 'split lip', 'right radius'],
+    q: 'What can escape through the split?',
+    answer: 'Oil',
+    wrong: 'Fuel pressure',
+  },
+  coil3: {
+    labels: ['connector', 'housing', 'boot'],
+    q: 'What can a split boot cause?',
+    answer: 'Spark leakage',
+    wrong: 'Low oil pressure',
+  },
   oilFilter: {
     labels: ['canister wall', 'base plate', 'rubber seal'],
     q: 'What if the old seal stayed on the engine?',
@@ -86,7 +110,67 @@ function BenchArt({ part }) {
           <stop offset="1" stopColor="#36485b" />
         </linearGradient>
       </defs>
-      {part === 'oilFilter' ? (
+      {part === 'plug' ? (
+        <>
+          <path d="M75 149H472" stroke="url(#kit-chrome)" strokeWidth="57" strokeLinecap="round" />
+          <rect x="147" y="104" width="188" height="90" rx="21" fill="#eef3f3" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <rect key={i} x={146 + 22 * i} y="97" width="14" height="104" rx="6" fill="#ccd6df" />
+          ))}
+          <path d="M311 89h55l20 21v78l-20 21h-55l-16-21v-78Z" fill="url(#kit-chrome)" />
+          {Array.from({ length: 9 }, (_, i) => (
+            <path key={i} d={'M' + (397 + i * 10) + ' 109l-8 80'} stroke="#9eacb4" strokeWidth="8" />
+          ))}
+          <path d="M471 149h38M471 180h69v-31" stroke="#c1d1df" strokeWidth="12" fill="none" />
+        </>
+      ) : part === 'oilPump' ? (
+        <>
+          <rect x="68" y="36" width="464" height="228" rx="72" fill="url(#kit-chrome)" />
+          <path d="M110 148H488" stroke="#27384a" strokeWidth="58" strokeLinecap="round" />
+          <circle cx="300" cy="150" r="99" fill="#132133" stroke="#b7cadb" strokeWidth="12" />
+          {Array.from({ length: 7 }, (_, i) => (
+            <circle
+              key={i}
+              cx={300 + 72 * Math.cos((i * 2 * Math.PI) / 7)}
+              cy={150 + 72 * Math.sin((i * 2 * Math.PI) / 7)}
+              r="21"
+              fill="url(#kit-chrome)"
+            />
+          ))}
+          <circle cx="300" cy="150" r="43" fill="url(#kit-chrome)" />
+          <circle cx="300" cy="150" r="20" fill="#1a2838" />
+        </>
+      ) : part === 'camSeal' ? (
+        <>
+          <rect
+            x="95"
+            y="94"
+            width="410"
+            height="130"
+            rx="55"
+            fill="none"
+            stroke="#161d27"
+            strokeWidth="28"
+          />
+          <path d="M312 78l-17 16 10 16" stroke="#bdcabf" fill="none" strokeWidth="6" />
+        </>
+      ) : part === 'coil3' ? (
+        <>
+          <path d="M78 148H492" stroke="#18222b" strokeWidth="58" strokeLinecap="round" />
+          <rect
+            x="163"
+            y="80"
+            width="176"
+            height="143"
+            rx="25"
+            fill="#121924"
+            stroke="#7d8d98"
+            strokeWidth="8"
+          />
+          <path d="M438 117l-9 23 12 8 -14 32" stroke="#b6b1ad" strokeWidth="5" fill="none" />
+          <path d="M74 138h52m-52 19h52" stroke="#dbb56d" strokeWidth="6" />
+        </>
+      ) : part === 'oilFilter' ? (
         <>
           <rect x="58" y="34" width="351" height="232" rx="45" fill="#ab3326" />
           <path

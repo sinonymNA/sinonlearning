@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { project } from './project.mjs'
 import { lessons } from './curriculum.mjs'
+import { equipment, trained } from './toolkit.mjs'
 import { career } from './career.mjs'
 import Lab from './Lab'
 import { Mechanic } from './Coach'
@@ -86,6 +87,7 @@ function GameScreen({ owner, direct }) {
     const task = progress.stages[progress.level]?.next
     read({
       ...progress,
+      tools: Object.entries(equipment).map(([id, tool]) => ({ ...tool, earned: trained(s, id) })),
       resume: s.service && !s.service.done,
       active: s.learning?.index === task?.id && s.learning?.active,
     })
@@ -180,6 +182,9 @@ function GameScreen({ owner, direct }) {
               Earn 50 XP for a clean lesson, 100 for a qualifying repair and 150 for each Expert case.
               Each mission pays once.
             </p>
+            <p className="ag-tool-count">
+              Toolbox · {record.tools.filter((t) => t.earned).length} / {record.tools.length} earned
+            </p>
             {record.stages.map((chapter, i) => (
               <details key={chapter.name} open={i === record.level}>
                 <summary>
@@ -196,6 +201,16 @@ function GameScreen({ owner, direct }) {
                   </small>
                 </summary>
                 <p>{chapter.brief}</p>
+                {record.tools
+                  .filter((t) => t.chapter === i + 1)
+                  .map((t) => (
+                    <div className={'ag-map-skill ' + (t.earned ? 'ag-earned' : '')} key={t.name}>
+                      {t.earned ? <CheckCircle2 size={16} /> : <Wrench size={16} />}
+                      <span>
+                        <b>{t.name}</b> · {t.earned ? 'Earned' : t.lesson}
+                      </span>
+                    </div>
+                  ))}
                 {chapter.tasks.map((t) => (
                   <div key={t.label} className={t.done ? 'ag-earned' : ''}>
                     {t.done ? <CheckCircle2 size={15} /> : <Target size={15} />}

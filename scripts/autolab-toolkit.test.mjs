@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { capture, respond, reference } from '../app/autolab/electrical.mjs'
 import { project, serialize } from '../app/autolab/project.mjs'
-import { begin } from '../app/autolab/service.mjs'
-import { requiredPractice, earn, fixture } from '../app/autolab/toolkit.mjs'
+import { begin, guide, work } from '../app/autolab/service.mjs'
+import { requiredPractice, earn, fixture, equipment, benchOrders } from '../app/autolab/toolkit.mjs'
 
 test('A high resistance ground drops voltage between battery and starter, not inside the battery', () => {
   const loose = capture('terminal'),
@@ -58,4 +58,42 @@ test('Tool practice advances by job and survives changing systems', () => {
   assert.equal(fixture({ id: 'drain', tool: 'Torque wrench' }).target, 25)
   assert.equal(fixture({ id: 'belt', tool: 'Tensioner bar', action: 'remove' }).install, false)
   assert.equal(fixture({ id: 'fuse', tool: 'Fuse puller', action: 'replace' }).install, true)
+})
+
+test('Every guided job can be reassembled using only earned fixtures or hand operations', () => {
+  const lab = project(),
+    s = lab.s
+  const seen = new Set()
+  for (const job of benchOrders) {
+    const vehicle = project().s
+    vehicle.toolSkills = s.toolSkills
+    assert(begin(vehicle, job).ok)
+    let next
+    while ((next = requiredPractice(vehicle, 'Repair'))) {
+      assert(earn(vehicle, next))
+      seen.add(next)
+    }
+    s.toolSkills = vehicle.toolSkills
+    let hood = false,
+      lift = false
+    for (let i = 0; i <= 55; i++) {
+      assert(i < 55, job + ' stalled')
+      const step = guide(vehicle, { hood, lift })
+      if (!step.action) {
+        lift = step.label === 'Raise the lift'
+        if (!lift) hood = true
+        continue
+      }
+      if (step.action === 'verify') break
+      const f = fixture(step)
+      if (step.id && step.tool !== 'By hand') {
+        assert(f && vehicle.toolSkills[f.id], job + ' missing ' + step.tool)
+      }
+      const result = work(vehicle, { hood, lift, ...step })
+      assert(result.ok, job + ' ' + result.message)
+    }
+    assert.deepEqual(vehicle.removed, [])
+    assert.equal(vehicle.service.locked, false)
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(equipment).sort())
 })
