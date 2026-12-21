@@ -6,7 +6,11 @@ Use sinonymNA/sinonlearning, branch codex/autolab-workshop, [draft PR 2](https:/
 
 All four Chapter 10 orders run in guided Career through the toolbox. toolkit.mjs registers 21 stand tools (chapter 10, `onJob`, with `stand` family and a Free Lab `sample`). `fixture()` returns `{ stand, step }` for them, maps Bench ratchet to the socket ratchet and Pre-oiler to the priming pump, and routes the first head bolt pass (Torque wrench) to the deck fixture. Toolbox.jsx renders StandFixture.jsx, which passes the live `s.service` and `s.angle`. Coach.jsx forwards `next.bolt`, keeps the tool fitted for the next bolt in a pass and for further quarter turns, and uses `standAdvice` (overhaul.mjs) for hand operations instead of the generic filter wording.
 
-## Next action · A49 then A48
+## Next action · A50 learning path (priority over A49)
+
+User testing found the game does not teach: 38 of 50 lessons quiz on content shown only after the question, there is no starting point for a beginner, and the incomplete 3D model is the only picture of each idea. Follow [LEARNING_PATH.md](LEARNING_PATH.md): build lesson engine v2 with its content test, then Milestones 0 and 1, tested from an empty profile. The engine stand becomes an elective.
+
+## Later · A49 then A48
 
 1. A49 stand pacing. The rebuild is 263 guided steps (918 logged browser actions). Proposal: after the first cylinder of an identical operation is done correctly with the fixture, offer "Repeat for cylinders 2–4", which applies the same `work()` calls one by one so every interlock still runs. Keep wrong-choice checks on the first cylinder and on every measurement (the four ring gaps differ). Update the counts in autolab-toolkit.test.mjs and the limits in autolab-tools-e2e.mjs.
 2. A48 acceptance. Run Chapter 10 from an empty profile and in 3D (WebGL), then repeat the acceptance audit in QUALITY_AUDIT.md. Physical mobile and desktop GPU performance, instructor review, accessibility, persistence and Railway deployment are still unverified. Keep Chapter 11 blind.

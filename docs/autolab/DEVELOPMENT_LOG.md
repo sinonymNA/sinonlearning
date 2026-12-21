@@ -37,3 +37,7 @@ Confirmed the code revision on GitHub on codex/autolab-workshop. Production buil
 - Added StandFixture.jsx and routed the five saved fixtures from the toolbox with the live service record and crank angle. The bench ratchet, priming pump and torque wrench are reused.
 - Coach.jsx forwards the head bolt ID, keeps the fitted tool for repeated bolts and quarter turns, and has stand-specific wording for hand steps (standAdvice in overhaul.mjs).
 - Unit and browser tests cover all four orders, wrong choices, resume during the second bolt pass and the tool credits. Guided coverage is 38/38 orders across revisions (diagram mode, seeded credits). Quality estimate unchanged at 54/100. Open: stand pacing (A49), empty-profile and 3D runs, devices and deployment.
+
+### Learning path review
+
+User testing: "there is no teaching… it's quizzing on random stuff you don't know". Measured 38/50 lessons whose answers are absent from the text shown before the question. Wrote LEARNING_PATH.md (lesson format v2, ten milestones from zero to graduation, engine stand as an elective, model audit). Added A50/A51 and lowered A49. No code changed.
