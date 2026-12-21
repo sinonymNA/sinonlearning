@@ -705,6 +705,10 @@ export function assess(s, action, value, now) {
     hints: a.hints,
     elapsed: Math.max(0, now - a.since),
   }
+  if (result.pass && !result.hints && !result.misses) {
+    if (!Array.isArray(p.credits)) p.credits = []
+    if (!p.credits.includes(l.title)) p.credits.push(l.title)
+  }
   p.results[l.title] = result
   p.history = [result, ...p.history].slice(0, 200)
   delete p.active

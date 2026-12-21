@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { project, serialize } from '../app/autolab/project.mjs'
 import { begin, guide, orders, cases } from '../app/autolab/service.mjs'
+import { enroll, lessons } from '../app/autolab/curriculum.mjs'
+import { career } from '../app/autolab/career.mjs'
 import { axleJobs } from '../app/autolab/fixtures.mjs'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -46,6 +48,9 @@ const click = async (name, draw) => {
   )
 }
 const actions = {
+  quarter: 'Turn crank 90°',
+  advanceMark: 'Advance 1 tooth',
+  retardMark: 'Retard 1 tooth',
   mount: 'Mount unit',
   localize: 'Leak-down',
   tdc: 'Find TDC',
@@ -79,6 +84,25 @@ const actions = {
   swap: 'Exchange wheels on this side',
 }
 try {
+  const exam = process.env.EXAM === '1'
+  if (exam) {
+    assert(process.env.CASES)
+    const lab = project()
+    begin(lab.s, 'air')
+    lab.s.service.done = true
+    lab.s.service.history = Object.keys(orders).map((job) => ({
+      job,
+      safety: 0,
+      score: 100,
+      unnecessary: 0,
+    }))
+    lab.s.learning = enroll()
+    lab.s.learning.credits = lessons.map((l) => l.title)
+    await page.addInitScript((save) => {
+      if (!localStorage.getItem('sinon.autolab.1.guest'))
+        localStorage.setItem('sinon.autolab.1.guest', save)
+    }, serialize(lab))
+  }
   const resume = process.env.RESUME_PUMP === '1'
   if (resume) {
     assert(!process.env.CASES && !process.env.ORDERS)
@@ -97,7 +121,7 @@ try {
   assert.equal(response.status(), 200)
   await page.locator('canvas[data-loaded],.al-diagram').waitFor()
   const diagnostic = Boolean(process.env.CASES)
-  await click(diagnostic ? 'Diagnose' : 'Repair')
+  if (!exam) await click(diagnostic ? 'Diagnose' : 'Repair')
   const selection = resume ? 'oilPump' : diagnostic ? process.env.CASES : process.env.ORDERS
   const jobs =
     selection === 'all'
@@ -119,9 +143,11 @@ try {
       assert.equal((await state()).lift, true)
     } else if (diagnostic) {
       const previous = (await state())?.s.service?.caseId
-      const pool = Object.keys(cases).filter((key) => key !== previous)
+      const pool = exam
+        ? career((await state()).s).remaining
+        : Object.keys(cases).filter((key) => key !== previous)
       assert(pool.includes(id))
-      await click('Random customer', (pool.indexOf(id) + 0.5) / pool.length)
+      await click(exam ? 'Meet customer' : 'Random customer', (pool.indexOf(id) + 0.5) / pool.length)
       const [, complaint, , tool, point, observation, order] = cases[id]
       assert.equal((await state()).s.service.caseId, id)
       assert((await page.locator('.al-right').textContent()).includes(complaint))
@@ -129,7 +155,11 @@ try {
       await click('Clear codes')
       assert.equal((await state()).s.fault, id)
       await page.getByLabel('Hypothesis', { exact: true }).selectOption(id)
-      await click('Locate ' + point)
+      if (exam) {
+        await page.getByLabel('Search components').fill(point)
+        await page.locator('[data-id="' + point + '"]').click()
+        await page.getByLabel('Search components').fill('')
+      } else await click('Locate ' + point)
       await page.getByLabel('Tool', { exact: true }).selectOption(tool)
       const live = ['alternator', 'fuelPump', 'oilPump', 'maf'].includes(id)
       if (live) await start()
@@ -141,6 +171,10 @@ try {
       assert.equal(finding.job, order)
       assert.equal(finding.tests, 2)
       assert.equal(finding.mistakes, 0)
+      if (exam) {
+        assert(await page.getByLabel('Support level').isDisabled())
+        assert.equal(await page.getByText('Select part and tool').count(), 0)
+      }
       console.log(id, 'diagnosed')
       job = order
     } else {
@@ -174,7 +208,10 @@ try {
         continue
       }
       if (step.id && (step.action !== 'bolt' || previousBoltTool !== step.tool))
-        await click('Select part and tool')
+        if (exam) {
+          await page.getByLabel('Service part', { exact: true }).selectOption(step.id)
+          await page.getByLabel('Tool', { exact: true }).selectOption(step.tool)
+        } else await click('Select part and tool')
       previousBoltTool = step.action === 'bolt' ? step.tool : null
       if (step.action === 'bolt') {
         if (s.service.deck?.release.length === 4 && step.operation === 'release') {
@@ -219,6 +256,10 @@ try {
     assert.equal(result.service.history.at(-1).score, 100)
     console.log(job, 'verified through', i, 'guide actions')
     if (result.status === 'running') await click('Stop')
+    if (exam) {
+      assert(!career(result).remaining.includes(id))
+      await click('View career')
+    }
   }
   assert.deepEqual(errors, [])
 } catch (error) {

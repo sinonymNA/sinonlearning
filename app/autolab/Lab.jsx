@@ -41,6 +41,8 @@ import Diagram from './Diagram'
 import Service from './Service'
 import { liftError } from './service.mjs'
 import Learn from './Learn'
+import Career from './Career'
+import { Award } from 'lucide-react'
 import Timing from './Timing'
 
 function Icon({ i: I, t, fn, on }) {
@@ -68,6 +70,7 @@ function Slider({ name, value, fn, min = 0, max = 1, step = 0.01, unit }) {
   )
 }
 const tabs = {
+  Career: Award,
   Explore: Boxes,
   Repair: Wrench,
   Diagnose: Activity,
@@ -80,7 +83,7 @@ export default function Lab({ owner }) {
   const [store] = useState(createLab)
   useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot)
   const lab = store.getModel()
-  const [mode, setMode] = useState('Explore'),
+  const [mode, setMode] = useState('Career'),
     [left, L] = useState(false),
     [right, R] = useState(false),
     [query, Q] = useState(''),
@@ -807,7 +810,9 @@ export default function Lab({ owner }) {
               <h3>{mode === 'Explore' ? 'Inspector' : mode}</h3>
               <Icon i={PanelRight} t="Close inspector" fn={() => R(false)} />
             </div>
-            {mode === 'Explore' ? (
+            {mode === 'Career' ? (
+              <Career {...{ s, refresh, changeMode, notify }} />
+            ) : mode === 'Explore' ? (
               <>
                 {part ? (
                   <>
@@ -910,12 +915,13 @@ export default function Lab({ owner }) {
                   </button>
                 )}
                 <Service
+                  changeMode={changeMode}
                   catalog={parts}
                   {...{ s, selected, select, refresh, mode, hood: lab.hood, lift: lab.lift }}
                 />
               </>
             ) : (
-              <Learn {...{ s, selected, select, refresh, parts, mode }} />
+              <Learn {...{ s, selected, select, refresh, parts, mode, changeMode }} />
             )}
             {!live && (s.temp > 38 || s.oilTemp > 45) && (
               <button

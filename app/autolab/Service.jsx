@@ -1,3 +1,4 @@
+import TimingStand from './TimingStand'
 import { deckLayout, clampOrder, boltState } from './deck.mjs'
 import { benchOrders } from './overhaul.mjs'
 import { useState, useMemo } from 'react'
@@ -23,14 +24,25 @@ const options = (list) =>
     </option>
   ))
 
-export default function Service({ catalog, s, selected, select, refresh, mode, hood, lift }) {
+export default function Service({
+  changeMode,
+  catalog,
+  s,
+  selected,
+  select,
+  refresh,
+  mode,
+  hood,
+  lift,
+}) {
   const [order, setOrder] = useState('air')
   const [hyp, setHyp] = useState('battery')
   const [tool, setTool] = useState(tools[0])
-  const [level, setLevel] = useState('Guided')
+  const [support, setLevel] = useState('Guided')
   const [hint, setHint] = useState(false)
   const [report, setReport] = useState(null)
   const w = s.service
+  const level = w?.exam ? 'Expert' : support
   const suspect = cases[hyp]
   const active = w && !w.done
   const job = active && orders[w.job]
@@ -66,6 +78,20 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
           {report.message}
         </p>
       )}
+      {w?.evidence?.length > 0 && (
+        <details>
+          <summary>Test log · {w.tests} readings</summary>
+          <small>Most recent 30 measurements, newest first</small>
+          {w.evidence.map((item, i) => (
+            <p key={w.tests - i}>
+              <strong>{item.tool}</strong> ·{' '}
+              {catalog.find((p) => p.id === item.point)?.name || item.point} · {item.rpm} rpm
+              <br />
+              {item.message}
+            </p>
+          ))}
+        </details>
+      )}
       {active && !job && (
         <>
           <h3>Customer interview</h3>
@@ -78,13 +104,22 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
           <select aria-label="Hypothesis" value={hyp} onChange={(e) => setHyp(e.target.value)}>
             {options(cases)}
           </select>
-          <small>
-            Simulated fixture · {suspect[3]} at {suspect[4]}.{' '}
-            {['alternator', 'fuelPump', 'oilPump', 'maf'].includes(hyp)
-              ? 'Start engine.'
-              : 'Stop engine.'}
-          </small>
-          <button onClick={() => select(suspect[4])}>Locate {suspect[4]}</button>
+          {w.exam ? (
+            <small>
+              Expert exam · Choose the test point in the tree or model and select your instrument. Stop
+              the engine for isolated checks. Use remote sensors for running measurements.
+            </small>
+          ) : (
+            <>
+              <small>
+                Simulated fixture · {suspect[3]} at {suspect[4]}.{' '}
+                {['alternator', 'fuelPump', 'oilPump', 'maf'].includes(hyp)
+                  ? 'Start engine.'
+                  : 'Stop engine.'}
+              </small>
+              <button onClick={() => select(suspect[4])}>Locate {suspect[4]}</button>
+            </>
+          )}
           {instrument}
           <button onClick={() => run(test(s, hyp, tool, selected))}>
             Measure at {selected || 'selection'}
@@ -120,6 +155,7 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
           <small>{job[2]}</small>
           <select
             aria-label="Support level"
+            disabled={!!w.exam}
             value={level}
             onChange={(e) => {
               setLevel(e.target.value)
@@ -229,6 +265,7 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
               <button onClick={() => apply('replace')}>Fit new part</button>
             </>
           )}
+          {stand && <TimingStand w={w} apply={apply} />}
           {stand && (
             <>
               <small>
@@ -242,7 +279,7 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
                   tdc: 'Find TDC',
                   pin: 'Lock timing',
                   unpin: 'Release timing',
-                  rotate: 'Turn 720°',
+                  ...(w.job === 'timing' ? {} : { rotate: 'Turn 720°' }),
                   commission: 'Reconnect and fill',
                   prime: 'Prime galleries',
                 }).map(([action, label]) => (
@@ -352,6 +389,7 @@ export default function Service({ catalog, s, selected, select, refresh, mode, h
           {w.job ? 'Repair verified' : 'Diagnosis confirmed'} · {w.history.at(-1).score}/100
         </h3>
       )}
+      {w?.done && <button onClick={() => changeMode('Career')}>View career</button>}
       <details open={!active}>
         <summary>{active ? 'Replace work order' : 'New work order'}</summary>
         <p>Resets vehicle condition. Keeps attempt history. Training fixtures only.</p>

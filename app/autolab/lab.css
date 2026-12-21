@@ -603,3 +603,19 @@
 .al .al-deck button span { font-size: 10px; color: #ffb057; }
 .al .al-deck button[data-clamp="2"] span { color: #78e4bb; }
 .al .al-deck button[data-clamp="0"] span { color: #bdc9d7; }
+.al-career,.al-mission{display:grid;gap:10px}
+.al-career progress{width:100%;height:6px;accent-color:#459cff}
+.al-career .al-between b{color:#79c0ff;font-size:13px}
+.al-career h2,.al-career p{margin:0}
+.al-career h3{margin:12px 0 0}
+.al-mission{padding:13px;border:1px solid #305989;background:#122439;border-radius:6px}
+.al-mission strong{font-size:16px;line-height:1.35}
+.al-mission button{background:#1873e3;color:white;padding:10px;justify-content:center}
+.al-mission small:first-child,.al-goal.current{color:#74c3ff}
+.al-goal{display:flex;align-items:center;gap:9px;font-size:13px;color:#b8c8dc}
+.al-goal.passed{color:#82e2bb}
+.al-career details{border-bottom:1px solid var(--border);padding-bottom:9px}
+.al-career summary{list-style:none;font-size:13px}
+.al-career summary svg{vertical-align:middle;margin-right:5px}
+@media(max-width:1100px){.al nav button{padding:0 6px}}
+@media(max-width:440px){.al nav button{padding:0 2px;font-size:10.5px}}

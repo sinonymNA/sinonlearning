@@ -227,7 +227,7 @@ function Tutor({ s, part }) {
   )
 }
 
-export default function Learn({ s, selected, select, refresh, parts, mode }) {
+export default function Learn({ changeMode, s, selected, select, refresh, parts, mode }) {
   const [feedback, tell] = useState('')
   const [term, lookup] = useState('TDC')
   const p = s.learning || enroll(),
@@ -321,9 +321,7 @@ export default function Learn({ s, selected, select, refresh, parts, mode }) {
       </select>
       {!a && (
         <>
-          <small>
-            Preparation · {lessons[p.index - 1]?.title || 'Use the tree or model to select a part'}
-          </small>
+          <small>{l.topic} · Use the tree or model to select a part</small>
           <select
             aria-label="Explanation depth"
             value={p.level}
@@ -360,6 +358,7 @@ export default function Learn({ s, selected, select, refresh, parts, mode }) {
           <button onClick={() => change(() => startPractice(p, Date.now()))}>
             {result ? 'Retry' : 'Start practice'}
           </button>
+          {mastered(result) && <button onClick={() => changeMode('Career')}>View career</button>}
           {result && p.index < lessons.length - 1 && (
             <button onClick={() => go(p.index + 1)}>Next lesson</button>
           )}

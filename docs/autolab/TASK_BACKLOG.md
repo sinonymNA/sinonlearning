@@ -6,7 +6,7 @@ A02 | P0 | Component inventory | A01 | Independently audit ≥200 physical parts
 A03 | P0 | Repairs | A02 | All 30 specified repairs from safety through post-test and scoring | IN PROGRESS | IN PROGRESS | Audit advanced fixtures and add individual torque checks
 A04 | P0 | Diagnostic service | A03 | 25 cases with measured diagnosis, repair and retest | IN PROGRESS | IN PROGRESS | Verify all 25 through the browser including low compression
 A05 | P1 | Instruction | A02 | 50 lessons, assessment, observed progression and references | IN PROGRESS | IN PROGRESS | Instructor and source review, challenge variety and mastered-state feedback
-A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scenes | IN PROGRESS | NOT STARTED | Lazy geometry, adaptive resolution, real-device profiling
+A06 | P1 | Rendering | A01 | 60 desktop and 30 mobile FPS in representative scenes | IN PROGRESS | IN PROGRESS | Profile real devices after lazy geometry and adaptive resolution
 A07 | P1 | Workshop | A02 | Finished surfaces, lift, tools, shadows, no major intersections | IN PROGRESS | IN PROGRESS | Review workshop on hardware and verify occlusion
 A08 | P1 | Camera and overlays | A01 | Inspect all systems, trace connections and save views | IN PROGRESS | IN PROGRESS | Review walk and fly controls, outline and flow direction
 A09 | P1 | Learner records | A05 | Account isolation, local resume, review recommendations | IN PROGRESS | IN PROGRESS | Exercise recovery in Chromium and test signed-in account separation
@@ -14,7 +14,7 @@ A10 | P0 | Release | A01–A09 | Production build, licenses, target devices, Rai
 A11 | P1 | Safety and access | A03 | No unsafe lift, hot or moving service, keyboard and touch parity | IN PROGRESS | IN PROGRESS | Individual fasteners, lift positions, accessibility audit
 A12 | P1 | Vehicle systems | A02 | All listed subassemblies and measured interactions | IN PROGRESS | IN PROGRESS | HVAC, fuel regulation, manual gearbox internals, emissions and suspension
 A13 | P0 | Clutch service | A03 | Transmission support and axle extraction, alignment, pressure plate seating and controlled drive retest | IMPLEMENTED | IN PROGRESS | Review clutch fixture and transmission support
-A14 | P0 | Timing chain service | A01 | Lock crank and cams, release tension, fit chain, verify two revolutions and timing | IN PROGRESS | IN PROGRESS | Add phase errors and guards
+A14 | P0 | Timing chain service | A01 | Lock crank and cams, release tension, fit chain, verify two revolutions and timing | IMPLEMENTED | IN PROGRESS | Gauge and hand turns passed. Review actual clearances
 A15 | P0 | Head removal | A14 | Cool, drain, disconnect manifolds, release head sequence and protect deck | IN PROGRESS | IN PROGRESS | Verify individual bolt passes, physical deck protection and instructor review
 A16 | P0 | Head gasket | A15 | Confirm sealing fault, inspect faces, renew and prove compression and pressure | IN PROGRESS | IN PROGRESS | Distinguish leak paths and measure actual pressure loss
 A17 | P0 | Engine rebuild | A15 | Complete bearing and ring measurement, safe reassembly, prime and retest | IN PROGRESS | IN PROGRESS | Model bearing clearance and out-of-range corrections
@@ -24,6 +24,9 @@ A20 | P0 | Oil pump lift conflict | A03 | New and interrupted jobs complete with
 A21 | P1 | Deck fasteners | A15 | Individual turns, rejected shortcuts, saved progress, correct tool passes in browser | IMPLEMENTED | IN PROGRESS | Mobile visibility. Head service, gasket and rebuild passed in Chromium
 A22 | P1 | Local recovery | A09 | Preserve a bad project before a clean save and retain valid active work | IMPLEMENTED | VERIFIED | Test quota errors separately under A09
 A23 | P1 | Lesson browser regression | A05 | All 50 activities and restored mastery history pass in diagram mode | IMPLEMENTED | VERIFIED | Extend coverage to small touch devices
-A24 | P1 | Post-mastery feedback | A05 | A learner who passes all activities sees a suitable review option | NOT STARTED | NOT STARTED | Replace empty recommendation section
-A25 | P1 | Cutaway visibility | A01 | Engine cutaway suppresses unsupported head hardware and floating hose ends while preserving inspection | NOT STARTED | NOT STARTED | Review partial casting and filter-group semantics
-A26 | P1 | Raised vehicle framing | A07 | Lift, engine bay and wheels remain visible with access controls open | NOT STARTED | NOT STARTED | Move accessory controls and test narrow widths
+A24 | P1 | Post-mastery feedback | A05 | A learner who passes all activities sees a suitable review option | IMPLEMENTED | VERIFIED | Monitor long-term retention
+A25 | P1 | Cutaway visibility | A01 | Engine cutaway suppresses unsupported head hardware and floating hose ends while preserving inspection | IMPLEMENTED | IN PROGRESS | Review partial casting and filter-group semantics
+A26 | P1 | Raised vehicle framing | A07 | Lift, engine bay and wheels remain visible with access controls open | IMPLEMENTED | IN PROGRESS | Access moved. Review lift base clipping on narrow devices
+A27 | P0 | Mechanic career | A05, A19 | Map every lesson and order once, enforce XP gates, pass first order and seeded final exam in browser | IMPLEMENTED | VERIFIED | Expand independent play coverage under A29
+A28 | P1 | Test notebook | A27 | Compare two measurements after reload and cap history at 30 | IMPLEMENTED | VERIFIED | Consider archived summaries
+A29 | P0 | Independent customer exams | A27, A28 | All 25 files pass without guidance, with failed-credit retries and touch checks | IN PROGRESS | IN PROGRESS | One seeded final file passed in diagram mode. Exercise remaining files and wrong conclusions in browser

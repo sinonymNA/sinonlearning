@@ -1,6 +1,7 @@
 // Dedicated power-unit stand. Macroscopic subassemblies attached to a lifted
 // unit follow it to the parts tray. The four jobs share actual removal rules.
 import { deckStep, turnBolt } from './deck.mjs'
+import { nextMark, initialLayout, handTurn, adjustMark } from './timingStand.mjs'
 import { injectFault, cycle } from './sim.mjs'
 export const benchOrders = {
   timing: [
@@ -178,6 +179,7 @@ function available(s) {
   const inspections = samples(w).filter((id) => !w.checked.includes(id))
   if (inspections.length)
     return inspections.map((id) => step(id, 'inspect', ...measurements[id].slice(0, 2)))
+  if (w.job === 'timing' && has('chain') && nextMark(w)) return [nextMark(w)]
   if (w.replaced.includes('headBolts') && w.deck) {
     const tighten = deckStep(w, 'tighten')
     if (tighten) return [tighten]
@@ -191,6 +193,8 @@ function available(s) {
       )
   }
   if (w.pinned) return [step('crank', 'unpin', 'Timing pins', 'Release timing pins')]
+  if (w.job === 'timing' && !w.timingPass)
+    return [step('crank', 'quarter', 'Crank turning bar', 'Hand-turn the crank by 90°')]
   if (!w.timingPass)
     return [step('crank', 'rotate', 'Crank turning bar', 'Hand-turn two revolutions and verify timing')]
   if (!w.filled)
@@ -223,6 +227,13 @@ export function standWork(s, { action, id, tool, hood, lift, bolt }, pass, refus
     w.locked = false
     return pass('Lockout released.')
   }
+  if (['advanceMark', 'retardMark'].includes(action))
+    return adjustMark(s, { action, id, tool }, pass, refuse)
+  if (w.job === 'timing' && id === 'chain' && action === 'replace' && nextMark(w))
+    return refuse(
+      'Trial marks disagree with the pins. Correct both offsets before seating the chain.',
+      true,
+    )
   const valid = available(s)
   const item = valid.find((x) => x.action === action && (!x.id || x.id === id))
   if (!item)
@@ -260,19 +271,23 @@ export function standWork(s, { action, id, tool, hood, lift, bolt }, pass, refus
     return pass(id + ' secured in its indexed tray location.')
   }
   if (action === 'inspect') {
+    if (w.job === 'timing' && id === 'chain') w.layout = initialLayout()
     w.checked.push(id)
     return pass(measurements[id][2])
   }
   if (['install', 'replace'].includes(action)) {
     if (id === 'chain' && (s.angle % 720 || !w.pinned))
       return refuse('Align both cam references at firing TDC first.')
+    if (w.job === 'timing' && id === 'chain') w.layout ??= { intake: 0, exhaust: 0 }
     if (id === 'headBolts') w.deck ??= { release: [], tighten: [] }
     if (action === 'replace') w.replaced.push(id)
     s.removed = s.removed.filter((k) => k !== id)
     if (id === 'headBolts') return pass('Fresh bolts started by hand. Complete both tightening passes.')
     return pass(id + ' seated and secured on the stand.')
   }
+  if (action === 'quarter') return handTurn(s, pass, refuse)
   if (action === 'unpin') {
+    if (w.job === 'timing') w.layout ??= { intake: 0, exhaust: 0 }
     w.pinned = false
     return pass('Pins withdrawn. Turn by hand before using the starter.')
   }

@@ -25,6 +25,26 @@ function validService(s) {
   )
     return false
   if (w.job === 'compressionTest' && !object(w.samples)) return false
+  if (
+    w.evidence !== undefined &&
+    (!Array.isArray(w.evidence) ||
+      w.evidence.length > 30 ||
+      !w.evidence.every(
+        (e) => object(e) && Number.isFinite(e.rpm) && strings([e.tool, e.point, e.message]),
+      ))
+  )
+    return false
+  if (
+    w.layout &&
+    (!object(w.layout) ||
+      ![w.layout.intake, w.layout.exhaust].every((n) => Number.isInteger(n) && Math.abs(n) <= 3))
+  )
+    return false
+  if (
+    w.sweep !== undefined &&
+    (!Number.isInteger(w.sweep) || w.sweep < 0 || w.sweep > 720 || w.sweep % 90)
+  )
+    return false
   if (w.deck) {
     for (const key of ['release', 'tighten']) {
       const list = w.deck[key]

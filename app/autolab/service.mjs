@@ -518,10 +518,20 @@ function reading(s, id) {
 }
 export function test(s, id, tool, point) {
   const w = s.service
-  if (tool === 'OBD-II scanner') {
+  function record(message) {
     w.tests++
+    const entry = {
+      tool,
+      point: tool === 'OBD-II scanner' ? 'OBD-II' : point,
+      rpm: Math.round(s.rpm),
+      message,
+    }
+    w.evidence = [entry, ...(w.evidence || [])].slice(0, 30)
+    return pass(message)
+  }
+  if (tool === 'OBD-II scanner') {
     const f = s.freeze
-    return pass(
+    return record(
       'DTCs · ' +
         (s.codes.join(', ') || 'none') +
         (f
@@ -543,9 +553,8 @@ export function test(s, id, tool, point) {
   if (!live.includes(id) && active(s))
     return failed(w, 'Stop the engine before the isolated test.', true)
   if (id === 'coolantLeak' && s.temp > 45) return failed(w, 'Let the system cool below 45 °C.', true)
-  w.tests++
   w.observed.push(id)
-  return pass(
+  return record(
     [reading(s, id), s.fault === id ? c[5] : 'Normal result for this check.']
       .filter(Boolean)
       .join(' · '),
@@ -560,6 +569,8 @@ function finish(s, now) {
   w.history.push({
     job: w.job,
     diagnosis: !!w.caseId,
+    caseId: w.caseId,
+    exam: !!w.exam,
     score,
     seconds: Math.round((now - w.started) / 1000),
     tests: w.tests,
