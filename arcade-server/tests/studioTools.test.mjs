@@ -1,5 +1,6 @@
 // Cutting by words, the command box, tidying up and the version history.
 import assert from 'node:assert/strict'
+import { geoArea } from 'd3-geo'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { score, wishes } from '../../src/studio/ask.ts'
@@ -9,6 +10,7 @@ import { withLook, withOwnLook } from '../../src/studio/actions.ts'
 import { docAt } from '../../src/studio/doc.ts'
 import { posterOf, shortOf, shortPick, slidesOf } from '../../src/studio/formats.ts'
 import { ownFiles } from '../../src/studio/files.ts'
+import { ringOf, roomIn } from '../../src/studio/land.ts'
 import { lookFrom, readable, themeOf } from '../../src/studio/look.ts'
 import { cuesFor, questionTimes, spotTimes } from '../../src/studio/sound.ts'
 import { themes } from '../../src/studio/themes.ts'
@@ -223,4 +225,12 @@ test('everything the studio owns is kept for working offline', () => {
   const root = new URL('../../public/studio/', import.meta.url)
   const disk = readdirSync(root, { recursive: true }).map(String).filter((f) => /\.\w+$/.test(f) && !/\.(md|txt)$|^museum\.json$/i.test(f)).map((f) => `/studio/${f}`)
   assert.deepEqual([...ownFiles()].sort(), disk.sort())
+})
+
+test('a drawn border works whichever way round it was clicked', () => {
+  const ring = [[-90, 30], [-80, 30], [-80, 45], [-90, 45]]
+  for (const r of [ring, [...ring].reverse()]) assert.ok(geoArea({ type: 'Polygon', coordinates: ringOf(r).coordinates }) < 0.1, 'the land, not the rest of the world')
+  // Its name goes where the shape is widest at that height, even in a horseshoe.
+  assert.deepEqual(roomIn([[0, 0], [100, 0], [100, 100], [80, 100], [80, 20], [60, 20], [60, 100], [0, 100]], 50), [0, 60])
+  assert.equal(roomIn([[0, 0], [10, 0], [5, 5]], 90), null)
 })

@@ -4,16 +4,19 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 
 ## Making an episode
 
-1. **Start** by answering five questions (the question, the world, the evidence, the turn, the point). The answers are the script, word for word. Or paste a script (one paragraph per scene), or pick a template, a project file or the finished example. Pick a look: Tattered journal and Museum walk are whole worlds, the rest are colours.
+1. **Start** by answering five questions (the question, the world, the evidence, the turn, the point). The answers are the script, word for word. Or paste a script (one paragraph per scene), or pick a template, a project file or the finished example. Pick a look: six are whole worlds (Tattered journal, Museum walk, Case file, War room, Newsreel, Comic book), the rest are colours. Or make your own look from any picture in the episode.
    A chatbot can help in two ways, and each has a prompt to copy: a research partner that asks questions and finds sources but does not write the script, and a layout helper that turns your finished script into scenes without changing a word.
+   **Ctrl+K** opens one box for everything: "map of Boston", "longer", "tense music", "newsreel", "tidy". It works by fixed rules, not AI.
 2. **Edit on the video.** Click a layer to move, resize or turn it (hold Alt to stop snapping). Drag a map to move it, scroll to zoom, drag pins. Drop or paste pictures and clips anywhere; several at once become one scene each.
 3. **Time it** below: drag scenes to reorder, pull an edge to change length, slide layer bars, split at the playhead.
    Picking an animation or a transition plays it at once.
 4. **Check** the Coach tab: slow openings, dead air, rushed words, missing pictures and sources.
 5. **Record** from the teleprompter, or **Film yourself** to hang on the wall or tape to the page. Each scene becomes as long as its take, and what you name appears as you say it. Tap along to place the rest.
+   **Cut it by the words**: pick the first and last word of a mistake, and the sound, captions and pictures close up together. One button takes out the long pauses.
    Choose a **soundtrack** in Sound; one scene can change it, or make it fall silent for the big line. **Close in** on a face or a town with the camera.
 6. **Sign it.** The credits scene says who researched, wrote and told it, and lists every source in the episode. It stays last.
-7. **Export** the video (for everyone, or for class with its question cards), a one-page class sheet, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
+7. **Export** the video (for everyone, or for class with its question cards), a one-page class sheet, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it. The same story also makes a poster (1600 by 2400), PowerPoint slides (pictures of the scenes, your script as speaker notes) and a new vertical short from the scenes you pick.
+8. **Go back.** A version is kept every few minutes with a picture of it (the clock in the header); keep one by name before a big change. After one visit the studio also opens, edits and exports with no internet.
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
@@ -34,7 +37,14 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/era.ts` | Years and places read from the script; countries that did not exist yet. |
 | `src/studio/sheet.ts` | The printable class sheet, made only of the author's own words. |
 | `src/studio/VideoComposition.tsx` | Scenes, transitions, captions, voices, music and effects on one timeline. |
-| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, collage), `VersusScene` (seven arrangements), `CreditsScene`, `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
+| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, collage), `VersusScene` (eight arrangements), `DocumentScene`, `CreditsScene`, `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
+| `src/studio/cuts.ts` | Cutting a take by its words: where to cut, moving everything after it, long pauses, writing the WAV. |
+| `src/studio/ask.ts`, `tidy.ts` | What a typed wish means; putting a messy scene straight. Both by rules. |
+| `src/studio/look.ts` | `themeOf(meta)`, the only way to read an episode's colours; a readable look from a picture. |
+| `src/studio/doc.ts` | The document camera: the whole page, then each marked line. |
+| `src/studio/formats.ts`, `Poster.tsx` | The poster, the slides and the short. |
+| `src/studio/versions.ts` | Earlier versions, in their own database (`storystudio-versions`). |
+| `src/studio/files.ts`, `editor/offline.ts`, `public/studio-sw.js` | Working offline. `files.ts` lists every file the app owns; a test holds it against the disk. |
 | `src/studio/notes.ts` | The Coach: notes on a draft, by fixed rules. |
 | `src/studio/geo.ts`, `lod.ts` | Projections and camera; level of detail, so a frame only projects what it shows. |
 | `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. |
@@ -44,7 +54,7 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 
 ## Storyboard
 
-Twelve scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Thirteen scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`, `document`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
 
 ## Moments
 
@@ -56,7 +66,17 @@ Everything that arrives in a scene can carry `at` (seconds into the scene). With
 
 ## Worlds
 
-A theme with `world: "journal" | "museum"` changes more than colour: the backdrop (`public/studio/worlds`, made by `scripts/studio-worlds.mjs` from credited CC0 textures), how pictures are framed, what labels are made of, the fonts it brings (`withLook`), and the transitions (a page turns, or the camera walks to the next exhibit). `scenes/shared.tsx` holds these parts, so a scene only asks for `Paper`, `Strip` or `ContourBackdrop`.
+A theme with a `world` (`journal`, `museum`, `casefile`, `warroom`, `newsreel`, `comic`) changes more than colour: the backdrop (`public/studio/worlds`, made by `scripts/studio-worlds.mjs` from credited CC0 textures), how pictures are framed, what labels are made of, the fonts it brings (`withLook`), and the transitions (a page turns, or the camera walks to the next exhibit). `scenes/shared.tsx` holds these parts, so a scene only asks for `Paper`, `Strip` or `ContourBackdrop`.
+
+Read colours with `themeOf(meta)`, never `themes[...]`: it adds the episode's accent and its `own` look. `Theme.bright` is the accent as lettering on the backdrop, where the accent itself would be too dark. A look from a picture (`lookFrom`) moves the picture's colours until every pair passes a contrast limit, and the tests hold it to that.
+
+## Maps with history on them
+
+`areas` are borders the author draws by clicking on the map. They are clipped to the coast unless `overSea`, and can arrive and leave (`at`, `until`). They are the author's own drawing: the app never claims them as data. A name is as large as its land allows, moves clear of pins, and gets a label of its own when it does not fit. Routes in the `army` style are thick arrows, never the colour of the land they cross.
+
+## Documents
+
+A `document` scene shows a page, then goes to each marked line (`spots`, as fractions of the picture) with its words and plain English. `spotTimes` is the clock, `docAt` the camera. A marked line always lands in the upper half, clear of the words.
 
 ## Type
 
@@ -64,7 +84,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 ## Versus
 
-`layout` picks the arrangement; all seven read the same words and pictures, so switching loses nothing.
+`layout` picks the arrangement; all eight read the same words and pictures, so switching loses nothing.
 
 | Layout | Good for |
 | --- | --- |
@@ -75,6 +95,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 | `tape` | Up to five `rows`, side by side. |
 | `myth` | `left` is what people say and is struck out; `right` is what the evidence shows. |
 | `reveal` | Then and now: one picture wipes to the other. |
+| `accounts` | Two people who saw the same thing, in their own words (`note`), and what we can say (`verdict`). |
 
 `versusTimes` in `sound.ts` is the clock for the drawings and their sounds.
 
@@ -116,7 +137,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 ## Checks
 
-- `node --test arcade-server/tests/studio.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
+- `node --test arcade-server/tests/studio*.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
 - `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
 - `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter.

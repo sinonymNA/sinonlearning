@@ -4,7 +4,7 @@
 // node scripts/studio-fit-check.mjs [http://localhost:3161/studio]   (a development server)
 // Add 1:1 (or any shapes, with commas) to check only those.
 import { chromium } from 'playwright'
-import { fontPairIds } from '../src/studio/themes.ts'
+import { fontPairIds, themes } from '../src/studio/themes.ts'
 const url = process.argv[2] ?? 'http://localhost:3161/studio'
 const pic = (n) => ({ mediaUrl: `/studio/pack/${n}.webp`, mediaType: 'image' })
 const long = 'Industrialization transformed Constantinople and Massachusetts forever'
@@ -26,9 +26,12 @@ const scenes = [
   ...['fullBleed', 'torn', 'polaroid', 'vintageTV', 'newspaper'].map((frameStyle) => ({ type: 'framedClip', frameStyle, ...pic('biddle'), aspect: 0.8, caption: 'Nicholas Biddle, president of the bank in Philadelphia', sourceLabel: 'National Portrait Gallery, Smithsonian, CC0', highlightQuote: 'Unconstitutional, he said, and everybody believed him.' })),
   ...['tv', 'computer', 'cinema', 'painting'].map((screen) => ({ type: 'dive', screen, ...pic('biddle'), label: 'Philadelphia 1832', caption: 'The most powerful bank in America, Constantinople included' })),
   ...['board', 'reel'].map((layout) => ({ type: 'photos', layout, headline: 'Industrialists of Massachusetts', items: ['morgan', 'carnegie', 'sage'].map((n) => ({ ...pic(n), caption: 'Industrialist of Massachusetts' })) })),
+  vs('accounts', { left: { label: 'Captain Thomas Preston', note: 'I never gave the order to fire upon the inhabitants of Massachusetts, and nobody heard me say so.', ...pic('jacksonbust') }, right: { label: 'The Constantinople Gazette', note: 'The soldiers fired without any warning whatsoever.' }, verdict: 'Both agree that five people were killed in Massachusetts' }),
+  { type: 'document', ...pic('biddle'), aspect: 0.8, caption: 'The Industrialization Act of Massachusetts, 1765', sourceLabel: 'National Archives, Washington', spots: [{ x: 0.1, y: 0.3, w: 0.8, h: 0.05, words: 'all industrialization *shall pay* unto His Majesty', plain: 'Every business in Massachusetts now owes a tax to a king across the ocean.', at: 0.5 }] },
+  { type: 'map', camera: 'still', focusCoords: [-85, 40], zoom: 5, areas: [{ label: 'Massachusetts and Constantinople', points: [[-95, 35], [-80, 35], [-80, 45], [-95, 45]] }], routes: [{ from: [-90, 35], to: [-75, 42], style: 'army', label: 'The industrialization army' }] },
 ].map((s, i) => ({ id: `s${i}`, durationInSeconds: 4, ...s }))
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
-const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([{ fonts: 'letterpress', theme: 'journal' }, { fonts: 'gallery', theme: 'museum' }])
+const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([['letterpress', 'journal'], ['gallery', 'museum'], ...['warroom', 'newsreel', 'comic', 'casefile'].map((w) => [themes[w].fonts ?? 'letterpress', w])].map(([fonts, theme]) => ({ fonts, theme })))
 let bad = 0, seen = 0
 await Promise.all((process.argv[3] ?? '9:16,16:9,1:1').split(',').map(async (aspectRatio) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })

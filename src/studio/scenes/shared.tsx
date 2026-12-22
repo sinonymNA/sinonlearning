@@ -530,10 +530,10 @@ const label = (() => {
 // A label that opens from the left with its text on it: a strip of colour, a
 // torn slip of paper in the journal, a wall label or a brass plate in the museum.
 // `fit` sets display type to the largest size that suits a box of [w, h, max].
-export function Strip({ children, start, kind, size = 40, fit, style }: { children: string; start: number; kind: "card" | "accent"; size?: number; fit?: [number, number, number]; style?: CSSProperties }) {
+export function Strip({ children: given, start, kind, size = 40, fit, style }: { children: string; start: number; kind: "card" | "accent"; size?: number; fit?: [number, number, number]; style?: CSSProperties }) {
   const { t, f } = useStyle();
   const frame = useCurrentFrame();
-  const open = progress(frame, start, start + 15);
+  const open = progress(frame, start, start + 15), children = given.replace(/\*/g, ""); // the strip is the highlight
   const set = useMemo(() => {
     if (!fit) return null;
     const own = fitSize(children, f, fit[0], fit[1], fit[2], 0.96), words = children.split(/\s+/).filter(Boolean);

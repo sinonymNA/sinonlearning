@@ -75,7 +75,7 @@ export const themes = {
   },
   comic: {
     name: "Comic book", about: "Halftone dots, fat black lines, loud colours.", world: "comic", fonts: "comic", sides: ["#E8322B", "#1C62B8"],
-    bg: "#1F74CC", contour: "#124E9C", ocean: "#8FD3F4", waterline: "#2F86C8", land: "#FFF3B8", landSide: "#111111", border: "#C9A53A", highlight: "#F0433A",
+    bg: "#17549F", contour: "#0E3E80", ocean: "#8FD3F4", waterline: "#2F86C8", land: "#FFF3B8", landSide: "#111111", border: "#C9A53A", highlight: "#F0433A",
     ink: "#FFFFFF", muted: "#E3F0FF", accent: "#FFD91A", onAccent: "#111111", alert: "#E8322B", card: "#FFFFFF", onCard: "#111111", cardMuted: "#474747",
   },
 } as const satisfies Record<string, Theme>;

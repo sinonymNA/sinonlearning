@@ -1,11 +1,12 @@
 // Animated atlas map: the camera flies to the focus, highlighted countries
 // fill in, routes draw themselves with something travelling along them, then
 // pins and labels land.
-import { geoArea, geoGraticule10, geoPath } from "d3-geo";
+import { geoGraticule10, geoPath } from "d3-geo";
 import { useContext, useId, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { MapScene as MapSceneData, Pin } from "../schema";
 import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, viewOf, type LonLat } from "../geo";
+import { ringOf, roomIn } from "../land";
 import { simplifyFor, thinLand } from "../lod";
 import { areaAt, highlightAt, mapArrival, pinAt, routeAt } from "../sound";
 import { oldMap } from "../era";
@@ -70,12 +71,6 @@ function PinMark({ pin, p, s, frame, i, color, dark }: { pin: Pin; p: P; s: numb
   );
 }
 
-// A ring as d3 wants it, whichever way round it was clicked.
-export function ringOf(points: LonLat[]) {
-  const shape = { type: "Polygon" as const, coordinates: [[...points, points[0]]] };
-  return geoArea(shape) > 2 * Math.PI ? { type: "Polygon" as const, coordinates: [[...points, points[0]].reverse()] } : shape;
-}
-
 // An army on the march: narrow where it sets out, broad where it arrives.
 function marchPath(a: P, c: P, b: P, go: number): string {
   const on = (u: number) => lerp(lerp(a, c, u), lerp(c, b, u), u), way = (u: number): P => {
@@ -126,10 +121,33 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const rings = useMemo(() => scene.areas.map((x) => ringOf(x.points)), [scene.areas]);
   // Colours that stand out from the land and from each other.
   const landColors = useMemo(() => [t.accent, t.sides?.[0], t.highlight, t.sides?.[1], t.ocean].filter((c, i, all): c is string => !!c && contrast(c, t.land) >= 1.7 && all.slice(0, i).every((o) => !o || contrast(o, t.land) < 1.7 || apart(o, c) > 90)), [t]);
+  const pins = scene.pins.map((pin, i) => ({ pin, i, p: at(pin.coords) })).filter((x) => x.p);
+  const meanX = pins.reduce((n, x) => n + x.p![0], 0) / (pins.length || 1);
+  // A pin's label sits beside it, or moved in and above it when the edge is too close.
+  const letters = portrait ? 52 : 44;
+  const tagOf = (pin: Pin, p: P) => {
+    const left = pins.length > 1 && p[0] < meanX, flag = pin.style === "flag", wide = widthOf(pin.label, f, letters) + 48;
+    const want = left ? p[0] - 40 - wide : p[0] + (flag ? 88 : 40), x = Math.min(mount.x + mount.w - wide - 24, Math.max(mount.x + 24, want));
+    return { left, wide, x, y: p[1] + (Math.abs(x - want) > 1 ? -78 : flag ? -62 : 0) };
+  };
+  const tags = pins.map(({ pin, p }) => { const g = tagOf(pin, p!); return { l: Math.min(g.x, p![0] - 24), r: Math.max(g.x + (pin.label ? g.wide : 0), p![0] + 24), t: Math.min(g.y - letters * 0.8, p![1] - 24), b: Math.max(g.y + letters * 0.8, p![1] + 24) }; });
   const areas = scene.areas.map((x, i) => {
     const from = areaAt(scene, i) * fps, gone = x.until === undefined ? 0 : progress(frame, x.until * fps, x.until * fps + 20);
-    return { x, i, d: path(rings[i]) ?? "", mid: path.centroid(rings[i]) as P, edge: progress(frame, from, from + 30, smooth), fill: progress(frame, from + 14, from + 36), on: 1 - gone, color: x.color ?? landColors[i % landColors.length] };
+    return { x, i, d: path(rings[i]) ?? "", mid: path.centroid(rings[i]) as P, room: roomIn(x.points.map(at).filter((c): c is P => !!c), (path.centroid(rings[i]) as P)[1]), edge: progress(frame, from, from + 30, smooth), fill: progress(frame, from + 14, from + 36), on: 1 - gone, color: x.color ?? landColors[i % landColors.length] };
+  }).map((a) => {
+    if (!a.x.label || !a.mid.every(Number.isFinite)) return { ...a, name: null };
+    // As large as its land allows, as a mapmaker letters it, and never past the map.
+    const [l, r] = a.room ?? [a.mid[0], a.mid[0]], unit = widthOf(a.x.label, f, 1.02) + a.x.label.length * 0.04;
+    const size = Math.min(Math.max(portrait ? 38 : 32, Math.min(76, ((r - l) * 0.84) / unit)), (mount.w - 48) / unit), wide = unit * size;
+    const x = Math.min(mount.x + mount.w - wide - 20, Math.max(mount.x + 20, (l + r - wide) / 2)), y = Math.min(mount.y + mount.h - 90, Math.max(mount.y + 20, a.mid[1] - size * 0.67));
+    // Clear of the pins and their labels, if there is room above or below.
+    const clear = [0, 1.7, -1.7, 2.8, -2.8, 4, -4].map((n) => y + n * size).find((top) => top > mount.y + 10 && top + size * 1.4 < mount.y + mount.h - 10 && tags.every((g) => x + wide + 14 < g.l || x - 14 > g.r || top + size * 1.5 < g.t || top - 8 > g.b)) ?? y;
+    return { ...a, name: { size, wide, spills: wide > (r - l) * 0.86 || clear !== y, x, y: clear } };
   });
+  // Is there a territory's name where this label would go?
+  const taken = (x: number, top: number, wide: number) => areas.some(({ name }) => name && x + wide / 2 > name.x - 14 && x - wide / 2 < name.x + name.wide + 14 && top + 62 > name.y && top < name.y + name.size * 1.4);
+  // A route is never the colour of the land it crosses.
+  const overLand = [route, t.sides?.[1], t.sides?.[0], t.highlight].find((c) => c && contrast(c, t.land) >= 1.7 && areas.every((a) => apart(a.color, c) > 90)) ?? dark;
   const routes = scene.routes.map((r, i) => {
     const a = at(r.from), b = at(r.to);
     const go = progress(frame, routeStart(i), routeStart(i) + drawFor, smooth);
@@ -139,11 +157,9 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     // The part drawn so far is itself a curve, so dashes stay put as it grows.
     const c1 = lerp(a, c, go), c2 = lerp(c, b, go), tip = lerp(c1, c2, go);
     const angle = Math.atan2(c2[1] - c1[1], c2[0] - c1[0]);
-    const color = r.color ?? route;
-    return { r, i, go, color, tip, angle, d: `M${a}Q${c1} ${tip}`, march: r.style === "army" ? marchPath(a, c, b, go) : "", label: lerp(lerp(a, c, 0.5), lerp(c, b, 0.5), 0.5) };
+    const color = r.color ?? overLand;
+    return { r, i, go, color, tip, angle, d: `M${a}Q${c1} ${tip}`, march: r.style === "army" ? marchPath(a, c, b, go) : "", label: lerp(lerp(a, c, 0.5), lerp(c, b, 0.5), 0.5), steep: Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) * 1.2 };
   });
-  const pins = scene.pins.map((pin, i) => ({ pin, i, p: at(pin.coords) })).filter((x) => x.p);
-  const meanX = pins.reduce((n, x) => n + x.p![0], 0) / (pins.length || 1);
 
   return (
     <AbsoluteFill style={{ backgroundColor: globe ? t.bg : t.ocean }}>
@@ -212,22 +228,23 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           </div>
         );
       })}
-      {areas.map(({ x, i, mid, fill, on, color }) => {
-        if (!x.label || fill <= 0 || on <= 0 || !mid.every(Number.isFinite)) return null;
-        const wide = widthOf(x.label, f, 54) * 1.12;
+      {areas.map(({ x, i, name, fill, on, color }) => {
+        if (!name || fill <= 0 || on <= 0) return null;
         return (
-          <div key={i} style={{ position: "absolute", left: Math.min(mount.x + mount.w - wide - 20, Math.max(mount.x + 20, mid[0] - wide / 2)), top: Math.min(mount.y + mount.h - 90, Math.max(mount.y + 20, mid[1] - 36)), width: wide, textAlign: "center", whiteSpace: "nowrap", opacity: fill * on, color: inkOn(color), ...displayType(f, 54), letterSpacing: 2 }}>{x.label}</div>
+          <div key={i} style={{ position: "absolute", left: name.x, top: name.y, width: name.wide, textAlign: "center", whiteSpace: "nowrap", opacity: fill * on, color: color === t.accent ? t.onAccent : inkOn(color), ...displayType(f, name.size), letterSpacing: name.size * 0.035, ...(name.spills ? { backgroundColor: color, boxShadow: `0 0 0 ${name.size * 0.2}px ${color}` } : {}) }}>{x.label}</div>
         );
       })}
       {routes.map((x) => {
         if (!x) return null;
         const Icon = x.march || x.r.traveller === "none" ? null : icons[x.r.traveller];
         const on = progress(frame, routeStart(x.i) + drawFor * 0.6, routeStart(x.i) + drawFor * 0.6 + 12);
+        // Above the line; beside it when the line runs up and down.
+        const wide = widthOf(x.r.label ?? "", f, portrait ? 40 : 32) + 36, over = x.steep ? x.label[0] + (x.label[0] + wide + 60 < mount.x + mount.w ? 1 : -1) * (wide / 2 + 46) : x.label[0];
         const onScreen = x.label[0] > width * 0.06 && x.label[0] < width * 0.94 && x.label[1] > height * 0.06 && x.label[1] < height * 0.84;
         return (
           <div key={x.i}>
             {x.r.label && on > 0 && onScreen && (
-              <div style={{ position: "absolute", left: x.label[0], top: x.label[1] - 78, transform: `translate(-50%, 0) rotate(-2deg) scale(${0.8 + on * 0.2})`, opacity: on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: inkOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 40 : 32, lineHeight: 1.2 }}>
+              <div style={{ position: "absolute", left: over, top: x.label[1] + ((x.steep ? [-26, -90, 40] : [-78, 40, 90, -140]).find((by) => !taken(over, x.label[1] + by, wide)) ?? -78), transform: `translate(-50%, 0) rotate(-2deg) scale(${0.8 + on * 0.2})`, opacity: on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: inkOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 40 : 32, lineHeight: 1.2 }}>
                 {x.r.label}
               </div>
             )}
@@ -242,18 +259,12 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
       {pins.map(({ pin, i, p }) => {
         const s = pop(pinStart(i) + 4);
         if (!pin.label || s <= 0.01) return null;
-        const left = pins.length > 1 && p![0] < meanX;
-        const flag = pin.style === "flag";
-        // Beside the pin, or moved in and above it when the edge is too close.
-        const letters = portrait ? 52 : 44, wide = widthOf(pin.label, f, letters) + 48;
-        const want = left ? p![0] - 40 - wide : p![0] + (flag ? 88 : 40);
-        const x = Math.min(mount.x + mount.w - wide - 24, Math.max(mount.x + 24, want));
-        const shift = Math.abs(x - want) > 1 ? -78 : flag ? -62 : 0;
+        const { left, wide, x, y } = tagOf(pin, p!);
         return (
           <div
             key={i}
             style={{
-              position: "absolute", left: x, width: wide, textAlign: "center", top: p![1] + shift, whiteSpace: "nowrap",
+              position: "absolute", left: x, width: wide, textAlign: "center", top: y, whiteSpace: "nowrap",
               transform: `translateY(-50%) scale(${s})`, transformOrigin: left ? "100% 50%" : "0% 50%",
               backgroundColor: t.card, color: t.onCard, padding: "8px 0 10px", boxShadow: t.world ? "0 5px 9px rgba(20,8,0,0.45)" : `0 7px 0 ${dark}`, ...displayType(f, letters),
             }}

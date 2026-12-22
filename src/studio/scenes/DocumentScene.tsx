@@ -32,12 +32,12 @@ export function DocumentScene({ scene }: { scene: SceneOf<"document"> }) {
           {scene.spots.map((x, i) => {
             const on = progress(frame, (times[i] + 0.55) * fps, (times[i] + 1.35) * fps, smooth), here = i === now ? 1 : 0.45;
             if (on <= 0) return null;
-            return <div key={i} style={{ position: "absolute", left: x.x * iw - 4, top: x.y * ih, width: (x.w * iw + 8) * on, height: x.h * ih, backgroundColor: "#FFD23F", opacity: here, mixBlendMode: "multiply" }} />;
+            return <div key={i} style={{ position: "absolute", left: x.x * iw - 4, top: x.y * ih, width: (x.w * iw + 8) * on, height: x.h * ih, backgroundColor: "#FFE873", opacity: here, mixBlendMode: "multiply" }} />;
           })}
         </Paper>
       </div>
       {still && (says || from) && (
-        <div style={{ position: "absolute", left: tall ? 70 : 90, right: tall ? 70 : 90, bottom: tall ? 400 : 130, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+        <div style={{ position: "absolute", left: tall ? 70 : 90, right: tall ? 70 : 90, bottom: tall ? 400 : 56, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
           {says && <Strip start={14} kind="card" size={tall ? 46 : 36}>{says}</Strip>}
           {from && <Strip start={20} kind="card" size={tall ? 32 : 26}>{from}</Strip>}
         </div>

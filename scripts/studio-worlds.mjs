@@ -115,7 +115,7 @@ function comic(w, h) {
   }
   const cx = w * 0.5, cy = h * 0.42, R = Math.hypot(w, h), n = 26
   const rays = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, b = ((i + 0.5) / n) * Math.PI * 2; return `<path d="M${cx} ${cy}L${cx + Math.cos(a) * R} ${cy + Math.sin(a) * R}L${cx + Math.cos(b) * R} ${cy + Math.sin(b) * R}Z"/>` }).join('')
-  return `<div style="position:absolute;inset:0;background:#2E8CE6"></div>${svg(w, h, `<g fill="#1F74CC">${rays}</g><g fill="#124E9C">${dots.join('')}</g>`)}`
+  return `<div style="position:absolute;inset:0;background:#1E66BC"></div>${svg(w, h, `<g fill="#17549F">${rays}</g><g fill="#0E3E80">${dots.join('')}</g>`)}`
 }
 
 // Cork, a warm lamp, old photographs and red string at the edges.
