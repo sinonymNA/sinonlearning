@@ -75,7 +75,7 @@ export function NumberField({ label, value, onChange, min, max, step = 1 }: { la
 export function SliderField({ label, value, onChange, min, max, step, show }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; show?: (v: number) => string }) {
   return (
     <Field label={`${label}${show ? `: ${show(value)}` : ""}`}>
-      {(id) => <input id={id} type="range" className="w-full cursor-pointer accent-[#0E9F5E]" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
+      {(id) => <input id={id} type="range" className="w-full cursor-pointer accent-[#0A7D48]" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
     </Field>
   );
 }
@@ -134,7 +134,7 @@ export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { l
 export function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#0B2E21]">
-      <input type="checkbox" className="size-4 accent-[#0E9F5E]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="size-4 accent-[#0A7D48]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

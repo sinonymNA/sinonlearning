@@ -4,7 +4,7 @@ import type { SceneOf } from "../schema";
 import { playable } from "../media";
 import { timelineAt } from "../sound";
 import { metricAt } from "../text";
-import { ContourBackdrop, displayType, fitSize, inkOn, MapBackdrop, MovingType, Paper, PaperBackdrop, Picture, PictureBackdrop, progress, smooth, Strip, usePop, usePortrait, useStyle, Vignette } from "./shared";
+import { ContourBackdrop, displayType, fitSize, inkOn, MapBackdrop, MovingType, Paper, PaperBackdrop, Picture, PictureBackdrop, progress, smooth, standOut, Strip, usePop, usePortrait, useStyle, Vignette } from "./shared";
 import { useWorld, makeProjection } from "../geo";
 import { geoGraticule10, geoPath } from "d3-geo";
 
@@ -18,7 +18,7 @@ function TurningGlobe({ centered }: { centered: boolean }) {
   const world = useWorld("110m");
   const size = Math.min(width, height);
   const zoom = centered ? 1.02 : 1.32;
-  const at: [number, number] = centered ? [0.5, 0.5] : height > width ? [0.64, 0.95] : [0.8, 0.6];
+  const at: [number, number] = centered ? [0.5, 0.5] : height > width ? [0.64, 0.95] : [0.87, 0.62];
   const rise = progress(frame, 0, 26);
   const proj = makeProjection("orthographic", { lon: 30 + frame * 0.22, lat: 18, zoom }, width, height, at);
   const path = geoPath(proj);
@@ -40,7 +40,7 @@ export function TitleScene({ scene }: { scene: SceneOf<"title"> }) {
   const mid = scene.align === "center";
   // Pictures placed on the right keep that side; otherwise the title may run wide.
   const beside = !mid && !portrait && (scene.backdrop === "map" || scene.layers.some((l) => l.x > 0.6));
-  const w = portrait ? 920 : beside ? 1080 : 1560;
+  const w = portrait ? 920 : beside ? 960 : 1560;
   const size = fitSize(scene.title, f, w, portrait ? 760 : 560, portrait ? 158 : 176);
   return (
     <AbsoluteFill>
@@ -122,8 +122,10 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
   // Position along the line, in events: it glides on as each one arrives.
   let along = 0;
   for (let i = 1; i < n; i++) along += progress(frame, at(i) - 14, at(i) + 8, smooth);
-  const gap = portrait ? Math.min(420, 1240 / n) : 700;
-  const x0 = portrait ? 150 : width * 0.3 - along * gap;
+  // A few dates fit side by side; a longer line slides past.
+  const slides = !portrait && n > 4;
+  const gap = portrait ? Math.min(420, 1240 / n) : slides ? 700 : Math.min(620, (width - 200) / n);
+  const x0 = portrait ? 150 : slides ? width * 0.3 - along * gap : (width - gap * n) / 2 + 40;
   const y0 = portrait ? 400 : height * 0.56;
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
@@ -144,7 +146,7 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
         const x = portrait ? x0 : x0 + i * gap;
         const y = portrait ? y0 + i * gap : y0;
         const now = Math.max(0, 1 - Math.abs(along - i));
-        const dim = portrait ? 1 : 0.45 + 0.55 * now;
+        const dim = !slides ? 1 : 0.45 + 0.55 * now;
         return (
           <div key={i} style={{ position: "absolute", left: 0, top: 0, opacity: dim }}>
             <div style={{ position: "absolute", left: x - 24, top: y - 24, width: 48, height: 48, borderRadius: 24, backgroundColor: t.card, border: `11px solid ${t.accent}`, transform: `scale(${s})` }} />
@@ -153,9 +155,9 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
                 <Img src={src} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
               </div>
             )}
-            <div style={{ position: "absolute", left: portrait ? 220 : x - 24, top: portrait ? y - 56 : y + 48, width: portrait ? (src ? 470 : 780) : 600, opacity: Math.min(1, s), transform: `translateY(${(1 - s) * 50}px)` }}>
+            <div style={{ position: "absolute", left: portrait ? 220 : x - 24, top: portrait ? y - 56 : y + 48, width: portrait ? (src ? 470 : 780) : Math.min(600, gap - 50), opacity: Math.min(1, s), transform: `translateY(${(1 - s) * 50}px)` }}>
               <div style={{ ...displayType(f, portrait ? 92 : 122), color: t.accent, whiteSpace: "nowrap" }}>{e.date}</div>
-              <div style={{ fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 38 : 42, lineHeight: 1.22, color: t.ink, marginTop: 4 }}>{e.label}</div>
+              <div style={{ fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 38 : 40, lineHeight: 1.22, color: t.ink, marginTop: 4 }}>{e.label}</div>
             </div>
           </div>
         );
@@ -206,7 +208,7 @@ export function VersusScene({ scene }: { scene: SceneOf<"versus"> }) {
               <Picture src={src} type={s.mediaType} fit="contain" />
             </div>
           )}
-          {value && <div style={{ ...displayType(f, fitSize(value, f, portrait ? 860 : 700, 260, 210)), color: first ? t.accent : t.highlight, whiteSpace: "nowrap" }}>{metricAt(value, progress(frame, 14, 50))}</div>}
+          {value && <div style={{ ...displayType(f, fitSize(value, f, portrait ? 860 : 700, 260, 210)), color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(value, progress(frame, 14, 50))}</div>}
           <div style={{ ...displayType(f, fitSize(s.label, f, portrait ? 860 : 700, 170, 84)), color: ink, opacity: Math.min(1, arrive) }}>{s.label}</div>
           {s.note && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: 38, lineHeight: 1.25, color: ink, opacity: progress(frame, 26, 42) * 0.86 }}>{s.note}</div>}
         </div>

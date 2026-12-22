@@ -14,10 +14,16 @@ import { simplifyFor } from "../lod";
 import { playable } from "../media";
 import { starred } from "../text";
 
-const isDark = (hex: string) => {
+export const isDark = (hex: string) => {
   const n = parseInt(hex.length < 7 ? [...hex.slice(1, 4)].map((c) => c + c).join("") : hex.slice(1, 7), 16);
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 150;
 };
+// The first colour that stands out from `on`, for marks on land or a card.
+const light = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+};
+export const standOut = (on: string, ...colors: string[]) => colors.find((c) => Math.max(light(c), light(on)) / Math.min(light(c), light(on)) >= 1.9) ?? colors[0];
 export const inkOn = (hex: string) => (isDark(hex) ? "#FFFFFF" : "#0B2E21");
 
 type Style = { t: Theme; f: FontPair; length: number };
@@ -138,7 +144,9 @@ export function PaperBackdrop() {
   return <ContourBackdrop color="#F1F7F3" line="#DCEBE2" />;
 }
 
-export function Vignette({ strength = 0.35 }: { strength?: number }) {
+export function Vignette() {
+  // On a white page a shadow only looks like dirt.
+  const strength = isDark(useStyle().t.bg) ? 0.35 : 0.05;
   return <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 50%, rgba(0,12,7,0) 55%, rgba(0,12,7,${strength}) 100%)` }} />;
 }
 

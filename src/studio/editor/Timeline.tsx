@@ -160,7 +160,7 @@ export function Timeline() {
         <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>
         <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#4F6F61]">
           Timeline zoom
-          <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#0E9F5E]" />
+          <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#0A7D48]" />
         </label>
       </div>
       <div ref={strip} data-strip className="min-h-0 flex-1 overflow-auto px-3 pb-2">

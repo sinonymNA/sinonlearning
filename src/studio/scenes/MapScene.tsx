@@ -8,7 +8,7 @@ import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, vi
 import { simplifyFor, thinLand } from "../lod";
 import { mapArrival } from "../sound";
 import { icons } from "../icons";
-import { displayType, inkOn, progress, smooth, TitleStrips, usePop, usePortrait, useStyle } from "./shared";
+import { displayType, inkOn, isDark, progress, smooth, standOut, TitleStrips, usePop, usePortrait, useStyle } from "./shared";
 
 const graticule = geoGraticule10();
 
@@ -85,6 +85,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const dark = t.landSide;
 
   const drawFor = Math.min(fps * 1.4, length * 0.28);
+  // On pale land the dark casing carries the line; on land of its own colour it would vanish.
+  const route = isDark(t.land) ? standOut(t.land, t.accent, "#FFFFFF") : t.accent;
   const routeStart = (i: number) => arrive * 0.85 + i * fps * 0.35;
   const pinStart = (i: number) => arrive * 0.75 + i * fps * 0.2;
 
@@ -97,7 +99,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     // The part drawn so far is itself a curve, so dashes stay put as it grows.
     const c1 = lerp(a, c, go), c2 = lerp(c, b, go), tip = lerp(c1, c2, go);
     const angle = Math.atan2(c2[1] - c1[1], c2[0] - c1[0]);
-    const color = r.color ?? t.accent;
+    const color = r.color ?? route;
     return { r, i, go, color, tip, angle, d: `M${a}Q${c1} ${tip}`, label: lerp(lerp(a, c, 0.5), lerp(c, b, 0.5), 0.5) };
   });
   const pins = scene.pins.map((pin, i) => ({ pin, i, p: at(pin.coords) })).filter((x) => x.p);
@@ -135,7 +137,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         })}
         {pins.map(({ pin, i, p }) => {
           const s = pop(pinStart(i));
-          return s > 0.01 && <PinMark key={i} pin={pin} p={p!} s={s} frame={frame} i={i} color={pin.color ?? (pin.style === "burst" ? t.alert : t.accent)} dark={dark} />;
+          return s > 0.01 && <PinMark key={i} pin={pin} p={p!} s={s} frame={frame} i={i} color={pin.color ?? (pin.style === "burst" ? t.alert : route)} dark={dark} />;
         })}
       </svg>
       {scene.highlights.map((h, i) => {

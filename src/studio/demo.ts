@@ -44,7 +44,7 @@ const res = parseStoryboard({
       id: "futures", type: "dataCallout", durationInSeconds: 7, headline: "The market goes official", metric: "1730", sublabel: "The shogunate recognises trading at Dojima",
       narrationText: "In 1730 the shogunate officially recognised trading at Dojima, including contracts for rice not yet delivered.",
       chartPoints: [42, 47, 44, 55, 51, 63, 58, 71, 66, 78], chartLabel: "Illustrative price swings, not historical data",
-      layers: [{ kind: "text", font: "hand", text: "prices move every day", x: 0.71, y: 0.72, w: 0.3, size: 0.06, rotation: -3, start: 3.2, enter: "type" }],
+      layers: [{ kind: "text", font: "hand", text: "prices move every day", x: 0.74, y: 0.815, w: 0.46, size: 0.065, rotation: -3, start: 3.2, enter: "type" }],
     },
     {
       id: "years", type: "timeline", durationInSeconds: 8, headline: "From warehouse to exchange",

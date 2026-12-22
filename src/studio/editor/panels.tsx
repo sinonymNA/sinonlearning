@@ -256,7 +256,7 @@ export function StylePanel() {
             const f = fontPairs[id];
             return (
               <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
-                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale }}>{f.name}</span>
+                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 19 * f.scale }}>{f.name}</span>
               </button>
             );
           })}

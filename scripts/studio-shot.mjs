@@ -1,26 +1,40 @@
-// Screenshots the Story Studio preview at given moments (development server only).
-// node scripts/studio-shot.mjs <url> <outDir> <seconds,seconds,...> [16:9|9:16] [storyboard.json]
-import { chromium } from 'playwright'
+// Stills from Story Studio at given moments, drawn by the real exporter's
+// thumbnail (so they are exactly what a video would show), plus the page.
+// node scripts/studio-shot.mjs <url> <outDir> <seconds,seconds,...> [storyboard.json] ['{"theme":"daylight"}']
+// Seconds "all" takes one still late in every scene.
 import { readFileSync } from 'node:fs'
-const [url = 'http://localhost:3000/studio', out = '.', times = '1,5', aspect = '16:9', file] = process.argv.slice(2)
+import { chromium } from 'playwright'
+const [url = 'http://localhost:3000/studio', out = '.', times = 'all', file, meta] = process.argv.slice(2)
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
   page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 400)))
-  if (file) await page.addInitScript((s) => localStorage.setItem('storystudio:v1', s), readFileSync(file, 'utf8'))
   await page.goto(url)
-  await page.getByRole('button', { name: 'Render' }).waitFor({ timeout: 60000 })
-  if (aspect === '9:16') await page.getByRole('button', { name: 'Switch to 9:16' }).click()
-  await page.waitForTimeout(1500)
+  await page.getByRole('button', { name: /^See a finished one/ }).click()
+  await page.getByRole('button', { name: 'Code', exact: true }).click()
+  const box = page.getByLabel('Storyboard JSON')
+  let sb = file && file !== '-' ? JSON.parse(readFileSync(file, 'utf8')) : JSON.parse(await box.inputValue())
+  sb = { ...sb, meta: { ...sb.meta, ...(meta ? JSON.parse(meta) : {}) } }
+  if (sb.meta.aspectRatio) { delete sb.meta.width; delete sb.meta.height }
+  await box.fill(JSON.stringify(sb))
+  await page.waitForTimeout(1200)
+  if (await page.getByRole('alert').count()) console.log(await page.getByRole('alert').innerText())
   await page.screenshot({ path: `${out}/page.png` })
-  const player = page.locator('.__remotion-player')
-  for (const t of times.split(',')) {
-    await page.evaluate((f) => window.__studioPlayer.current.seekTo(f), Math.round(Number(t) * 30))
-    await page.waitForTimeout(500)
-    await player.screenshot({ path: `${out}/t${t}.png` })
+  let from = 0
+  const all = sb.scenes.map((s) => { const t = from + s.durationInSeconds * 0.82; from += s.durationInSeconds; return t })
+  const head = await page.locator('[data-strip] > div').first().boundingBox()
+  let i = 0
+  for (const t of times === 'all' ? all : times.split(',').map(Number)) {
+    await page.mouse.click(head.x + (t / from) * (head.width - 40), head.y + 8)
+    await page.waitForTimeout(150)
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    const wait = page.waitForEvent('download')
+    await page.getByRole('button', { name: /^Thumbnail/ }).click()
+    await (await wait).saveAs(`${out}/${String(i++).padStart(2, '0')}.png`)
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
   }
-  console.log('done')
+  console.log(`${i} stills in ${out}`)
 } finally {
   await browser.close()
 }
