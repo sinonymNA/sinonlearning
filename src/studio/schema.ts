@@ -415,6 +415,15 @@ export function parseStoryboard(input: unknown): ParseResult {
   return { ok: true, storyboard: withAspect({ meta, scenes }, meta.aspectRatio) };
 }
 
+// An episode saved by an earlier version of the studio lacks the fields added
+// since. Everything read back from the browser comes through here. If a part
+// of it cannot be read, the rest is still brought up to date.
+export function upToDate(old: Storyboard): Storyboard {
+  const res = parseStoryboard(old);
+  if (res.ok) return res.storyboard;
+  return { ...old, scenes: old.scenes.map((s) => { const one = sceneSchema.safeParse(s); return one.success ? one.data : s; }) };
+}
+
 function uniqueIds<T extends { id: string }>(list: T[], name: string): T[] {
   const used = new Set<string>();
   return list.map((x, i) => {

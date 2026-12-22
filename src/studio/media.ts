@@ -2,7 +2,7 @@
 // in this browser (IndexedDB), so an episode still has its media after a
 // reload. A storyboard points at one as "media:<id>". Nothing is uploaded.
 import { useSyncExternalStore } from "react";
-import type { Storyboard } from "./schema";
+import { upToDate, type Storyboard } from "./schema.ts";
 
 export type MediaItem = { id: string; name: string; type: "image" | "video" | "audio"; blob: Blob; added: number; aspect?: number; seconds?: number; credit?: string };
 export type Project = { id: string; updated: number; storyboard: Storyboard };
@@ -120,7 +120,7 @@ export const playable = (url: string | undefined) =>
 export const isMissing = (url: string | undefined) => !!url && !playable(url);
 
 export const listProjects = async (): Promise<Project[]> =>
-  db ? ((await done(store("projects", "readonly").getAll())) as Project[]).sort((a, b) => b.updated - a.updated) : [];
+  db ? ((await done(store("projects", "readonly").getAll())) as Project[]).map((p) => ({ ...p, storyboard: upToDate(p.storyboard) })).sort((a, b) => b.updated - a.updated) : [];
 export const saveProject = async (p: Project) => void (db && (await done(store("projects", "readwrite").put(p))));
 export const deleteProject = async (id: string) => void (db && (await done(store("projects", "readwrite").delete(id))));
 

@@ -676,6 +676,29 @@ const tests = {
     return 'asked for in words, tidied, and brought back'
   },
 
+  // An episode this browser kept from an early version, before most fields existed.
+  async older() {
+    const { page, errors, close } = await open()
+    const scenes = [
+      { id: 'm', type: 'map', durationInSeconds: 4, narrationText: '', focusCoords: [10, 45], zoom: 3, projection: 'naturalEarth1', pins: [{ label: 'Venice', coords: [12.3, 45.4] }], routes: [], highlights: [] },
+      { id: 't', type: 'title', durationInSeconds: 3, title: 'Long ago' },
+    ]
+    const old = { meta: { title: 'From before', fps: 30, width: 1920, height: 1080, aspectRatio: '16:9' }, scenes }
+    await page.evaluate((storyboard) => new Promise((ok, no) => {
+      const put = (name, store, value) => new Promise((yes) => { const r = indexedDB.open(name, 1); r.onsuccess = () => { const t = r.result.transaction(store, 'readwrite'); t.objectStore(store).put(value); t.oncomplete = () => { r.result.close(); yes() }; t.onerror = no } })
+      put('storystudio', 'projects', { id: 'old', updated: Date.now(), storyboard }).then(ok, no)
+    }), old)
+    await page.reload()
+    await page.getByRole('button', { name: 'Open From before' }).click()
+    await page.getByTestId('stage').waitFor()
+    await page.waitForTimeout(800)
+    assert.equal(await page.getByText('could not be drawn').count(), 0)
+    assert.deepEqual((await board(page)).scenes[0].areas, [])
+    assert.deepEqual(errors, [])
+    await close()
+    return 'opened, drawn and brought up to date'
+  },
+
   // The internet goes away in the middle: the page still opens, edits and exports.
   // Its own context, with no requests answered by Playwright, which would stand in for the worker.
   async offline() {

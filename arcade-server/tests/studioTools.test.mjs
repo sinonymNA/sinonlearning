@@ -16,7 +16,7 @@ import { lookFrom, readable, themeOf } from '../../src/studio/look.ts'
 import { cuesFor, questionTimes, spotTimes } from '../../src/studio/sound.ts'
 import { themes } from '../../src/studio/themes.ts'
 import { momentsOf, narrationTimes } from '../../src/studio/moments.ts'
-import { blankScene, newLayer, parseStoryboard, sceneFrames, sceneStarts } from '../../src/studio/schema.ts'
+import { blankScene, newLayer, parseStoryboard, sceneFrames, sceneSchema, sceneStarts, upToDate } from '../../src/studio/schema.ts'
 import { boardFrom } from '../../src/studio/templates.ts'
 import { textBox, tidyBoard } from '../../src/studio/tidy.ts'
 import { due, spare } from '../../src/studio/versions.ts'
@@ -234,4 +234,18 @@ test('a drawn border works whichever way round it was clicked', () => {
   // Its name goes where the shape is widest at that height, even in a horseshoe.
   assert.deepEqual(roomIn([[0, 0], [100, 0], [100, 100], [80, 100], [80, 20], [60, 20], [60, 100], [0, 100]], 50), [0, 60])
   assert.equal(roomIn([[0, 0], [10, 0], [5, 5]], 90), null)
+})
+
+test('an episode saved before a field existed is brought up to date when it is read back', () => {
+  // The least an older studio could have saved: everything that has a default is missing.
+  for (const type of sceneSchema.options.map((o) => o.shape.type.value)) {
+    const old = { ...blankScene(type) }
+    for (const k of Object.keys(old)) if (!['id', 'type'].includes(k)) { const less = { ...old }; delete less[k]; if (sceneSchema.safeParse(less).success) delete old[k] }
+    const [s] = upToDate({ meta: { title: 'Old' }, scenes: [old] }).scenes
+    assert.ok(Array.isArray(s.layers) && Array.isArray(s.shots), type)
+    assert.doesNotThrow(() => { momentsOf(s); cuesFor(s) }, type)
+  }
+  // One part that cannot be read does not hold back the rest.
+  const mixed = upToDate({ meta: { title: 'Old' }, scenes: [{ id: 'x', type: 'gone' }, { id: 'm', type: 'map', durationInSeconds: 4, focusCoords: [0, 0] }] })
+  assert.deepEqual([mixed.scenes[0].type, mixed.scenes[1].areas], ['gone', []])
 })

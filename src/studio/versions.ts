@@ -1,6 +1,6 @@
 // Earlier versions of an episode, kept in this browser beside the episode
 // itself: one every few minutes of work, and any the author names.
-import type { Storyboard } from "./schema";
+import { upToDate, type Storyboard } from "./schema.ts";
 
 export type Version = { id: string; project: string; at: number; name?: string; storyboard: Storyboard };
 const EVERY = 4 * 60_000, KEEP = 40;
@@ -25,7 +25,7 @@ const store = async (mode: IDBTransactionMode) => (await open())?.transaction("v
 
 export async function listVersions(project: string): Promise<Version[]> {
   const s = await store("readonly");
-  return s ? ((await done(s.index("project").getAll(project))) as Version[]).sort((a, b) => b.at - a.at) : [];
+  return s ? ((await done(s.index("project").getAll(project))) as Version[]).map((v) => ({ ...v, storyboard: upToDate(v.storyboard) })).sort((a, b) => b.at - a.at) : [];
 }
 export async function putVersion(v: Version) {
   const s = await store("readwrite");
