@@ -45,6 +45,13 @@ const plays = {
     await tap(card, 'Light the fire')
   },
   crank: async () => {
+    // Drag the piston down by hand: the crank turns forward.
+    const box = await card.locator('.ls3').boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3 + 50, { steps: 8 })
+    await page.mouse.up()
+    assert.notEqual(await card.getByLabel('Turn the crankshaft', { exact: true }).inputValue(), '0')
     await fill('Turn the crankshaft', 180)
     await fill('Turn the crankshaft', 360)
   },
@@ -79,6 +86,7 @@ async function lesson(l, i) {
   }
   await shot(i + '-see')
   await tap(card, 'Let me try')
+  if (['cylinder', 'crank', 'strokes', 'needs'].includes(l.scene)) await card.locator('.ls3[data-ready]').waitFor()
   assert(await card.getByRole('button', { name: 'Reach the goal to continue' }).isDisabled())
   await plays[l.scene]()
   await shot(i + '-play')

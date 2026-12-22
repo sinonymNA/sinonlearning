@@ -10,9 +10,11 @@ All four Chapter 10 orders run in guided Career through the toolbox. toolkit.mjs
 
 Lesson engine v2 (`path.mjs`, `Scenes.jsx`, `Study.jsx`, `study.css`) and Milestones 0–1 replace Chapter 1's lessons. See CURRENT_STATE for the rules and the grandfathering.
 
-## Next action · A50 step 3, Milestone 2 "Keeping it alive"
+## Next action · A52 part 2, then A50 step 3
 
-Write the Milestone 2 lessons in `path.mjs` (friction and oil, oil path, heat and coolant, thermostat, radiator and fan), with one scene each in `Scenes.jsx`. Put their ids in the oil and cooling chapter's topics in `career.mjs`, with `replaces` listing the old lessons they supersede so saves keep credit. Keep `autolab-learning.test.mjs` green (evidence and term rules) and extend `autolab-path-e2e.mjs` to play them. Then do Milestones 3–6 the same way. Update any e2e that seeds old credits for a changed chapter (pattern: seed `studied`).
+1. Finish the lesson visuals (VISUALS.md): a see-through car shell (ghost body, systems coloured inside) for car-jobs, power-flow and air-paths, and an open engine bay (heat, radiator cap pressure, fan) for bay-rules. Reuse the studio setup in `cutaway.js`; check whether the existing S1 body in `vehicle.js` is good enough as the ghost shell first (A51). Keep the SVG fallbacks and the control labels the tests use. Check each beat with `scripts/autolab-lesson-shot.mjs`.
+2. Measure frame rate on a real Chromebook and phone (`?perf=1`-style counter, or DevTools) before adding more 3D.
+3. Then Milestone 2 "Keeping it alive" in `path.mjs` (friction and oil, oil path, heat and coolant, thermostat, radiator and fan) with `replaces` for the old oil and cooling lessons, built straight to the VISUALS.md standard. Keep `autolab-learning.test.mjs` green and extend `autolab-path-e2e.mjs`.
 
 ## Later · A49 then A48
 

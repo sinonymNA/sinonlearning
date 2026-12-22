@@ -48,3 +48,10 @@ User testing: "there is no teaching… it's quizzing on random stuff you don't k
 - The content test enforces the rule the old lessons broke: every answer is taught on screen first, and no word is used before it is defined. Two of the new drafts failed it (gearbox and radiator used too early) and were fixed.
 - Grandfathering keeps old saves in place; veterans gain 250 XP. Workshop mode now opens path lessons too (it would otherwise have shown the old panel).
 - Updated the game, tools, career and exam e2e for the new Chapter 1 and added `autolab-path-e2e.mjs`. Screenshot review fixed the four-needs art (lines crossed the label) and an ambiguous wrong-part hint.
+
+### A52 · 3D cutaway explainers
+
+- The user's review of the flat drawings led to a style spec and two concept images. Wrote VISUALS.md (style, colour language, status) and built `cutaway.js`: one procedural three.js scene, posed by `cycle()`, with an instanced particle pool, fire volume, spark, force and torque arrows, trails and overlay labels that stack without overlapping.
+- Scenes.jsx wraps it (`withCutaway`), keeping the SVG drawings as the fallback and every control label the tests use. Push-spin adds dragging the piston by hand.
+- Bugs found by screenshot review: additive fire vanished on the light backdrop, a back-face-culled fire volume, the phase tween wrapping through extra strokes, a point light flooding the engine orange, and React removing the canvas when a status badge appeared (three.js now owns a separate stage node).
+- New `scripts/autolab-lesson-shot.mjs` screenshots any lesson beat directly. The path e2e now waits for the 3D view and drags the piston.

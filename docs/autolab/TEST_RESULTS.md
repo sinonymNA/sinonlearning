@@ -145,3 +145,12 @@ Production build at this revision, local server on 127.0.0.1:3160, headless Chro
 - `autolab-path-e2e.mjs`: all 8 lessons from an empty profile at 844×390 (four-needs at 667×375). One wrong answer and one wrong part per lesson with feedback checked, a reload mid-question with resume, 400 XP, air job unlocked, no page errors. Screenshots reviewed.
 - `CHAPTER=1 autolab-game-e2e.mjs` (flashlight drill, both filter jobs, 600 XP after reload, Chapter 2 unlocks), plain `autolab-game-e2e.mjs`, `autolab-e2e.mjs`, `EXTENDED=1` and `ENGINE=timing GROUP=10` tools e2e, `autolab-career-e2e.mjs` (Workshop lesson screen, 400 to 500 XP), `autolab-exam-e2e.mjs` (10,150 to 10,300 XP) and `autolab-bay-e2e.mjs`: all exit 0.
 - Not run: find-it in 3D/WebGL, physical devices, assistive technology, Railway.
+
+## Checkpoint A52 · cutaway explainers
+
+Production build, local server on 127.0.0.1:3160, headless Chromium with SwiftShader.
+
+- `node --test scripts/autolab*.test.mjs`: 131/131. ESLint clean. `npm run build`: passed.
+- `autolab-path-e2e.mjs`: passed from an empty profile; the 3D view became ready in all four cutaway lessons and dragging the piston turned the crank. `CHAPTER=1 autolab-game-e2e.mjs` and `autolab-e2e.mjs`: passed.
+- Screenshots reviewed at 844×390 (DPR 1 and 2) and 667×375: sealed and open fire, crank with trails, the four strokes, every missing-need case.
+- Not run: frame rate on a Chromebook or phone (SwiftShader timing is not representative), screen readers, Safari.

@@ -704,13 +704,340 @@ function Filters({ frame, play, note, goal }) {
   )
 }
 
+// ── 3D cutaway versions (cutaway.js). The flat drawings above stay as the
+// fallback when a device has no WebGL. Controls and their labels match.
+let glOK
+function hasGL() {
+  if (glOK === undefined) {
+    try {
+      const c = document.createElement('canvas')
+      glOK = Boolean(c.getContext('webgl2') || c.getContext('webgl'))
+    } catch {
+      glOK = false
+    }
+  }
+  return glOK
+}
+function withCutaway(Flat, Deep) {
+  return function Scene(props) {
+    const [gl, setGL] = useState(hasGL)
+    return gl ? <Deep {...props} fail={() => setGL(false)} /> : <Flat {...props} />
+  }
+}
+// Hosts the three.js view. `init` is applied once when it is created, `apply`
+// after every render (it sets view, labels, highlights; never fights a tween).
+function Cutaway3D({ label, cutRef, init, apply, fail, children, ...handlers }) {
+  const host = useRef(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let cut,
+      dead = false
+    import('./cutaway.js')
+      .then(({ createCutaway }) => {
+        if (dead || !host.current) return
+        cut = createCutaway(host.current, {
+          reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        })
+        if (!cut) return fail?.()
+        cut.set(init || {})
+        cutRef.current = cut
+        setReady(true)
+      })
+      .catch(() => fail?.())
+    return () => {
+      dead = true
+      cut?.dispose()
+      cutRef.current = null
+    }
+    // Created once per mounted scene.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (ready && cutRef.current) apply(cutRef.current)
+  })
+  return (
+    <div className="ls3" role="img" aria-label={label} data-ready={ready || undefined} {...handlers}>
+      {/* three.js owns this node's children; React never renders into it. */}
+      <div className="ls3-stage" ref={host} />
+      {children}
+    </div>
+  )
+}
+
+function Cylinder3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [sealed, seal] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [tried, tryIt] = useState([])
+  useGoal(tried.length === 2, goal)
+  const looping = !play && (frame === 'burn' || frame === 'expand' || frame === 'seal')
+  useEffect(() => {
+    if (!looping) return
+    const go = () => cut.current?.fire(true)
+    const first = setTimeout(go, 350)
+    const t = setInterval(go, 2700)
+    return () => {
+      clearTimeout(first)
+      clearInterval(t)
+    }
+  }, [looping, frame])
+  function light() {
+    const k = sealed ? 'sealed' : 'open'
+    setBusy(true)
+    note(k)
+    if (!tried.includes(k)) tryIt([...tried, k])
+    if (cut.current) cut.current.fire(sealed, () => setBusy(false))
+    else setTimeout(() => setBusy(false), 1300)
+  }
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        label="Cutaway of one cylinder: piston, valves and spark plug. Burning gas pushes the piston down when the top is sealed"
+        cutRef={cut}
+        fail={fail}
+        init={{ phase: 700, view: 'top' }}
+        apply={(c) =>
+          c.set({
+            view: play && !sealed ? 'open' : 'top',
+            gas: true,
+            rpm: 0,
+            headOff: play && !sealed,
+            arrows: play || frame !== 'parts',
+            labels: frame === 'parts' && !play ? ['cylinder', 'piston'] : ['piston', 'plug'],
+            highlight: frame === 'parts' && !play ? ['piston', 'cylinder'] : [],
+          })
+        }
+      >
+        {play && <span className="ls3-badge">{sealed ? 'Top sealed' : 'Top open'}</span>}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls">
+          <button aria-pressed={!sealed} disabled={busy} onClick={() => seal(!sealed)}>
+            {sealed ? 'Top sealed · tap to open' : 'Top open · tap to seal'}
+          </button>
+          <button className="ls-go" disabled={busy} onClick={light}>
+            Light the fire
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Crank3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const drag = useRef(null)
+  const [angle, turn] = useState(0)
+  const [bottom, reach] = useState(false)
+  const [done, finish] = useState(false)
+  useGoal(done, goal)
+  function move(a) {
+    turn(a)
+    if (a >= 170 && a <= 190 && !bottom) {
+      reach(true)
+      note('bottom')
+    }
+    if (a === 360 && bottom && !done) {
+      finish(true)
+      note('top')
+    }
+  }
+  // Drag the piston: pushing it down (first half) or letting it rise (second
+  // half) turns the crank forward, like pushing a pedal round.
+  const handlers = play
+    ? {
+        onPointerDown: (e) => {
+          drag.current = { y: e.clientY, a: angle }
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+        },
+        onPointerMove: (e) => {
+          const d = drag.current
+          if (!d) return
+          const dy = e.clientY - d.y
+          d.y = e.clientY
+          d.a = Math.min(360, Math.max(0, d.a + (d.a < 180 ? dy : -dy) * 1.6))
+          const a = Math.round(d.a / 5) * 5
+          if (a !== angle) move(a)
+        },
+        onPointerUp: () => (drag.current = null),
+        onPointerCancel: () => (drag.current = null),
+      }
+    : {}
+  const auto = !play && (frame === 'once' || frame === 'pedal')
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        label={'Piston, connecting rod and crankshaft' + (play ? ' at ' + angle + ' degrees' : '')}
+        cutRef={cut}
+        fail={fail}
+        init={{ phase: 40, gas: false, view: 'engine' }}
+        apply={(c) =>
+          c.set({
+            view: 'engine',
+            gas: false,
+            arrows: 'always',
+            trails: play || frame === 'offset' || frame === 'once',
+            rpm: auto ? 14 : 0,
+            ...(auto ? {} : { phase: play ? angle : frame === 'offset' ? 90 : 40 }),
+            labels: ['piston', 'rod', 'crank'],
+            highlight: play ? [] : frame === 'rod' ? ['rod'] : frame === 'offset' ? ['crank'] : [],
+          })
+        }
+        {...handlers}
+      >
+        {play && <span className="ls3-badge">{angle}° · drag the piston</span>}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls">
+          <label>
+            Turn the crankshaft · {angle}°
+            <input type="range" min="0" max="360" step="5" value={angle} aria-label="Turn the crankshaft" onChange={(e) => move(+e.target.value)} />
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Strokes3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [v, set] = useState(0)
+  const [seen, see] = useState([])
+  useGoal(seen.length === 4, goal)
+  const auto = !play && (frame === 'words' || frame === 'two')
+  const angle = play ? (v + 360) % 720 : strokeMid[frame] ?? 450
+  const c = cycle(angle, 1)
+  function move(n) {
+    set(n)
+    const k = cycle((n + 360) % 720, 1)
+    if (!seen.includes(k.stroke)) {
+      see([...seen, k.stroke])
+      note(k.stroke)
+    }
+    if (k.spark) note('spark')
+  }
+  const order = ['intake', 'compression', 'power', 'exhaust']
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        label={'Cylinder cutaway on the ' + c.stroke + ' stroke'}
+        cutRef={cut}
+        fail={fail}
+        init={{ phase: angle, view: 'top' }}
+        apply={(k) =>
+          k.set({
+            view: 'top',
+            gas: true,
+            arrows: true,
+            rpm: auto ? 16 : 0,
+            ...(auto ? {} : { phase: angle }),
+            labels: frame === 'words' && !play ? ['intake', 'exhaust', 'piston'] : ['intake', 'exhaust', 'plug'],
+            highlight: !play && frame === 'words' ? ['valves'] : [],
+          })
+        }
+      >
+        {!auto && <span className="ls3-badge ls3-big">{c.stroke}</span>}
+        {play && (
+          <span className="ls3-steps">
+            Turn {Math.floor(v / 360) + (v === 720 ? 0 : 1)} of 2
+            {order.map((k) => (
+              <i key={k} data-on={seen.includes(k) || undefined}>
+                {k}
+              </i>
+            ))}
+          </span>
+        )}
+        {!play && frame === 'two' && <span className="ls3-badge">2 turns = 4 strokes</span>}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls">
+          <label>
+            Crankshaft · {v}°
+            <input type="range" min="0" max="720" step="10" value={v} aria-label="Crankshaft angle" onChange={(e) => move(+e.target.value)} />
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Needs3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [on, set] = useState({ air: true, fuel: true, spark: true, compression: true })
+  const [result, show] = useState('')
+  const [tried, tryIt] = useState([])
+  const [running, run] = useState(false)
+  useGoal(tried.length === 4, goal)
+  useEffect(() => {
+    if (!running || result === 'ok' || result === 'noCompression') return
+    const t = setTimeout(() => run(false), 3200)
+    return () => clearTimeout(t)
+  }, [running, result])
+  function start() {
+    const off = needs.filter(([k]) => !on[k])
+    const r = off.length ? off[0][2] : 'ok'
+    show(r)
+    note(r)
+    run(true)
+    if (off.length === 1 && !tried.includes(r)) tryIt([...tried, r])
+  }
+  const status = {
+    ok: 'Running smooth',
+    noAir: 'No air · no fire',
+    noFuel: 'No fuel · no fire',
+    noSpark: 'No spark · no fire',
+    noCompression: 'Weak and shaky',
+  }[result]
+  const focus = { air: ['intake'], fuel: ['injector'], spark: ['plug'], compression: ['piston'] }
+  const firing = result === 'ok' || result === 'noCompression'
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        label="Cylinder cutaway showing air, fuel, spark and compression"
+        cutRef={cut}
+        fail={fail}
+        init={{ phase: 360, view: 'top' }}
+        apply={(c) =>
+          c.set({
+            view: 'top',
+            gas: true,
+            arrows: true,
+            needs: play ? (running ? on : { air: true, fuel: true, spark: true, compression: true }) : { air: true, fuel: true, spark: true, compression: true },
+            rpm: play ? (running ? (firing ? 150 : 60) : 0) : frame === 'rule' ? 120 : 12,
+            labels: play ? ['intake', 'injector', 'plug'] : focus[frame] || ['intake', 'injector', 'plug', 'piston'],
+            highlight: !play && frame === 'spark' ? ['plug'] : !play && frame === 'compression' ? ['piston'] : [],
+          })
+        }
+      >
+        {play && result && (
+          <span className="ls3-badge" data-tone={result === 'ok' ? 'good' : result === 'noCompression' ? 'warn' : 'bad'}>
+            {running || firing ? status : status + ' · stalled'}
+          </span>
+        )}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls ls-grid">
+          {needs.map(([k, name]) => (
+            <button key={k} aria-pressed={on[k]} onClick={() => set({ ...on, [k]: !on[k] })}>
+              {name} {on[k] ? 'on' : 'off'}
+            </button>
+          ))}
+          <button className="ls-go" onClick={start}>
+            Start the engine
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export const scenes = {
   car: Car,
   flow: Flow,
   bay: Bay,
-  cylinder: Cylinder,
-  crank: Crank,
-  strokes: Strokes,
-  needs: Needs,
+  cylinder: withCutaway(Cylinder, Cylinder3D),
+  crank: withCutaway(Crank, Crank3D),
+  strokes: withCutaway(Strokes, Strokes3D),
+  needs: withCutaway(Needs, Needs3D),
   filters: Filters,
 }
