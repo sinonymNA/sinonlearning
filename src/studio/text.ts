@@ -76,3 +76,40 @@ export function drawnTo(points: number[][], t: number): number {
   }
   return points[points.length - 1][0];
 }
+
+// "The *big* idea" → parts, with the starred words marked.
+export function starred(text: string): { text: string; star: boolean }[] {
+  return text.split("*").map((part, i) => ({ text: part, star: i % 2 === 1 })).filter((p) => p.text);
+}
+export const unstar = (text: string) => text.replace(/\*/g, "");
+
+export type Word = { text: string; from: number; to: number }; // 0..1 through the scene
+// Splits narration into groups of a few words, each word with its own moment,
+// for captions that follow the voice. Longer words take longer to say.
+export function captionWords(text: string, maxChars: number): Word[][] {
+  const weigh = (w: string) => w.length + 2 + (/[.!?]["”’)]?$/.test(w) ? 6 : /[,;:]$/.test(w) ? 3 : 0);
+  const groups = captionChunks(text, maxChars).map((line) => line.split(" "));
+  const total = groups.flat().reduce((n, w) => n + weigh(w), 0) || 1;
+  let at = 0;
+  return groups.map((g) =>
+    g.map((w) => {
+      const from = at / total;
+      at += weigh(w);
+      return { text: w, from, to: at / total };
+    }),
+  );
+}
+
+const stamp = (s: number, sep: string) => {
+  const ms = Math.round(s * 1000);
+  const p = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
+};
+// Subtitles for YouTube, from { start, length, text } per scene in seconds.
+export function srt(scenes: { start: number; length: number; text: string }[]): string {
+  const out: string[] = [];
+  for (const s of scenes)
+    for (const g of captionWords(s.text, 60))
+      out.push(`${out.length + 1}\n${stamp(s.start + g[0].from * s.length, ",")} --> ${stamp(s.start + g[g.length - 1].to * s.length, ",")}\n${g.map((w) => w.text).join(" ")}\n`);
+  return out.join("\n");
+}

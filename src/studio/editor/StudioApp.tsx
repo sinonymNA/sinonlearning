@@ -1,322 +1,177 @@
 "use client";
-// Sinon Story Studio: storyboard editor on the left, live preview and export
-// on the right. The storyboard is the only state that matters; the scene list
-// and the JSON tab are two views of it.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Player, type PlayerRef } from "@remotion/player";
-import {
-  ChartLine, ChevronDown, ChevronRight, Copy, Download, FilePlay, Globe2, MoveDown, MoveUp, Music, Plus, RectangleHorizontal, RectangleVertical, Trash2, Upload, X,
-} from "lucide-react";
-import {
-  blankScene, demoStoryboard, parseStoryboard, readStoryboard, sceneFrames, sceneStarts, totalFrames, withAspect, type Meta, type Scene, type SceneType, type Storyboard,
-} from "../schema";
-import { addUpload, isMissing } from "../media";
+// Sinon Story Studio. The home screen picks an episode; the editor shows it as
+// a video you can take hold of, with a timeline under it.
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Braces, Check, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, Undo2, Volume2, X } from "lucide-react";
+import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
-import { download, loadStudioFonts, slug } from "../exportVideo";
-import { VideoComposition } from "../VideoComposition";
-import { button, CheckField, FileButton, iconButton, SelectField, TextField } from "./fields";
-import { SceneForm } from "./SceneForm";
-import { ExportPanel } from "./ExportPanel";
+import { loadStudioFonts } from "../exportVideo";
+import { listProjects, openLibrary, saveProject, useLibrary, type Project } from "../media";
+import { button, iconButton, lime } from "./fields";
+import { LayerInspector, SceneInspector } from "./forms";
+import { AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, StylePanel } from "./panels";
+import { ExportDialog } from "./ExportPanel";
+import { Home } from "./Home";
+import { Stage } from "./Stage";
+import { kinds, Timeline } from "./Timeline";
+import { StudioProvider, useStudio } from "./store";
 
-const STORE = "storystudio:v1";
-const kinds: Record<SceneType, { name: string; icon: typeof Globe2 }> = {
-  map: { name: "Map", icon: Globe2 },
-  framedClip: { name: "Framed clip", icon: FilePlay },
-  dataCallout: { name: "Data callout", icon: ChartLine },
+const OLD = "storystudio:v1"; // where the first version kept its one episode
+
+const tabs = {
+  add: { name: "Add", icon: Plus, panel: AddPanel },
+  script: { name: "Script", icon: ScrollText, panel: ScriptPanel },
+  media: { name: "Media", icon: ImageIcon, panel: MediaPanel },
+  style: { name: "Style", icon: Palette, panel: StylePanel },
+  sound: { name: "Sound", icon: Volume2, panel: SoundPanel },
+  json: { name: "Code", icon: Braces, panel: JsonPanel },
 };
 
-function restore(): Storyboard {
-  try {
-    const res = parseStoryboard(JSON.parse(localStorage.getItem(STORE) ?? "null"));
-    if (res.ok) return res.storyboard;
-  } catch {}
-  return demoStoryboard;
+export default function StudioApp() {
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [open, setOpen] = useState<Project | null>(null);
+  const [saved, setSaved] = useState(true);
+  const refresh = () => listProjects().then((list) => setProjects(list), () => setProjects([]));
+  useEffect(() => {
+    void loadStudioFonts();
+    void (async () => {
+      const ok = await openLibrary();
+      setSaved(ok);
+      await Promise.allSettled([loadWorld("110m"), loadWorld("50m")]);
+      try {
+        const old = ok && localStorage.getItem(OLD);
+        const res = old && parseStoryboard(JSON.parse(old));
+        if (res && res.ok) await saveProject({ id: "first", updated: Date.now(), storyboard: res.storyboard });
+        if (old) localStorage.removeItem(OLD);
+      } catch {} // an unreadable old episode stays where it was
+      await refresh();
+    })();
+  }, []);
+  function begin(storyboard: Storyboard) {
+    const p: Project = { id: newId("episode"), updated: Date.now(), storyboard };
+    saveProject(p).catch(() => setSaved(false));
+    setOpen(p);
+  }
+  if (!projects) return <main className="flex h-dvh items-center justify-center bg-[#F3FAF5] font-semibold text-[#0B3D2C]">Opening your studio…</main>;
+  if (!open) return <Home projects={projects} saved={saved} onOpen={setOpen} onNew={begin} onGone={() => void refresh()} />;
+  return (
+    <StudioProvider key={open.id} id={open.id} first={open.storyboard}>
+      <Editor onHome={() => void refresh().then(() => setOpen(null))} />
+    </StudioProvider>
+  );
 }
 
-const titleOf = (s: Scene) =>
-  (s.type === "framedClip" ? s.caption || s.sourceLabel : s.headline) || s.narrationText || kinds[s.type].name;
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function Editor({ onHome }: { onHome: () => void }) {
+  const s = useStudio();
+  const { sb, scene, layer, player } = s;
+  const [tab, setTab] = useState<keyof typeof tabs | null>("add");
+  const [exporting, setExporting] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  useLibrary(); // pictures and sounds appear the moment they are added
 
-export default function StudioApp() {
-  const [storyboard, setStoryboard] = useState(restore);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<"scenes" | "json">("scenes");
-  // Text being typed in the JSON tab; null shows the storyboard itself.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [notice, setNotice] = useState<{ text: string; undo?: Storyboard } | null>(null);
-  const [voiceLength, setVoiceLength] = useState<{ url: string; seconds: number } | null>(null);
-  const [current, setCurrent] = useState(0);
-  const player = useRef<PlayerRef>(null);
-
-  const { meta, scenes } = storyboard;
-  const frames = totalFrames(storyboard);
-  const seconds = frames / meta.fps;
-  const starts = useMemo(() => sceneStarts(storyboard), [storyboard]);
-
+  const live = useRef(s);
   useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(STORE, JSON.stringify(storyboard));
-      } catch {} // private browsing or a full disk: Export JSON still works
-    }, 300);
-    return () => clearTimeout(t);
-  }, [storyboard]);
-  useEffect(() => {
+    live.current = s;
     // Lets scripts/studio-shot.mjs seek to an exact frame. Development only.
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __studioPlayer: player });
-    void loadStudioFonts();
-    void Promise.allSettled([loadWorld("110m"), loadWorld("50m")]);
-  }, []);
+  });
   useEffect(() => {
-    const p = player.current;
-    if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => {
-      let i = starts.length - 1;
-      while (i > 0 && starts[i] > e.detail.frame) i--;
-      setCurrent(i);
+    const typing = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest("input:not([type=range]):not([type=checkbox]), textarea, select, dialog, [role=dialog], audio");
+    const key = (e: KeyboardEvent) => {
+      const x = live.current, p = x.player.current;
+      const mod = e.ctrlKey || e.metaKey;
+      if (typing(e)) return;
+      const k = e.key.toLowerCase();
+      const button = e.target instanceof HTMLElement && !!e.target.closest("button, summary, a");
+      const nudge = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+      if (mod && k === "z") (e.shiftKey ? x.redo : x.undo)();
+      else if (mod && k === "y") x.redo();
+      else if (mod && k === "d") x.duplicate();
+      else if (mod || (e.altKey && nudge)) return;
+      else if (k === " " && !button) p?.toggle();
+      else if (k === "delete" || k === "backspace") x.remove();
+      else if (k === "escape") x.select(x.scene.id, null, false);
+      else if (k === "s") x.split();
+      else if (nudge && x.layer) {
+        const by = e.shiftKey ? 0.05 : 0.005;
+        x.setLayer({ x: Math.round((x.layer.x + nudge[0] * by) * 1000) / 1000, y: Math.round((x.layer.y + nudge[1] * by) * 1000) / 1000 }, "nudge");
+      } else if (nudge && nudge[0] && p && !(e.target instanceof HTMLInputElement)) p.seekTo(Math.max(0, p.getCurrentFrame() + nudge[0] * (e.shiftKey ? 30 : 1)));
+      else return;
+      e.preventDefault();
     };
-    p.addEventListener("frameupdate", onFrame);
-    return () => p.removeEventListener("frameupdate", onFrame);
-  }, [starts]);
-
-  const commit = useCallback((next: Storyboard) => {
-    setStoryboard(next);
-    setDraft(null);
-    setErrors([]);
+    const paste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault();
+      void live.current.addFiles(files);
+    };
+    addEventListener("keydown", key);
+    addEventListener("paste", paste);
+    return () => {
+      removeEventListener("keydown", key);
+      removeEventListener("paste", paste);
+    };
   }, []);
-  const setMeta = (p: Partial<Meta>) => commit({ ...storyboard, meta: { ...meta, ...p } });
-  const setScenes = (next: Scene[]) => commit({ ...storyboard, scenes: next });
-  const setScene = (s: Scene) => setScenes(scenes.map((x) => (x.id === s.id ? s : x)));
 
-  // Show a scene after its entrance has finished, unless the video is playing.
-  function select(i: number, open = true) {
-    if (open) setSelected((id) => (id === scenes[i].id ? null : scenes[i].id));
-    const p = player.current;
-    p?.seekTo(starts[i] + (p.isPlaying() ? 0 : Math.floor(sceneFrames(scenes[i], meta.fps) * 0.7)));
-  }
-  function add(type: SceneType) {
-    const s = blankScene(type);
-    setScenes([...scenes, s]);
-    setSelected(s.id);
-    setTimeout(() => player.current?.seekTo(frames + Math.floor(sceneFrames(s, meta.fps) * 0.7)), 60);
-  }
-  function duplicate(i: number) {
-    const s = { ...structuredClone(scenes[i]), id: blankScene(scenes[i].type).id };
-    setScenes([...scenes.slice(0, i + 1), s, ...scenes.slice(i + 1)]);
-    setSelected(s.id);
-  }
-  function move(i: number, by: number) {
-    const next = [...scenes];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    setScenes(next);
-  }
-  function remove(i: number) {
-    setNotice({ text: "Scene deleted.", undo: storyboard });
-    setScenes(scenes.filter((_, j) => j !== i));
-  }
-  function editJson(text: string) {
-    setDraft(text);
-    const res = readStoryboard(text);
-    setErrors(res.ok ? [] : res.errors);
-    if (res.ok) setStoryboard(res.storyboard);
-  }
-  async function importJson(file: File) {
-    const res = readStoryboard(await file.text());
-    if (!res.ok) return setNotice({ text: `${file.name} was not imported. ${res.errors[0]}` });
-    setNotice({ text: `Imported ${file.name}.`, undo: storyboard });
-    commit(res.storyboard);
-    setSelected(null);
-  }
-
-  const jsonText = draft ?? JSON.stringify(storyboard, null, 2);
-  const voice = meta.voiceoverUrl;
-  const portrait = meta.aspectRatio === "9:16";
-  const inputProps = useMemo(() => ({ storyboard }), [storyboard]);
-  const tabClass = (on: boolean) =>
-    `flex-1 border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-amber-500 ${on ? "border-amber-500 text-slate-50" : "border-transparent text-slate-400 hover:text-slate-200"}`;
-
+  const Panel = tab && tabs[tab].panel;
+  const { icon: Icon, name } = kinds[scene.type];
   return (
-    <main className="flex min-h-dvh flex-col bg-slate-950 text-slate-100 lg:h-dvh lg:flex-row">
-      <section aria-label="Editor" className="order-2 flex min-h-0 w-full flex-col border-slate-800 bg-slate-900/60 lg:order-1 lg:w-[420px] lg:shrink-0 lg:border-r">
-        <header className="space-y-3 p-4 pb-3">
-          <h1 className="font-display text-xl font-semibold">Sinon Story Studio</h1>
-          <div className="flex flex-wrap gap-2">
-            <FileButton label="Import JSON" accept="application/json,.json,.txt" onFile={importJson}>
-              <Upload size={14} /> Import
-            </FileButton>
-            <button type="button" className={button} onClick={() => download(new Blob([JSON.stringify(storyboard, null, 2)], { type: "application/json" }), `${slug(meta.title)}.json`)}>
-              <Download size={14} /> Export JSON
-            </button>
-            <button type="button" className={button} aria-label={`Switch to ${portrait ? "16:9" : "9:16"}`} onClick={() => commit(withAspect(storyboard, portrait ? "16:9" : "9:16"))}>
-              {portrait ? <RectangleVertical size={14} /> : <RectangleHorizontal size={14} />} {meta.aspectRatio}
-            </button>
-          </div>
-        </header>
-        <div role="tablist" className="flex border-b border-slate-800 px-2">
-          <button type="button" role="tab" aria-selected={tab === "scenes"} className={tabClass(tab === "scenes")} onClick={() => setTab("scenes")}>
-            Scenes
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "json"} className={tabClass(tab === "json")} onClick={() => setTab("json")}>
-            JSON
-          </button>
-        </div>
-        {notice && (
-          <div role="status" className="flex items-center gap-2 border-b border-slate-800 bg-slate-800/70 px-4 py-2 text-sm">
-            <span className="min-w-0 flex-1">{notice.text}</span>
-            {notice.undo && (
-              <button type="button" className="font-semibold text-amber-400 hover:text-amber-300" onClick={() => { commit(notice.undo!); setNotice(null); }}>
-                Undo
+    <main
+      className="flex min-h-dvh flex-col bg-[#EAF5EE] text-[#0B2E21] lg:h-dvh lg:overflow-hidden" style={{ colorScheme: "light", fontFamily: '"Studio Hanken", system-ui, sans-serif' }}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropping(true); } }}
+      onDragLeave={(e) => { if (!e.relatedTarget) setDropping(false); }}
+      onDropCapture={() => setDropping(false)}
+      onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void s.addFiles([...e.dataTransfer.files]); }}
+    >
+      <header className="flex items-center gap-1.5 border-b border-[#D5E8DC] bg-white px-3 py-2">
+        <button type="button" className={iconButton} aria-label="All episodes" title="All episodes" disabled={!s.saved} onClick={onHome}><ArrowLeft size={18} /></button>
+        <input aria-label="Episode title" value={sb.meta.title} onChange={(e) => s.setMeta({ title: e.target.value })} style={{ fontFamily: '"Studio Dela", sans-serif' }}
+          className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-[15px] hover:border-[#CFE3D7] focus:border-[#0E9F5E] focus:outline-none sm:max-w-md" />
+        <span aria-live="polite" className="hidden items-center gap-1 text-xs text-[#4F6F61] sm:flex">{s.saved ? <><Check size={13} /> Saved</> : "Saving…"}</span>
+        <span className="hidden flex-1 lg:block" />
+        <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={s.undo}><Undo2 size={18} /></button>
+        <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.canRedo} onClick={s.redo}><Redo2 size={18} /></button>
+        <button type="button" className={lime + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <nav aria-label="Tools" className="order-2 flex shrink-0 overflow-x-auto border-[#D5E8DC] bg-white lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:py-2">
+          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => {
+            const { icon: I, name: n } = tabs[k];
+            return (
+              <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(tab === k ? null : k)}
+                className={`m-1 flex min-w-14 flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[#0E9F5E] lg:flex-none ${tab === k ? "bg-[#0B3D2C] text-white" : "text-[#4F6F61] hover:bg-[#E3F3EA]"}`}>
+                <I size={19} /> {n}
               </button>
-            )}
-            <button type="button" className={iconButton} aria-label="Dismiss" onClick={() => setNotice(null)}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
-        {tab === "json" ? (
-          <div role="tabpanel" className="flex min-h-[60dvh] flex-1 flex-col gap-2 p-4 lg:min-h-0">
-            <textarea
-              aria-label="Storyboard JSON"
-              aria-invalid={errors.length > 0}
-              spellCheck={false}
-              value={jsonText}
-              onChange={(e) => editJson(e.target.value)}
-              className={`min-h-0 flex-1 resize-none rounded-md border bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-200 focus:outline-none focus:ring-1 ${errors.length ? "border-red-500 focus:ring-red-500" : "border-slate-700 focus:border-amber-500 focus:ring-amber-500"}`}
-            />
-            {errors.length > 0 ? (
-              <div role="alert" className="text-sm text-red-300">
-                <p>The preview keeps the last working version until this is fixed:</p>
-                <ul className="mt-1 list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">Paste a script here and the preview updates straight away.</p>
-            )}
-          </div>
-        ) : (
-          <div role="tabpanel" className="min-h-0 flex-1 space-y-4 p-4 lg:overflow-y-auto">
-            <section aria-label="Episode" className="space-y-3">
-              <TextField label="Episode title" value={meta.title} onChange={(title) => setMeta({ title })} />
-              <div className="flex items-end gap-4">
-                <SelectField label="Map land" value={meta.landStyle} options={[["charcoal", "Charcoal"], ["parchment", "Parchment"]]} onChange={(landStyle) => setMeta({ landStyle })} />
-                <div className="flex-1 pb-1.5">
-                  <CheckField label="Show narration" checked={meta.showCaptions} onChange={(showCaptions) => setMeta({ showCaptions })} />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <FileButton label="Upload voiceover" accept="audio/*,.mp3,.wav" onFile={(f) => setMeta({ voiceoverUrl: addUpload(f), voiceoverName: f.name })}>
-                  <Music size={14} /> {voice ? "Replace voiceover" : "Upload voiceover"}
-                </FileButton>
-                {voice && (
-                  <>
-                    <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{meta.voiceoverName ?? voice}</span>
-                    <button type="button" className={iconButton} aria-label="Remove voiceover" onClick={() => setMeta({ voiceoverUrl: undefined, voiceoverName: undefined })}>
-                      <Trash2 size={16} />
-                    </button>
-                  </>
-                )}
-              </div>
-              {isMissing(voice) && <p className="text-xs text-amber-400">Uploads last until the tab closes. Upload {meta.voiceoverName ?? "the voiceover"} again to use it.</p>}
-              {voice && !isMissing(voice) && (
-                <>
-                  <audio className="hidden" preload="metadata" src={voice} onLoadedMetadata={(e) => setVoiceLength({ url: voice, seconds: e.currentTarget.duration })} />
-                  {voiceLength?.url === voice && Number.isFinite(voiceLength.seconds) && (
-                    <p className={`text-xs ${voiceLength.seconds > seconds + 0.5 ? "text-amber-400" : "text-slate-400"}`}>
-                      Voiceover {clock(voiceLength.seconds)}, scenes {clock(seconds)}.
-                      {voiceLength.seconds > seconds + 0.5 && " The end of the voiceover will be cut off."}
-                    </p>
-                  )}
-                </>
-              )}
-            </section>
-            <ol aria-label="Scenes" className="space-y-2">
-              {scenes.map((s, i) => {
-                const { icon: Icon, name } = kinds[s.type];
-                const open = selected === s.id;
-                return (
-                  <li key={s.id} className={`rounded-lg border bg-slate-900 ${open ? "border-amber-500/70" : "border-slate-700"}`}>
-                    <button type="button" aria-expanded={open} onClick={() => select(i)} className="flex w-full items-center gap-2.5 rounded-lg px-3 pb-1 pt-2.5 text-left focus-visible:outline-2 focus-visible:outline-amber-500">
-                      <Icon size={18} className="shrink-0 text-amber-500" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{titleOf(s)}</span>
-                      {open ? <ChevronDown size={16} className="text-slate-400" /> : <ChevronRight size={16} className="text-slate-400" />}
-                    </button>
-                    <div className="flex items-center pb-1 pl-10 pr-1.5">
-                      <span className="flex-1 text-xs text-slate-400">{name}, {s.durationInSeconds} s</span>
-                      <button type="button" className={iconButton} disabled={i === 0} aria-label={`Move scene ${i + 1} up`} onClick={() => move(i, -1)}><MoveUp size={15} /></button>
-                      <button type="button" className={iconButton} disabled={i === scenes.length - 1} aria-label={`Move scene ${i + 1} down`} onClick={() => move(i, 1)}><MoveDown size={15} /></button>
-                      <button type="button" className={iconButton} aria-label={`Duplicate scene ${i + 1}`} onClick={() => duplicate(i)}><Copy size={15} /></button>
-                      <button type="button" className={iconButton} disabled={scenes.length === 1} aria-label={`Delete scene ${i + 1}`} onClick={() => remove(i)}><Trash2 size={15} /></button>
-                    </div>
-                    {open && <SceneForm key={s.id} scene={s} onChange={setScene} />}
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(kinds) as SceneType[]).map((t) => (
-                <button key={t} type="button" className={button} onClick={() => add(t)}>
-                  <Plus size={14} /> {kinds[t].name}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="text-xs text-slate-400 underline hover:text-slate-200"
-              onClick={() => {
-                setNotice({ text: "Demo episode loaded.", undo: storyboard });
-                commit(demoStoryboard);
-                setSelected(null);
-              }}
-            >
-              Load the demo episode
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Preview" className="order-1 flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 lg:order-2 lg:p-5">
-        {/* The box is measured with container units, so the player always fits it. */}
-        <div className="relative h-[56dvh] min-h-0 lg:h-auto lg:flex-1" style={{ containerType: "size" }}>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Player
-              ref={player}
-              component={VideoComposition}
-              inputProps={inputProps}
-              durationInFrames={frames}
-              fps={meta.fps}
-              compositionWidth={meta.width}
-              compositionHeight={meta.height}
-              controls
-              alwaysShowControls={false}
-              initialFrame={Math.min(frames - 1, Math.floor(sceneFrames(scenes[0], meta.fps) * 0.7))}
-              errorFallback={({ error }) => <div style={{ padding: 40, color: "#FCA5A5", fontSize: 32 }}>This scene could not be drawn: {error.message}</div>}
-              style={{
-                width: `min(100cqw, 100cqh * ${meta.width / meta.height})`,
-                aspectRatio: `${meta.width} / ${meta.height}`,
-                borderRadius: 10,
-                overflow: "hidden",
-                boxShadow: "0 0 0 1px #334155",
-              }}
-            />
-          </div>
-        </div>
-        <nav aria-label="Jump to scene" className="flex gap-1">
-          {scenes.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-current={i === current}
-              title={titleOf(s)}
-              onClick={() => select(i, false)}
-              style={{ flexGrow: s.durationInSeconds, flexBasis: 0 }}
-              className={`min-w-6 truncate rounded px-2 py-1.5 text-left text-xs focus-visible:outline-2 focus-visible:outline-amber-500 ${i === current ? "bg-amber-500 font-semibold text-slate-950" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}
-            >
-              {i + 1}. {titleOf(s)}
-            </button>
-          ))}
+            );
+          })}
         </nav>
-        <ExportPanel storyboard={storyboard} onStart={() => player.current?.pause()} />
-      </section>
+        {Panel && <aside aria-label={tabs[tab].name} className="relative order-3 shrink-0 overflow-y-auto border-[#D5E8DC] bg-white p-3.5 lg:order-none lg:w-[290px] lg:border-r"><Panel /></aside>}
+        <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none">
+          <div className="relative h-[46dvh] min-h-0 p-3 lg:h-auto lg:flex-1 lg:p-4"><Stage /></div>
+          <div className="h-[236px] shrink-0"><Timeline /></div>
+        </div>
+        <aside id="inspector" aria-label="Settings" className="relative order-4 shrink-0 overflow-y-auto border-[#D5E8DC] bg-white p-3.5 lg:order-none lg:w-[310px] lg:border-l">
+          {layer ? (
+            <>
+              <button type="button" className="mb-2 cursor-pointer text-xs font-semibold text-[#0E7A49] hover:underline" onClick={() => s.select(scene.id, null, false)}>‹ Back to the scene</button>
+              <LayerInspector key={layer.id} layer={layer} />
+            </>
+          ) : (
+            <>
+              <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold"><Icon size={17} className="text-[#0E7A49]" /> {name} scene</h2>
+              <SceneInspector key={scene.id} />
+            </>
+          )}
+        </aside>
+      </div>
+      {s.notice && (
+        <div role="status" className={`fixed bottom-60 left-1/2 z-40 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[#A8231D]" : "bg-[#0B3D2C]"}`}>
+          {s.notice.text}
+          <button type="button" className={iconButton + " !size-6 !text-white hover:!bg-white/20"} aria-label="Dismiss" onClick={s.hush}><X size={14} /></button>
+        </div>
+      )}
+      {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[#0E9F5E] pt-20"><span className={button + " !border-[#0E9F5E] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </main>
   );
 }

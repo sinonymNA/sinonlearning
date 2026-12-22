@@ -1,0 +1,356 @@
+// The panels on the left: add things, write the script, find pictures, and set
+// the look and sound of the whole episode.
+import { useEffect, useRef, useState } from "react";
+import { ClipboardCopy, Mic, Music, Search, Trash2, Upload } from "lucide-react";
+import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type SceneType, type Storyboard } from "../schema";
+import { fontPairIds, fontPairs, themeIds, themes } from "../themes";
+import { icons } from "../icons";
+import { addMedia, isMissing, itemOf, playable, refOf, removeMedia, useLibrary } from "../media";
+import { fetchPicture, searchCommons, type FreePicture } from "../commons";
+import { promptFor } from "../prompt";
+import { readingTime, scriptToScenes } from "../script";
+import { strokes } from "../scenes/Layers";
+import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, TextField, tile, warn } from "./fields";
+import { countryList, transitionNames } from "./forms";
+import { kinds, titleOf } from "./Timeline";
+import { Teleprompter } from "./Recorder";
+import { useStudio } from "./store";
+
+const markNames = { circle: "Circle", underline: "Underline", arrow: "Arrow", curve: "Curved arrow", highlight: "Highlight", cross: "Cross", box: "Box", scribble: "Scribble" };
+const markShape = { circle: 1.5, underline: 5, arrow: 2.6, curve: 1.3, highlight: 6, cross: 1, box: 1.5, scribble: 2.4 };
+const stickers = [["rice-bale", "Rice bale", 1.625], ["gold-koban", "Gold coin", 0.64], ["rice-ticket", "Rice ticket", 0.655], ["kura-warehouse", "Warehouse", 1.19], ["trading-ship", "Trading ship", 1.1875]] as const;
+
+export function AddPanel() {
+  const { addScene, addLayer, placeMedia: place, addFiles } = useStudio();
+  return (
+    <>
+      <Section title="Scene">
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(kinds) as SceneType[]).map((k) => {
+            const { icon: Icon, name, about } = kinds[k];
+            return (
+              <button key={k} type="button" aria-label={`Add ${name} scene`} className={tile + " p-2.5"} onClick={() => addScene(k)}>
+                <Icon size={20} className="text-[#0E7A49]" />
+                <span className="mt-1.5 block text-[13px] font-bold text-[#0B2E21]">{name}</span>
+                <span className="block text-[11px] leading-snug text-[#4F6F61]">{about}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      <Section title="On this scene">
+        <FileButton label="Add a picture or clip on top" accept="image/*,video/*" multiple className={primary + " w-full"} onFiles={(f) => void addFiles(f, { x: 0.5, y: 0.45 })}><Upload size={15} /> Picture or clip</FileButton>
+        <div className="grid grid-cols-3 gap-2">
+          {([
+            ["Headline", "BIG", { text: "Big words", font: "display", size: 0.11, w: 0.6 }, '"Studio Dela"'],
+            ["Label", "Label", { text: "A label", font: "text", size: 0.045, w: 0.3, fill: "label", enter: "left" }, '"Studio Hanken"'],
+            ["Handwritten", "note", { text: "look at this!", font: "hand", size: 0.075, w: 0.35, rotation: -5, enter: "type" }, '"Studio Hand"'],
+          ] as const).map(([name, shown, more, face]) => (
+            <button key={name} type="button" aria-label={`Add ${name.toLowerCase()} text`} className={tile + " flex flex-col items-center gap-1 px-1 py-2"} onClick={() => addLayer(newLayer("text", { x: 0.5, y: 0.45, ...more }))}>
+              <span style={{ fontFamily: face }} className="flex h-7 items-center text-lg text-[#0B2E21]">{shown}</span>
+              <span className="text-[11px] font-semibold text-[#4F6F61]">{name}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Hand-drawn marks">
+        <div className="grid grid-cols-4 gap-2">
+          {marks.map((m) => (
+            <button key={m} type="button" aria-label={`Add ${markNames[m].toLowerCase()}`} title={markNames[m]} className={tile + " flex h-14 items-center justify-center"}
+              onClick={() => addLayer(newLayer("mark", { shape: m, aspect: markShape[m], enter: "draw", x: 0.5, y: 0.45, w: 0.2 }))}>
+              <svg width={42} height={30} viewBox="-4 -4 50 38">
+                {strokes(m, 42, m === "underline" ? 14 : 30).map((d, i) => <path key={i} d={d} fill="none" stroke="#E5383B" strokeOpacity={m === "highlight" ? 0.45 : 1} strokeWidth={m === "highlight" ? 14 : 3} strokeLinecap="round" strokeLinejoin="round" />)}
+              </svg>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Icons">
+        <div className="grid grid-cols-7 gap-1">
+          {iconNames.map((n) => {
+            const Icon = icons[n];
+            return <button key={n} type="button" aria-label={`Add ${n} icon`} title={n} className={iconButton} onClick={() => addLayer(newLayer("icon", { icon: n, x: 0.5, y: 0.45, w: 0.09 }))}><Icon size={18} /></button>;
+          })}
+        </div>
+      </Section>
+      <Section title="Stickers">
+        <div className="grid grid-cols-3 gap-2">
+          {stickers.map(([file, name, aspect]) => (
+            // eslint-disable-next-line @next/next/no-img-element -- small local drawings
+            <button key={file} type="button" aria-label={`Add ${name}`} className={tile + " flex h-20 items-center justify-center p-2"} onClick={() => place({ url: `/studio/stickers/${file}.svg`, type: "image", name, aspect }, "layer")}><img src={`/studio/stickers/${file}.svg`} alt="" className="max-h-full max-w-full" /></button>
+          ))}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+// Turns pasted text into an episode. A chatbot's answer arrives as a
+// storyboard, which this recognises too.
+export function readScript(text: string): { board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string } {
+  if (/^\s*(```|\{)/.test(text) || /"scenes"\s*:/.test(text)) {
+    const res = readStoryboard(text);
+    return res.ok ? { board: res.storyboard, title: res.storyboard.meta.title, scenes: res.storyboard.scenes } : { title: "", scenes: [], error: res.errors[0] };
+  }
+  const { title, scenes } = scriptToScenes(text, countryList());
+  return scenes.length ? { title, scenes } : { title: "", scenes: [], error: "Write or paste a few sentences first." };
+}
+
+export function CopyPrompt() {
+  const [topic, setTopic] = useState("");
+  const [state, setState] = useState<"" | "copied" | "manual">("");
+  return (
+    <div className="space-y-2">
+      <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={(v) => { setTopic(v); setState(""); }} />
+      <button type="button" className={button} onClick={() => navigator.clipboard.writeText(promptFor(topic)).then(() => setState("copied"), () => setState("manual"))}><ClipboardCopy size={14} /> {state === "copied" ? "Copied" : "Copy the prompt"}</button>
+      {state === "manual" && <textarea readOnly rows={5} aria-label="Prompt" className="w-full rounded-lg border border-[#CFE3D7] p-2 text-xs" value={promptFor(topic)} onFocus={(e) => e.target.select()} />}
+      <p className={note}>Paste it into any chatbot, then paste the answer into the script box. Check every date, number and quote it gives you.</p>
+    </div>
+  );
+}
+
+export function ScriptPanel() {
+  const { sb, scene, setScene, select, addScenes, update, say } = useStudio();
+  const [text, setText] = useState("");
+  const [reading, setReading] = useState(false);
+  function make(replace: boolean) {
+    const got = readScript(text);
+    if (got.error) return say(got.error, true);
+    if (replace) {
+      update((x) => (got.board ? { ...got.board, meta: { ...x.meta, title: got.board.meta.title } } : { ...x, scenes: got.scenes }));
+      select(got.scenes[0].id, null, false);
+      say("Episode replaced. Undo brings the old one back.");
+    } else addScenes(got.scenes);
+    setText("");
+  }
+  return (
+    <>
+      {reading && <Teleprompter onClose={() => setReading(false)} />}
+      <Section title="Paste a script">
+        <TextField label="Script" rows={6} value={text} placeholder={"One paragraph per scene. Places, numbers, dates and quotes become maps, charts, timelines and quote cards."} onChange={setText} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primary} disabled={!text.trim()} onClick={() => make(false)}>Add as scenes</button>
+          <button type="button" className={button} disabled={!text.trim()} onClick={() => make(true)}>Replace episode</button>
+        </div>
+      </Section>
+      <Section title="Get a draft from a chatbot" open={false}><CopyPrompt /></Section>
+      <Section title="Narration">
+        <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>
+        <ol className="space-y-2">
+          {sb.scenes.map((s, i) => (
+            <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[#0E9F5E] bg-[#F3FAF5]" : "border-[#D5E8DC]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
+              <TextField label={`${i + 1}. ${titleOf(s).slice(0, 34)}`} rows={2} value={s.narrationText} onChange={(narrationText) => setScene({ narrationText }, "narr", s.id)} />
+              <p className="mt-1 text-[11px] text-[#4F6F61]">{s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </>
+  );
+}
+
+export function MediaPanel() {
+  const { placeMedia: place, addFiles, say, sb } = useStudio();
+  const items = useLibrary();
+  const [words, setWords] = useState("");
+  const [found, setFound] = useState<FreePicture[] | null>(null);
+  const [busy, setBusy] = useState<string>("");
+  const search = useRef<AbortController | null>(null);
+  useEffect(() => () => search.current?.abort(), []);
+  async function go() {
+    if (!words.trim()) return;
+    search.current?.abort();
+    const mine = (search.current = new AbortController());
+    setBusy("search");
+    try {
+      setFound(await searchCommons(words, mine.signal));
+    } catch (e) {
+      if (!mine.signal.aborted) say(`Wikimedia Commons could not be reached. ${(e as Error).message}`, true);
+    } finally {
+      if (search.current === mine) setBusy("");
+    }
+  }
+  async function take(p: FreePicture) {
+    setBusy(p.id);
+    try {
+      const { blob, name } = await fetchPicture(p);
+      const m = await addMedia(blob, name, { credit: p.credit });
+      place({ ...m, type: "image", url: refOf(m) });
+    } catch (e) {
+      say((e as Error).message, true);
+    } finally {
+      setBusy("");
+    }
+  }
+  const seen = items.filter((m) => m.type !== "audio");
+  const used = JSON.stringify(sb);
+  return (
+    <>
+      <Section title="Yours">
+        <FileButton label="Upload pictures and clips" accept="image/*,video/*" multiple className={primary + " w-full"} onFiles={(f) => void addFiles(f)}><Upload size={15} /> Upload</FileButton>
+        <p className={note}>Or drop files anywhere, or paste a picture you copied. Several at once become a scene each. They stay in this browser.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {seen.map((m) => (
+            <div key={m.id} className="group relative">
+              <button type="button" aria-label={`Use ${m.name}`} title={m.name} draggable className={tile + " block h-24 w-full overflow-hidden"}
+                onDragStart={(e) => e.dataTransfer.setData("application/x-studio", JSON.stringify({ url: refOf(m), type: m.type, name: m.name, aspect: m.aspect, credit: m.credit, seconds: m.seconds }))}
+                onClick={() => place({ ...m, type: m.type as "image" | "video", url: refOf(m) })}>
+                {m.type === "video" ? <video src={playable(refOf(m))} muted preload="metadata" className="size-full object-cover" /> : (
+                  // eslint-disable-next-line @next/next/no-img-element -- a local object URL
+                  <img src={playable(refOf(m))} alt="" className="size-full object-contain" />
+                )}
+              </button>
+              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-7 !bg-white/90 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"}
+                onClick={() => (used.includes(m.id) ? say("This is used in the episode. Remove it there first.") : void removeMedia(m.id))}><Trash2 size={14} /></button>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title="Free pictures">
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void go(); }}>
+          <TextField label="Search Wikimedia Commons" value={words} placeholder="Tokugawa Osaka print" onChange={setWords} />
+          <button type="submit" aria-label="Search" className={button + " !px-2.5 !py-2"} disabled={busy === "search"}><Search size={15} /></button>
+        </form>
+        <p className={note}>Only reusable pictures are shown, and the credit is filled in for you. Your search words go to Wikimedia.</p>
+        {found && !found.length && <p className={note}>Nothing free was found. Try fewer words, or the object&apos;s museum name.</p>}
+        <div className="grid grid-cols-2 gap-2">
+          {found?.map((p) => (
+            <div key={p.id}>
+              <button type="button" aria-label={`Use ${p.title}`} title={p.title} disabled={!!busy} className={tile + " block h-24 w-full overflow-hidden disabled:opacity-50"} onClick={() => void take(p)}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- remote thumbnail */}
+                <img src={p.thumb} alt="" className="size-full object-cover" />
+              </button>
+              <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[#0E7A49] underline">{p.licence}</a>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+export function StylePanel() {
+  const { sb, setMeta, update } = useStudio();
+  const { meta } = sb;
+  return (
+    <>
+      <Section title="Colours">
+        <div className="grid grid-cols-2 gap-2">
+          {themeIds.map((id) => {
+            const t = themes[id];
+            return (
+              <button key={id} type="button" aria-pressed={meta.theme === id} aria-label={`${t.name} theme`} onClick={() => setMeta({ theme: id, accent: undefined })} className={tile + ` overflow-hidden ${meta.theme === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
+                <span className="flex h-12">
+                  {[t.bg, t.land, t.highlight, t.accent].map((c) => <span key={c} className="flex-1" style={{ backgroundColor: c }} />)}
+                </span>
+                <span className="block px-2 py-1.5 text-xs font-semibold text-[#0B2E21]">{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <ColorField label="Accent" value={meta.accent} fallback={themes[meta.theme].accent} onChange={(accent) => setMeta({ accent })} />
+      </Section>
+      <Section title="Fonts">
+        <div className="grid grid-cols-2 gap-2">
+          {fontPairIds.map((id) => {
+            const f = fontPairs[id];
+            return (
+              <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
+                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale }}>{f.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      <Section title="Video">
+        <ChoiceField label="Shape" value={meta.aspectRatio} options={(Object.keys(aspects) as (keyof typeof aspects)[]).map((a) => [a, { "16:9": "Wide 16:9", "9:16": "Tall 9:16", "1:1": "Square 1:1" }[a]] as const)} onChange={(a) => update((x) => withAspect(x, a))} />
+        <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
+        <SelectField label="Between scenes" value={meta.transition} options={transitions.map((t) => [t, transitionNames[t]] as const)} onChange={(transition) => setMeta({ transition })} />
+        <TextField label="Corner name" value={meta.watermark ?? ""} placeholder="@yourchannel" onChange={(v) => setMeta({ watermark: v || undefined })} />
+        <CheckField label="Paper grain" checked={meta.grain} onChange={(grain) => setMeta({ grain })} />
+      </Section>
+    </>
+  );
+}
+
+export function SoundPanel() {
+  const { sb, setMeta, say, update } = useStudio();
+  const { meta } = sb;
+  const seconds = sb.scenes.reduce((n, s) => n + s.durationInSeconds, 0);
+  const voice = itemOf(meta.voiceoverUrl);
+  const [reading, setReading] = useState(false);
+  async function take(f: File, use: "voiceover" | "music") {
+    try {
+      const m = await addMedia(f, f.name);
+      setMeta(use === "music" ? { musicUrl: refOf(m), musicName: m.name } : { voiceoverUrl: refOf(m), voiceoverName: m.name });
+    } catch (e) {
+      say((e as Error).message, true);
+    }
+  }
+  return (
+    <>
+      {reading && <Teleprompter onClose={() => setReading(false)} />}
+      <Section title="Voice">
+        <button type="button" className={primary + " w-full"} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={15} /> Record from a teleprompter</button>
+        <p className={note}>One take per scene, and each scene becomes exactly as long as its take.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <FileButton label="Upload one voiceover for the whole episode" accept="audio/*" onFiles={(f) => void take(f[0], "voiceover")}><Upload size={14} /> {meta.voiceoverUrl ? "Replace full voiceover" : "Upload full voiceover"}</FileButton>
+          {meta.voiceoverUrl && <button type="button" className={iconButton} aria-label="Remove voiceover" onClick={() => setMeta({ voiceoverUrl: undefined, voiceoverName: undefined })}><Trash2 size={15} /></button>}
+        </div>
+        {isMissing(meta.voiceoverUrl) && <p className={warn}>{meta.voiceoverName ?? "The voiceover"} is not in this browser. Add it again.</p>}
+        {voice?.seconds && Math.abs(voice.seconds - seconds) > 1 && (
+          <p className={warn}>
+            The voiceover is {Math.round(voice.seconds)} s and the scenes are {Math.round(seconds)} s.{" "}
+            <button type="button" className="cursor-pointer font-bold underline" onClick={() => {
+              const by = voice.seconds! / seconds;
+              update((x) => ({ ...x, scenes: x.scenes.map((s) => ({ ...s, durationInSeconds: Math.min(120, Math.max(1, Math.round(s.durationInSeconds * by * 10) / 10)) })) }));
+            }}>Stretch the scenes to match</button>
+          </p>
+        )}
+      </Section>
+      <Section title="Music">
+        <div className="flex flex-wrap items-center gap-2">
+          <FileButton label="Upload music" accept="audio/*" onFiles={(f) => void take(f[0], "music")}><Music size={14} /> {meta.musicUrl ? "Replace music" : "Upload music"}</FileButton>
+          {meta.musicUrl && <button type="button" className={iconButton} aria-label="Remove music" onClick={() => setMeta({ musicUrl: undefined, musicName: undefined })}><Trash2 size={15} /></button>}
+        </div>
+        {meta.musicUrl && (
+          <>
+            <p className={isMissing(meta.musicUrl) ? warn : note}>{isMissing(meta.musicUrl) ? `${meta.musicName ?? "The music"} is not in this browser. Add it again.` : meta.musicName}</p>
+            <SliderField label="Volume" min={0} max={1} step={0.05} value={meta.musicVolume} show={(v) => `${Math.round(v * 100)}%`} onChange={(musicVolume) => setMeta({ musicVolume })} />
+            <CheckField label="Quieter while someone speaks" checked={meta.duckMusic} onChange={(duckMusic) => setMeta({ duckMusic })} />
+          </>
+        )}
+        <p className={note}>It loops to fit. Use music you have the right to publish.</p>
+      </Section>
+      <Section title="Sound effects">
+        <CheckField label="Whooshes, pops and pencil scratches" checked={meta.soundEffects} onChange={(soundEffects) => setMeta({ soundEffects })} />
+      </Section>
+    </>
+  );
+}
+
+export function JsonPanel() {
+  const { sb, update } = useStudio();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  return (
+    <div className="flex h-full min-h-80 flex-col gap-2">
+      <textarea
+        aria-label="Storyboard JSON" aria-invalid={errors.length > 0} spellCheck={false} value={draft ?? JSON.stringify(sb, null, 2)} onBlur={() => !errors.length && setDraft(null)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const res = readStoryboard(e.target.value);
+          setErrors(res.ok ? [] : res.errors);
+          if (res.ok) update(() => res.storyboard, "json");
+        }}
+        className={`min-h-0 flex-1 resize-none rounded-lg border bg-[#F7FBF8] p-2.5 font-mono text-[11px] leading-relaxed text-[#0B2E21] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/30 ${errors.length ? "border-[#E5383B]" : "border-[#CFE3D7]"}`}
+      />
+      {errors.length > 0 ? (
+        <div role="alert" className="text-xs text-[#A8231D]">
+          <p>The video keeps the last working version until this is fixed:</p>
+          <ul className="mt-1 list-disc pl-4">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+        </div>
+      ) : <p className={note}>The whole episode as text. Edits here show at once.</p>}
+    </div>
+  );
+}

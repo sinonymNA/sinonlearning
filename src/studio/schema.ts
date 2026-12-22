@@ -3,38 +3,125 @@
 // into the JSON tab. The zod schema is the single source of truth: types are
 // inferred from it and every edit is validated through it.
 import { z } from "zod";
+import { fontPairIds, themeIds } from "./themes.ts";
 
 const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #F59E0B");
+const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4F54A");
+// Left out, a colour follows the theme.
+const themed = color.optional();
 
-export const palette = {
-  ocean: "#0F172A",
-  landDark: "#1E293B",
-  landParchment: "#E5DEC9",
-  border: "#334155",
-  gold: "#F59E0B",
-  crimson: "#EF4444",
-  ink: "#F8FAFC",
-  muted: "#94A3B8",
-} as const;
+export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris"] as const;
+export const enters = ["pop", "fade", "up", "down", "left", "right", "stamp", "draw", "type", "none"] as const;
+export const exits = ["none", "fade", "shrink", "down", "left", "right"] as const;
+export const motions = ["none", "float", "wiggle", "pulse", "grow"] as const;
+export const marks = ["circle", "underline", "arrow", "curve", "highlight", "cross", "box", "scribble"] as const;
+export const iconNames = [
+  "crown", "swords", "shield", "ship", "anchor", "train", "plane", "truck", "factory", "landmark", "castle", "church", "coins", "banknote", "gem", "wheat",
+  "scroll", "book", "feather", "gavel", "scale", "vote", "flag", "globe", "compass", "map", "bomb", "flame", "skull", "biohazard", "handshake", "megaphone",
+  "newspaper", "radio", "tv", "camera", "search", "lightbulb", "clock", "hourglass", "trendUp", "trendDown", "users", "user", "home", "zap", "star", "heart",
+  "question", "alert", "check", "x",
+] as const;
+
+// Anything placed on top of a scene. Positions are fractions of the frame, so
+// a layer keeps its place when the video changes shape.
+const layerBase = {
+  id: z.string().default(""),
+  x: z.number().min(-1).max(2).default(0.5), // centre
+  y: z.number().min(-1).max(2).default(0.5),
+  w: z.number().min(0.01).max(3).default(0.3), // width, as a fraction of the frame's width
+  rotation: z.number().min(-360).max(360).default(0),
+  opacity: z.number().min(0).max(1).default(1),
+  start: z.number().min(0).max(120).default(0.3), // seconds into the scene
+  end: z.number().min(0).max(120).optional(), // left out: until the scene ends
+  enter: z.enum(enters).default("pop"),
+  exit: z.enum(exits).default("none"),
+  motion: z.enum(motions).default("none"),
+  // Glides here by the end of its time on screen.
+  moveTo: z.object({ x: z.number().min(-1).max(2), y: z.number().min(-1).max(2), scale: z.number().min(0.1).max(5).default(1), rotation: z.number().min(-360).max(360).default(0) }).optional(),
+};
+const media = {
+  // "media:<id>" from the library, a site path, or an https URL.
+  mediaUrl: z.string().default(""),
+  mediaType: z.enum(["video", "image"]).optional(),
+  mediaName: z.string().optional(),
+};
+const crop = {
+  cropX: z.number().min(0).max(1).default(0.5),
+  cropY: z.number().min(0).max(1).default(0.5),
+  cropZoom: z.number().min(1).max(6).default(1),
+};
+export const looks = ["none", "bw", "sepia", "green", "faded", "punchy"] as const;
+
+export const layerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    ...layerBase,
+    ...media,
+    ...crop,
+    kind: z.literal("image"),
+    aspect: z.number().min(0.05).max(20).default(1), // width / height
+    style: z.enum(["plain", "print", "polaroid", "torn", "circle"]).default("plain"),
+    look: z.enum(looks).default("none"),
+    shadow: z.boolean().default(true),
+    flip: z.boolean().default(false),
+    muted: z.boolean().default(true),
+    startFromSeconds: z.number().min(0).default(0),
+    originalUrl: z.string().optional(), // the picture before its background was removed
+  }),
+  z.object({
+    ...layerBase,
+    kind: z.literal("text"),
+    text: z.string().default("Text"),
+    font: z.enum(["display", "text", "hand"]).default("display"),
+    size: z.number().min(0.01).max(0.6).default(0.08), // fraction of the frame's shorter side
+    color: themed,
+    fill: z.enum(["none", "label", "highlight", "tape", "outline"]).default("none"),
+    fillColor: themed,
+    align: z.enum(["left", "center", "right"]).default("center"),
+  }),
+  z.object({
+    ...layerBase,
+    kind: z.literal("mark"),
+    shape: z.enum(marks).default("circle"),
+    aspect: z.number().min(0.05).max(20).default(1.6),
+    color: themed,
+    thickness: z.number().min(1).max(40).default(10),
+  }),
+  z.object({
+    ...layerBase,
+    kind: z.literal("icon"),
+    icon: z.enum(iconNames).default("star"),
+    badge: z.boolean().default(true),
+    color: themed,
+  }),
+]);
 
 const base = {
   id: z.string().default(""), // parseStoryboard fills in missing or repeated ids
   durationInSeconds: z.number().min(1).max(120),
   narrationText: z.string().default(""),
+  // This scene's own recording, in place of one voiceover for the whole episode.
+  voiceUrl: z.string().optional(),
+  voiceSeconds: z.number().min(0).optional(),
+  transition: z.enum(transitions).optional(), // how the scene arrives; left out: the episode's choice
+  layers: z.array(layerSchema).default([]),
 };
 
 export const pinSchema = z.object({
-  label: z.string(),
+  label: z.string().default(""),
   coords: lonLat,
-  color: color.default(palette.gold),
+  color: themed,
+  style: z.enum(["dot", "flag", "city", "burst"]).default("dot"),
 });
 
 export const routeSchema = z.object({
   from: lonLat,
   to: lonLat,
   label: z.string().optional(),
-  color: color.default(palette.gold),
+  color: themed,
+  style: z.enum(["solid", "dashed"]).default("solid"),
+  arrow: z.boolean().default(true),
+  bend: z.number().min(-1).max(1).default(0.22),
+  traveller: z.enum(["none", "ship", "train", "plane", "truck", "coins", "wheat", "swords", "scroll"]).default("none"),
 });
 
 export const mapSceneSchema = z.object({
@@ -43,26 +130,29 @@ export const mapSceneSchema = z.object({
   projection: z.enum(["naturalEarth1", "orthographic", "mercator"]).default("naturalEarth1"),
   focusCoords: lonLat,
   zoom: z.number().min(0.5).max(40).default(3),
+  camera: z.enum(["fly", "push", "still"]).default("fly"),
   pins: z.array(pinSchema).default([]),
   routes: z.array(routeSchema).default([]),
+  // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
+  highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional() })).default([]),
   headline: z.string().optional(),
   subtitle: z.string().optional(),
 });
 
 export const framedClipSceneSchema = z.object({
   ...base,
+  ...media,
+  ...crop,
   type: z.literal("framedClip"),
-  // A blob: URL from an upload, a site path or an https URL. Empty shows a
-  // placeholder card so a storyboard can be drafted before the clip exists.
-  mediaUrl: z.string().default(""),
-  // Blob URLs have no name or extension, so uploads record both.
-  mediaType: z.enum(["video", "image"]).optional(),
-  mediaName: z.string().optional(),
   startFromSeconds: z.number().min(0).default(0),
+  speed: z.number().min(0.25).max(4).default(1),
+  volume: z.number().min(0).max(1).default(1),
+  muted: z.boolean().default(true),
   // "contain" never crops evidence; "cover" fills the window.
   fit: z.enum(["contain", "cover"]).default("contain"),
-  muted: z.boolean().default(true),
-  frameStyle: z.enum(["evidenceCard", "vintageTV", "newspaper"]).default("evidenceCard"),
+  move: z.enum(["in", "out", "left", "right", "still"]).default("in"),
+  look: z.enum(looks).default("none"),
+  frameStyle: z.enum(["evidenceCard", "fullBleed", "torn", "polaroid", "vintageTV", "newspaper"]).default("evidenceCard"),
   sourceLabel: z.string().default(""),
   caption: z.string().default(""),
   highlightQuote: z.string().optional(),
@@ -74,27 +164,87 @@ export const dataCalloutSceneSchema = z.object({
   headline: z.string(),
   metric: z.union([z.string(), z.number().transform(String)]).optional(),
   sublabel: z.string().optional(),
+  chartType: z.enum(["line", "bar"]).default("line"),
   chartPoints: z.array(z.number()).optional(),
+  chartNames: z.array(z.union([z.string(), z.number().transform(String)])).optional(), // under each point or bar
   // Shown under the chart. Say where the numbers come from, or that they are illustrative.
   chartLabel: z.string().optional(),
   bulletPoints: z.array(z.string()).optional(),
-  accentColor: color.optional(),
+  accentColor: themed,
 });
 
-export const sceneSchema = z.discriminatedUnion("type", [mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema]);
+export const titleSceneSchema = z.object({
+  ...base,
+  ...media,
+  type: z.literal("title"),
+  kicker: z.string().optional(),
+  title: z.string().default("Title"), // *stars* around words colour them
+  subtitle: z.string().optional(),
+  align: z.enum(["left", "center"]).default("left"),
+  backdrop: z.enum(["contours", "map", "picture"]).default("map"),
+});
+
+export const quoteSceneSchema = z.object({
+  ...base,
+  ...media,
+  type: z.literal("quote"),
+  quote: z.string().default(""), // *stars* around words highlight them
+  speaker: z.string().default(""),
+  role: z.string().optional(),
+});
+
+export const timelineSceneSchema = z.object({
+  ...base,
+  type: z.literal("timeline"),
+  headline: z.string().optional(),
+  events: z.array(z.object({ date: z.union([z.string(), z.number().transform(String)]), label: z.string().default(""), mediaUrl: z.string().optional() })).min(1).max(12),
+});
+
+const side = z.object({ ...media, label: z.string().default(""), value: z.union([z.string(), z.number().transform(String)]).optional(), note: z.string().optional() });
+export const versusSceneSchema = z.object({
+  ...base,
+  type: z.literal("versus"),
+  headline: z.string().optional(),
+  left: side,
+  right: side,
+  winner: z.enum(["none", "left", "right"]).default("none"),
+});
+
+// An empty stage for collages: only its layers.
+export const canvasSceneSchema = z.object({
+  ...base,
+  ...media,
+  type: z.literal("canvas"),
+  backdrop: z.enum(["contours", "map", "picture", "paper"]).default("contours"),
+});
+
+export const sceneSchema = z.discriminatedUnion("type", [
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema,
+]);
+
+export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
 
 export const metaSchema = z.object({
   title: z.string().default("Untitled episode"),
   fps: z.number().int().min(12).max(60).default(30),
   width: z.number().int().min(320).max(3840).default(1920),
   height: z.number().int().min(320).max(3840).default(1080),
-  aspectRatio: z.enum(["16:9", "9:16"]).default("16:9"),
+  aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
+  theme: z.enum(themeIds).default("atlas"),
+  accent: themed, // the owner's own accent colour
+  fonts: z.enum(fontPairIds).default("chunky"),
+  grain: z.boolean().default(true),
+  transition: z.enum(transitions).default("auto"),
+  soundEffects: z.boolean().default(true),
   voiceoverUrl: z.string().optional(),
   voiceoverName: z.string().optional(),
-  // Land colour for every map in the episode.
-  landStyle: z.enum(["charcoal", "parchment"]).default("charcoal"),
-  // Burn the narration text in as subtitles (useful before a voiceover exists).
-  showCaptions: z.boolean().default(true),
+  musicUrl: z.string().optional(),
+  musicName: z.string().optional(),
+  musicVolume: z.number().min(0).max(1).default(0.35),
+  duckMusic: z.boolean().default(true), // quieter while someone speaks
+  watermark: z.string().optional(),
+  captions: z.enum(["pop", "bar", "off"]).default("pop"),
+  showCaptions: z.boolean().default(true), // older episodes; false turns captions off
 });
 
 export const storyboardSchema = z.object({
@@ -104,13 +254,19 @@ export const storyboardSchema = z.object({
 
 export type Pin = z.infer<typeof pinSchema>;
 export type Route = z.infer<typeof routeSchema>;
-export type MapScene = z.infer<typeof mapSceneSchema>;
-export type FramedClipScene = z.infer<typeof framedClipSceneSchema>;
-export type DataCalloutScene = z.infer<typeof dataCalloutSceneSchema>;
+export type Layer = z.infer<typeof layerSchema>;
+export type LayerKind = Layer["kind"];
+export type LayerOf<K extends LayerKind> = Extract<Layer, { kind: K }>;
 export type Scene = z.infer<typeof sceneSchema>;
 export type SceneType = Scene["type"];
+export type SceneOf<T extends SceneType> = Extract<Scene, { type: T }>;
+export type MapScene = SceneOf<"map">;
+export type FramedClipScene = SceneOf<"framedClip">;
+export type DataCalloutScene = SceneOf<"dataCallout">;
 export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
+export type Look = (typeof looks)[number];
+export type Transition = (typeof transitions)[number];
 
 export type ParseResult = { ok: true; storyboard: Storyboard } | { ok: false; errors: string[] };
 
@@ -123,14 +279,19 @@ export function parseStoryboard(input: unknown): ParseResult {
       ok: false,
       errors: res.error.issues.slice(0, 8).map((i) => (i.path.length ? i.path.join(".") + ": " : "") + i.message),
     };
+  const scenes = uniqueIds(res.data.scenes, "scene").map((s) => ({ ...s, layers: uniqueIds(s.layers, "layer") }));
+  const meta = { ...res.data.meta, captions: res.data.meta.showCaptions ? res.data.meta.captions : ("off" as const), showCaptions: true };
+  return { ok: true, storyboard: withAspect({ meta, scenes }, meta.aspectRatio) };
+}
+
+function uniqueIds<T extends { id: string }>(list: T[], name: string): T[] {
   const used = new Set<string>();
-  const scenes = res.data.scenes.map((s, i) => {
-    let id = s.id || `scene-${i + 1}`;
+  return list.map((x, i) => {
+    let id = x.id || `${name}-${i + 1}`;
     while (used.has(id)) id += "-b";
     used.add(id);
-    return { ...s, id };
+    return { ...x, id };
   });
-  return { ok: true, storyboard: withAspect({ ...res.data, scenes }, res.data.meta.aspectRatio) };
 }
 
 // LLMs often wrap JSON in a code fence, with a sentence before or after it.
@@ -144,7 +305,7 @@ export function readStoryboard(text: string): ParseResult {
 }
 
 export function withAspect(sb: Storyboard, aspectRatio: Meta["aspectRatio"]): Storyboard {
-  const [width, height] = aspectRatio === "16:9" ? [1920, 1080] : [1080, 1920];
+  const [width, height] = aspects[aspectRatio];
   return { ...sb, meta: { ...sb.meta, aspectRatio, width, height } };
 }
 
@@ -161,90 +322,17 @@ export function sceneStarts(sb: Storyboard): number[] {
   return starts;
 }
 
-export function blankScene(type: SceneType): Scene {
-  const id = `${type}-${Math.random().toString(36).slice(2, 8)}`;
-  if (type === "map")
-    return mapSceneSchema.parse({
-      id,
-      type,
-      durationInSeconds: 6,
-      narrationText: "",
-      focusCoords: [0, 20],
-      zoom: 1.2,
-      headline: "New map",
-    });
-  if (type === "framedClip")
-    return framedClipSceneSchema.parse({
-      id,
-      type,
-      durationInSeconds: 6,
-      sourceLabel: "Source",
-      caption: "Describe what the viewer is seeing.",
-    });
-  return dataCalloutSceneSchema.parse({ id, type, durationInSeconds: 6, headline: "New callout", metric: "100" });
-}
+export const newId = (name: string) => `${name}-${Math.random().toString(36).slice(2, 9)}`;
 
-// Demo episode: the Dojima Rice Exchange, Osaka, 1730. The chart in scene 3
-// is labelled illustrative on purpose; replace it with sourced figures.
-export const demoStoryboard: Storyboard = storyboardSchema.parse({
-  meta: {
-    title: "Rice, Promises and the First Futures Market",
-    fps: 30,
-    width: 1920,
-    height: 1080,
-    aspectRatio: "16:9",
-    landStyle: "charcoal",
-    showCaptions: true,
-  },
-  scenes: [
-    {
-      id: "osaka-map",
-      type: "map",
-      durationInSeconds: 7,
-      narrationText:
-        "In Tokugawa Japan, samurai were paid in rice. Osaka, known as the nation's kitchen, is where that rice became money.",
-      projection: "orthographic",
-      focusCoords: [136.5, 35.2],
-      zoom: 14,
-      pins: [
-        { label: "Osaka · Dojima", coords: [135.5, 34.69], color: "#F59E0B" },
-        { label: "Edo", coords: [139.69, 35.69], color: "#F8FAFC" },
-      ],
-      routes: [{ from: [135.5, 34.69], to: [139.69, 35.69], label: "Goods and credit to Edo", color: "#F59E0B" }],
-      headline: "Osaka, 1730",
-      subtitle: "Where rice became money",
-    },
-    {
-      id: "rice-tickets",
-      type: "framedClip",
-      durationInSeconds: 6,
-      narrationText:
-        "Merchants did not haul bales around. They traded rice tickets: paper promises for rice sitting in Osaka warehouses.",
-      mediaUrl: "/studio/rice-ticket.svg",
-      mediaType: "image",
-      muted: true,
-      frameStyle: "newspaper",
-      sourceLabel: "Illustration: Sinon Learning",
-      caption: "Rice tickets promised rice stored in Osaka warehouses.",
-      highlightQuote: "A paper promise, traded like the rice itself.",
-    },
-    {
-      id: "futures-callout",
-      type: "dataCallout",
-      durationInSeconds: 7,
-      narrationText:
-        "In 1730 the shogunate officially recognised trading at Dojima, including contracts for rice not yet delivered: an early futures market.",
-      headline: "An early futures market",
-      metric: "1730",
-      sublabel: "The shogunate officially recognises the Dojima Rice Exchange",
-      chartPoints: [42, 47, 44, 55, 51, 63, 58, 71, 66, 74],
-      chartLabel: "Illustrative price swings, not historical data",
-      bulletPoints: [
-        "Traders bought and sold rice for future delivery",
-        "Prices were set by open bidding on the floor",
-        "A price could be locked in before the harvest arrived",
-      ],
-      accentColor: "#F59E0B",
-    },
-  ],
-});
+const starters: Record<SceneType, object> = {
+  title: { durationInSeconds: 4, title: "Your *big* title", kicker: "Chapter one" },
+  map: { durationInSeconds: 6, focusCoords: [15, 25], zoom: 1.4, headline: "Where it happened" },
+  framedClip: { durationInSeconds: 6 },
+  dataCallout: { durationInSeconds: 6, headline: "The number that matters", metric: "100" },
+  quote: { durationInSeconds: 6, quote: "Type the quote, and star the *words that matter*.", speaker: "Who said it" },
+  timeline: { durationInSeconds: 8, headline: "How it unfolded", events: [{ date: "1700", label: "First event" }, { date: "1750", label: "Second event" }, { date: "1800", label: "Third event" }] },
+  versus: { durationInSeconds: 6, left: { label: "This side" }, right: { label: "That side" } },
+  canvas: { durationInSeconds: 6 },
+};
+export const blankScene = (type: SceneType, more: object = {}): Scene => sceneSchema.parse({ id: newId(type), type, ...starters[type], ...more });
+export const newLayer = (kind: LayerKind, more: object = {}): Layer => layerSchema.parse({ id: newId(kind), kind, ...more });

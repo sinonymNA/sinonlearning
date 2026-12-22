@@ -5,7 +5,7 @@
 import type { MultiLineString, MultiPolygon, Position } from "geojson";
 
 // One ring or line, with each point also stored as a unit vector.
-type Strand = { pts: Position[]; xyz: Float64Array; cap: [number, number, number]; radius: number; area: number };
+export type Strand = { pts: Position[]; xyz: Float64Array; cap: [number, number, number]; radius: number; area: number };
 export type Prepared = { polygons: Strand[][]; lines: Strand[] };
 export type View = {
   center: [number, number]; // what the middle of the screen looks at
@@ -51,8 +51,9 @@ function strand(pts: Position[]): Strand {
   return { pts, xyz, cap, radius: Math.acos(Math.max(-1, nearest)), area: area(pts) };
 }
 
+export const prepareLand = (land: MultiPolygon): Strand[][] => land.coordinates.map((rings) => rings.map(strand));
 export const prepare = (land: MultiPolygon, borders: MultiLineString): Prepared => ({
-  polygons: land.coordinates.map((rings) => rings.map(strand)),
+  polygons: prepareLand(land),
   lines: borders.coordinates.map(strand),
 });
 
@@ -81,13 +82,14 @@ function thin(s: Strand, c: [number, number, number], view: View): Position[] {
   return out;
 }
 
-export function simplifyFor(world: Prepared, view: View): { land: MultiPolygon; borders: MultiLineString } {
+const visible = (s: Strand, c: [number, number, number], view: View) =>
+  Math.acos(Math.min(1, Math.max(-1, s.cap[0] * c[0] + s.cap[1] * c[1] + s.cap[2] * c[2]))) <= view.radius + s.radius;
+
+export function thinLand(polygons: Strand[][], view: View): MultiPolygon {
   const c = unit(view.center);
-  const visible = (s: Strand) =>
-    Math.acos(Math.min(1, Math.max(-1, s.cap[0] * c[0] + s.cap[1] * c[1] + s.cap[2] * c[2]))) <= view.radius + s.radius;
   const land: Position[][][] = [];
-  for (const rings of world.polygons) {
-    if (!visible(rings[0]) || rings[0].radius < view.pixel * 0.5) continue;
+  for (const rings of polygons) {
+    if (!visible(rings[0], c, view) || rings[0].radius < view.pixel * 0.5) continue;
     const kept: Position[][] = [];
     for (const [i, ring] of rings.entries()) {
       const pts = thin(ring, c, view);
@@ -98,8 +100,13 @@ export function simplifyFor(world: Prepared, view: View): { land: MultiPolygon; 
     }
     if (kept.length) land.push(kept);
   }
+  return { type: "MultiPolygon", coordinates: land };
+}
+
+export function simplifyFor(world: Prepared, view: View): { land: MultiPolygon; borders: MultiLineString } {
+  const c = unit(view.center);
   return {
-    land: { type: "MultiPolygon", coordinates: land },
-    borders: { type: "MultiLineString", coordinates: world.lines.filter(visible).map((s) => thin(s, c, view)) },
+    land: thinLand(world.polygons, view),
+    borders: { type: "MultiLineString", coordinates: world.lines.filter((s) => visible(s, c, view)).map((s) => thin(s, c, view)) },
   };
 }

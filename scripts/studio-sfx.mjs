@@ -1,0 +1,40 @@
+// Writes Story Studio's sound effects (public/studio/sfx/*.wav). All of them
+// are synthesised here, so there is nothing to license. Run: node scripts/studio-sfx.mjs
+import { mkdirSync, writeFileSync } from 'node:fs'
+const RATE = 44100, TAU = Math.PI * 2
+let seed = 1
+const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1
+const make = (seconds, f) => { seed = 7; return Float64Array.from({ length: Math.round(seconds * RATE) }, (_, i) => f(i / RATE, i / RATE / seconds)) }
+// Noise through a moving band-pass (state variable filter).
+function sweep(seconds, freq, q, env) {
+  let low = 0, band = 0
+  return make(seconds, (t, p) => {
+    const f = 2 * Math.sin(Math.PI * Math.min(freq(p), 9000) / RATE)
+    low += f * band
+    band += f * (rnd() - low - band / q)
+    return band * env(p)
+  })
+}
+const bell = (p) => Math.sin(Math.PI * p)
+const mix = (...xs) => Float64Array.from({ length: Math.max(...xs.map((x) => x.length)) }, (_, i) => xs.reduce((n, x) => n + (x[i] ?? 0), 0))
+const chirp = (seconds, from, to, decay) => { let ph = 0; return make(seconds, (t, p) => { ph += TAU * (to + (from - to) * Math.exp(-p * 6)) / RATE; return Math.sin(ph) * Math.exp(-t * decay) }) }
+const sounds = {
+  whoosh: sweep(0.5, (p) => 300 + 3200 * bell(p) ** 1.5, 1.6, (p) => bell(p) ** 2),
+  pop: chirp(0.12, 1100, 380, 38),
+  tick: mix(chirp(0.05, 2600, 1800, 110), sweep(0.05, () => 5000, 2, (p) => 0.4 * (1 - p) ** 4)),
+  ding: make(1.1, (t) => [[1, 1], [2.01, 0.5], [3.02, 0.22], [5.4, 0.1]].reduce((n, [r, a]) => n + a * Math.sin(TAU * 1046.5 * r * t) * Math.exp(-t * (3 + r * 1.6)), 0) * Math.min(1, t * 400)),
+  thud: mix(chirp(0.4, 170, 52, 11), sweep(0.12, () => 700, 1, (p) => 0.7 * (1 - p) ** 3)),
+  scratch: sweep(0.45, (p) => 2600 + 900 * Math.sin(p * 22), 2.2, (p) => bell(p) ** 0.6 * (0.55 + 0.45 * Math.sin(p * 34) ** 2)),
+  paper: sweep(0.32, (p) => 1500 + 3500 * p, 0.9, (p) => (1 - p) ** 1.5 * Math.min(1, p * 30) * (0.5 + 0.5 * Math.abs(Math.sin(p * 41)))),
+  rise: mix(sweep(0.9, (p) => 200 + 2600 * p * p, 3, (p) => p * p * Math.min(1, (1 - p) * 14)), make(0.9, (t, p) => 0.25 * Math.sin(TAU * (140 + 200 * p) * t) * p * p * Math.min(1, (1 - p) * 14))),
+}
+mkdirSync('public/studio/sfx', { recursive: true })
+for (const [name, x] of Object.entries(sounds)) {
+  const peak = x.reduce((n, v) => Math.max(n, Math.abs(v)), 0)
+  const buf = Buffer.alloc(44 + x.length * 2)
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + x.length * 2, 4); buf.write('WAVEfmt ', 8)
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(RATE, 24)
+  buf.writeUInt32LE(RATE * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(x.length * 2, 40)
+  x.forEach((v, i) => buf.writeInt16LE(Math.round((v / peak) * 0.8 * Math.min(1, (x.length - i) / 200) * 32767), 44 + i * 2))
+  writeFileSync(`public/studio/sfx/${name}.wav`, buf)
+}

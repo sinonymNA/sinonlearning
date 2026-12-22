@@ -5,13 +5,15 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useDelayRender } from "remotion";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import type { MultiLineString, MultiPolygon } from "geojson";
+import type { MultiPolygon } from "geojson";
 import type { GeoProjection } from "d3-geo";
 import { geoDistance, geoMercator, geoNaturalEarth1, geoOrthographic } from "d3-geo";
-import { prepare, type Prepared, type View } from "./lod";
+import { prepare, prepareLand, type Prepared, type Strand, type View } from "./lod";
+import type { CountryInfo } from "./places";
 import type { MapScene } from "./schema";
 
-export type World = { land: MultiPolygon; borders: MultiLineString; prepared: Prepared };
+export type Country = CountryInfo & { strands: Strand[][] };
+export type World = { prepared: Prepared; countries: Map<string, Country> };
 export type Detail = "110m" | "50m";
 
 const loading = new Map<Detail, Promise<World>>();
@@ -26,7 +28,23 @@ export function loadWorld(detail: Detail): Promise<World> {
         const o = topo.objects as { countries: GeometryCollection; land: GeometryCollection };
         const land = feature(topo, o.land).features[0].geometry as MultiPolygon;
         const borders = mesh(topo, o.countries, (a, b) => a !== b);
-        const world: World = { land, borders, prepared: prepare(land, borders) };
+        const countries = new Map<string, Country>();
+        for (const f of feature(topo, o.countries).features) {
+          const name = String((f.properties as { name?: string })?.name ?? "");
+          if (!name || !f.geometry) continue;
+          const shape = f.geometry.type === "Polygon" ? { type: "MultiPolygon" as const, coordinates: [f.geometry.coordinates] } : (f.geometry as MultiPolygon);
+          const strands = prepareLand(shape);
+          // Framed on the largest part, so Alaska or Réunion does not drag the camera away.
+          const main = strands.reduce((a, b) => (Math.abs(b[0].area) > Math.abs(a[0].area) ? b : a))[0];
+          const [x, y, z] = main.cap;
+          countries.set(name, {
+            name,
+            center: [Math.round((Math.atan2(y, x) * 1800) / Math.PI) / 10, Math.round((Math.asin(z) * 1800) / Math.PI) / 10],
+            zoom: Math.round(Math.min(14, Math.max(1, 0.86 / Math.max(0.05, main.radius))) * 10) / 10,
+            strands,
+          });
+        }
+        const world: World = { prepared: prepare(land, borders), countries };
         loaded.set(detail, world);
         return world;
       })
@@ -39,6 +57,7 @@ export function loadWorld(detail: Detail): Promise<World> {
   return p;
 }
 
+export const worldNow = (detail: Detail) => loaded.get(detail) ?? null;
 export const detailFor = (zoom: number): Detail => (zoom >= 3 ? "50m" : "110m");
 
 // Returns the world once loaded. An export waits on the delayRender handle, so

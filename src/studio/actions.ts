@@ -1,0 +1,75 @@
+// Edits to a storyboard as pure functions, so every one can be undone and tested.
+import { newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
+import { captionChunks } from "./text.ts";
+
+export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
+export const withScene = (sb: Storyboard, id: string, f: (s: Scene) => Scene): Storyboard => ({ ...sb, scenes: sb.scenes.map((s) => (s.id === id ? f(s) : s)) });
+export const withLayer = (sb: Storyboard, sceneId: string, id: string, p: Partial<Layer>): Storyboard =>
+  withScene(sb, sceneId, (s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...p } as Layer) : l)) }));
+
+export function insertScenes(sb: Storyboard, after: string | null, added: Scene[]): Storyboard {
+  const i = after ? sb.scenes.findIndex((s) => s.id === after) : sb.scenes.length - 1;
+  return { ...sb, scenes: [...sb.scenes.slice(0, i + 1), ...added, ...sb.scenes.slice(i + 1)] };
+}
+
+export function moveScene(sb: Storyboard, id: string, to: number): Storyboard {
+  const from = sb.scenes.findIndex((s) => s.id === id);
+  if (from < 0) return sb;
+  const scenes = sb.scenes.filter((s) => s.id !== id);
+  scenes.splice(Math.min(scenes.length, Math.max(0, to > from ? to - 1 : to)), 0, sb.scenes[from]);
+  return { ...sb, scenes };
+}
+
+export const removeScene = (sb: Storyboard, id: string): Storyboard => (sb.scenes.length > 1 ? { ...sb, scenes: sb.scenes.filter((s) => s.id !== id) } : sb);
+
+export function copyScene(s: Scene): Scene {
+  const c = structuredClone(s);
+  return { ...c, id: newId(c.type), layers: c.layers.map((l) => ({ ...l, id: newId(l.kind) })) };
+}
+
+export function moveLayer(sb: Storyboard, sceneId: string, id: string, by: 1 | -1): Storyboard {
+  return withScene(sb, sceneId, (s) => {
+    const i = s.layers.findIndex((l) => l.id === id), j = i + by;
+    if (i < 0 || j < 0 || j >= s.layers.length) return s;
+    const layers = [...s.layers];
+    [layers[i], layers[j]] = [layers[j], layers[i]];
+    return { ...s, layers };
+  });
+}
+
+// Cuts a scene in two at `at` seconds. A clip carries on where it was, layers
+// go to the half they are seen in, and narration divides at a line break.
+export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
+  const i = sb.scenes.findIndex((s) => s.id === id);
+  const s = sb.scenes[i];
+  const cut = Math.round(at * 10) / 10;
+  if (!s || cut < 1 || s.durationInSeconds - cut < 1) return sb;
+  const lines = captionChunks(s.narrationText, 60);
+  const n = Math.round((lines.length * cut) / s.durationInSeconds);
+  const b = copyScene(s);
+  const first = { ...s, durationInSeconds: cut, narrationText: lines.slice(0, n).join(" "), layers: s.layers.filter((l) => l.start < cut) } as Scene;
+  const second = {
+    ...b,
+    durationInSeconds: Math.round((s.durationInSeconds - cut) * 10) / 10,
+    narrationText: lines.slice(n).join(" "),
+    transition: "cut",
+    voiceUrl: undefined,
+    voiceSeconds: undefined,
+    layers: b.layers
+      .filter((l) => l.end === undefined || l.end > cut)
+      .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter })),
+  } as Scene;
+  if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
+  return { ...sb, scenes: [...sb.scenes.slice(0, i), first, second, ...sb.scenes.slice(i + 1)] };
+}
+
+// The scene playing at a frame, and how far into it we are.
+export function sceneAt(sb: Storyboard, frame: number): { index: number; start: number; seconds: number } {
+  let start = 0;
+  for (let i = 0; i < sb.scenes.length; i++) {
+    const n = sceneFrames(sb.scenes[i], sb.meta.fps);
+    if (frame < start + n || i === sb.scenes.length - 1) return { index: i, start, seconds: (frame - start) / sb.meta.fps };
+    start += n;
+  }
+  return { index: 0, start: 0, seconds: 0 };
+}

@@ -1,22 +1,43 @@
-// Render button, progress, and a plain notice when the browser cannot encode.
-import { useEffect, useRef, useState } from "react";
-import { Download, X } from "lucide-react";
-import { isMissing } from "../media";
-import { checkSupport, download, exportVideo, hasSound, slug, type Support } from "../exportVideo";
+// Everything that leaves the editor: the video, its thumbnail, subtitles,
+// credits and the project itself.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Captions, Clapperboard, Download, FileJson, Image as ImageIcon, Package, ScrollText, X } from "lucide-react";
+import { isMissing, itemOf, packProject } from "../media";
+import { checkSupport, download, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
+import { srt } from "../text";
 import type { Storyboard } from "../schema";
-import { button } from "./fields";
+import { button, iconButton, lime, note, tile, warn } from "./fields";
+import { useStudio } from "./store";
 
 type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string } | { state: "failed"; note: string };
 
-export function ExportPanel({ storyboard, onStart }: { storyboard: Storyboard; onStart: () => void }) {
-  const { width, height } = storyboard.meta;
-  const muted = !hasSound(storyboard);
+export function creditsOf(sb: Storyboard): string[] {
+  const urls = JSON.stringify(sb).match(/media:[\w-]+/g) ?? [];
+  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" && s.sourceLabel.trim() ? [s.sourceLabel.trim()] : []));
+  const found = [...new Set(urls)].flatMap((u) => {
+    const m = itemOf(u);
+    return m?.credit && !typed.includes(m.credit) ? [`${m.name}: ${m.credit}`] : [];
+  });
+  return [...new Set([...typed, ...found])];
+}
+
+export function ExportDialog({ onClose }: { onClose: () => void }) {
+  const { sb, player, say } = useStudio();
+  const { width, height, fps, title } = sb.meta;
+  const muted = !hasSound(sb);
   const [scale, setScale] = useState(1);
   const [support, setSupport] = useState<Support | null>(null);
   const [job, setJob] = useState<Job>({ state: "idle" });
+  const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const rendering = job.state === "rendering";
+  const file = slug(title);
 
+  useEffect(() => {
+    dialog.current?.showModal();
+    return () => abort.current?.abort();
+  }, []);
   useEffect(() => {
     let live = true;
     checkSupport(width, height, scale, muted)
@@ -26,105 +47,111 @@ export function ExportPanel({ storyboard, onStart }: { storyboard: Storyboard; o
       live = false;
     };
   }, [width, height, scale, muted]);
-  useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
     if (!rendering) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
+    const stay = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", stay);
+    return () => removeEventListener("beforeunload", stay);
   }, [rendering]);
 
   async function render() {
     if (!support?.format) return;
     const { format } = support;
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    onStart();
+    const ctrl = (abort.current = new AbortController());
+    player.current?.pause();
     setJob({ state: "rendering", progress: 0 });
     try {
-      const blob = await exportVideo(storyboard, {
-        format,
-        scale,
-        signal: ctrl.signal,
-        onProgress: (progress) => setJob((j) => (j.state === "rendering" ? { state: "rendering", progress } : j)),
-      });
-      const name = `${slug(storyboard.meta.title)}.${format.container}`;
+      const blob = await exportVideo(sb, { format, scale, signal: ctrl.signal, onProgress: (progress) => setJob((j) => (j.state === "rendering" ? { state: "rendering", progress } : j)) });
+      const name = `${file}.${format.container}`;
       download(blob, name);
       setJob({ state: "done", note: `Saved ${name} (${(blob.size / 1e6).toFixed(1)} MB) to your downloads.` });
     } catch (e) {
-      if (ctrl.signal.aborted) setJob({ state: "idle" });
-      else setJob({ state: "failed", note: e instanceof Error ? e.message : String(e) });
+      setJob(ctrl.signal.aborted ? { state: "idle" } : { state: "failed", note: e instanceof Error ? e.message : String(e) });
     }
   }
-
-  const empty = storyboard.scenes.filter((s) => s.type === "framedClip" && (!s.mediaUrl || isMissing(s.mediaUrl))).length;
+  async function save(make: () => Promise<Blob> | Blob, ext: string) {
+    setBusy(true);
+    try {
+      download(await make(), `${file}${ext}`);
+    } catch (e) {
+      say(`That could not be saved. ${(e as Error).message}`, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const text = (s: string, type = "text/plain") => new Blob([s], { type });
+  const subtitles = () => {
+    let start = 0;
+    return srt(sb.scenes.map((s) => {
+      const row = { start, length: s.voiceSeconds ?? s.durationInSeconds, text: s.narrationText };
+      start += s.durationInSeconds;
+      return row;
+    }));
+  };
+  const credits = creditsOf(sb);
+  const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
+  const empty = sb.scenes.filter((s) => s.type === "framedClip" && !s.mediaUrl).length;
   const short = Math.min(width, height);
-  const isMp4 = support?.format?.container !== "webm";
+  const extra = (icon: ReactNode, name: string, about: string, go: () => void, off = false) => (
+    <button type="button" className={tile + " flex items-start gap-2.5 p-3 disabled:cursor-not-allowed disabled:opacity-40"} disabled={rendering || busy || off} onClick={go}>
+      <span className="mt-0.5 text-[#0E7A49]">{icon}</span>
+      <span><span className="block text-[13px] font-bold text-[#0B2E21]">{name}</span><span className="block text-[11px] leading-snug text-[#4F6F61]">{about}</span></span>
+    </button>
+  );
   return (
-    <section aria-label="Export" className="space-y-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {rendering ? (
-          <button type="button" className={button} onClick={() => abort.current?.abort()}>
-            <X size={16} /> Cancel
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!support?.format}
-            onClick={render}
-            className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Download size={16} /> {isMp4 ? "Render MP4" : "Render WebM"}
-          </button>
-        )}
-        <select
-          aria-label="Export size"
-          disabled={rendering}
-          value={scale}
-          onChange={(e) => setScale(Number(e.target.value))}
-          className="rounded-md border border-slate-700 bg-slate-800 px-2 py-2 text-sm text-slate-100"
-        >
-          <option value={1}>{short}p</option>
-          <option value={2 / 3}>{Math.round((short * 2) / 3)}p, faster</option>
-        </select>
-        {support?.format && <span className="text-xs text-slate-400">{support.format.name}</span>}
-        {rendering && (
-          <div className="flex min-w-40 flex-1 items-center gap-2">
-            <div
-              role="progressbar"
-              aria-label="Render progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(job.progress * 100)}
-              className="h-2 flex-1 overflow-hidden rounded-full bg-slate-700"
-            >
-              <div className="h-full bg-amber-500" style={{ width: `${job.progress * 100}%` }} />
-            </div>
-            <span className="w-10 text-right text-sm tabular-nums text-slate-200">{Math.round(job.progress * 100)}%</span>
-          </div>
-        )}
-      </div>
-      {support && !support.format && (
-        <div role="alert" className="rounded-md border border-red-500/60 bg-red-950/40 p-3 text-sm text-red-100">
-          <p className="font-semibold">This browser cannot export video.</p>
-          <p className="mt-1">
-            The preview still works, and Export JSON saves your episode. To make the video, open this page in an up-to-date Chrome or Edge on a computer and import that file.
-          </p>
-          {support.problems.length > 0 && <p className="mt-1 text-xs text-red-200/80">{support.problems[0]}</p>}
+    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto w-[min(600px,94vw)] rounded-2xl bg-white p-0 text-[#0B2E21] shadow-2xl backdrop:bg-[#0B2E21]/55">
+      <div className="space-y-4 p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Export</h2>
+          <button type="button" className={iconButton} aria-label="Close" disabled={rendering} onClick={() => dialog.current?.close()}><X size={18} /></button>
         </div>
-      )}
-      <div aria-live="polite" className="text-sm">
-        {job.state === "done" && <p className="text-emerald-300">{job.note}</p>}
-        {job.state === "failed" && <p className="text-red-300">The render stopped: {job.note}</p>}
-        {!rendering && empty > 0 && (
-          <p className="text-amber-400">
-            {empty === 1 ? "1 scene has" : `${empty} scenes have`} no clip yet and will show a placeholder.
+        <div className="space-y-3 rounded-xl bg-[#0B3D2C] p-4 text-white">
+          <div className="flex flex-wrap items-center gap-2">
+            {rendering ? <button type="button" className={button} onClick={() => abort.current?.abort()}><X size={15} /> Cancel</button> : (
+              <button type="button" className={lime} disabled={!support?.format} onClick={() => void render()}><Clapperboard size={16} /> {support?.format?.container === "webm" ? "Render WebM" : "Render MP4"}</button>
+            )}
+            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer rounded-lg border border-[#2C8461] bg-[#0F5039] px-2 py-2 text-[13px] font-semibold text-white">
+              <option value={1}>{short}p</option>
+              <option value={2 / 3}>{Math.round((short * 2) / 3)}p, faster</option>
+              <option value={4 / 3}>{Math.round((short * 4) / 3)}p, slower</option>
+            </select>
+            {support?.format && <span className="text-xs text-[#B9DCCB]">{support.format.name}</span>}
+          </div>
+          {rendering && (
+            <div className="flex items-center gap-2">
+              <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#175A42]">
+                <div className="h-full bg-[#C4F54A]" style={{ width: `${job.progress * 100}%` }} />
+              </div>
+              <span className="w-10 text-right text-sm font-bold tabular-nums">{Math.round(job.progress * 100)}%</span>
+            </div>
+          )}
+          <div aria-live="polite" className="text-[13px]">
+            {job.state === "done" && <p className="text-[#C4F54A]">{job.note}</p>}
+            {job.state === "failed" && <p className="text-[#FFB4AE]">The render stopped: {job.note}</p>}
+          </div>
+          {support && !support.format && (
+            <div role="alert" className="text-[13px]">
+              <p className="font-bold">This browser cannot export video.</p>
+              <p className="mt-1">Save the project file below and open it in an up-to-date Chrome or Edge on a computer. {support.problems[0]}</p>
+            </div>
+          )}
+          <p className="text-xs leading-relaxed text-[#B9DCCB]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
+        </div>
+        {(gone > 0 || empty > 0) && (
+          <p className={warn}>
+            {empty > 0 && `${empty} clip scene${empty > 1 ? "s have" : " has"} no clip and will show a placeholder. `}
+            {gone > 0 && `${gone} file${gone > 1 ? "s are" : " is"} missing from this browser.`}
           </p>
         )}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {extra(<ImageIcon size={18} />, "Thumbnail", "This moment as a PNG, without captions", () => void save(() => exportStill(sb, player.current?.getCurrentFrame() ?? Math.round(fps * 2)), ".png"))}
+          {extra(<Captions size={18} />, "Subtitles", "An SRT file for YouTube", () => void save(() => text(subtitles()), ".srt"), !sb.scenes.some((s) => s.narrationText.trim()))}
+          {extra(<ScrollText size={18} />, "Credits", credits.length ? `${credits.length} source${credits.length > 1 ? "s" : ""} for the description` : "No sources yet", () => void save(() => text(["Sources and credits", ...credits].join("\n")), "-credits.txt"), !credits.length)}
+          {extra(<Package size={18} />, "Project file", "Everything, to open on another computer", () => void save(() => packProject(sb), ".story"))}
+          {extra(<FileJson size={18} />, "Storyboard JSON", "The script and settings, without your files", () => void save(() => text(JSON.stringify(sb, null, 2), "application/json"), ".json"))}
+        </div>
+        {busy && <p className={note}><Download size={12} className="inline" /> Preparing the file…</p>}
       </div>
-      <p className="text-xs text-slate-500">
-        Rendering happens in this tab, so keep it open. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.
-      </p>
-    </section>
+    </dialog>
   );
 }

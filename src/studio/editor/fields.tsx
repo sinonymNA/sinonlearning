@@ -1,18 +1,21 @@
-// Small form controls for the studio's editor panel.
+// Form controls for the editor.
 import { useId, useState, type ReactNode } from "react";
 
-const box =
-  "w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500";
-export const button =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40";
-export const iconButton =
-  "inline-flex size-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-30";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0E9F5E]";
+const box = `w-full rounded-lg border border-[#CFE3D7] bg-white px-2.5 py-1.5 text-[13px] text-[#0B2E21] placeholder:text-[#8AA598] focus:border-[#0E9F5E] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/25`;
+export const button = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#CFE3D7] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0B2E21] hover:border-[#0E9F5E] hover:bg-[#EEF8F2] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B3D2C] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#0F5039] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const lime = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#C4F54A] px-3.5 py-2 text-[13px] font-bold text-[#0B2E21] hover:bg-[#D5FA74] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const iconButton = `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#4F6F61] hover:bg-[#E3F3EA] hover:text-[#0B2E21] ${focus} disabled:cursor-not-allowed disabled:opacity-30`;
+export const tile = `cursor-pointer rounded-xl border border-[#D5E8DC] bg-white text-left hover:border-[#0E9F5E] hover:bg-[#F3FAF5] ${focus}`;
+export const note = "text-xs leading-relaxed text-[#4F6F61]";
+export const warn = "text-xs leading-relaxed text-[#A8401A]";
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-400">
+      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-[#4F6F61]">
         {label}
       </label>
       {children(id)}
@@ -20,9 +23,19 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   );
 }
 
-export function TextField({ label, value, onChange, rows, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; rows?: number; placeholder?: string;
-}) {
+export function Section({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group border-t border-[#E3EFE8] py-3 first:border-t-0">
+      <summary className={`flex cursor-pointer list-none items-center justify-between rounded text-[13px] font-bold text-[#0B2E21] ${focus}`}>
+        {title}
+        <span aria-hidden className="text-[#8AA598] transition-transform group-open:rotate-90">›</span>
+      </summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
+  );
+}
+
+export function TextField({ label, value, onChange, rows, placeholder }: { label: string; value: string; onChange: (v: string) => void; rows?: number; placeholder?: string }) {
   return (
     <Field label={label}>
       {(id) =>
@@ -36,33 +49,22 @@ export function TextField({ label, value, onChange, rows, placeholder }: {
   );
 }
 
-// Text typed by the user is kept while it is not yet a valid number ("-", "1."),
-// and only values inside the range reach the storyboard.
-export function NumberField({ label, value, onChange, min, max, step = 1 }: {
-  label: string; value: number; onChange: (v: number) => void; min: number; max: number; step?: number;
-}) {
+// Half-typed numbers ("-", "1.") stay in the box; only values in range reach
+// the storyboard.
+export function NumberField({ label, value, onChange, min, max, step = 1 }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step?: number }) {
   const [draft, setDraft] = useState<string | null>(null);
   const invalid = draft !== null && (draft.trim() === "" || !(Number(draft) >= min && Number(draft) <= max));
   return (
     <Field label={label}>
       {(id) => (
         <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          className={box + (invalid ? " !border-red-500" : "")}
-          aria-invalid={invalid}
-          title={`${min} to ${max}`}
-          min={min}
-          max={max}
-          step={step}
-          value={draft ?? value}
+          id={id} type="number" inputMode="decimal" className={box + (invalid ? " !border-[#E5383B]" : "")} aria-invalid={invalid} title={`${min} to ${max}`} min={min} max={max} step={step}
+          value={draft ?? Math.round(value * 1000) / 1000}
           onBlur={() => setDraft(null)}
           onChange={(e) => {
-            const text = e.target.value;
-            setDraft(text);
-            const n = Number(text);
-            if (text.trim() !== "" && n >= min && n <= max) onChange(n);
+            setDraft(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value.trim() !== "" && n >= min && n <= max) onChange(n);
           }}
         />
       )}
@@ -70,9 +72,15 @@ export function NumberField({ label, value, onChange, min, max, step = 1 }: {
   );
 }
 
-export function SelectField<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void;
-}) {
+export function SliderField({ label, value, onChange, min, max, step, show }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; show?: (v: number) => string }) {
+  return (
+    <Field label={`${label}${show ? `: ${show(value)}` : ""}`}>
+      {(id) => <input id={id} type="range" className="w-full cursor-pointer accent-[#0E9F5E]" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
+    </Field>
+  );
+}
+
+export function SelectField<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
     <Field label={label}>
       {(id) => (
@@ -88,44 +96,81 @@ export function SelectField<T extends string>({ label, value, options, onChange 
   );
 }
 
-export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  // The native picker only understands #rrggbb.
-  const six = /^#[0-9a-f]{3}$/i.test(value) ? "#" + [...value.slice(1)].map((c) => c + c).join("") : value.slice(0, 7);
+// A row of choices, for short lists that are worth seeing at once.
+export function ChoiceField<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (v: T) => void }) {
   return (
-    <div className="w-12 shrink-0">
-      <Field label={label}>
-        {(id) => (
-          <input id={id} type="color" className="h-[34px] w-full cursor-pointer rounded-md border border-slate-700 bg-slate-900 p-1" value={six} onChange={(e) => onChange(e.target.value)} />
-        )}
-      </Field>
+    <div role="group" aria-label={label}>
+      <div className="mb-1 text-xs font-semibold text-[#4F6F61]">{label}</div>
+      <div className="flex flex-wrap gap-1">
+        {options.map(([v, name]) => (
+          <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
+            className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold ${focus} ${v === value ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
+  );
+}
+
+// "Theme" keeps the colour following the episode's theme.
+export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; fallback?: string }) {
+  const hex = value ?? fallback;
+  const six = /^#[0-9a-f]{3}$/i.test(hex) ? "#" + [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(0, 7);
+  return (
+    <Field label={label}>
+      {(id) => (
+        <div className="flex items-center gap-2">
+          <input id={id} type="color" className="h-8 w-12 shrink-0 cursor-pointer rounded-lg border border-[#CFE3D7] bg-white p-1" value={six} onChange={(e) => onChange(e.target.value)} />
+          {value === undefined ? <span className={note}>Theme</span> : (
+            <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => onChange(undefined)}>Use theme</button>
+          )}
+        </div>
+      )}
+    </Field>
   );
 }
 
 export function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
-      <input type="checkbox" className="size-4 accent-amber-500" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#0B2E21]">
+      <input type="checkbox" className="size-4 accent-[#0E9F5E]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
 }
 
-export function FileButton({ label, accept, onFile, children }: { label: string; accept: string; onFile: (f: File) => void; children: ReactNode }) {
+export function FileButton({ label, accept, onFiles, multiple, className = button, children }: { label: string; accept: string; onFiles: (f: File[]) => void; multiple?: boolean; className?: string; children: ReactNode }) {
   return (
-    <label className={button + " cursor-pointer focus-within:outline-2 focus-within:outline-amber-500"}>
+    <label className={className + " relative focus-within:outline-2 focus-within:outline-[#0E9F5E]"}>
       {children}
       <input
-        type="file"
-        className="sr-only"
-        aria-label={label}
-        accept={accept}
+        type="file" className="sr-only" aria-label={label} accept={accept} multiple={multiple}
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
+          const files = [...(e.target.files ?? [])];
           e.target.value = ""; // the same file can be chosen again
+          if (files.length) onFiles(files);
         }}
       />
     </label>
+  );
+}
+
+// Edits a list as plain text. Half-typed text (a trailing comma, an empty
+// line) stays in the box without reaching the storyboard, until the storyboard
+// itself changes from somewhere else. `onChange` returns the list it took, or
+// null to refuse it.
+export function ListField({ label, separator, value, onChange, placeholder }: { label: string; separator: string; value: string[]; onChange: (v: string[]) => (string | number)[] | null; placeholder?: string }) {
+  const stored = value.join(separator);
+  const [draft, setDraft] = useState({ text: stored, base: stored });
+  const shown = draft.base === stored ? draft.text : stored;
+  return (
+    <TextField
+      label={label} rows={separator === "\n" ? 3 : 1} value={shown} placeholder={placeholder}
+      onChange={(text) => {
+        const list = text.split(separator === "\n" ? "\n" : ",").map((x) => x.trim()).filter(Boolean);
+        setDraft({ text, base: onChange(list)?.join(separator) ?? stored });
+      }}
+    />
   );
 }

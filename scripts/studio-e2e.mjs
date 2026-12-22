@@ -1,44 +1,103 @@
-// Story Studio in a real browser: editing, JSON sync, uploads, reload, playback
-// speed and real MP4 exports checked with ffprobe/ffmpeg (both must be installed).
-// node scripts/studio-e2e.mjs [url] [outDir]     KEEP=1 leaves the exported files.
+// Story Studio in a real browser: drafting from a script, editing by hand on
+// the video and timeline, files, recording, reload, and real MP4 exports
+// checked with ffprobe/ffmpeg (both must be installed). Run it against
+// `npm run build && npm run start`: some faults only show in production.
+// node scripts/studio-e2e.mjs [url] [outDir] [only,these]     KEEP=1 leaves the files.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const url = process.argv[2] || 'http://localhost:3000/studio'
 const dir = process.argv[3] || mkdtempSync(join(tmpdir(), 'studio-'))
+const only = process.argv[4]?.split(',')
 const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a])
 ff('-f', 'lavfi', '-i', 'testsrc=size=640x480:rate=24:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(dir, 'clip.mp4'))
-ff('-f', 'lavfi', '-i', 'sine=frequency=880:duration=3', join(dir, 'voice.wav'))
+ff('-f', 'lavfi', '-i', 'sine=frequency=880:duration=2', join(dir, 'voice.wav'))
+ff('-f', 'lavfi', '-i', 'sine=frequency=220:duration=2', join(dir, 'music.wav'))
+// A red square on white, for the cut-out.
+ff('-f', 'lavfi', '-i', 'color=white:s=400x300,drawbox=x=120:y=70:w=160:h=160:color=red:t=fill', '-frames:v', '1', join(dir, 'square.png'))
 const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-show_streams', '-of', 'json', f])).streams
+// Average colour of a rectangle (fractions) at a moment of a video.
+const colour = (f, t, x, y, w, h) => [...execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=iw*${w}:ih*${h}:iw*${x}:ih*${y},scale=1:1:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])]
+const loudness = (f, from, to) => Number(/mean_volume: (-?[\d.]+|-inf)/.exec(execFileSync('bash', ['-c', `ffmpeg -hide_banner -ss ${from} -to ${to} -i "${f}" -af volumedetect -vn -f null - 2>&1`]).toString())?.[1] ?? NaN)
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
-// Any request that leaves this server is recorded: nothing but Remotion's usage ping may.
-async function open(viewport) {
-  const context = await browser.newContext({ viewport, acceptDownloads: true })
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium',
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
+// Any request that leaves this server is recorded: only Remotion's usage ping
+// and a picture search the user asked for may.
+async function open(viewport = { width: 1440, height: 900 }, more = {}) {
+  const context = await browser.newContext({ viewport, acceptDownloads: true, permissions: ['microphone'], ...more })
   const page = await context.newPage()
-  page.setDefaultTimeout(30000)
+  page.setDefaultTimeout(20000)
   const errors = [], outside = []
   page.on('pageerror', (e) => errors.push(e.message))
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (route) => {
-    outside.push({ url: route.request().url(), body: route.request().postData() })
+    const u = new URL(route.request().url())
+    outside.push({ url: u.href, body: route.request().postData() })
+    if (u.hostname === 'commons.wikimedia.org')
+      return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: {
+        1: { pageid: 1, index: 1, title: 'File:Osaka castle.png', imageinfo: [{ url: 'https://upload.wikimedia.org/a.png', thumburl: 'https://upload.wikimedia.org/thumb/a.png/330px-a.png', width: 1000, mime: 'image/png', descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.png', extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: '<a href="x">A Photographer</a>' } } }] },
+        2: { pageid: 2, index: 2, title: 'File:Not free.png', imageinfo: [{ url: 'https://upload.wikimedia.org/b.png', thumburl: 'https://upload.wikimedia.org/b.png', width: 1000, mime: 'image/png', descriptionurl: '', extmetadata: { LicenseShortName: { value: 'Fair use' } } }] },
+      } } } })
+    if (u.hostname === 'upload.wikimedia.org') return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: join(dir, 'square.png') })
     return route.fulfill({ json: { success: true, billable: false, classification: 'development' } })
   })
   await page.goto(url)
-  await page.locator('.__remotion-player').waitFor()
+  await page.getByText('Start from a shape').waitFor()
   return { page, errors, outside, close: () => context.close() }
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true })
+const tool = async (page, name) => {
+  const b = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name })
+  if ((await b.getAttribute('aria-pressed')) === 'false') await b.click()
+}
+const board = async (page) => {
+  await tool(page, 'Code')
+  // Read it once it has stopped changing.
+  const read = () => page.getByLabel('Storyboard JSON').inputValue()
+  let was = ''
+  for (let now = await read(); now !== was; now = await read()) {
+    was = now
+    await page.waitForTimeout(160)
+  }
+  return JSON.parse(was)
+}
+const setBoard = async (page, sb) => {
+  await tool(page, 'Code')
+  await page.getByLabel('Storyboard JSON').fill(JSON.stringify(sb))
+}
+const drag = async (page, from, to, steps = 6) => {
+  await page.mouse.move(...from)
+  await page.mouse.down()
+  await page.mouse.move(...to, { steps })
+  await page.mouse.up()
+  await page.waitForTimeout(150) // React applies pointer moves a moment later
+}
+const stageAt = async (page, x, y) => {
+  const b = await page.getByTestId('stage').boundingBox()
+  return [b.x + b.width * x, b.y + b.height * y]
+}
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected about ${b}`)
+const save = async (page, name, file) => {
+  const wait = page.waitForEvent('download', { timeout: 60000 })
+  await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name }).click()
+  const d = await wait
+  const path = join(dir, file + d.suggestedFilename().replace(/^[^.]*?(-credits)?(?=\.)/, ''))
+  await d.saveAs(path)
+  return path
+}
 
-async function render(page, name) {
-  await page.getByLabel('Export size').selectOption({ index: 1 }) // the faster size
+async function render(page, name, size = 1) {
+  if (!(await page.getByRole('dialog', { name: 'Export' }).isVisible())) await button(page, 'Export').click()
+  await page.getByLabel('Export size').selectOption({ index: size })
   const start = Date.now()
   const wait = page.waitForEvent('download', { timeout: 170000 })
   await page.getByRole('button', { name: /^Render (MP4|WebM)$/ }).click()
-  await page.getByRole('progressbar', { name: 'Render progress' }).waitFor()
   const failed = page.getByText('The render stopped').waitFor({ timeout: 170000 }).then(async () => {
     throw new Error(await page.getByText('The render stopped').innerText())
   })
@@ -49,144 +108,297 @@ async function render(page, name) {
   return { path, seconds: (Date.now() - start) / 1000 }
 }
 
-async function editing() {
-  const { page, errors, outside, close } = await open({ width: 1440, height: 810 })
-  const json = page.getByLabel('Storyboard JSON')
-  const read = async () => JSON.parse(await json.inputValue())
+const tests = {
+  async script() {
+    const { page, errors, outside, close } = await open()
+    await page.getByLabel('Your script').fill('# The tulip craze\n\nThe flowers came to Amsterdam from Constantinople.\n\n1634: Traders arrive\n1637: The crash\n\nPrices had risen 1,100% in a month.')
+    await button(page, 'Make my storyboard').click()
+    await page.getByTestId('stage').waitFor()
+    let sb = await board(page)
+    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'timeline', 'dataCallout'])
+    // A chatbot's fenced JSON goes through the same box, and one undo takes it back.
+    await tool(page, 'Script')
+    await page.getByRole('textbox', { name: 'Script', exact: true }).fill('Sure!\n```json\n{"meta":{"title":"From a bot"},"scenes":[{"type":"quote","durationInSeconds":3,"quote":"Hello"}]}\n```')
+    await button(page, 'Replace episode').click()
+    sb = await board(page)
+    assert.deepEqual([sb.meta.title, sb.scenes.length], ['From a bot', 1])
+    await button(page, 'Undo').click()
+    assert.equal((await board(page)).scenes.length, 4)
+    // Broken text is explained and never reaches the video.
+    await page.getByLabel('Storyboard JSON').fill('{"scenes": [')
+    await page.getByRole('alert').getByText('Not valid JSON').waitFor()
+    assert.ok(await page.getByTestId('stage').isVisible())
+    assert.deepEqual([errors, outside], [[], []])
+    await close()
+    return 'script and chatbot answer become scenes, undo, bad JSON explained'
+  },
 
-  // Scene form → JSON.
-  await page.getByRole('list', { name: 'Scenes' }).getByRole('button', { name: 'Osaka, 1730' }).click()
-  await page.getByLabel('Headline').fill('Dojima')
-  await page.getByLabel('Zoom').fill('')      // half-typed numbers never reach the storyboard
-  await page.getByRole('tab', { name: 'JSON' }).click()
-  let sb = await read()
-  assert.equal(sb.scenes[0].headline, 'Dojima')
-  assert.equal(sb.scenes[0].zoom, 14)
-  await page.locator('.__remotion-player').getByText('Dojima', { exact: true }).waitFor()
+  async editing() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await page.getByTestId('stage').waitFor()
+    await button(page, 'Add headline text').click()
+    await page.getByTestId('selection').waitFor()
+    // Drag, resize, turn: what the mouse does is what the storyboard says.
+    await drag(page, await stageAt(page, 0.5, 0.45), await stageAt(page, 0.62, 0.71))
+    let l = (await board(page)).scenes[0].layers[0]
+    near(l.x, 0.62, 0.012, 'x'); near(l.y, 0.71, 0.012, 'y')
+    const corner = async () => { const b = await page.locator('[data-grip=size]').nth(3).boundingBox(); return [b.x + 7, b.y + 7] }
+    const c = await corner(), mid = await stageAt(page, l.x, l.y)
+    await drag(page, c, [mid[0] + (c[0] - mid[0]) * 0.6, mid[1] + (c[1] - mid[1]) * 0.6])
+    const smaller = (await board(page)).scenes[0].layers[0]
+    near(smaller.w / l.w, 0.6, 0.03, 'width'); near(smaller.size / l.size, 0.6, 0.03, 'text size')
+    const turn = await page.locator('[data-grip=turn]').boundingBox()
+    await drag(page, [turn.x + 7, turn.y + 7], [mid[0] + 200, mid[1]], 10)
+    near((await board(page)).scenes[0].layers[0].rotation, 90, 1, 'turn')
+    // One drag is one undo.
+    await button(page, 'Undo').click()
+    assert.equal((await board(page)).scenes[0].layers[0].rotation, 0)
+    // Keys: nudge, duplicate, delete.
+    await page.mouse.click(...(await stageAt(page, 0.62, 0.71)))
+    await page.keyboard.press('ArrowRight')
+    near((await board(page)).scenes[0].layers[0].x, l.x + 0.005, 0.0011, 'nudged x')
+    await page.mouse.click(...(await stageAt(page, 0.62, 0.71)))
+    await page.keyboard.press('Control+d')
+    assert.equal((await board(page)).scenes[0].layers.length, 2)
+    await page.getByTestId('stage').focus()
+    await page.keyboard.press('Delete')
+    assert.equal((await board(page)).scenes[0].layers.length, 1)
 
-  // JSON → preview, with errors kept away from the preview.
-  sb.scenes[0].headline = 'From JSON'
-  await json.fill('Sure!\n```json\n' + JSON.stringify(sb) + '\n```')
-  await page.locator('.__remotion-player').getByText('From JSON').waitFor()
-  await json.fill('{"scenes": [')
-  await page.getByRole('alert').getByText('Not valid JSON').waitFor()
-  await page.locator('.__remotion-player').getByText('From JSON').waitFor()
-  await json.fill(JSON.stringify(sb))
-
-  // Add, move, delete, undo.
-  await page.getByRole('tab', { name: 'Scenes' }).click()
-  await button(page, 'Data callout').click()
-  await page.getByLabel('Chart points').fill('1, 5, 3,')
-  await button(page, 'Move scene 4 up').click()
-  await button(page, 'Delete scene 1').click()
-  await page.getByRole('tab', { name: 'JSON' }).click()
-  sb = await read()
-  assert.deepEqual(sb.scenes.map((s) => s.type), ['framedClip', 'dataCallout', 'dataCallout'])
-  assert.deepEqual(sb.scenes[1].chartPoints, [1, 5, 3])
-  await button(page, 'Undo').click()
-  assert.equal((await read()).scenes.length, 4)
-
-  // Export and import the file; the saved copy survives a reload.
-  const wait = page.waitForEvent('download')
-  await button(page, 'Export JSON').click()
-  const saved = join(dir, 'episode.json')
-  await (await wait).saveAs(saved)
-  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).scenes.length, 4)
-  await page.getByRole('tab', { name: 'Scenes' }).click()
-  await button(page, 'Load the demo episode').click()
-  await page.getByLabel('Import JSON').setInputFiles(saved)
-  await page.getByText('Imported episode.json.').waitFor()
-  await page.waitForTimeout(500)
-  await page.reload()
-  await page.getByRole('list', { name: 'Scenes' }).getByRole('button', { name: 'From JSON' }).waitFor()
-
-  // The page itself never scrolls sideways, at laptop and phone width.
-  for (const width of [1440, 1024, 390]) {
-    await page.setViewportSize({ width, height: 800 })
+    // Map: add, find a place, drag, zoom, drop a pin.
+    await tool(page, 'Add')
+    await button(page, 'Add Map scene').click()
+    await page.getByLabel('Go to').fill('Osaka')
+    await page.getByRole('button', { name: /^Osaka/ }).click()
+    let map = (await board(page)).scenes[1]
+    assert.deepEqual(map.pins.map((p) => p.label), ['Osaka'])
+    await page.waitForTimeout(400)
+    await drag(page, await stageAt(page, 0.25, 0.7), await stageAt(page, 0.35, 0.7))
+    let moved = (await board(page)).scenes[1]
+    assert.ok(moved.focusCoords[0] < map.focusCoords[0] - 0.3, 'the map follows the hand')
+    await page.mouse.move(...(await stageAt(page, 0.3, 0.8)))
+    await page.mouse.wheel(0, 400)
     await page.waitForTimeout(200)
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    assert.ok(over <= 0, `scrolls sideways by ${over}px at ${width}`)
+    assert.ok((await board(page)).scenes[1].zoom < moved.zoom * 0.8, 'scrolling out zooms out')
+    await button(page, 'Drop a pin').click()
+    await page.mouse.click(...(await stageAt(page, 0.3, 0.8)))
+    map = (await board(page)).scenes[1]
+    assert.equal(map.pins.length, 2)
+    assert.ok(map.pins[1].coords.every(Number.isFinite))
+    // Every other kind of scene, mark, icon, sticker goes in without an error.
+    await tool(page, 'Add')
+    for (const k of ['Clip', 'Number', 'Quote', 'Timeline', 'Versus', 'Collage']) await button(page, `Add ${k} scene`).click()
+    for (const k of ['circle', 'underline', 'arrow', 'curved arrow', 'highlight', 'cross', 'box', 'scribble']) await button(page, `Add ${k}`).click()
+    await button(page, 'Add crown icon').click()
+    await button(page, 'Add Rice bale').click()
+    let sb = await board(page)
+    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'framedClip', 'dataCallout', 'quote', 'timeline', 'versus', 'canvas'])
+    assert.equal(sb.scenes[7].layers.length, 10)
+    assert.equal(await page.getByText('This scene could not be drawn').count(), 0)
+
+    // Timeline: longer by its edge, reordered by dragging, split, deleted.
+    const scenes = page.getByRole('list', { name: 'Scenes' }).getByRole('button')
+    const first = await scenes.nth(0).boundingBox()
+    await drag(page, [first.x + first.width + 2, first.y + 20], [first.x + first.width * 2 + 2, first.y + 20])
+    near((await board(page)).scenes[0].durationInSeconds, 8, 0.5, 'length')
+    const a = await scenes.nth(1).boundingBox(), z = await scenes.nth(3).boundingBox()
+    await drag(page, [a.x + 30, a.y + 25], [z.x + z.width - 6, z.y + 25], 12)
+    assert.deepEqual((await board(page)).scenes.slice(0, 4).map((s) => s.type), ['title', 'framedClip', 'dataCallout', 'map'])
+    await scenes.nth(0).click()
+    await button(page, 'Split scene at the playhead').click()
+    sb = await board(page)
+    assert.deepEqual(sb.scenes.slice(0, 2).map((s) => s.type), ['title', 'title'])
+    near(sb.scenes[0].durationInSeconds + sb.scenes[1].durationInSeconds, 8, 0.6, 'split length')
+    await button(page, 'Delete scene').click()
+    assert.equal((await board(page)).scenes.length, 8)
+
+    // Style.
+    await tool(page, 'Style')
+    await button(page, 'White and green theme').click()
+    await button(page, 'Bubble fonts').click()
+    await button(page, 'Tall 9:16').click()
+    sb = await board(page)
+    assert.deepEqual([sb.meta.theme, sb.meta.fonts, sb.meta.width], ['daylight', 'bubble', 1080])
+    // It is all still there after a reload.
+    await page.getByLabel('Episode title').fill('Kept')
+    await page.getByText('Saved').waitFor()
+    await page.waitForTimeout(700)
+    await page.reload()
+    await button(page, 'Open Kept').click()
+    assert.deepEqual((await board(page)).scenes, sb.scenes)
+    assert.deepEqual([errors, outside], [[], []])
+    await close()
+    return 'drag, resize, turn, keys, map, all scenes and marks, timeline, style, reload'
+  },
+
+  async files() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await tool(page, 'Media')
+    // Two files at once make two scenes; the clip keeps its own length.
+    await page.getByLabel('Upload pictures and clips').setInputFiles([join(dir, 'clip.mp4'), join(dir, 'square.png')])
+    await page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(2).waitFor()
+    let sb = await board(page)
+    assert.deepEqual(sb.scenes.map((s) => [s.type, s.mediaType, s.durationInSeconds]), [['title', undefined, 4], ['framedClip', 'video', 3], ['framedClip', 'image', 4]])
+    // Dropped on the video it lands where it was dropped; pasted, it is added.
+    await page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(0).click()
+    const bytes = readFileSync(join(dir, 'square.png')).toString('base64')
+    const [x, y] = await stageAt(page, 0.7, 0.3)
+    await page.evaluate(([b64, x, y]) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.png', { type: 'image/png' }))
+      const el = document.querySelector('[data-testid=stage]')
+      for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: x, clientY: y }))
+      setTimeout(() => window.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data })), 900)
+    }, [bytes, x, y])
+    await page.getByRole('list', { name: 'Layers in this scene' }).getByRole('button').nth(1).waitFor()
+    sb = await board(page)
+    near(sb.scenes[0].layers[0].x, 0.7, 0.01, 'drop x'); near(sb.scenes[0].layers[0].y, 0.3, 0.01, 'drop y')
+    // Cut the red square out of its white page.
+    await button(page, 'No edge').click()
+    await button(page, 'Undo cut-out').waitFor()
+    const cut = (await board(page)).scenes[0].layers[1]
+    near(cut.aspect, 1, 0.03, 'cut-out shape')
+    // Free pictures: only free ones, with the credit filled in.
+    await tool(page, 'Add')
+    await button(page, 'Add Clip scene').click()
+    await tool(page, 'Media')
+    await page.getByLabel('Search Wikimedia Commons').fill('Osaka castle')
+    await button(page, 'Search').click()
+    await button(page, 'Use Osaka castle').click()
+    assert.equal(await button(page, 'Use Not free').count(), 0)
+    await page.locator('[aria-label="Settings"]').getByLabel('Source').and(page.locator('input[value*="A Photographer"]')).waitFor()
+    sb = await board(page)
+    assert.equal(sb.scenes[1].sourceLabel, 'A Photographer, CC BY-SA 4.0, Wikimedia Commons')
+    // A project file carries it all to another browser.
+    await button(page, 'Export').click()
+    const packed = await save(page, /^Project file/, 'project')
+    assert.ok(statSync(packed).size > statSync(join(dir, 'clip.mp4')).size)
+    const credits = readFileSync(await save(page, /^Credits/, 'credits'), 'utf8')
+    assert.match(credits, /A Photographer, CC BY-SA 4\.0/)
+    const other = await open()
+    await other.page.getByLabel('Open a project file').setInputFiles(packed)
+    await other.page.getByTestId('stage').waitFor()
+    assert.deepEqual(await board(other.page), sb)
+    await tool(other.page, 'Media')
+    assert.ok((await other.page.getByRole('button', { name: /^Use / }).count()) >= 4)
+    await other.page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(2).click()
+    assert.equal(await other.page.getByText('not in this browser').count(), 0)
+    assert.deepEqual([errors, other.errors, other.outside], [[], [], []])
+    assert.ok(outside.every((o) => /^https:\/\/(commons|upload)\.wikimedia\.org\//.test(o.url) && !/title=|blank/i.test(o.url)))
+    await other.close(); await close()
+    return 'upload, drop, paste, cut-out, free pictures with credit, project file'
+  },
+
+  // Voice per scene, music, clip sound, layers and effects in one real file.
+  async sound() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await tool(page, 'Media')
+    await page.getByLabel('Upload pictures and clips').setInputFiles(join(dir, 'clip.mp4'))
+    await button(page, 'Use clip.mp4').waitFor()
+    await tool(page, 'Sound')
+    await page.getByLabel('Upload music').setInputFiles(join(dir, 'music.wav'))
+    await page.getByText('music.wav').waitFor()
+    const sb = await board(page)
+    const media = sb.scenes[0].layers[0]
+    sb.scenes[0].layers = []
+    sb.scenes[0].durationInSeconds = 2
+    sb.meta.grain = false
+    sb.scenes.push({ type: 'framedClip', durationInSeconds: 2, frameStyle: 'fullBleed', mediaUrl: media.mediaUrl, mediaType: 'video', muted: false, transition: 'wipe', move: 'still',
+      layers: [{ kind: 'text', text: 'Tape', x: 0.8, y: 0.2, w: 0.2, fill: 'tape', fillColor: '#00FF00', enter: 'none', start: 0 }, { kind: 'mark', shape: 'box', x: 0.5, y: 0.5, w: 0.1, aspect: 1, enter: 'none', thickness: 40, start: 0 }, { kind: 'text', text: 'Hi', x: 0.2, y: 0.2, w: 0.2, fill: 'label', fillColor: '#0000FF', enter: 'none', start: 0 }] })
+    await setBoard(page, sb)
+    // A voice recorded for a scene sets its length.
+    await page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(0).click()
+    await button(page, 'Record voice').click()
+    await page.getByRole('button', { name: /^Stop/ }).waitFor()
+    await page.waitForTimeout(1800)
+    await page.getByRole('button', { name: /^Stop/ }).click()
+    await button(page, 'Record again').waitFor()
+    const after = await board(page)
+    near(after.scenes[0].durationInSeconds, after.scenes[0].voiceSeconds + 0.35, 0.11, 'scene length')
+    const total = after.scenes[0].durationInSeconds + 2
+    const { path, seconds } = await render(page, 'sound')
+    const [video, audio] = [probe(path).find((s) => s.codec_type === 'video'), probe(path).find((s) => s.codec_type === 'audio')]
+    assert.deepEqual([video.width, video.height], [1280, 720])
+    near(Number(video.nb_read_packets), total * 30, 1, 'frames')
+    assert.ok(audio, 'the file has sound')
+    near(Number(audio.duration), total, 0.2, 'sound length')
+    assert.ok(loudness(path, 0.5, total - 0.3) > -45, 'the sound is not silent')
+    // The label's blue is where the storyboard put it.
+    const [r, g, b] = colour(path, total - 0.4, 0.165, 0.18, 0.012, 0.03)
+    assert.ok(b > 140 && r < 110 && g < 110, `label colour ${[r, g, b]}`)
+    const tape = colour(path, total - 0.4, 0.765, 0.17, 0.008, 0.02)
+    assert.ok(tape[1] - tape[0] > 90 && tape[1] - tape[2] > 90, `tape colour ${tape}`)
+    assert.deepEqual(errors, [])
+    await close()
+    return `recorded voice, music, clip and layers: ${video.codec_name} + ${audio.codec_name} in ${seconds.toFixed(0)} s`
+  },
+
+  async demo() {
+    const { page, errors, outside, close } = await open({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: /^See a finished one/ }).click()
+    const sb = await board(page)
+    for (const s of sb.scenes) s.durationInSeconds = 1.5
+    Object.assign(sb.meta, { aspectRatio: '9:16', width: 1080, height: 1920, soundEffects: false })
+    await setBoard(page, sb)
+    const { path, seconds } = await render(page, 'portrait')
+    const [video, ...rest] = probe(path)
+    assert.deepEqual([video.width, video.height, video.r_frame_rate, Number(video.nb_read_packets)], [720, 1280, '30/1', sb.scenes.length * 45])
+    assert.equal(rest.length, 0) // no sound was wanted, so there is no silent track
+    const png = readFileSync(await save(page, /^Thumbnail/, 'thumb'))
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1920])
+    const subs = readFileSync(await save(page, /^Subtitles/, 'subs'), 'utf8')
+    assert.match(subs, /00:00:01,500 --> /)
+    await page.waitForTimeout(800)
+    // Only the documented usage ping may leave, and it carries no episode content.
+    for (const o of outside) {
+      assert.match(o.url, /^https:\/\/www\.remotion\.pro\/api\/track\//)
+      assert.ok(!/rice|osaka/i.test(o.body ?? ''))
+    }
+    assert.deepEqual(errors, [])
+    await close()
+    return `portrait demo: ${video.codec_name}, ${video.nb_read_packets} frames in ${seconds.toFixed(0)} s, thumbnail, subtitles, ${outside.length} usage ping`
+  },
+
+  // An unsupported browser is told so; small screens still work.
+  async limits() {
+    const { page, errors, close } = await open({ width: 390, height: 800 })
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    assert.ok((await over()) <= 0, 'home scrolls sideways')
+    await page.evaluate(() => { delete window.VideoEncoder })
+    await page.getByRole('button', { name: /^See a finished one/ }).click()
+    await page.getByTestId('stage').waitFor()
+    for (const [width, height] of [[390, 800], [820, 1100], [1024, 700], [1366, 768], [1920, 1080]]) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(250)
+      assert.ok((await over()) <= 0, `scrolls sideways at ${width}`)
+      if (width >= 1024) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `the page scrolls at ${width}x${height}`)
+    }
+    await button(page, 'Export').click()
+    await page.getByText('This browser cannot export video.').waitFor()
+    assert.ok(await page.getByRole('button', { name: /^Render/ }).isDisabled())
+    assert.deepEqual(errors, [])
+    await close()
+    return 'fits five sizes; says so when the browser cannot export'
+  },
+}
+
+const names = Object.keys(tests).filter((n) => !only || only.includes(n))
+let failed = 0
+// Two at a time: exports are heavy, and starving them only makes them slower.
+const queue = [...names]
+await Promise.all([0, 1].map(async () => {
+  for (let n = queue.shift(); n; n = queue.shift()) {
+    try {
+      console.log(`ok   ${n}: ${await tests[n]()}`)
+    } catch (e) {
+      failed++
+      console.log(`FAIL ${n}: ${String(e.stack ?? e).slice(0, 900)}`)
+    }
   }
-  assert.deepEqual(errors, [])
-  assert.deepEqual(outside, [])
-  await close()
-  return 'editing, JSON sync, undo, import/export and reload'
-}
-
-async function exportDemo() {
-  const { page, errors, outside, close } = await open({ width: 1280, height: 800 })
-  await button(page, 'Switch to 9:16').click()
-  await page.getByRole('tab', { name: 'JSON' }).click()
-  const json = page.getByLabel('Storyboard JSON')
-  const sb = JSON.parse(await json.inputValue())
-  for (const s of sb.scenes) s.durationInSeconds = 2
-  await json.fill(JSON.stringify(sb))
-  const { path, seconds } = await render(page, 'portrait')
-  const [video, ...rest] = probe(path)
-  assert.deepEqual([video.width, video.height, video.r_frame_rate, Number(video.nb_read_packets)], [720, 1280, '30/1', 180])
-  assert.equal(rest.length, 0) // no sound was added, so there is no silent track
-  await page.waitForTimeout(1500)
-  // Only the documented usage ping may leave, and it carries no episode content.
-  for (const o of outside) {
-    assert.match(o.url, /^https:\/\/www\.remotion\.pro\/api\/track\//)
-    assert.ok(!/rice|osaka/i.test(o.body ?? ''))
-  }
-  assert.deepEqual(errors, [])
-  await close()
-  return `portrait export: ${video.codec_name}, 180 frames in ${seconds.toFixed(0)} s, ${outside.length} usage ping`
-}
-
-async function exportMedia() {
-  const { page, errors, close } = await open({ width: 1280, height: 800 })
-  const add = async (n) => page.getByRole('list', { name: 'Scenes' }).getByRole('button', { expanded: false }).nth(n).click()
-  await page.getByLabel('Upload voiceover').setInputFiles(join(dir, 'voice.wav'))
-  await page.getByText('Voiceover 0:03').waitFor()
-  await button(page, 'Delete scene 3').click()
-  await button(page, 'Delete scene 1').click()
-  await add(0)
-  await page.getByLabel('Upload clip or image').setInputFiles(join(dir, 'clip.mp4'))
-  await page.getByLabel('Frame').selectOption('vintageTV')
-  await page.getByLabel('Duration (seconds)').fill('4') // longer than the 3 s clip: it loops
-  await page.getByLabel('Mute clip audio').uncheck()
-  const { path, seconds } = await render(page, 'landscape')
-  const streams = probe(path)
-  const video = streams.find((s) => s.codec_type === 'video'), audio = streams.find((s) => s.codec_type === 'audio')
-  assert.deepEqual([video.width, video.height, Number(video.nb_read_packets)], [1280, 720, 120])
-  assert.ok(audio, 'the voiceover and clip sound are in the file')
-  const volume = execFileSync('sh', ['-c', `ffmpeg -i "${path}" -af volumedetect -vn -f null - 2>&1`]).toString()
-  assert.ok(Number(/mean_volume: (-?[\d.]+)/.exec(volume)[1]) > -40, 'the sound is audible')
-  // The clip moves: two moments of the video differ.
-  const grab = (t) => execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', String(t), '-i', path, '-frames:v', '1', '-vf', 'crop=400:300:300:150,scale=40:30', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])
-  const a = grab(1), b = grab(2)
-  assert.ok(a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length > 2, 'the clip plays in the export')
-  // A saved upload cannot come back after a reload; the page says so.
-  await page.waitForTimeout(500)
-  page.on('dialog', (d) => d.accept())
-  await page.reload()
-  await page.getByText('Upload voice.wav again').or(page.getByText('voice.wav again')).first().waitFor()
-  await page.getByText('has no clip yet').waitFor()
-  assert.deepEqual(errors, [])
-  await close()
-  return `clip and voiceover export: ${video.codec_name} + ${audio.codec_name}, 120 frames in ${seconds.toFixed(0)} s`
-}
-
-async function unsupported() {
-  const context = await browser.newContext()
-  await context.addInitScript(() => { delete globalThis.VideoEncoder; delete globalThis.AudioEncoder })
-  const page = await context.newPage()
-  await page.goto(url)
-  await page.getByRole('alert').getByText('This browser cannot export video.').waitFor({ timeout: 30000 })
-  assert.ok(await page.getByRole('button', { name: /^Render/ }).isDisabled())
-  await context.close()
-  return 'clear notice without WebCodecs'
-}
-
-try {
-  const results = await Promise.allSettled([editing(), exportDemo(), exportMedia(), unsupported()])
-  for (const r of results) console.log(r.status === 'fulfilled' ? 'ok   ' + r.value : 'FAIL ' + (r.reason?.stack ?? r.reason))
-  if (results.some((r) => r.status === 'rejected')) process.exitCode = 1
-} finally {
-  await browser.close()
-  if (process.env.KEEP) console.log('files in', dir)
-  else if (!process.argv[3]) rmSync(dir, { recursive: true, force: true })
-}
+}))
+await browser.close()
+if (!process.env.KEEP && !process.argv[3]) rmSync(dir, { recursive: true, force: true })
+console.log(`${names.length - failed}/${names.length} passed`)
+process.exit(failed ? 1 : 0)

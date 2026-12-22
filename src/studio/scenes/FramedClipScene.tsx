@@ -1,221 +1,174 @@
-// The "Evidence Window": every clip or image sits in a styled card over the
-// dimmed map, so mixed-resolution footage looks like one production.
-import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { Video } from "@remotion/media";
-import { palette, type FramedClipScene as FramedClipData, type Meta } from "../schema";
+// Clips and pictures as evidence: a taped print, torn paper, a polaroid, a
+// newspaper, an old television, or the whole screen.
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import type { FramedClipScene as FramedClipData } from "../schema";
 import { playable } from "../media";
-import { Badge, fonts, MapBackdrop, progress, usePop, usePortrait } from "./shared";
-
-const isImage = (s: FramedClipData) =>
-  s.mediaType ? s.mediaType === "image" : /\.(png|jpe?g|webp|gif|avif|svg)(\?|#|$)/i.test(s.mediaUrl);
-
-const fill: CSSProperties = { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" };
+import { displayType, fill, fitSize, lift, MapBackdrop, MovingType, Paper, Picture, progress, Strip, Tape, torn, usePop, usePortrait, useStyle } from "./shared";
 
 function Media({ scene }: { scene: FramedClipData }) {
+  const { length } = useStyle();
   const frame = useCurrentFrame();
-  const { durationInFrames, fps } = useVideoConfig();
   const src = playable(scene.mediaUrl);
-  if (!src) return <Placeholder name={scene.mediaName} />;
-  if (isImage(scene)) {
-    const zoom = interpolate(frame, [0, durationInFrames], [1, 1.07]);
-    return (
-      <>
-        {/* The image's own colours, blurred, fill any letterbox. */}
-        {scene.fit === "contain" && (
-          <div style={{ ...fill, filter: "blur(28px)", opacity: 0.5 }}>
-            <Img src={src} style={{ ...fill, objectFit: "cover" }} />
-          </div>
-        )}
-        <Img src={src} style={{ ...fill, objectFit: scene.fit, transform: `scale(${zoom})` }} />
-      </>
-    );
-  }
+  if (!src) return <Placeholder scene={scene} />;
+  const t = frame / length;
+  const zoom = scene.move === "in" ? interpolate(t, [0, 1], [1, 1.1]) : scene.move === "out" ? interpolate(t, [0, 1], [1.12, 1]) : scene.move === "still" ? 1 : 1.12;
+  const pan = scene.move === "left" ? interpolate(t, [0, 1], [4.5, -4.5]) : scene.move === "right" ? interpolate(t, [0, 1], [-4.5, 4.5]) : 0;
+  const common = { src, type: scene.mediaType, look: scene.look, startFrom: scene.startFromSeconds, speed: scene.speed } as const;
+  const whole = scene.fit === "contain" && scene.frameStyle !== "fullBleed";
   return (
-    <Video
-      src={src}
-      muted={scene.muted}
-      loop
-      trimBefore={Math.round(scene.startFromSeconds * fps)}
-      objectFit={scene.fit}
-      style={fill}
-    />
+    <>
+      {/* The picture's own colours, out of focus, fill any gap around it. */}
+      {whole && scene.mediaType !== "video" && <Picture {...common} style={{ filter: "blur(26px)", opacity: 0.55 }} />}
+      <Picture {...common} fit={whole ? "contain" : "cover"} crop={scene} muted={scene.muted} volume={scene.volume} style={{ transform: `translateX(${pan}%) scale(${zoom})` }} />
+    </>
   );
 }
 
-// Drawn stand-in, so a draft reads as a storyboard rather than a broken frame.
-function Placeholder({ name }: { name?: string }) {
+function Placeholder({ scene }: { scene: FramedClipData }) {
+  const { t, f } = useStyle();
   return (
-    <div style={{ ...fill, backgroundColor: "#111C33", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-      <svg width={250} height={250} viewBox="0 0 250 250">
-        <g transform="rotate(-6 125 125)">
-          <rect x={52} y={22} width={146} height={206} rx={6} fill="#E5DEC9" />
-          <path d="M76 56H174M76 84H174M76 112H156M76 140H168M76 168H128" stroke="#8B8168" strokeWidth={6} strokeLinecap="round" />
-          <circle cx={164} cy={188} r={23} fill="none" stroke={palette.crimson} strokeWidth={6} />
-          <path d="M152 188H176M164 176V200" stroke={palette.crimson} strokeWidth={5} />
-        </g>
+    <div style={{ ...fill, backgroundColor: t.ocean, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: 60, textAlign: "center" }}>
+      <svg width={150} height={150} viewBox="0 0 150 150">
+        <rect x={12} y={28} width={126} height={94} rx={10} fill="none" stroke={t.accent} strokeWidth={9} strokeDasharray="22 14" />
+        <path d="M75 52V98M52 75H98" stroke={t.accent} strokeWidth={10} strokeLinecap="round" />
       </svg>
-      <div style={{ fontFamily: fonts.sans, fontWeight: 600, fontSize: 26, color: palette.muted, marginTop: 10, textAlign: "center" }}>
-        {name ? `Upload ${name} again` : "Your clip or image goes here"}
-      </div>
+      <div style={{ ...displayType(f, 44), color: t.ink }}>{scene.mediaName ? `Add ${scene.mediaName} again` : "Drop a clip or picture here"}</div>
     </div>
   );
 }
 
-function LowerThird({ scene }: { scene: FramedClipData }) {
-  const frame = useCurrentFrame();
-  const t = progress(frame, 18, 36);
-  if (!scene.sourceLabel && !scene.caption) return null;
+type FrameProps = { w: number; h: number; children: ReactNode };
+
+function Print({ w, h, children }: FrameProps) {
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: 28,
-        bottom: 28,
-        maxWidth: "82%",
-        padding: "16px 24px 18px",
-        backgroundColor: "rgba(15,23,42,0.92)",
-        borderLeft: `6px solid ${palette.gold}`,
-        borderRadius: 8,
-        opacity: t,
-        transform: `translateY(${(1 - t) * 24}px)`,
-      }}
-    >
-      {scene.sourceLabel && (
-        <div style={{ fontFamily: fonts.sans, fontWeight: 700, fontSize: 21, letterSpacing: 1.5, color: palette.gold }}>{scene.sourceLabel}</div>
-      )}
-      {scene.caption && (
-        <div style={{ fontFamily: fonts.sans, fontSize: 29, lineHeight: 1.3, color: palette.ink, marginTop: 4 }}>{scene.caption}</div>
-      )}
+    <div style={{ position: "relative", width: w, height: h, backgroundColor: "#FFFFFF", boxShadow: "0 30px 70px rgba(0,14,8,0.5)" }}>
+      <div style={{ position: "absolute", left: 20, top: 20, right: 20, bottom: 20, overflow: "hidden", backgroundColor: "#06281C" }}>{children}</div>
+      <Tape w={200} style={{ left: -62, top: 14, transform: "rotate(-38deg)" }} />
+      <Tape w={200} style={{ right: -62, top: 14, transform: "rotate(38deg)" }} />
     </div>
   );
 }
 
-type CardProps = { w: number; h: number; lower: ReactNode; children: ReactNode };
-const shadow = "0 36px 90px rgba(2,6,23,0.7)";
-
-function EvidenceCard({ w, h, lower, children }: CardProps) {
+function Polaroid({ w, h, caption, children }: FrameProps & { caption: string }) {
   return (
-    <div style={{ width: w, borderRadius: 24, border: `2px solid ${palette.border}`, backgroundColor: palette.ocean, boxShadow: shadow, padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 6px 14px" }}>
-        <Badge>EVIDENCE</Badge>
-        <svg width={74} height={18}>
-          {[9, 37, 65].map((x, i) => (
-            <circle key={x} cx={x} cy={9} r={7} fill={i ? palette.border : palette.gold} />
-          ))}
-        </svg>
-      </div>
-      <div style={{ position: "relative", width: w - 36, height: h, borderRadius: 14, overflow: "hidden", backgroundColor: "#020617" }}>
-        {children}
-        {lower}
-      </div>
+    <div style={{ position: "relative", width: w, height: h + 90, backgroundColor: "#FFFFFF", boxShadow: "0 30px 70px rgba(0,14,8,0.5)" }}>
+      <div style={{ position: "absolute", left: 30, top: 30, right: 30, bottom: 128, overflow: "hidden", backgroundColor: "#06281C" }}>{children}</div>
+      <div style={{ position: "absolute", left: 40, right: 40, bottom: 28, textAlign: "center", fontFamily: '"Studio Hand", cursive', fontSize: caption.length > 40 ? 46 : 62, lineHeight: 1.05, color: "#0B2E21" }}>{caption}</div>
     </div>
   );
 }
 
-function VintageTV({ w, h, lower, children }: CardProps) {
+function VintageTV({ w, h, children }: FrameProps) {
   const frame = useCurrentFrame();
-  const side = 132;
-  const screen = w - side - 84;
+  const side = 132, screen = w - side - 84;
   let lines = "";
   for (let y = 2; y < h; y += 6) lines += `M0 ${y}H${screen}`;
   return (
-    <div
-      style={{
-        width: w,
-        borderRadius: 48,
-        border: "3px solid #8A5A34",
-        background: "linear-gradient(180deg, #6B4226 0%, #3F2413 100%)",
-        boxShadow: shadow,
-        padding: 28,
-        display: "flex",
-        justifyContent: "space-between",
-      }}
-    >
-      <div style={{ padding: 10, borderRadius: 48, backgroundColor: "#1C1410" }}>
-        <div style={{ position: "relative", width: screen, height: h, borderRadius: 40, overflow: "hidden", backgroundColor: "#020617" }}>
+    <div style={{ width: w, borderRadius: 48, border: "4px solid #0A2A1E", backgroundColor: "#7A4A26", boxShadow: "0 30px 70px rgba(0,14,8,0.5)", padding: 28, display: "flex", justifyContent: "space-between" }}>
+      <div style={{ padding: 10, borderRadius: 48, backgroundColor: "#1A120C" }}>
+        <div style={{ position: "relative", width: screen, height: h - 76, borderRadius: 40, overflow: "hidden", backgroundColor: "#04140C" }}>
           {children}
           <svg width={screen} height={h} style={{ position: "absolute", left: 0, top: 0 }}>
-            <path d={lines} stroke="#020617" strokeOpacity={0.22} strokeWidth={2} />
-            <rect x={0} y={((frame * 5) % (h + 200)) - 200} width={screen} height={120} fill="#FFFFFF" fillOpacity={0.035} />
+            <path d={lines} stroke="#04140C" strokeOpacity={0.24} strokeWidth={2} />
+            <rect x={0} y={((frame * 5) % (h + 200)) - 200} width={screen} height={120} fill="#FFFFFF" fillOpacity={0.045} />
           </svg>
-          <div style={{ ...fill, background: "radial-gradient(ellipse at 50% 50%, rgba(2,6,23,0) 55%, rgba(2,6,23,0.6) 100%)" }} />
-          {lower}
+          <div style={{ ...fill, background: "radial-gradient(ellipse at 50% 50%, rgba(0,14,8,0) 55%, rgba(0,14,8,0.6) 100%)" }} />
         </div>
       </div>
-      <svg width={side} height={h + 20}>
+      <svg width={side} height={h - 60}>
         {[70, 180].map((y, i) => (
           <g key={y} transform={`rotate(${i ? 40 : -30} 66 ${y})`}>
-            <circle cx={66} cy={y} r={38} fill="#D9B98A" stroke="#2A170B" strokeWidth={5} />
-            <path d={`M66 ${y - 28}V${y}`} stroke="#2A170B" strokeWidth={7} strokeLinecap="round" />
+            <circle cx={66} cy={y} r={38} fill="#E9D3A9" stroke="#2A170B" strokeWidth={6} />
+            <path d={`M66 ${y - 28}V${y}`} stroke="#2A170B" strokeWidth={8} strokeLinecap="round" />
           </g>
         ))}
         {Array.from({ length: 9 }, (_, i) => (
-          <path key={i} d={`M28 ${270 + i * 18}H104`} stroke="#2A170B" strokeWidth={6} strokeLinecap="round" />
+          <path key={i} d={`M28 ${262 + i * 18}H104`} stroke="#2A170B" strokeWidth={7} strokeLinecap="round" />
         ))}
-        <circle cx={66} cy={h - 20} r={8} fill={palette.crimson} />
       </svg>
     </div>
   );
 }
 
-function Newspaper({ w, h, lower, children }: CardProps) {
-  const ink = "#2B2418";
+function Newspaper({ w, h, children }: FrameProps) {
+  const ink = "#16241D";
+  const paper = useMemo(() => torn(w, h + 60, 5, 7), [w, h]);
+  let text = "";
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) text += `M${c * (w / 4 - 12)} ${r * 17 + 6}h${(w / 4 - 44) * (r === 3 ? 0.6 : 1)}`;
   return (
-    <div style={{ width: w, borderRadius: 10, backgroundColor: "#EFE8D4", border: "2px solid #CFC4A3", boxShadow: shadow, padding: "18px 26px 26px" }}>
-      <div style={{ textAlign: "center", fontFamily: fonts.serif, fontWeight: 700, fontSize: 46, lineHeight: 1.1, color: ink }}>From the Archive</div>
-      <div style={{ height: 3, backgroundColor: ink, marginTop: 12 }} />
-      <div style={{ height: 1, backgroundColor: ink, marginTop: 4, marginBottom: 16 }} />
-      <div style={{ position: "relative", width: w - 56, height: h, overflow: "hidden", backgroundColor: "#020617", border: `2px solid ${ink}` }}>
-        {children}
-        {lower}
+    <div style={{ filter: lift }}>
+      <div style={{ width: w, height: h + 60, backgroundColor: "#F3F4EC", clipPath: paper, padding: "26px 34px" }}>
+        <div style={{ textAlign: "center", fontFamily: '"Studio Abril", serif', fontSize: 58, lineHeight: 1, color: ink }}>The Daily Archive</div>
+        <div style={{ height: 4, backgroundColor: ink, marginTop: 14 }} />
+        <div style={{ height: 2, backgroundColor: ink, marginTop: 4, marginBottom: 16 }} />
+        <div style={{ position: "relative", width: w - 68, height: h - 160, overflow: "hidden", backgroundColor: "#06281C" }}>{children}</div>
+        <svg width={w - 68} height={70} style={{ display: "block", marginTop: 16 }}>
+          <path d={text} stroke={ink} strokeOpacity={0.35} strokeWidth={6} />
+        </svg>
       </div>
     </div>
   );
 }
 
-const frames = { evidenceCard: EvidenceCard, vintageTV: VintageTV, newspaper: Newspaper };
-
-export function FramedClipScene({ scene, meta }: { scene: FramedClipData; meta: Meta }) {
+export function FramedClipScene({ scene }: { scene: FramedClipData }) {
+  const { t, f, length } = useStyle();
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
   const portrait = usePortrait();
   const pop = usePop();
-  const Card = frames[scene.frameStyle];
   const quote = scene.highlightQuote?.trim();
-  const w = portrait ? 980 : quote ? 1160 : 1300;
-  const h = portrait ? 700 : quote ? 610 : 690;
-  const s = pop(2);
-  const push = 1 + (frame / durationInFrames) * 0.02;
-  const words = quote ? quote.split(/\s+/) : [];
+  const style = scene.frameStyle;
+  const credit = scene.sourceLabel && (
+    <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: 25, lineHeight: 1.3, color: style === "fullBleed" ? "#FFFFFF" : t.muted, opacity: progress(frame, 24, 40) }}>{scene.sourceLabel}</div>
+  );
+  const caption = scene.caption && style !== "polaroid" && (
+    <Strip start={16} bg={t.card} color={t.onCard} size={36} style={{ marginBottom: 12 }}>
+      {scene.caption}
+    </Strip>
+  );
+  if (style === "fullBleed") {
+    return (
+      <AbsoluteFill style={{ backgroundColor: "#04140C", overflow: "hidden" }}>
+        <Media scene={scene} />
+        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,14,8,0.1) 0%, rgba(0,14,8,0.1) 45%, rgba(0,14,8,0.82) 100%)" }} />
+        <div style={{ position: "absolute", left: portrait ? 70 : 90, right: portrait ? 70 : 90, bottom: portrait ? 420 : 170 }}>
+          {quote && (
+            <div style={{ marginBottom: 26, maxWidth: 1350 }}>
+              <MovingType text={quote} size={fitSize(quote, f, portrait ? 900 : 1350, 330, 92)} start={12} color="#FFFFFF" />
+            </div>
+          )}
+          {caption}
+          {credit}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  const w = portrait ? 960 : quote ? 1080 : 1240;
+  const h = portrait ? 760 : quote ? 680 : 730;
+  const s = pop(1);
+  const tilt = (style === "vintageTV" ? 0 : -1.6) + (1 - s) * -7;
+  const media = <Media scene={scene} />;
+  const card: CSSProperties = { opacity: Math.min(1, s * 1.5), transform: `translateY(${(1 - s) * 240}px) rotate(${tilt}deg) scale(${1 + (frame / length) * 0.025})` };
   return (
     <AbsoluteFill>
-      <MapBackdrop landStyle={meta.landStyle} />
-      <AbsoluteFill
-        style={{
-          display: "flex",
-          flexDirection: portrait ? "column" : "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: portrait ? 64 : 70,
-          padding: portrait ? "0 50px 230px" : "0 70px 120px",
-        }}
-      >
-        <div style={{ opacity: Math.min(1, s), transform: `translateY(${(1 - s) * 60}px) scale(${(0.94 + s * 0.06) * push})` }}>
-          <Card w={w} h={h} lower={<LowerThird scene={scene} />}>
-            <Media scene={scene} />
-          </Card>
+      <MapBackdrop />
+      <AbsoluteFill style={{ display: "flex", flexDirection: portrait ? "column" : "row", alignItems: "center", justifyContent: "center", gap: portrait ? 50 : 80, padding: portrait ? "60px 50px 380px" : "0 80px 130px" }}>
+        <div>
+          <div style={card}>
+            {style === "torn" && <Paper w={w} h={h} seed={w} pad={24} rough={13}>{media}</Paper>}
+            {style === "evidenceCard" && <Print w={w} h={h}>{media}</Print>}
+            {style === "polaroid" && <Polaroid w={w * 0.86} h={h - 30} caption={scene.caption}>{media}</Polaroid>}
+            {style === "vintageTV" && <VintageTV w={w} h={h}>{media}</VintageTV>}
+            {style === "newspaper" && <Newspaper w={w} h={h}>{media}</Newspaper>}
+          </div>
+          <div style={{ position: "relative", marginTop: style === "polaroid" ? 26 : -34, marginLeft: 34, maxWidth: w - 60 }}>
+            {caption}
+            {credit}
+          </div>
         </div>
         {quote && (
-          <div style={{ width: portrait ? 900 : 540 }}>
-            <div style={{ width: 90 * progress(frame, 22, 40), height: 6, borderRadius: 3, backgroundColor: palette.gold, marginBottom: 26 }} />
-            <div style={{ fontFamily: fonts.serif, fontWeight: 500, fontSize: portrait ? 60 : 54, lineHeight: 1.22, color: palette.ink }}>
-              {words.map((word, i) => (
-                <span key={i} style={{ opacity: progress(frame, 26 + i * 3, 36 + i * 3) }}>
-                  {word + " "}
-                </span>
-              ))}
-            </div>
+          <div style={{ width: portrait ? 900 : 600 }}>
+            <MovingType text={quote} size={fitSize(quote, f, portrait ? 900 : 600, portrait ? 300 : 620, 84)} start={16} />
           </div>
         )}
       </AbsoluteFill>

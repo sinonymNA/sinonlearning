@@ -1,9 +1,8 @@
 // Renders the episode to a video file inside this tab (WebCodecs).
-import { canRenderMediaOnWeb, renderMediaOnWeb } from "@remotion/web-renderer";
+import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from "@remotion/web-renderer";
 import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-renderer";
 import { VideoComposition } from "./VideoComposition";
 import { totalFrames, type Storyboard } from "./schema";
-import { fonts } from "./scenes/shared";
 
 export type Format = { container: WebRendererContainer & ("mp4" | "webm"); videoCodec: WebRendererVideoCodec; name: string };
 export type Support = { format: Format | null; problems: string[] };
@@ -18,7 +17,9 @@ const formats: Format[] = [
   { container: "webm", videoCodec: "vp8", name: "WebM (VP8)" },
 ];
 
-export const hasSound = (sb: Storyboard) => !!sb.meta.voiceoverUrl || sb.scenes.some((s) => s.type === "framedClip" && !s.muted && !!s.mediaUrl);
+export const hasSound = ({ meta, scenes }: Storyboard) =>
+  meta.soundEffects || !!meta.voiceoverUrl || !!meta.musicUrl ||
+  scenes.some((s) => !!s.voiceUrl || (s.type === "framedClip" && s.mediaType === "video" && !s.muted) || s.layers.some((l) => l.kind === "image" && l.mediaType === "video" && !l.muted));
 
 export async function checkSupport(width: number, height: number, scale: number, muted: boolean): Promise<Support> {
   const problems = new Set<string>();
@@ -35,20 +36,32 @@ export async function checkSupport(width: number, height: number, scale: number,
 // covers, or a company key. Unset only logs a console warning. See STORY_STUDIO.md.
 const licenseKey = process.env.NEXT_PUBLIC_REMOTION_LICENSE_KEY || null;
 
-// The page only downloads a font weight once something on screen uses it.
-export async function loadStudioFonts() {
-  const probe = document.createElement("span");
-  document.body.append(probe);
-  try {
-    const jobs = Object.entries({ serif: [500, 600, 700], sans: [400, 500, 600, 700] }).flatMap(([k, weights]) => {
-      probe.style.fontFamily = fonts[k as keyof typeof fonts];
-      const family = getComputedStyle(probe).fontFamily;
-      return weights.map((w) => document.fonts.load(`${w} 40px ${family}`));
-    });
-    await Promise.allSettled(jobs);
-  } finally {
-    probe.remove();
-  }
+// The page only downloads a font once something on screen uses it, and an
+// export must not start with a stand-in.
+export const loadStudioFonts = () =>
+  Promise.allSettled(
+    ["Dela", "Anton", "Abril", "Hand", "Marker", "700 40px Fredoka", "600 40px Hanken", "600 40px Nunito", "800 40px Bricolage"].flatMap((name) => {
+      const [face, size = "40px"] = name.includes("px") ? [name.split("px ")[1], name.split("px ")[0] + "px"] : [name];
+      return ["Aa1", "ōé"].map((sample) => document.fonts.load(`${size} "Studio ${face}"`, sample));
+    }),
+  );
+
+const compositionOf = (storyboard: Storyboard) => ({
+  id: "sinon-story",
+  component: VideoComposition,
+  fps: storyboard.meta.fps,
+  width: storyboard.meta.width,
+  height: storyboard.meta.height,
+  durationInFrames: totalFrames(storyboard),
+  defaultProps: { storyboard },
+});
+
+// One frame as a picture, for the video's thumbnail. Captions stay off it.
+export async function exportStill(sb: Storyboard, frame: number): Promise<Blob> {
+  await loadStudioFonts();
+  const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } };
+  const still = await renderStillOnWeb({ composition: compositionOf(storyboard), inputProps: { storyboard }, frame, scale: 1, licenseKey });
+  return still.blob({ format: "png" });
 }
 
 export async function exportVideo(
@@ -56,17 +69,8 @@ export async function exportVideo(
   { format, scale, signal, onProgress }: { format: Format; scale: number; signal: AbortSignal; onProgress: (p: number) => void },
 ): Promise<Blob> {
   await loadStudioFonts();
-  const { fps, width, height } = storyboard.meta;
   const { getBlob } = await renderMediaOnWeb({
-    composition: {
-      id: "sinon-story",
-      component: VideoComposition,
-      fps,
-      width,
-      height,
-      durationInFrames: totalFrames(storyboard),
-      defaultProps: { storyboard },
-    },
+    composition: compositionOf(storyboard),
     inputProps: { storyboard },
     container: format.container,
     videoCodec: format.videoCodec,

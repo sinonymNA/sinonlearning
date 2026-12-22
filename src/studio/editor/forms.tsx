@@ -1,0 +1,498 @@
+// The inspector: every setting of the selected scene or layer.
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Copy, Crosshair, ImagePlus, MapPin, Plus, Route as RouteIcon, Scissors, Trash2, Upload } from "lucide-react";
+import { transitions, looks, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
+import { worldNow } from "../geo";
+import { searchPlaces, type CountryInfo } from "../places";
+import { readingTime } from "../script";
+import { addMedia, isMissing, itemOf, playable, refOf } from "../media";
+import { cutOut } from "../cutout";
+import { moveLayer } from "../actions";
+import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, ListField, note, NumberField, Section, SelectField, SliderField, TextField, warn } from "./fields";
+import { SceneRecorder, useSceneVoice } from "./Recorder";
+import { useStudio } from "./store";
+
+const opt = (v: string) => v || undefined;
+const percent = (v: number) => `${Math.round(v * 100)}%`;
+const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
+const without = <T,>(list: T[], i: number) => list.filter((_, j) => j !== i);
+const names = { none: "Original", bw: "Black and white", sepia: "Sepia", green: "Green tint", faded: "Faded", punchy: "Vivid" } as const;
+const lookOptions = looks.map((l) => [l, names[l]] as const);
+export const transitionNames = { auto: "Surprise me", cut: "Cut", fade: "Fade", wipe: "Stripes", push: "Push", zoom: "Zoom", paper: "Torn paper", iris: "Circle" } as const;
+
+export const countryList = (): CountryInfo[] => [...(worldNow("50m") ?? worldNow("110m"))?.countries.values() ?? []].map(({ name, center, zoom }) => ({ name, center, zoom }));
+
+// Type a city or country, pick it, and it goes on the map.
+export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: ReturnType<typeof searchPlaces>[number]) => void }) {
+  const [text, setText] = useState("");
+  const found = useMemo(() => (text.length > 1 ? searchPlaces(text, countryList()) : []), [text]);
+  return (
+    <div>
+      <TextField label={label} value={text} placeholder="Osaka, Venice, Mali…" onChange={setText} />
+      {text.length > 1 && (
+        <ul className="mt-1 overflow-hidden rounded-lg border border-[#CFE3D7] bg-white">
+          {found.map((p) => (
+            <li key={p.name + p.coords}>
+              <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 py-1.5 text-left text-[13px] hover:bg-[#EEF8F2]" onClick={() => { onPick(p); setText(""); }}>
+                {p.name} <span className="text-xs text-[#6B8A7C]">{p.country ? "Country" : "City"}</span>
+              </button>
+            </li>
+          ))}
+          {!found.length && <li className={note + " px-3 py-2"}>Not in the list. Drop a pin on the map by hand instead.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// The picture or clip a scene is built around.
+function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
+  const { addMain, setScene } = useMain();
+  const has = !!scene.mediaUrl;
+  const src = playable(scene.mediaUrl);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D5E8DC] bg-[#EEF8F2]">
+          {src ? scene.mediaType === "video" ? <video src={src} muted className="size-full object-cover" /> : (
+            // eslint-disable-next-line @next/next/no-img-element -- a local object URL
+            <img src={src} alt="" className="size-full object-cover" />
+          ) : <ImagePlus size={20} className="text-[#6B8A7C]" />}
+        </div>
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <FileButton label="Upload clip or picture" accept="video/*,image/*" onFiles={(f) => void addMain(f[0])}>
+            <Upload size={14} /> {has ? "Replace" : "Upload clip or picture"}
+          </FileButton>
+          {has && <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
+        </div>
+      </div>
+      {isMissing(scene.mediaUrl) && <p className={warn}>{scene.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
+      {!has && <p className={note}>Or drop a file on the video, paste a picture, or find a free one under Media.</p>}
+    </div>
+  );
+}
+function useMain() {
+  const { placeMedia: place, say, setScene } = useStudio();
+  return {
+    setScene,
+    addMain: async (f: File) => {
+      try {
+        const m = await addMedia(f, f.name);
+        if (m.type !== "audio") place({ ...m, type: m.type, url: refOf(m) }, "main");
+      } catch (e) {
+        say((e as Error).message, true);
+      }
+    },
+  };
+}
+
+function Coords({ name, value, onChange }: { name: string; value: [number, number]; onChange: (v: [number, number]) => void }) {
+  return (
+    <div className="flex gap-2">
+      <NumberField label={name + " longitude"} value={value[0]} min={-180} max={180} step={0.1} onChange={(n) => onChange([n, value[1]])} />
+      <NumberField label={name + " latitude"} value={value[1]} min={-90} max={90} step={0.1} onChange={(n) => onChange([value[0], n])} />
+    </div>
+  );
+}
+
+function MapForm({ scene }: { scene: SceneOf<"map"> }) {
+  const { setScene: set, pinning, setPinning } = useStudio();
+  const pin = (i: number, p: Partial<Pin>, k = Object.keys(p).join()) => set({ pins: at(scene.pins, i, p) }, `pin${i}${k}`);
+  const route = (i: number, p: Partial<Route>, k = Object.keys(p).join()) => set({ routes: at(scene.routes, i, p) }, `route${i}${k}`);
+  return (
+    <>
+      <Section title="Place">
+        <PlaceFinder label="Go to" onPick={(p) =>
+          set({ focusCoords: p.coords, zoom: p.zoom, headline: scene.headline && scene.headline !== "Where it happened" ? scene.headline : p.name,
+            ...(p.country ? { highlights: [...scene.highlights.filter((h) => h.country !== p.country), { country: p.country }] } : { pins: [...scene.pins, { label: p.name, coords: p.coords, style: "dot" }] }) }, "place")} />
+        <p className={note}>On the video: drag the map to move it, scroll to zoom, drag a pin to move it.</p>
+        <SliderField label="Zoom" min={0.8} max={24} step={0.1} value={scene.zoom} show={(v) => `${v.toFixed(1)}×`} onChange={(zoom) => set({ zoom })} />
+        <ChoiceField label="Map" value={scene.projection} options={[["orthographic", "Globe"], ["naturalEarth1", "Flat"], ["mercator", "Mercator"]]} onChange={(projection) => set({ projection })} />
+        <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"]]} onChange={(camera) => set({ camera })} />
+      </Section>
+      <Section title="Words">
+        <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
+        <TextField label="Subtitle" value={scene.subtitle ?? ""} onChange={(v) => set({ subtitle: opt(v) })} />
+      </Section>
+      <Section title={`Countries (${scene.highlights.length})`}>
+        <PlaceFinder label="Highlight a country" onPick={(p) => p.country && !scene.highlights.some((h) => h.country === p.country) && set({ highlights: [...scene.highlights, { country: p.country, label: p.name }] })} />
+        {scene.highlights.map((h, i) => (
+          <div key={h.country} className="flex items-end gap-2">
+            <TextField label={h.country} value={h.label ?? ""} placeholder="Name on the map" onChange={(v) => set({ highlights: at(scene.highlights, i, { label: opt(v) }) }, `hl${i}`)} />
+            <ColorField label="Colour" value={h.color} fallback="#38C172" onChange={(color) => set({ highlights: at(scene.highlights, i, { color }) }, `hc${i}`)} />
+            <button type="button" className={iconButton} aria-label={`Remove ${h.country}`} onClick={() => set({ highlights: without(scene.highlights, i) }, "")}><Trash2 size={15} /></button>
+          </div>
+        ))}
+        {scene.highlights.length > 0 && <p className={note}>These are today&apos;s borders. Say so if the story is older than they are.</p>}
+      </Section>
+      <Section title={`Pins (${scene.pins.length})`}>
+        <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[#C4F54A]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
+        {scene.pins.map((p, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-[#D5E8DC] p-2.5">
+            <div className="flex items-end gap-1">
+              <TextField label={`Pin ${i + 1}`} value={p.label} onChange={(label) => pin(i, { label })} />
+              <button type="button" className={iconButton} aria-label={`Remove pin ${i + 1}`} onClick={() => set({ pins: without(scene.pins, i) }, "")}><Trash2 size={15} /></button>
+            </div>
+            <div className="flex gap-2">
+              <SelectField label="Style" value={p.style} options={[["dot", "Pulse"], ["flag", "Flag"], ["city", "City"], ["burst", "Battle"]]} onChange={(style) => pin(i, { style })} />
+              <ColorField label="Colour" value={p.color} onChange={(color) => pin(i, { color })} />
+            </div>
+          </div>
+        ))}
+      </Section>
+      <Section title={`Routes (${scene.routes.length})`}>
+        <button type="button" className={button} onClick={() => {
+          const [lon, lat] = scene.focusCoords;
+          const from = scene.pins[0]?.coords ?? scene.focusCoords;
+          const to: [number, number] = scene.pins[1]?.coords ?? [lon > 170 ? lon - 8 : lon + 8, lat];
+          set({ routes: [...scene.routes, { from, to, style: "solid", arrow: true, bend: 0.22, traveller: "none" }] }, "");
+        }}><RouteIcon size={14} /> Add route</button>
+        {scene.routes.map((r, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-[#D5E8DC] p-2.5">
+            <div className="flex items-end gap-1">
+              <TextField label={`Route ${i + 1}`} value={r.label ?? ""} placeholder="Label" onChange={(v) => route(i, { label: opt(v) })} />
+              <button type="button" className={iconButton} aria-label={`Remove route ${i + 1}`} onClick={() => set({ routes: without(scene.routes, i) }, "")}><Trash2 size={15} /></button>
+            </div>
+            {scene.pins.length > 0 && (
+              <div className="flex gap-2">
+                {(["from", "to"] as const).map((end) => (
+                  <SelectField key={end} label={end === "from" ? "From" : "To"} value={String(scene.pins.findIndex((p) => p.coords[0] === r[end][0] && p.coords[1] === r[end][1]))}
+                    options={[["-1", "Coordinates"], ...scene.pins.map((p, k) => [String(k), p.label || `Pin ${k + 1}`] as const)]} onChange={(k) => k !== "-1" && route(i, { [end]: scene.pins[Number(k)].coords })} />
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <SelectField label="Travelling" value={r.traveller} options={[["none", "Arrow"], ["ship", "Ship"], ["train", "Train"], ["plane", "Plane"], ["truck", "Truck"], ["coins", "Coins"], ["wheat", "Grain"], ["swords", "Army"], ["scroll", "Ideas"]]} onChange={(traveller) => route(i, { traveller })} />
+              <SelectField label="Line" value={r.style} options={[["solid", "Solid"], ["dashed", "Dashed"]]} onChange={(style) => route(i, { style })} />
+              <ColorField label="Colour" value={r.color} onChange={(color) => route(i, { color })} />
+            </div>
+            <SliderField label="Bend" min={-0.6} max={0.6} step={0.02} value={r.bend} onChange={(bend) => route(i, { bend })} />
+            <details>
+              <summary className="cursor-pointer text-xs font-semibold text-[#4F6F61]">Coordinates</summary>
+              <div className="mt-2 space-y-2">
+                <Coords name="From" value={r.from} onChange={(from) => route(i, { from })} />
+                <Coords name="To" value={r.to} onChange={(to) => route(i, { to })} />
+              </div>
+            </details>
+          </div>
+        ))}
+      </Section>
+    </>
+  );
+}
+
+function Crop({ value, onChange }: { value: { cropX: number; cropY: number; cropZoom: number }; onChange: (p: object) => void }) {
+  return (
+    <>
+      <SliderField label="Zoom in on it" min={1} max={5} step={0.05} value={value.cropZoom} show={(v) => `${v.toFixed(2)}×`} onChange={(cropZoom) => onChange({ cropZoom })} />
+      <div className="flex gap-3">
+        <SliderField label="Left to right" min={0} max={1} step={0.01} value={value.cropX} onChange={(cropX) => onChange({ cropX })} />
+        <SliderField label="Top to bottom" min={0} max={1} step={0.01} value={value.cropY} onChange={(cropY) => onChange({ cropY })} />
+      </div>
+    </>
+  );
+}
+
+function ClipForm({ scene }: { scene: SceneOf<"framedClip"> }) {
+  const { setScene: set } = useStudio();
+  const video = scene.mediaType === "video";
+  return (
+    <>
+      <Section title="Clip or picture">
+        <MainMedia scene={scene} />
+        <ChoiceField label="Frame" value={scene.frameStyle} options={[["evidenceCard", "Taped print"], ["torn", "Torn paper"], ["fullBleed", "Full screen"], ["polaroid", "Polaroid"], ["newspaper", "Newspaper"], ["vintageTV", "Old TV"]]} onChange={(frameStyle) => set({ frameStyle })} />
+        <ChoiceField label="Movement" value={scene.move} options={[["in", "Push in"], ["out", "Pull out"], ["left", "Pan left"], ["right", "Pan right"], ["still", "Still"]]} onChange={(move) => set({ move })} />
+        <SelectField label="Colour" value={scene.look} options={lookOptions} onChange={(look) => set({ look })} />
+        {scene.frameStyle !== "fullBleed" && <ChoiceField label="Fit" value={scene.fit} options={[["contain", "Show all of it"], ["cover", "Fill the frame"]]} onChange={(fit) => set({ fit })} />}
+      </Section>
+      {video && (
+        <Section title="Video">
+          <div className="flex gap-2">
+            <NumberField label="Start at (seconds)" min={0} max={36000} step={0.5} value={scene.startFromSeconds} onChange={(startFromSeconds) => set({ startFromSeconds })} />
+            <NumberField label="Speed" min={0.25} max={4} step={0.25} value={scene.speed} onChange={(speed) => set({ speed })} />
+          </div>
+          <CheckField label="Mute the clip" checked={scene.muted} onChange={(muted) => set({ muted })} />
+          {!scene.muted && <SliderField label="Clip volume" min={0} max={1} step={0.05} value={scene.volume} show={percent} onChange={(volume) => set({ volume })} />}
+        </Section>
+      )}
+      <Section title="Words">
+        <TextField label="Caption" value={scene.caption} onChange={(caption) => set({ caption })} />
+        <TextField label="Source" value={scene.sourceLabel} placeholder="Archive, year, licence" onChange={(sourceLabel) => set({ sourceLabel })} />
+        <TextField label="Pull quote" rows={2} value={scene.highlightQuote ?? ""} placeholder="*Star* words to highlight them" onChange={(v) => set({ highlightQuote: opt(v) })} />
+      </Section>
+      <Section title="Crop" open={false}><Crop value={scene} onChange={set} /></Section>
+    </>
+  );
+}
+
+function CalloutForm({ scene }: { scene: SceneOf<"dataCallout"> }) {
+  const { setScene: set } = useStudio();
+  return (
+    <>
+      <Section title="Number">
+        <TextField label="Headline" value={scene.headline} onChange={(headline) => set({ headline })} />
+        <div className="flex items-end gap-2">
+          <TextField label="Big number" value={scene.metric ?? ""} placeholder="$4.2 billion" onChange={(v) => set({ metric: opt(v) })} />
+          <ColorField label="Colour" value={scene.accentColor} onChange={(accentColor) => set({ accentColor })} />
+        </div>
+        <TextField label="Underneath" value={scene.sublabel ?? ""} onChange={(v) => set({ sublabel: opt(v) })} />
+      </Section>
+      <Section title="Chart">
+        <ChoiceField label="Kind" value={scene.chartType} options={[["line", "Line"], ["bar", "Bars"]]} onChange={(chartType) => set({ chartType })} />
+        <ListField key={"p" + scene.id} label="Values" separator=", " placeholder="42, 47, 55" value={scene.chartPoints?.map(String) ?? []} onChange={(list) => {
+          const nums = list.map(Number);
+          if (!nums.every(Number.isFinite)) return null;
+          set({ chartPoints: nums.length ? nums : undefined });
+          return nums;
+        }} />
+        <ListField key={"n" + scene.id} label="Names under them" separator=", " placeholder="1700, 1710, 1720" value={scene.chartNames ?? []} onChange={(list) => { set({ chartNames: list.length ? list : undefined }); return list; }} />
+        <TextField label="Where the numbers come from" value={scene.chartLabel ?? ""} onChange={(v) => set({ chartLabel: opt(v) })} />
+        {scene.chartPoints && !scene.chartLabel && <p className={warn}>Name a source, or say the figures are illustrative.</p>}
+      </Section>
+      <Section title="Points" open={!!scene.bulletPoints}>
+        <ListField key={"b" + scene.id} label="One per line" separator={"\n"} value={scene.bulletPoints ?? []} onChange={(list) => { set({ bulletPoints: list.length ? list : undefined }); return list; }} />
+      </Section>
+    </>
+  );
+}
+
+function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | SceneOf<"timeline"> | SceneOf<"versus"> | SceneOf<"canvas"> }) {
+  const { setScene: set, say } = useStudio();
+  const upload = async (f: File, done: (url: string, type: "image" | "video") => void) => {
+    try {
+      const m = await addMedia(f, f.name);
+      if (m.type !== "audio") done(refOf(m), m.type);
+    } catch (e) {
+      say((e as Error).message, true);
+    }
+  };
+  if (scene.type === "title")
+    return (
+      <>
+        <Section title="Words">
+          <TextField label="Title" rows={2} value={scene.title} placeholder="*Star* words to highlight them" onChange={(title) => set({ title })} />
+          <TextField label="Above it" value={scene.kicker ?? ""} placeholder="Place, year" onChange={(v) => set({ kicker: opt(v) })} />
+          <TextField label="Below it" value={scene.subtitle ?? ""} onChange={(v) => set({ subtitle: opt(v) })} />
+          <ChoiceField label="Position" value={scene.align} options={[["left", "Left"], ["center", "Centre"]]} onChange={(align) => set({ align })} />
+        </Section>
+        <Section title="Background">
+          <ChoiceField label="Behind the title" value={scene.backdrop} options={[["map", "Globe"], ["contours", "Contours"], ["picture", "Picture"]]} onChange={(backdrop) => set({ backdrop })} />
+          {scene.backdrop === "picture" && <MainMedia scene={scene} />}
+        </Section>
+      </>
+    );
+  if (scene.type === "quote")
+    return (
+      <Section title="Quotation">
+        <TextField label="Quote" rows={4} value={scene.quote} placeholder="*Star* words to highlight them" onChange={(quote) => set({ quote })} />
+        <TextField label="Who said it" value={scene.speaker} onChange={(speaker) => set({ speaker })} />
+        <TextField label="Who they were" value={scene.role ?? ""} onChange={(v) => set({ role: opt(v) })} />
+        <MainMedia scene={scene} />
+      </Section>
+    );
+  if (scene.type === "canvas")
+    return (
+      <Section title="Background">
+        <ChoiceField label="Stage" value={scene.backdrop} options={[["contours", "Contours"], ["map", "Map"], ["paper", "White paper"], ["picture", "Picture"]]} onChange={(backdrop) => set({ backdrop })} />
+        {scene.backdrop === "picture" && <MainMedia scene={scene} />}
+        <p className={note}>Fill it from Add and Media on the left.</p>
+      </Section>
+    );
+  if (scene.type === "timeline")
+    return (
+      <Section title="Events">
+        <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
+        {scene.events.map((e, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-[#D5E8DC] p-2.5">
+            <div className="flex items-end gap-1">
+              <TextField label={`Date ${i + 1}`} value={e.date} onChange={(date) => set({ events: at(scene.events, i, { date }) }, `d${i}`)} />
+              <button type="button" className={iconButton} aria-label={`Move event ${i + 1} up`} disabled={i === 0} onClick={() => { const l = [...scene.events]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; set({ events: l }, ""); }}><ArrowUp size={15} /></button>
+              <button type="button" className={iconButton} aria-label={`Remove event ${i + 1}`} disabled={scene.events.length < 2} onClick={() => set({ events: without(scene.events, i) }, "")}><Trash2 size={15} /></button>
+            </div>
+            <TextField label="What happened" value={e.label} onChange={(label) => set({ events: at(scene.events, i, { label }) }, `l${i}`)} />
+            <FileButton label={`Picture for event ${i + 1}`} accept="image/*" onFiles={(f) => void upload(f[0], (mediaUrl) => set({ events: at(scene.events, i, { mediaUrl }) }, ""))}><Upload size={14} /> {e.mediaUrl ? "Change picture" : "Add picture"}</FileButton>
+          </div>
+        ))}
+        <button type="button" className={button} disabled={scene.events.length >= 12} onClick={() => set({ events: [...scene.events, { date: "Date", label: "What happened" }] }, "")}><Plus size={14} /> Add event</button>
+      </Section>
+    );
+  return (
+    <>
+      <Section title="Head to head">
+        <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
+        <ChoiceField label="Winner" value={scene.winner} options={[["none", "No winner"], ["left", "Left"], ["right", "Right"]]} onChange={(winner) => set({ winner })} />
+      </Section>
+      {(["left", "right"] as const).map((k) => (
+        <Section key={k} title={k === "left" ? "Left side" : "Right side"}>
+          <TextField label="Name" value={scene[k].label} onChange={(label) => set({ [k]: { ...scene[k], label } }, k + "l")} />
+          <TextField label="Number" value={scene[k].value ?? ""} onChange={(v) => set({ [k]: { ...scene[k], value: opt(v) } }, k + "v")} />
+          <TextField label="Note" value={scene[k].note ?? ""} onChange={(v) => set({ [k]: { ...scene[k], note: opt(v) } }, k + "n")} />
+          <FileButton label={`Picture for the ${k} side`} accept="image/*,video/*" onFiles={(f) => void upload(f[0], (mediaUrl, mediaType) => set({ [k]: { ...scene[k], mediaUrl, mediaType } }, ""))}><Upload size={14} /> {scene[k].mediaUrl ? "Change picture" : "Add picture"}</FileButton>
+        </Section>
+      ))}
+    </>
+  );
+}
+
+function VoiceForm({ scene }: { scene: Scene }) {
+  const { setScene: set, sb } = useStudio();
+  const save = useSceneVoice();
+  const needs = readingTime(scene.narrationText);
+  const rushed = !scene.voiceUrl && scene.narrationText.trim() && needs > scene.durationInSeconds + 0.5;
+  return (
+    <Section title="Narration">
+      <TextField label="What the narrator says" rows={4} value={scene.narrationText} onChange={(narrationText) => set({ narrationText })} />
+      <div className="flex flex-wrap gap-2">
+        <SceneRecorder key={scene.id} />
+        <FileButton label="Upload voice for this scene" accept="audio/*" onFiles={(f) => void save(scene.id, f[0], f[0].name)}><Upload size={14} /> Upload</FileButton>
+        {scene.voiceUrl && <button type="button" className={button} onClick={() => set({ voiceUrl: undefined, voiceSeconds: undefined })}><Trash2 size={14} /> Remove</button>}
+      </div>
+      {isMissing(scene.voiceUrl) && <p className={warn}>This recording is not in this browser. Record it again.</p>}
+      {playable(scene.voiceUrl) && <audio controls src={playable(scene.voiceUrl)} className="h-9 w-full" />}
+      {rushed && (
+        <p className={warn}>
+          Reading this takes about {needs} s.{" "}
+          <button type="button" className="cursor-pointer font-bold underline" onClick={() => set({ durationInSeconds: needs })}>Make the scene fit</button>
+        </p>
+      )}
+      <div className="flex gap-2">
+        <NumberField label="Length (seconds)" min={1} max={120} step={0.5} value={scene.durationInSeconds} onChange={(durationInSeconds) => set({ durationInSeconds })} />
+        {sb.scenes[0].id !== scene.id && (
+          <SelectField label="Arrives with" value={scene.transition ?? ("default" as string)} options={[["default", `Default (${transitionNames[sb.meta.transition].toLowerCase()})`], ...transitions.map((t) => [t, transitionNames[t]] as const)]} onChange={(v) => set({ transition: v === "default" ? undefined : v })} />
+        )}
+      </div>
+    </Section>
+  );
+}
+
+export function SceneInspector() {
+  const { scene } = useStudio();
+  return (
+    <>
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : <StoryForm scene={scene} />}
+      <VoiceForm scene={scene} />
+    </>
+  );
+}
+
+function CutOut({ l }: { l: LayerOf<"image"> }) {
+  const { setLayer: set, say } = useStudio();
+  const [tolerance, setTolerance] = useState(28);
+  const [busy, setBusy] = useState(false);
+  const from = l.originalUrl ?? l.mediaUrl;
+  async function run(outline: boolean) {
+    setBusy(true);
+    try {
+      const blob = itemOf(from)?.blob ?? (await (await fetch(playable(from))).blob());
+      const out = await cutOut(blob, tolerance, outline);
+      if (out.cleared < 0.02) return say("No plain background was found. Raise the strength, or crop closer to the subject first.");
+      const m = await addMedia(out.blob, `${(l.mediaName ?? "Picture").replace(/\.\w+$/, "")} cut-out.png`, { credit: itemOf(from)?.credit });
+      set({ mediaUrl: refOf(m), originalUrl: from, aspect: out.aspect, style: "plain", cropX: 0.5, cropY: 0.5, cropZoom: 1 }, "");
+    } catch {
+      say("This picture could not be cut out. Save it to your computer and upload it first.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Section title="Cut out">
+      <p className={note}>Removes a plain background. It suits scans, coins, stamps and portraits on a blank wall.</p>
+      <SliderField label="Strength" min={6} max={90} step={2} value={tolerance} onChange={setTolerance} />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} disabled={busy || !playable(from)} onClick={() => void run(true)}><Scissors size={14} /> {busy ? "Cutting…" : "Sticker edge"}</button>
+        <button type="button" className={button} disabled={busy || !playable(from)} onClick={() => void run(false)}><Scissors size={14} /> No edge</button>
+        {l.originalUrl && <button type="button" className={button} onClick={() => set({ mediaUrl: l.originalUrl, originalUrl: undefined, aspect: itemOf(l.originalUrl)?.aspect ?? l.aspect }, "")}>Undo cut-out</button>}
+      </div>
+    </Section>
+  );
+}
+
+export function LayerInspector({ layer: l }: { layer: Layer }) {
+  const { setLayer: set, scene, update, duplicate, remove } = useStudio();
+  const i = scene.layers.indexOf(l);
+  const max = scene.durationInSeconds;
+  return (
+    <>
+      <div className="flex items-center gap-1 pb-3">
+        <button type="button" className={iconButton} aria-label="Bring forward" title="Bring forward" disabled={i === scene.layers.length - 1} onClick={() => update((x) => moveLayer(x, scene.id, l.id, 1))}><ArrowUp size={16} /></button>
+        <button type="button" className={iconButton} aria-label="Send back" title="Send back" disabled={i === 0} onClick={() => update((x) => moveLayer(x, scene.id, l.id, -1))}><ArrowDown size={16} /></button>
+        <button type="button" className={iconButton} aria-label="Centre it" title="Centre it" onClick={() => set({ x: 0.5, y: 0.5 }, "")}><Crosshair size={16} /></button>
+        <button type="button" className={iconButton} aria-label="Duplicate layer" title="Duplicate" onClick={duplicate}><Copy size={16} /></button>
+        <button type="button" className={iconButton} aria-label="Delete layer" title="Delete" onClick={remove}><Trash2 size={16} /></button>
+      </div>
+      {l.kind === "text" && (
+        <Section title="Text">
+          <TextField label="Words" rows={2} value={l.text} onChange={(text) => set({ text })} />
+          <ChoiceField label="Font" value={l.font} options={[["display", "Headline"], ["text", "Plain"], ["hand", "Handwritten"]]} onChange={(font) => set({ font })} />
+          <ChoiceField label="Style" value={l.fill} options={[["none", "None"], ["label", "Label"], ["highlight", "Highlighter"], ["tape", "Tape"], ["outline", "Outline"]]} onChange={(fill) => set({ fill })} />
+          <SliderField label="Size" min={0.02} max={0.4} step={0.005} value={l.size} onChange={(size) => set({ size })} />
+          <div className="flex gap-2">
+            <ColorField label="Text colour" value={l.color} fallback="#FFFFFF" onChange={(color) => set({ color })} />
+            {l.fill !== "none" && <ColorField label="Behind" value={l.fillColor} onChange={(fillColor) => set({ fillColor })} />}
+          </div>
+          <ChoiceField label="Align" value={l.align} options={[["left", "Left"], ["center", "Centre"], ["right", "Right"]]} onChange={(align) => set({ align })} />
+        </Section>
+      )}
+      {l.kind === "image" && (
+        <>
+          <Section title="Picture">
+            {isMissing(l.mediaUrl) && <p className={warn}>{l.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
+            <ChoiceField label="Frame" value={l.style} options={[["plain", "None"], ["print", "Taped print"], ["polaroid", "Polaroid"], ["torn", "Torn paper"], ["circle", "Circle"]]} onChange={(style) => set({ style, ...(style === "circle" ? { aspect: 1 } : {}) })} />
+            <SelectField label="Colour" value={l.look} options={lookOptions} onChange={(look) => set({ look })} />
+            <div className="flex gap-4">
+              <CheckField label="Flip" checked={l.flip} onChange={(flip) => set({ flip })} />
+              <CheckField label="Shadow" checked={l.shadow} onChange={(shadow) => set({ shadow })} />
+              {l.mediaType === "video" && <CheckField label="Mute" checked={l.muted} onChange={(muted) => set({ muted })} />}
+            </div>
+            {l.mediaType === "video" && <NumberField label="Start clip at (seconds)" min={0} max={36000} step={0.5} value={l.startFromSeconds} onChange={(startFromSeconds) => set({ startFromSeconds })} />}
+          </Section>
+          {l.mediaType !== "video" && <CutOut key={l.id} l={l} />}
+          <Section title="Crop" open={false}>
+            <SliderField label="Shape" min={0.4} max={2.5} step={0.05} value={Math.min(2.5, Math.max(0.4, l.aspect))} show={(v) => (v > 1.05 ? "wide" : v < 0.95 ? "tall" : "square")} onChange={(aspect) => set({ aspect })} />
+            <Crop value={l} onChange={set} />
+          </Section>
+        </>
+      )}
+      {l.kind === "mark" && (
+        <Section title="Mark">
+          <div className="flex gap-2">
+            <ColorField label="Colour" value={l.color} fallback="#FF5A4E" onChange={(color) => set({ color })} />
+            <NumberField label="Thickness" min={1} max={40} value={l.thickness} onChange={(thickness) => set({ thickness })} />
+          </div>
+          <SliderField label="Shape" min={0.4} max={12} step={0.1} value={l.aspect} show={(v) => (v > 1.1 ? "wide" : v < 0.9 ? "tall" : "even")} onChange={(aspect) => set({ aspect })} />
+        </Section>
+      )}
+      {l.kind === "icon" && (
+        <Section title="Icon">
+          <CheckField label="On a badge" checked={l.badge} onChange={(badge) => set({ badge })} />
+          <ColorField label="Colour" value={l.color} onChange={(color) => set({ color })} />
+        </Section>
+      )}
+      <Section title="Animation">
+        <SelectField label="Comes in" value={l.enter} options={[["pop", "Pop"], ["stamp", "Stamp"], ["fade", "Fade"], ["up", "Slide up"], ["down", "Drop down"], ["left", "From the left"], ["right", "From the right"], ...(l.kind === "mark" ? [["draw", "Draw it"] as const] : []), ...(l.kind === "text" ? [["type", "Type it"] as const] : []), ["none", "Already there"]]} onChange={(enter) => set({ enter })} />
+        <div className="flex gap-2">
+          <SelectField label="Then" value={l.motion} options={[["none", "Stays still"], ["float", "Floats"], ["wiggle", "Wiggles"], ["pulse", "Pulses"], ["grow", "Grows slowly"]]} onChange={(motion) => set({ motion })} />
+          <SelectField label="Goes out" value={l.exit} options={[["none", "With the scene"], ["fade", "Fade"], ["shrink", "Shrink"], ["down", "Falls"], ["left", "To the left"], ["right", "To the right"]]} onChange={(exit) => set({ exit })} />
+        </div>
+        <div className="flex gap-2">
+          <NumberField label="Appears at (seconds)" min={0} max={max} step={0.1} value={l.start} onChange={(start) => set({ start })} />
+          <NumberField label="Until" min={0.2} max={max} step={0.1} value={l.end ?? max} onChange={(end) => set({ end: end >= max ? undefined : end })} />
+        </div>
+        <CheckField label="Glide to a second position" checked={!!l.moveTo} onChange={(on) => set({ moveTo: on ? { x: Math.min(1, l.x + 0.2), y: l.y, scale: 1, rotation: l.rotation } : undefined })} />
+        {l.moveTo && (
+          <>
+            <p className={note}>Drag the dashed box on the video to where it should end.</p>
+            <SliderField label="Size at the end" min={0.3} max={3} step={0.05} value={l.moveTo.scale} show={percent} onChange={(scale) => set({ moveTo: { ...l.moveTo!, scale } })} />
+          </>
+        )}
+      </Section>
+      <Section title="Position" open={false}>
+        <div className="flex gap-2">
+          <NumberField label="Width %" min={1} max={300} value={l.w * 100} onChange={(v) => set({ w: v / 100 })} />
+          <NumberField label="Turn °" min={-360} max={360} value={l.rotation} onChange={(rotation) => set({ rotation })} />
+        </div>
+        <SliderField label="See-through" min={0} max={1} step={0.05} value={l.opacity} show={percent} onChange={(opacity) => set({ opacity })} />
+      </Section>
+    </>
+  );
+}

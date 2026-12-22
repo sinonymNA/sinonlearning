@@ -1,0 +1,207 @@
+// Layers: the photos, words, hand-drawn marks and icons placed on a scene.
+import type { CSSProperties, ReactNode } from "react";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import type { Layer, LayerOf } from "../schema";
+import { handFont } from "../themes";
+import { icons } from "../icons";
+import { playable } from "../media";
+import { displayType, inkOn, lift, Paper, Picture, progress, smooth, Tape, usePop, useStyle } from "./shared";
+
+// Strokes for each hand-drawn mark, in a w by h box, in drawing order.
+export function strokes(shape: LayerOf<"mark">["shape"], w: number, h: number): string[] {
+  const p = (x: number, y: number) => `${(x * w).toFixed(1)} ${(y * h).toFixed(1)}`;
+  switch (shape) {
+    case "circle":
+      return [`M${p(0.62, 0.05)}C${p(0.2, -0.04)} ${p(-0.03, 0.3)} ${p(0.03, 0.58)}C${p(0.1, 0.95)} ${p(0.55, 1.06)} ${p(0.82, 0.86)}C${p(1.08, 0.66)} ${p(1.02, 0.2)} ${p(0.7, 0.07)}C${p(0.52, 0)} ${p(0.34, 0.03)} ${p(0.22, 0.12)}`];
+    case "underline":
+      return [`M${p(0, 0.35)}C${p(0.3, 0.1)} ${p(0.7, 0.05)} ${p(1, 0.22)}`, `M${p(0.94, 0.5)}C${p(0.65, 0.48)} ${p(0.35, 0.62)} ${p(0.12, 0.85)}`];
+    case "arrow":
+      return [`M${p(0, 0.55)}C${p(0.3, 0.42)} ${p(0.65, 0.56)} ${p(0.98, 0.5)}`, `M${p(0.76, 0.14)}L${p(1, 0.5)}L${p(0.74, 0.88)}`];
+    case "curve":
+      return [`M${p(0.02, 0.04)}C${p(0.45, 0)} ${p(0.88, 0.25)} ${p(0.92, 0.94)}`, `M${p(0.66, 0.7)}L${p(0.93, 1)}L${p(1.06, 0.62)}`];
+    case "highlight":
+      return [`M${p(0, 0.5)}L${p(1, 0.46)}`];
+    case "cross":
+      return [`M${p(0.05, 0.05)}C${p(0.4, 0.38)} ${p(0.65, 0.62)} ${p(0.96, 0.96)}`, `M${p(0.94, 0.03)}C${p(0.6, 0.4)} ${p(0.36, 0.62)} ${p(0.04, 0.97)}`];
+    case "box":
+      return [`M${p(0.02, 0.05)}L${p(0.99, 0.02)}L${p(0.97, 0.98)}L${p(0.03, 0.95)}L${p(0.01, 0)}`];
+    case "scribble":
+      return [`M${p(0, 0.3)}L${p(0.16, 0.95)}L${p(0.22, 0.05)}L${p(0.38, 0.98)}L${p(0.44, 0.04)}L${p(0.6, 0.96)}L${p(0.66, 0.05)}L${p(0.82, 0.96)}L${p(0.88, 0.06)}L${p(1, 0.75)}`];
+  }
+}
+
+export function Mark({ shape, w, h, color, thickness, t }: { shape: LayerOf<"mark">["shape"]; w: number; h: number; color: string; thickness: number; t: number }) {
+  const list = strokes(shape, w, h);
+  const wide = shape === "highlight" ? h : thickness;
+  return (
+    <svg width={w} height={h} style={{ overflow: "visible", display: "block" }}>
+      {list.map((d, i) => {
+        const part = Math.min(1, Math.max(0, t * list.length - i));
+        if (part <= 0) return null;
+        return (
+          <path key={i} d={d} pathLength={1} strokeDasharray="1 1.2" strokeDashoffset={1 - part} fill="none" stroke={color} strokeOpacity={shape === "highlight" ? 0.55 : 1}
+            strokeWidth={wide} strokeLinecap={shape === "highlight" ? "butt" : "round"} strokeLinejoin="round" />
+        );
+      })}
+    </svg>
+  );
+}
+
+function ImageLayer({ l, w, h }: { l: LayerOf<"image">; w: number; h: number }) {
+  const { t, f } = useStyle();
+  const src = playable(l.mediaUrl);
+  const picture = src ? (
+    <Picture src={src} type={l.mediaType} look={l.look} crop={l} flip={l.flip} startFrom={l.startFromSeconds} muted={l.muted} fit="cover" />
+  ) : (
+    <div style={{ position: "absolute", inset: 0, backgroundColor: t.contour, color: t.ink, fontFamily: f.text, fontSize: 26, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 12 }}>
+      {l.mediaName ? `${l.mediaName} is not in this browser` : "Choose a picture"}
+    </div>
+  );
+  if (l.style === "torn") return <Paper w={w} h={h} seed={w} pad={Math.max(8, w * 0.028)}>{picture}</Paper>;
+  if (l.style === "print" || l.style === "polaroid") {
+    const pad = Math.max(8, w * 0.035);
+    const low = l.style === "polaroid" ? pad * 4 : pad;
+    return (
+      <div style={{ position: "relative", width: w, height: h + low - pad, backgroundColor: "#FFFFFF", boxShadow: l.shadow ? "0 18px 40px rgba(0,14,8,0.45)" : undefined }}>
+        <div style={{ position: "absolute", left: pad, top: pad, right: pad, bottom: low, overflow: "hidden" }}>{picture}</div>
+        {l.style === "print" && <Tape w={Math.min(170, w * 0.4)} style={{ left: w / 2 - Math.min(170, w * 0.4) / 2, top: -22, transform: "rotate(-3deg)" }} />}
+      </div>
+    );
+  }
+  const round = l.style === "circle";
+  return (
+    <div style={{ position: "relative", width: w, height: h, filter: l.shadow ? lift : undefined }}>
+      <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: round ? "50%" : 0, border: round ? `${Math.max(6, w * 0.025)}px solid #FFFFFF` : undefined }}>{picture}</div>
+    </div>
+  );
+}
+
+function TextLayer({ l, w }: { l: LayerOf<"text">; w: number }) {
+  const { t, f } = useStyle();
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const size = l.size * Math.min(width, height);
+  const block = l.fill === "label" || l.fill === "tape" || l.fill === "highlight";
+  const bg = l.fillColor ?? (l.fill === "label" ? t.card : t.accent);
+  const color = l.color ?? (block ? inkOn(bg) : l.font === "hand" ? t.accent : t.ink);
+  const type: CSSProperties =
+    l.font === "display" ? displayType(f, size) : l.font === "hand" ? { fontFamily: handFont, fontSize: size * 1.12, lineHeight: 1.05 } : { fontFamily: f.text, fontWeight: 600, fontSize: size, lineHeight: 1.25 };
+  // Typed text keeps its final layout; letters just switch on.
+  const shown = l.enter === "type" ? Math.floor(((frame - l.start * fps) / fps) * 26) : Infinity;
+  const outline: CSSProperties = l.fill === "outline" ? { WebkitTextStroke: `${size * 0.16}px ${l.fillColor ?? inkOn(color)}`, paintOrder: "stroke fill" } : {};
+  return (
+    <div style={{ width: w, display: "flex", justifyContent: l.align === "center" ? "center" : l.align === "right" ? "flex-end" : "flex-start" }}>
+      <div
+        style={{
+          ...type,
+          ...outline,
+          color,
+          textAlign: l.align,
+          whiteSpace: "pre-wrap",
+          padding: block ? `${size * 0.18}px ${size * 0.38}px` : 0,
+          backgroundColor: block && l.fill !== "highlight" ? bg : undefined,
+          backgroundImage: l.fill === "highlight" ? `linear-gradient(180deg, transparent 0%, transparent 42%, ${bg} 42%, ${bg} 92%, transparent 92%)` : undefined,
+          opacity: l.fill === "tape" ? 0.95 : 1,
+          clipPath: l.fill === "tape" ? "polygon(0 0,1.5% 20%,0 40%,1.5% 60%,0 80%,1% 100%,100% 100%,98.5% 80%,100% 60%,98.5% 40%,100% 20%,99% 0)" : undefined,
+        }}
+      >
+        {shown === Infinity ? l.text : [<span key="on">{l.text.slice(0, Math.max(0, shown))}</span>, <span key="off" style={{ opacity: 0 }}>{l.text.slice(Math.max(0, shown))}</span>]}
+      </div>
+    </div>
+  );
+}
+
+function IconLayer({ l, w }: { l: LayerOf<"icon">; w: number }) {
+  const { t } = useStyle();
+  const Icon = icons[l.icon];
+  if (!l.badge) return <Icon width={w} height={w} color={l.color ?? t.accent} strokeWidth={2.2} style={{ display: "block" }} />;
+  return (
+    <div style={{ width: w, height: w, borderRadius: "50%", backgroundColor: l.color ?? t.accent, border: `${w * 0.05}px solid #FFFFFF`, boxShadow: "0 14px 30px rgba(0,14,8,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Icon width={w * 0.52} height={w * 0.52} color={inkOn(l.color ?? t.accent)} strokeWidth={2.3} />
+    </div>
+  );
+}
+
+function LayerView({ l }: { l: Layer }) {
+  const { t, length } = useStyle();
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const pop = usePop();
+  const from = l.start * fps;
+  const to = Math.min(length, l.end === undefined ? length : l.end * fps);
+  if (frame < from || (frame >= to && to < length)) return null;
+
+  const w = l.w * width;
+  const h = l.kind === "image" || l.kind === "mark" ? w / l.aspect : l.kind === "icon" ? w : undefined;
+  const local = frame - from;
+  const inn = progress(local, 0, 15);
+  let dx = 0, dy = 0, scale = 1, turn = l.rotation, opacity = l.opacity;
+  if (l.enter === "pop") scale = pop(from);
+  else if (l.enter === "fade") opacity *= inn;
+  else if (l.enter === "up") dy = (1 - inn) * height * 0.5;
+  else if (l.enter === "down") dy = (inn - 1) * height * 0.5;
+  else if (l.enter === "left") dx = (inn - 1) * width * 0.6;
+  else if (l.enter === "right") dx = (1 - inn) * width * 0.6;
+  else if (l.enter === "stamp") {
+    const hit = progress(local, 0, 8, (x) => x * x);
+    scale = 1 + (1 - hit) * 1.4;
+    opacity *= hit;
+    // The page shakes a little where the stamp lands.
+    if (local > 8 && local < 16) turn += Math.sin(local * 2.4) * (16 - local) * 0.35;
+  }
+  if (["up", "down", "left", "right"].includes(l.enter)) opacity *= Math.min(1, inn * 3);
+  if (l.exit !== "none") {
+    const out = progress(frame, to - 12, to - 1, (x) => x * x);
+    if (l.exit === "fade") opacity *= 1 - out;
+    if (l.exit === "shrink") scale *= 1 - out;
+    if (l.exit === "down") dy += out * height;
+    if (l.exit === "left") dx -= out * width;
+    if (l.exit === "right") dx += out * width;
+  }
+  let x = l.x, y = l.y;
+  if (l.moveTo) {
+    const go = progress(frame, from + 8, to - 4, smooth);
+    x += (l.moveTo.x - l.x) * go;
+    y += (l.moveTo.y - l.y) * go;
+    scale *= 1 + (l.moveTo.scale - 1) * go;
+    turn += (l.moveTo.rotation - l.rotation) * go;
+  }
+  const sec = local / fps;
+  if (l.motion === "float") dy += Math.sin(sec * 1.9) * 12;
+  if (l.motion === "wiggle") turn += Math.sin(sec * 5.2) * 3;
+  if (l.motion === "pulse") scale *= 1 + Math.sin(sec * 5) * 0.04;
+  if (l.motion === "grow") scale *= 1 + (local / Math.max(1, to - from)) * 0.14;
+
+  let body: ReactNode;
+  if (l.kind === "image") body = <ImageLayer l={l} w={w} h={h!} />;
+  else if (l.kind === "text") body = <TextLayer l={l} w={w} />;
+  else if (l.kind === "icon") body = <IconLayer l={l} w={w} />;
+  else body = <Mark shape={l.shape} w={w} h={h!} thickness={l.thickness} color={l.color ?? (l.shape === "highlight" ? t.accent : t.alert)} t={l.enter === "draw" ? progress(local, 0, 18, smooth) : 1} />;
+  return (
+    <div
+      data-layer={l.id}
+      style={{
+        position: "absolute",
+        left: x * width - w / 2 + dx,
+        top: y * height + dy,
+        width: w,
+        height: h,
+        opacity: Math.max(0, opacity),
+        transform: `translateY(-50%) rotate(${turn}deg) scale(${Math.max(0.001, scale)})`,
+      }}
+    >
+      {body}
+    </div>
+  );
+}
+
+export function Layers({ layers }: { layers: Layer[] }) {
+  if (!layers.length) return null;
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      {layers.map((l) => (
+        <LayerView key={l.id} l={l} />
+      ))}
+    </AbsoluteFill>
+  );
+}

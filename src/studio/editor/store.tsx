@@ -1,0 +1,224 @@
+// The editor's shared state: the storyboard with its undo history, what is
+// selected, and the actions panels and shortcuts have in common.
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { PlayerRef } from "@remotion/player";
+import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
+import { insertScenes, moveScene, removeScene, copyScene, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
+import { addMedia, kindOf, playable, refOf, saveProject, type MediaItem } from "../media";
+
+type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
+type Action = { do: "set"; sb: Storyboard; key: string; at: number } | { do: "undo" } | { do: "redo" };
+function reduce(h: History, a: Action): History {
+  if (a.do === "undo") return h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], next: [h.now, ...h.next], key: "", at: 0 } : h;
+  if (a.do === "redo") return h.next.length ? { past: [...h.past, h.now], now: h.next[0], next: h.next.slice(1), key: "", at: 0 } : h;
+  if (a.sb === h.now) return h;
+  // Typing in one field, or one drag, is one step back.
+  const same = a.key !== "" && a.key === h.key && a.at - h.at < 900;
+  return { past: same ? h.past : [...h.past.slice(-99), h.now], now: a.sb, next: [], key: a.key, at: a.at };
+}
+
+export type Notice = { text: string; bad?: boolean };
+type Studio = {
+  sb: Storyboard;
+  scene: Scene;
+  layer: Layer | null;
+  player: RefObject<PlayerRef | null>;
+  notice: Notice | null;
+  saved: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  pinning: boolean; // the next click on the map drops a pin
+  setPinning: (on: boolean) => void;
+  say: (text: string, bad?: boolean) => void;
+  hush: () => void;
+  undo: () => void;
+  redo: () => void;
+  update: (f: (sb: Storyboard) => Storyboard, key?: string) => void;
+  setMeta: (p: Partial<Meta>, key?: string) => void;
+  setScene: (p: object, key?: string, id?: string) => void;
+  setLayer: (p: object, key?: string, id?: string) => void;
+  select: (sceneId: string, layerId?: string | null, seek?: boolean) => void;
+  addScene: (type: SceneType, more?: object) => void;
+  addScenes: (scenes: Scene[]) => void;
+  addLayer: (layer: Layer) => void;
+  duplicate: () => void;
+  remove: () => void;
+  split: () => void;
+  reorder: (id: string, to: number) => void;
+  placeMedia: (m: { url: string; type: "image" | "video"; name: string; aspect?: number; credit?: string; seconds?: number }, as?: "layer" | "scene" | "main", at?: { x: number; y: number }) => void;
+  addFiles: (files: File[], at?: { x: number; y: number }) => Promise<void>;
+};
+const Ctx = createContext<Studio | null>(null);
+export const useStudio = () => {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("useStudio outside the editor");
+  return s;
+};
+
+// Scenes with a picture of their own.
+export const hasMain = (s: Scene): s is Extract<Scene, { mediaUrl: string }> => "mediaUrl" in s;
+
+export function StudioProvider({ id, first, children }: { id: string; first: Storyboard; children: ReactNode }) {
+  const [h, dispatch] = useReducer(reduce, { past: [], now: first, next: [], key: "", at: 0 });
+  const [picked, setPicked] = useState<{ scene: string; layer: string | null }>({ scene: first.scenes[0].id, layer: null });
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [savedAs, setSavedAs] = useState<Storyboard>(first);
+  const [pinning, setPinning] = useState(false);
+  const player = useRef<PlayerRef>(null);
+  const sb = h.now;
+  const scene = sb.scenes.find((s) => s.id === picked.scene) ?? sb.scenes[0];
+  const layer = scene.layers.find((l) => l.id === picked.layer) ?? null;
+
+  useEffect(() => {
+    if (sb === savedAs) return;
+    const t = setTimeout(() => {
+      saveProject({ id, updated: Date.now(), storyboard: sb }).then(() => setSavedAs(sb), () => setNotice({ text: "This browser could not save. Use Export, then Project file, to keep your work.", bad: true }));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [sb, savedAs, id]);
+
+  const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
+  useEffect(() => {
+    if (!notice || notice.bad) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const value = useMemo<Studio>(() => {
+    const update: Studio["update"] = (f, key = "") => dispatch({ do: "set", sb: f(sb), key, at: Date.now() });
+    const seekTo = (board: Storyboard, sceneId: string, seconds?: number) => {
+      const i = board.scenes.findIndex((s) => s.id === sceneId);
+      const p = player.current;
+      if (i < 0 || !p) return;
+      const n = sceneFrames(board.scenes[i], board.meta.fps);
+      // Far enough in that the scene's entrance is over.
+      p.seekTo(sceneStarts(board)[i] + Math.min(n - 1, Math.round(seconds === undefined ? n * 0.72 : seconds * board.meta.fps)));
+    };
+    const apply = (next: Storyboard, sceneId: string, layerId: string | null = null, seconds?: number) => {
+      dispatch({ do: "set", sb: next, key: "", at: Date.now() });
+      setPicked({ scene: sceneId, layer: layerId });
+      setTimeout(() => seekTo(next, sceneId, seconds), 60); // once the player knows the new length
+    };
+    const addScenes: Studio["addScenes"] = (added) => apply(insertScenes(sb, scene.id, added), added[0].id);
+    const addLayer: Studio["addLayer"] = (l) => {
+      const now = player.current ? sceneAt(sb, player.current.getCurrentFrame()) : null;
+      const here = now && sb.scenes[now.index].id === scene.id ? now.seconds : 0;
+      const start = l.start !== 0.3 ? l.start : Math.max(0.3, Math.min(Math.round(here * 10) / 10, scene.durationInSeconds * 0.4));
+      apply(withScene(sb, scene.id, (s) => ({ ...s, layers: [...s.layers, { ...l, start }] })), scene.id, l.id, Math.min(scene.durationInSeconds - 0.1, start + 1));
+    };
+    const placeMedia: Studio["placeMedia"] = (m, as, at) => {
+      const main = hasMain(scene);
+      // Scenes that are waiting for a picture take it; on the others it is added on top.
+      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "quote" || scene.backdrop === "picture");
+      const kind = as ?? (waiting && !at ? "main" : "layer");
+      const source = { mediaUrl: m.url, mediaType: m.type, mediaName: m.name };
+      if (kind === "main" && main) {
+        const more = scene.type === "framedClip" ? { startFromSeconds: 0, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
+        return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more }) as Scene), scene.id);
+      }
+      if (kind === "scene") {
+        const seconds = m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds * 2) / 2)) : 5;
+        return addScenes([blankScene("framedClip", { ...source, durationInSeconds: seconds, sourceLabel: m.credit ?? "" })]);
+      }
+      const aspect = m.aspect ?? 1;
+      const [fw, fh] = [sb.meta.width, sb.meta.height];
+      const w = Math.min(0.42, (0.55 * fh * aspect) / fw);
+      const cut = /\.(png|svg|webp)$/i.test(m.name) || m.url.startsWith("/studio/");
+      addLayer(newLayer("image", { ...source, aspect, w, x: at?.x ?? 0.5, y: at?.y ?? 0.45, style: cut ? "plain" : "print", rotation: cut ? 0 : -2 }));
+    };
+    const addFiles: Studio["addFiles"] = async (files, at) => {
+      const good = files.filter((f) => kindOf(f.type, f.name));
+      if (files.length > good.length) say(`${files.length - good.length} file${files.length - good.length > 1 ? "s were" : " was"} skipped: only pictures, video and sound can be added.`, true);
+      const added: MediaItem[] = [];
+      for (const f of good) {
+        try {
+          added.push(await addMedia(f, f.name || "Pasted picture.png"));
+        } catch (e) {
+          say((e as Error).message, true);
+        }
+      }
+      const seen = added.filter((m) => m.type !== "audio");
+      const sound = added.find((m) => m.type === "audio");
+      if (sound) {
+        update((x) => withMeta(x, { musicUrl: refOf(sound), musicName: sound.name }));
+        say(`${sound.name} is now the background music. For a voiceover, use the Sound panel.`);
+      }
+      if (seen.length === 1) placeMedia({ ...seen[0], type: seen[0].type as "image" | "video", url: refOf(seen[0]) }, undefined, at);
+      // Several at once become one scene each, in order.
+      else if (seen.length > 1)
+        addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
+    };
+    return {
+      sb, scene, layer, player, notice, pinning, setPinning, say, update, addScenes, addLayer, placeMedia, addFiles,
+      saved: sb === savedAs,
+      canUndo: h.past.length > 0,
+      canRedo: h.next.length > 0,
+      hush: () => setNotice(null),
+      undo: () => dispatch({ do: "undo" }),
+      redo: () => dispatch({ do: "redo" }),
+      setMeta: (p, key) => update((x) => withMeta(x, p), key ?? Object.keys(p).join()),
+      setScene: (p, key, sid = scene.id) => update((x) => withScene(x, sid, (s) => ({ ...s, ...p }) as Scene), sid + (key ?? Object.keys(p).join())),
+      setLayer: (p, key, lid = layer?.id) => lid && update((x) => withLayer(x, scene.id, lid, p), lid + (key ?? Object.keys(p).join())),
+      select: (sceneId, layerId = null, seek = true) => {
+        setPicked({ scene: sceneId, layer: layerId });
+        setPinning(false);
+        if (!seek || player.current?.isPlaying()) return;
+        const l = sb.scenes.find((s) => s.id === sceneId)?.layers.find((x) => x.id === layerId);
+        const now = player.current ? sceneAt(sb, player.current.getCurrentFrame()) : null;
+        const there = now && sb.scenes[now.index].id === sceneId;
+        // A picked layer has to be on screen to be moved.
+        if (l) {
+          if (!there || now.seconds < l.start + 0.6 || (l.end !== undefined && now.seconds > l.end)) seekTo(sb, sceneId, l.start + 0.8);
+        } else if (!there) seekTo(sb, sceneId);
+      },
+      addScene: (type, more) => addScenes([blankScene(type, more)]),
+      duplicate: () => {
+        if (layer) return addLayer({ ...structuredClone(layer), id: newLayer(layer.kind).id, x: Math.min(1, layer.x + 0.04), y: Math.min(1, layer.y + 0.05) });
+        addScenes([copyScene(scene)]);
+      },
+      remove: () => {
+        if (layer) {
+          update((x) => withScene(x, scene.id, (s) => ({ ...s, layers: s.layers.filter((l) => l.id !== layer.id) })));
+          return setPicked({ scene: scene.id, layer: null });
+        }
+        if (sb.scenes.length < 2) return say("An episode needs at least one scene.");
+        const i = sb.scenes.indexOf(scene);
+        const next = removeScene(sb, scene.id);
+        apply(next, next.scenes[Math.min(i, next.scenes.length - 1)].id);
+        say("Scene deleted. Undo brings it back.");
+      },
+      split: () => {
+        const now = player.current && sceneAt(sb, player.current.getCurrentFrame());
+        const target = now && sb.scenes[now.index];
+        const next = target ? splitScene(sb, target.id, now.seconds) : sb;
+        if (next === sb) return say("Move the playhead at least one second into a scene to split it there.");
+        apply(next, next.scenes[now!.index + 1].id, null, 0);
+      },
+      reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
+    };
+  }, [sb, scene, layer, notice, pinning, savedAs, h.past.length, h.next.length, say]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// Follows the player, for the few small parts that need to; nothing else
+// redraws while the video plays.
+type PlayerEvent = "frameupdate" | "seeked" | "play" | "pause" | "ended";
+const moving: PlayerEvent[] = ["frameupdate", "seeked"], running: PlayerEvent[] = ["play", "pause", "ended"];
+const frameOf = (p: PlayerRef) => p.getCurrentFrame(), isOn = (p: PlayerRef) => p.isPlaying();
+function useFollow<T>(player: RefObject<PlayerRef | null>, events: PlayerEvent[], read: (p: PlayerRef) => T, first: T): T {
+  const [value, setValue] = useState(first);
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    const f = () => setValue(read(p));
+    const id = requestAnimationFrame(f);
+    for (const e of events) p.addEventListener(e, f);
+    return () => {
+      cancelAnimationFrame(id);
+      for (const e of events) p.removeEventListener(e, f);
+    };
+  }, [player, events, read]);
+  return value;
+}
+export const useFrame = (player: RefObject<PlayerRef | null>) => useFollow(player, moving, frameOf, 0);
+export const usePlaying = (player: RefObject<PlayerRef | null>) => useFollow(player, running, isOn, false);

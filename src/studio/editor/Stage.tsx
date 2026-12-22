@@ -1,0 +1,243 @@
+// The video, with everything on it movable by hand.
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
+import { Player } from "@remotion/player";
+import { arrivals, VideoComposition } from "../VideoComposition";
+import { mapProjection } from "../scenes/MapScene";
+import { sceneFrames, totalFrames, type Layer, type SceneOf } from "../schema";
+import { sceneAt } from "../actions";
+import { cityNear } from "../places";
+import type { LonLat } from "../geo";
+import { useStudio, usePlaying } from "./store";
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const round = (v: number, n = 1000) => Math.round(v * n) / n;
+const SNAPS = [0.05, 0.25, 0.5, 0.75, 0.95];
+const snap = (v: number, off: boolean) => (off ? undefined : SNAPS.find((s) => Math.abs(s - v) < 0.008));
+
+type Drag =
+  | { kind: "move" | "end"; layer: Layer; x: number; y: number }
+  | { kind: "size"; layer: Layer; from: number }
+  | { kind: "turn"; layer: Layer; from: number }
+  | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number }
+  | { kind: "pin"; scene: SceneOf<"map">; i: number };
+
+export function Stage() {
+  const s = useStudio();
+  const { sb, scene, layer, player } = s;
+  const { width, height, fps } = sb.meta;
+  const frames = totalFrames(sb);
+  const holder = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const stroke = useRef(0); // each drag is its own step to undo
+  const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
+  const playing = usePlaying(player);
+  const inputProps = useMemo(() => ({ storyboard: sb }), [sb]);
+
+  // The scene on screen, and for a map how its coordinates sit there.
+  function onScreen() {
+    const frame = player.current?.getCurrentFrame() ?? 0;
+    const at = sceneAt(sb, frame);
+    const now = sb.scenes[at.index];
+    if (now.type !== "map") return { now, map: null };
+    const before = sb.scenes[at.index - 1];
+    const previous = arrivals(sb)[at.index] === "flow" && before?.type === "map" ? before : null;
+    return { now, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
+  }
+  const spot = (e: { clientX: number; clientY: number }) => {
+    const r = overlay.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, scale: r.width / width };
+  };
+
+  // The outline follows the layer's real height, which for text only the page
+  // itself knows.
+  const live = useRef(layer);
+  useEffect(() => {
+    live.current = layer;
+  });
+  const selected = layer?.id;
+  useEffect(() => {
+    if (!selected) return;
+    let id = 0;
+    const follow = () => {
+      const l = live.current, b = box.current, r = overlay.current;
+      if (l && b && r) {
+        const scale = r.clientWidth / width;
+        const el = holder.current?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(l.id)}"]`);
+        const h = el?.offsetHeight || (l.w * width) / ("aspect" in l ? l.aspect : l.kind === "icon" ? 1 : 4);
+        b.style.height = `${Math.max(14, h * scale)}px`;
+      }
+      id = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(id);
+  }, [selected, width]);
+
+  // Scrolling over a map zooms it. React listens passively, so this cannot be
+  // a prop.
+  const zoom = useRef<(e: WheelEvent) => void>(() => {});
+  useEffect(() => {
+    zoom.current = (e) => {
+      const { map } = onScreen();
+      if (!map || playing) return;
+      e.preventDefault();
+      s.setScene({ zoom: round(clamp(map.scene.zoom * Math.exp(-e.deltaY * 0.0014), 0.8, 24), 100) }, "zoom", map.scene.id);
+    };
+  });
+  useEffect(() => {
+    const el = overlay.current!;
+    const f = (e: WheelEvent) => zoom.current(e);
+    el.addEventListener("wheel", f, { passive: false });
+    return () => el.removeEventListener("wheel", f);
+  }, []);
+
+  function down(e: RPointer<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    stroke.current++;
+    const p = spot(e);
+    const role = (e.target as HTMLElement).dataset.grip;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    overlay.current!.focus({ preventScroll: true });
+    overlay.current!.setPointerCapture(e.pointerId);
+    if (role && layer) {
+      const dx = (p.x - layer.x) * width, dy = (p.y - layer.y) * height;
+      if (role === "turn") drag.current = { kind: "turn", layer, from: Math.atan2(dy, dx) };
+      else if (role === "end") drag.current = { kind: "end", layer, x: p.x, y: p.y };
+      else drag.current = { kind: "size", layer, from: Math.hypot(dx, dy) };
+      return;
+    }
+    if (playing) return player.current?.pause();
+    const { now, map } = onScreen();
+    if (s.pinning && map) {
+      const c = map.proj.invert?.([p.x * width, p.y * height]);
+      s.setPinning(false);
+      if (!c || !c.every(Number.isFinite)) return s.say("That spot is off the map.");
+      // Dropping it almost on a known city means that city.
+      const near = cityNear(c as LonLat, (26 / map.proj.scale()) * 57.3);
+      s.setScene({ pins: [...map.scene.pins, { label: near?.name ?? "New pin", coords: near?.coords ?? [round(c[0], 100), round(c[1], 100)], style: "dot" }] }, "", map.scene.id);
+      return s.select(map.scene.id, null, false);
+    }
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).map((x) => (holder.current!.contains(x) ? x.closest<HTMLElement>("[data-layer]") : null)).find(Boolean);
+    const l = hit && now.layers.find((x) => x.id === hit.dataset.layer);
+    if (l) {
+      s.select(now.id, l.id, false);
+      drag.current = { kind: "move", layer: l, x: p.x, y: p.y };
+      return;
+    }
+    if (scene.id !== now.id || layer) s.select(now.id, null, false);
+    if (!map) return;
+    const reach = 26 / p.scale;
+    const i = map.scene.pins.findIndex((pin) => {
+      const q = map.toScreen(pin.coords);
+      return q && Math.hypot(q[0] - p.x * width, q[1] - p.y * height) < reach;
+    });
+    drag.current = i >= 0 ? { kind: "pin", scene: map.scene, i } : { kind: "map", scene: map.scene, x: p.x, y: p.y, scale: map.proj.scale() };
+  }
+
+  function move(e: RPointer<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d) return;
+    const p = spot(e);
+    if (d.kind === "map") {
+      const deg = 57.3 / d.scale, [lon, lat] = d.scene.focusCoords;
+      const dx = (p.x - d.x) * width, dy = (p.y - d.y) * height;
+      if (Math.hypot(dx, dy) < 4) return;
+      const cos = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+      const x = lon - (dx * deg) / (d.scene.projection === "orthographic" ? cos : 1);
+      const y = lat + dy * deg * (d.scene.projection === "mercator" ? cos : 1);
+      s.setScene({ focusCoords: [round(((((x + 180) % 360) + 360) % 360) - 180, 100), round(clamp(y, -85, 85), 100)] }, "drag" + stroke.current, d.scene.id);
+    } else if (d.kind === "pin") {
+      const { map } = onScreen();
+      const c = map?.proj.invert?.([p.x * width, p.y * height]);
+      if (!c || !c.every(Number.isFinite)) return;
+      const to: LonLat = [round(c[0], 100), round(c[1], 100)];
+      const was = map!.scene.pins[d.i].coords;
+      const same = (q: LonLat) => q[0] === was[0] && q[1] === was[1];
+      // Routes that start or end at the pin go with it.
+      s.setScene({ pins: map!.scene.pins.map((x, j) => (j === d.i ? { ...x, coords: to } : x)), routes: map!.scene.routes.map((r) => ({ ...r, from: same(r.from) ? to : r.from, to: same(r.to) ? to : r.to })) }, "drag" + stroke.current, d.scene.id);
+    } else if (d.kind === "move" || d.kind === "end") {
+      const from = d.kind === "end" ? d.layer.moveTo! : d.layer;
+      let x = from.x + p.x - d.x, y = from.y + p.y - d.y;
+      const gx = snap(x, e.altKey), gy = snap(y, e.altKey);
+      x = round(clamp(gx ?? x, -0.5, 1.5));
+      y = round(clamp(gy ?? y, -0.5, 1.5));
+      setGuides({ x: gx, y: gy });
+      s.setLayer(d.kind === "end" ? { moveTo: { ...d.layer.moveTo!, x, y } } : { x, y }, "drag" + stroke.current, d.layer.id);
+    } else if (d.kind === "size" || d.kind === "turn") {
+      const dx = (p.x - d.layer.x) * width, dy = (p.y - d.layer.y) * height;
+      if (d.kind === "size") {
+        const by = Math.hypot(dx, dy) / Math.max(1, d.from);
+        const w = clamp(d.layer.w * by, 0.01, 3);
+        const real = w / d.layer.w;
+        // Words grow with their box, as they do everywhere else.
+        s.setLayer({ w: round(w), ...(d.layer.kind === "text" ? { size: round(clamp(d.layer.size * real, 0.01, 0.6)) } : d.layer.kind === "mark" ? { thickness: round(clamp(d.layer.thickness * Math.sqrt(real), 1, 60), 10) } : {}) }, "drag" + stroke.current, d.layer.id);
+      } else {
+        let turn = d.layer.rotation + ((Math.atan2(dy, dx) - d.from) * 180) / Math.PI;
+        turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+        const near = Math.round(turn / 15) * 15;
+        s.setLayer({ rotation: Math.abs(turn - near) < 3 && !e.altKey ? near : Math.round(turn) }, "drag" + stroke.current, d.layer.id);
+      }
+    }
+  }
+  function up() {
+    drag.current = null;
+    setGuides({});
+  }
+
+  const grip = "absolute size-3.5 rounded-full border-2 border-[#0B3D2C] bg-white shadow";
+  return (
+    <div
+      ref={holder} className="relative h-full select-none" onDragStart={(e) => e.preventDefault() /* or the browser drags selected text instead */} style={{ containerType: "size" }}
+      onDragOver={(e) => e.dataTransfer.types.some((t) => t === "Files" || t === "application/x-studio") && e.preventDefault()}
+      onDrop={(e) => {
+        const p = spot(e);
+        const at = { x: round(clamp(p.x, 0.05, 0.95)), y: round(clamp(p.y, 0.05, 0.95)) };
+        const media = e.dataTransfer.getData("application/x-studio");
+        if (!media && !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Onto an empty frame it fills the frame; anywhere else it lands where dropped.
+        const empty = "mediaUrl" in scene && !scene.mediaUrl && scene.type === "framedClip";
+        if (media) s.placeMedia(JSON.parse(media), empty ? "main" : "layer", at);
+        else void s.addFiles([...e.dataTransfer.files], empty ? undefined : at);
+      }}
+    >
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="relative" style={{ width: `min(100cqw, 100cqh * ${width / height})`, aspectRatio: `${width} / ${height}` }}>
+          <Player
+            ref={player} component={VideoComposition} inputProps={inputProps} durationInFrames={frames} fps={fps} compositionWidth={width} compositionHeight={height}
+            clickToPlay={false} doubleClickToFullscreen={false} spaceKeyToPlayOrPause={false} initialFrame={Math.min(frames - 1, Math.floor(sceneFrames(sb.scenes[0], fps) * 0.72))}
+            errorFallback={({ error }) => <div style={{ padding: 40, color: "#FFB4AE", fontSize: 32 }}>This scene could not be drawn: {error.message}</div>}
+            style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", boxShadow: "0 12px 34px rgba(11,61,44,0.22)" }}
+          />
+          <div
+            ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
+            className={`absolute inset-0 touch-none outline-none ${s.pinning ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            onDoubleClick={() => layer?.kind === "text" && document.querySelector<HTMLTextAreaElement>("#inspector textarea")?.select()}
+          >
+            {guides.x !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-[#FF5A4E]" style={{ left: `${guides.x * 100}%` }} />}
+            {guides.y !== undefined && <div className="pointer-events-none absolute inset-x-0 h-px bg-[#FF5A4E]" style={{ top: `${guides.y * 100}%` }} />}
+            {layer && !playing && (
+              <>
+                {layer.moveTo && (
+                  <div data-grip="end" className="absolute flex cursor-move items-center justify-center rounded border-2 border-dashed border-[#FF5A4E] text-[11px] font-bold text-white"
+                    style={{ left: `${layer.moveTo.x * 100}%`, top: `${layer.moveTo.y * 100}%`, width: `${clamp(layer.w * layer.moveTo.scale, 0.05, 0.6) * 100}%`, minHeight: 34, transform: "translate(-50%, -50%)" }}>
+                    <span className="pointer-events-none rounded bg-[#FF5A4E] px-1.5">ends here</span>
+                  </div>
+                )}
+                <div ref={box} data-testid="selection" className="pointer-events-none absolute border-2 border-[#C4F54A] shadow-[0_0_0_1px_#0B3D2C]"
+                  style={{ left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)` }}>
+                  {["-left-2 -top-2 cursor-nwse-resize", "-right-2 -top-2 cursor-nesw-resize", "-bottom-2 -left-2 cursor-nesw-resize", "-bottom-2 -right-2 cursor-nwse-resize"].map((c) => (
+                    <span key={c} data-grip="size" className={`pointer-events-auto ${grip} ${c}`} />
+                  ))}
+                  <span data-grip="turn" className={`pointer-events-auto ${grip} -top-8 left-1/2 -translate-x-1/2 cursor-grab !bg-[#C4F54A]`} />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

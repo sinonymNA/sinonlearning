@@ -1,37 +1,67 @@
-// Sinon Story Studio: storyboard parsing and text helpers.
+// Sinon Story Studio: storyboard rules, script drafting, editing and maps.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { geoArea } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { prepare, simplifyFor } from "../../src/studio/lod.ts";
-import { blankScene, demoStoryboard, parseStoryboard, readStoryboard, sceneStarts, totalFrames, withAspect } from "../../src/studio/schema.ts";
-import { captionAt, captionChunks, drawnTo, metricAt } from "../../src/studio/text.ts";
+import { aspects, blankScene, enters, iconNames, marks, newLayer, parseStoryboard, readStoryboard, sceneStarts, totalFrames, withAspect } from "../../src/studio/schema.ts";
+import { demoStoryboard } from "../../src/studio/demo.ts";
+import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred, unstar } from "../../src/studio/text.ts";
+import { copyScene, insertScenes, moveLayer, moveScene, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
+import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
+import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
+import { promptExample, promptFor } from "../../src/studio/prompt.ts";
+import { cuesFor } from "../../src/studio/sound.ts";
+import { boardFrom, templates } from "../../src/studio/templates.ts";
+import { clearBackground } from "../../src/studio/cutout.ts";
+import { fontPairs, themes } from "../../src/studio/themes.ts";
 
 const world50 = JSON.parse(readFileSync(new URL("../../node_modules/world-atlas/countries-50m.json", import.meta.url)));
+const types = ["title", "map", "framedClip", "dataCallout", "quote", "timeline", "versus", "canvas"];
+const inPublic = (path) => existsSync(new URL("../../public" + path, import.meta.url));
+const countries = [
+  { name: "Japan", center: [138, 37], zoom: 6 }, { name: "Turkey", center: [35, 39], zoom: 6 }, { name: "Netherlands", center: [5.6, 52.2], zoom: 12 },
+  { name: "United Kingdom", center: [-1.9, 52.9], zoom: 8 }, { name: "Mali", center: [-3.5, 17.3], zoom: 5 },
+];
 
-test("the demo episode has one scene of each type and survives a round trip", () => {
-  assert.deepEqual(demoStoryboard.scenes.map((s) => s.type), ["map", "framedClip", "dataCallout"]);
+test("the demo episode survives a round trip and uses only files that exist", () => {
   const res = parseStoryboard(JSON.parse(JSON.stringify(demoStoryboard)));
   assert.ok(res.ok);
   assert.deepEqual(res.storyboard, demoStoryboard);
+  assert.ok(new Set(demoStoryboard.scenes.map((s) => s.type)).size >= 6);
+  for (const [, path] of JSON.stringify(demoStoryboard).matchAll(/"(\/studio\/[^"]+)"/g)) assert.ok(inPublic(path), path);
 });
 
 test("a minimal pasted script gets defaults, ids and dimensions", () => {
-  const res = readStoryboard(
-    'Here you go:\n```json\n{"meta":{"aspectRatio":"9:16","width":5000},"scenes":[{"type":"map","durationInSeconds":4,"focusCoords":[1,2]},{"id":"a","type":"dataCallout","durationInSeconds":2,"headline":"x","metric":42},{"id":"a","type":"framedClip","durationInSeconds":2}]}\n```\nEnjoy!',
-  );
-  // The width is out of range, so it is reported rather than silently changed.
-  assert.equal(res.ok, false);
-  const ok = readStoryboard('{"meta":{"aspectRatio":"9:16"},"scenes":[{"type":"map","durationInSeconds":4,"focusCoords":[1,2]},{"id":"a","type":"dataCallout","durationInSeconds":2,"headline":"x","metric":42},{"id":"a","type":"framedClip","durationInSeconds":2}]}');
+  const text = (width) =>
+    `Here you go:\n\`\`\`json\n{"meta":{"aspectRatio":"9:16"${width}},"scenes":[{"type":"map","durationInSeconds":4,"focusCoords":[1,2]},{"id":"a","type":"dataCallout","durationInSeconds":2,"headline":"x","metric":42},{"id":"a","type":"framedClip","durationInSeconds":2}]}\n\`\`\`\nEnjoy!`;
+  // A width out of range is reported rather than silently changed.
+  assert.equal(readStoryboard(text(',"width":5000')).ok, false);
+  const ok = readStoryboard(text(""));
   assert.ok(ok.ok);
   const { meta, scenes } = ok.storyboard;
   assert.deepEqual([meta.width, meta.height, meta.fps], [1080, 1920, 30]);
   assert.equal(new Set(scenes.map((s) => s.id)).size, 3);
   assert.equal(scenes[1].metric, "42");
   assert.equal(scenes[2].muted, true);
+  assert.deepEqual(scenes[0].layers, []);
   assert.deepEqual(sceneStarts(ok.storyboard), [0, 120, 180]);
   assert.equal(totalFrames(ok.storyboard), 240);
+});
+
+test("episodes from the first version still open", () => {
+  const res = parseStoryboard({
+    meta: { title: "Old", landStyle: "parchment", showCaptions: false, aspectRatio: "16:9", fps: 30, width: 1920, height: 1080 },
+    scenes: [
+      { id: "m", type: "map", durationInSeconds: 6, narrationText: "x", projection: "orthographic", focusCoords: [135.5, 34.7], zoom: 14, headline: "Osaka", pins: [{ label: "Dojima", coords: [135.49, 34.69], color: "#F59E0B" }], routes: [{ from: [139.7, 35.7], to: [135.5, 34.7] }] },
+      { id: "c", type: "framedClip", durationInSeconds: 5, mediaUrl: "/studio/rice-ticket.svg", frameStyle: "vintageTV", caption: "a", sourceLabel: "b", highlightQuote: "c", fit: "contain", muted: true },
+      { id: "d", type: "dataCallout", durationInSeconds: 5, headline: "h", metric: "1730", chartPoints: [1, 2, 3], accentColor: "#10B981" },
+    ],
+  });
+  assert.ok(res.ok, res.errors?.join());
+  assert.equal(res.storyboard.meta.captions, "off");
+  assert.equal(res.storyboard.scenes[0].pins[0].label, "Dojima");
 });
 
 test("mistakes are named by path", () => {
@@ -42,25 +72,167 @@ test("mistakes are named by path", () => {
   assert.equal(parseStoryboard({ scenes: [] }).ok, false);
 });
 
-test("new scenes are valid and aspect changes keep the content", () => {
-  for (const t of ["map", "framedClip", "dataCallout"]) assert.ok(parseStoryboard({ scenes: [blankScene(t)] }).ok, t);
-  const tall = withAspect(demoStoryboard, "9:16");
-  assert.deepEqual(tall.scenes, demoStoryboard.scenes);
-  assert.deepEqual(withAspect(tall, "16:9"), demoStoryboard);
+test("new scenes, layers and templates are valid, and aspect changes keep the content", () => {
+  for (const t of types) assert.ok(parseStoryboard({ scenes: [blankScene(t)] }).ok, t);
+  for (const k of ["image", "text", "mark", "icon"]) assert.equal(newLayer(k).kind, k);
+  for (const shape of marks) assert.equal(newLayer("mark", { shape }).shape, shape);
+  for (const icon of iconNames) assert.equal(newLayer("icon", { icon }).icon, icon);
+  for (const enter of enters) assert.equal(newLayer("text", { enter }).enter, enter);
+  for (const t of templates) assert.ok(boardFrom(t.name, t.scenes()).scenes.length >= 5, t.id);
+  for (const a of Object.keys(aspects)) {
+    const other = withAspect(demoStoryboard, a);
+    assert.deepEqual([other.meta.width, other.meta.height], aspects[a]);
+    assert.deepEqual(other.scenes, demoStoryboard.scenes);
+    assert.deepEqual(withAspect(other, "16:9"), demoStoryboard);
+  }
+});
+
+test("text stays readable in every theme", () => {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  for (const t of Object.values(themes)) {
+    assert.ok(contrast(t.ink, t.bg) >= 7, t.name + " ink");
+    assert.ok(contrast(t.muted, t.bg) >= 4.5, t.name + " muted");
+    assert.ok(contrast(t.onCard, t.card) >= 7, t.name + " card");
+    assert.ok(contrast(t.onAccent, t.accent) >= 3, t.name + " accent label"); // only ever large type
+    assert.ok(contrast(t.accent, t.bg) >= 3, t.name + " accent");
+  }
+  assert.ok(Object.keys(fontPairs).length >= 5);
 });
 
 test("captions keep every word, fit the line and cover the whole scene", () => {
-  for (const s of demoStoryboard.scenes)
+  for (const s of demoStoryboard.scenes.filter((x) => x.narrationText))
     for (const max of [46, 72]) {
       const chunks = captionChunks(s.narrationText, max);
       assert.equal(chunks.join(" "), s.narrationText);
       for (const c of chunks) assert.ok(c.length <= max, c);
-      for (const c of chunks) assert.ok(c.length > 12, "stray words: " + c);
+      if (chunks.length > 1) for (const c of chunks) assert.ok(c.length > 12, "stray words: " + c);
       assert.equal(captionAt(s.narrationText, max, 0), chunks[0]);
       assert.equal(captionAt(s.narrationText, max, 0.999), chunks.at(-1));
+      const words = captionWords(s.narrationText, max).flat();
+      assert.equal(words.map((w) => w.text).join(" "), s.narrationText);
+      assert.equal(words[0].from, 0);
+      assert.ok(Math.abs(words.at(-1).to - 1) < 1e-9);
+      words.forEach((w, i) => assert.ok(w.to > w.from && (!i || Math.abs(w.from - words[i - 1].to) < 1e-9)));
     }
   assert.deepEqual(captionChunks("", 40), []);
   assert.equal(captionAt("", 40, 0.5), "");
+});
+
+test("subtitles are numbered, in order and timed", () => {
+  const out = srt([{ start: 0, length: 3, text: "First line." }, { start: 3, length: 2, text: "" }, { start: 3661.5, length: 2, text: "Second line." }]);
+  assert.match(out, /^1\n00:00:00,000 --> 00:00:03,000\nFirst line\.\n\n2\n01:01:01,500 --> 01:01:03,500\nSecond line\./);
+});
+
+test("starred words are marked and can be unmarked", () => {
+  assert.deepEqual(starred("They *did not* exist").map((x) => [x.text.trim(), x.star]), [["They", false], ["did not", true], ["exist", false]]);
+  assert.equal(unstar("a *b* c"), "a b c");
+});
+
+test("places are found by old and new names, and only when they are meant", () => {
+  assert.equal(searchPlaces("osaka", countries)[0].name, "Osaka");
+  assert.equal(searchPlaces("britain", countries)[0].country, "United Kingdom");
+  assert.deepEqual(searchPlaces("zzzz", countries), []);
+  assert.deepEqual(placesIn("Ships left Constantinople for Amsterdam.", countries).map((p) => p.name), ["Constantinople", "Amsterdam"]);
+  assert.deepEqual(placesIn("They ate a turkey on the way.", countries), []);
+  assert.equal(cityNear([135.6, 34.6], 1)?.name, "Osaka");
+  assert.equal(cityNear([-150, -50], 1), null);
+});
+
+test("a plain script becomes a varied storyboard that keeps every word", () => {
+  const script = `# The tulip craze
+
+In 1637 one tulip bulb in Amsterdam could cost as much as a house.
+
+The flowers came to the Netherlands from Constantinople.
+
+At the top of the craze, prices had risen 1,100% in a month.
+
+"Who would pay for a flower he has never seen?" - A pamphlet writer
+
+1634: Traders arrive
+1636: Prices soar
+1637: The crash
+
+Then, one cold morning, nobody came to bid.`;
+  const { title, scenes } = scriptToScenes(script, countries);
+  assert.equal(title, "The tulip craze");
+  assert.ok(parseStoryboard({ scenes }).ok);
+  for (const t of ["title", "map", "dataCallout", "quote", "timeline"]) assert.ok(scenes.some((s) => s.type === t), t);
+  const map = scenes.find((s) => s.type === "map" && s.pins.some((p) => p.label === "Constantinople"));
+  assert.ok(map);
+  assert.equal(scenes.find((s) => s.type === "dataCallout").metric, "1,100%");
+  assert.equal(scenes.find((s) => s.type === "timeline").events.length, 3);
+  assert.match(scenes.find((s) => s.type === "quote").speaker, /pamphlet writer/i);
+  const said = scenes.map((s) => s.narrationText + JSON.stringify(s)).join(" ");
+  for (const w of ["house", "flowers", "nobody came to bid"]) assert.ok(said.includes(w), w);
+  for (const s of scenes) assert.ok(s.durationInSeconds >= Math.min(3, readingTime(s.narrationText)), s.type);
+  assert.deepEqual(scriptToScenes("  \n ", countries).scenes, []);
+});
+
+test("the chatbot prompt shows a storyboard this page can open", () => {
+  const res = parseStoryboard(JSON.parse(JSON.stringify(promptExample)));
+  assert.ok(res.ok, res.errors?.join());
+  assert.ok(promptFor("Silk Road").includes("Silk Road"));
+});
+
+test("every sound effect exists and plays inside its scene", () => {
+  for (const s of demoStoryboard.scenes)
+    for (const t of ["cut", "wipe", "paper", "zoom"])
+      for (const c of cuesFor(s, t)) {
+        assert.ok(inPublic(`/studio/sfx/${c.sound}.wav`), c.sound);
+        assert.ok(c.at >= 0 && c.at < s.durationInSeconds, `${s.id} ${c.sound} at ${c.at}`);
+        assert.ok(c.volume > 0 && c.volume <= 1);
+      }
+});
+
+test("scenes and layers can be inserted, moved, copied and removed", () => {
+  const sb = boardFrom("t", ["title", "map", "quote"].map((t) => blankScene(t, { id: t })));
+  const ids = (x) => x.scenes.map((s) => s.id);
+  assert.deepEqual(ids(moveScene(sb, "title", 2)), ["map", "title", "quote"]); // dropped before the quote
+  assert.deepEqual(ids(moveScene(sb, "quote", 0)), ["quote", "title", "map"]);
+  assert.deepEqual(ids(moveScene(sb, "map", 1)), ids(sb));
+  assert.deepEqual(ids(insertScenes(sb, "title", [blankScene("canvas", { id: "new" })])), ["title", "new", "map", "quote"]);
+  assert.equal(removeScene(removeScene(removeScene(sb, "map"), "title"), "quote").scenes.length, 1);
+  const withLayers = { ...sb, scenes: [{ ...sb.scenes[0], layers: [newLayer("icon", { id: "a" }), newLayer("icon", { id: "b" })] }] };
+  assert.deepEqual(moveLayer(withLayers, "title", "a", 1).scenes[0].layers.map((l) => l.id), ["b", "a"]);
+  assert.deepEqual(moveLayer(withLayers, "title", "a", -1), withLayers);
+  const copy = copyScene(withLayers.scenes[0]);
+  assert.ok(copy.id !== "title" && copy.layers.every((l) => l.id !== "a" && l.id !== "b"));
+  assert.deepEqual(sceneAt(sb, 0).index, 0);
+  assert.equal(sceneAt(sb, totalFrames(sb) - 1).index, 2);
+});
+
+test("splitting a scene keeps its length, words, clip and layers in step", () => {
+  const scene = blankScene("framedClip", {
+    id: "c", durationInSeconds: 8, startFromSeconds: 2, speed: 2, narrationText: "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen.",
+    layers: [newLayer("text", { id: "early", start: 1, end: 2 }), newLayer("text", { id: "both", start: 1 }), newLayer("text", { id: "late", start: 6 })],
+  });
+  const out = splitScene(boardFrom("t", [scene]), "c", 3);
+  const [a, b] = out.scenes;
+  assert.ok(parseStoryboard(out).ok);
+  assert.deepEqual([a.durationInSeconds, b.durationInSeconds], [3, 5]);
+  assert.equal(b.startFromSeconds, 8); // 3 s at double speed
+  assert.equal(`${a.narrationText} ${b.narrationText}`, scene.narrationText);
+  assert.deepEqual(a.layers.map((l) => l.id), ["early", "both"]);
+  assert.deepEqual(b.layers.map((l) => l.start), [0, 3]);
+  const sb = boardFrom("t", [scene]);
+  assert.equal(splitScene(sb, "c", 0.4), sb); // too close to the edge
+});
+
+test("cutting out clears the background and leaves the subject, holes included", () => {
+  const n = 40, px = new Uint8ClampedArray(n * n * 4);
+  const at = (x, y) => (y * n + x) * 4;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const inside = x >= 10 && x < 30 && y >= 10 && y < 30, hole = x >= 18 && x < 22 && y >= 18 && y < 22;
+      px.set(inside && !hole ? [180, 40, 30, 255] : [245 - (x % 4), 244, 240, 255], at(x, y));
+    }
+  const cleared = clearBackground(px, n, n, 28);
+  assert.ok(Math.abs(cleared - 0.75) < 0.01, String(cleared));
+  assert.equal(px[at(2, 2) + 3], 0);
+  assert.equal(px[at(15, 15) + 3], 255);
+  assert.equal(px[at(20, 20) + 3], 255); // white inside the subject stays
 });
 
 test("metrics count up in their own format and end exactly as written", () => {

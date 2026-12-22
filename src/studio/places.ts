@@ -1,0 +1,312 @@
+// A small offline gazetteer, so typing or pasting a place name puts it on the
+// map with no geocoding service. Cities are [longitude, latitude]. Several have
+// their historical names too, because that is what a history script will say.
+export type Place = { name: string; coords: [number, number]; zoom: number; country?: string };
+
+// Name|lon|lat, with other names after commas.
+const cities = `Osaka|135.5|34.69
+Edo|139.69|35.69
+Tokyo|139.69|35.69
+Kyoto|135.77|35.01
+Nagasaki|129.87|32.75
+Hiroshima|132.46|34.39
+Beijing,Peking|116.4|39.9
+Shanghai|121.47|31.23
+Nanjing,Nanking|118.8|32.06
+Xi'an,Chang'an,Xian|108.94|34.34
+Guangzhou,Canton|113.26|23.13
+Hangzhou|120.16|30.27
+Wuhan|114.3|30.59
+Dunhuang|94.66|40.14
+Hong Kong|114.17|22.32
+Macau,Macao|113.54|22.2
+Taipei|121.56|25.03
+Seoul|126.98|37.57
+Pyongyang|125.75|39.03
+Hanoi|105.85|21.03
+Saigon,Ho Chi Minh City|106.66|10.78
+Dien Bien Phu|103.02|21.39
+Angkor|103.87|13.41
+Bangkok|100.5|13.76
+Ayutthaya|100.57|14.36
+Singapore|103.82|1.35
+Malacca,Melaka|102.25|2.19
+Batavia,Jakarta|106.85|-6.21
+Manila|120.98|14.6
+Calcutta,Kolkata|88.36|22.57
+Bombay,Mumbai|72.88|19.08
+Delhi,New Delhi|77.21|28.61
+Agra|78.01|27.18
+Madras,Chennai|80.27|13.08
+Goa|73.83|15.5
+Calicut|75.78|11.26
+Lahore|74.34|31.55
+Amritsar|74.87|31.63
+Kabul|69.17|34.53
+Kandahar|65.71|31.61
+Samarkand|66.98|39.65
+Bukhara|64.42|39.77
+Kashgar|75.99|39.47
+Karakorum|102.83|47.2
+Baghdad|44.36|33.31
+Basra|47.78|30.51
+Babylon|44.42|32.54
+Mosul,Nineveh|43.13|36.34
+Tehran|51.39|35.69
+Isfahan|51.67|32.65
+Persepolis|52.89|29.93
+Hormuz|56.46|27.1
+Mecca|39.83|21.42
+Medina|39.61|24.47
+Aden|45.03|12.79
+Muscat|58.41|23.59
+Dubai|55.27|25.2
+Jerusalem|35.21|31.78
+Damascus|36.29|33.51
+Aleppo|37.16|36.2
+Beirut|35.5|33.89
+Tyre|35.2|33.27
+Constantinople,Istanbul,Byzantium|28.98|41.01
+Ankara|32.86|39.93
+Troy|26.24|39.96
+Gallipoli|26.4|40.2
+Athens|23.73|37.98
+Sparta|22.43|37.07
+Cairo|31.24|30.04
+Alexandria|29.92|31.2
+Suez|32.55|29.97
+Carthage|10.32|36.85
+Tunis|10.18|36.81
+Algiers|3.06|36.75
+Fez|-5.0|34.03
+Marrakesh|-7.99|31.63
+Timbuktu|-3.0|16.77
+Gao|-0.04|16.27
+Djenne|-4.55|13.91
+Benin City|5.63|6.34
+Lagos|3.38|6.52
+Elmina|-1.35|5.08
+Accra|-0.19|5.6
+Luanda|13.23|-8.84
+Addis Ababa|38.75|9.03
+Adwa|38.9|14.17
+Axum,Aksum|38.72|14.13
+Mogadishu|45.32|2.05
+Mombasa|39.67|-4.04
+Zanzibar|39.2|-6.17
+Kilwa|39.52|-8.96
+Great Zimbabwe|30.93|-20.27
+Johannesburg|28.05|-26.2
+Cape Town|18.42|-33.92
+Rome|12.5|41.9
+Venice|12.34|45.44
+Florence|11.26|43.77
+Genoa|8.93|44.41
+Milan|9.19|45.46
+Naples|14.27|40.85
+Pompeii|14.49|40.75
+Syracuse|15.29|37.08
+Madrid|-3.7|40.42
+Seville|-5.98|37.39
+Granada|-3.6|37.18
+Barcelona|2.17|41.39
+Guernica|-2.68|43.32
+Lisbon|-9.14|38.72
+Porto|-8.61|41.15
+Paris|2.35|48.86
+Versailles|2.13|48.8
+Marseille|5.37|43.3
+Lyon|4.84|45.76
+Bordeaux|-0.58|44.84
+Verdun|5.38|49.16
+Calais|1.86|50.95
+Normandy|-0.6|49.3
+London|-0.12|51.51
+Liverpool|-2.98|53.41
+Manchester|-2.24|53.48
+Birmingham|-1.9|52.48
+Edinburgh|-3.19|55.95
+Glasgow|-4.25|55.86
+Dublin|-6.26|53.35
+Belfast|-5.93|54.6
+Amsterdam|4.9|52.37
+Rotterdam|4.48|51.92
+Antwerp|4.4|51.22
+Bruges|3.22|51.21
+Brussels|4.35|50.85
+Waterloo|4.41|50.68
+Hamburg|9.99|53.55
+Berlin|13.4|52.52
+Munich|11.58|48.14
+Frankfurt|8.68|50.11
+Nuremberg|11.08|49.45
+Dresden|13.74|51.05
+Cologne|6.96|50.94
+Weimar|11.33|50.98
+Wittenberg|12.65|51.87
+Augsburg|10.9|48.37
+Vienna|16.37|48.21
+Prague|14.42|50.08
+Budapest|19.04|47.5
+Warsaw|21.01|52.23
+Gdansk,Danzig|18.65|54.35
+Krakow|19.94|50.06
+Yalta|34.17|44.5
+Kyiv,Kiev|30.52|50.45
+Odessa,Odesa|30.72|46.48
+Sevastopol|33.52|44.62
+Chernobyl|30.1|51.39
+Moscow|37.62|55.75
+St Petersburg,Saint Petersburg,Petrograd,Leningrad|30.34|59.93
+Stalingrad,Volgograd|44.52|48.71
+Novgorod|31.28|58.52
+Vladivostok|131.89|43.12
+Stockholm|18.07|59.33
+Copenhagen|12.57|55.68
+Oslo|10.75|59.91
+Helsinki|24.94|60.17
+Reykjavik|-21.94|64.15
+Belgrade|20.46|44.79
+Sarajevo|18.41|43.86
+Bucharest|26.1|44.43
+Sofia|23.32|42.7
+Geneva|6.14|46.2
+Zurich|8.54|47.37
+New York,New York City,Wall Street,New Amsterdam|-74.01|40.71
+Boston|-71.06|42.36
+Philadelphia|-75.17|39.95
+Washington DC,Washington, D.C.|-77.04|38.91
+Baltimore|-76.61|39.29
+Richmond|-77.44|37.54
+Gettysburg|-77.23|39.83
+Jamestown|-76.78|37.21
+Charleston|-79.93|32.78
+Savannah|-81.09|32.08
+Atlanta|-84.39|33.75
+Dacula|-83.9|33.99
+Montgomery|-86.3|32.37
+Selma|-87.02|32.41
+Memphis|-90.05|35.15
+Miami|-80.19|25.76
+New Orleans|-90.07|29.95
+St. Louis,St Louis|-90.2|38.63
+Chicago|-87.63|41.88
+Detroit|-83.05|42.33
+Cleveland|-81.69|41.5
+Pittsburgh|-80.0|40.44
+Tulsa|-95.99|36.15
+Dallas|-96.8|32.78
+Houston|-95.37|29.76
+Denver|-104.99|39.74
+Santa Fe|-105.94|35.69
+Las Vegas|-115.14|36.17
+Los Angeles|-118.24|34.05
+San Francisco|-122.42|37.77
+Seattle|-122.33|47.61
+Los Alamos|-106.3|35.88
+Honolulu|-157.86|21.31
+Pearl Harbor|-157.95|21.36
+Toronto|-79.38|43.65
+Montreal|-73.57|45.5
+Quebec City|-71.21|46.81
+Mexico City,Tenochtitlan|-99.13|19.43
+Veracruz|-96.13|19.17
+Havana|-82.37|23.11
+Panama City|-79.52|8.98
+Port-au-Prince|-72.34|18.54
+Kingston|-76.79|17.97
+Bogota|-74.07|4.71
+Cartagena|-75.51|10.39
+Caracas|-66.9|10.48
+Quito|-78.47|-0.18
+Lima|-77.04|-12.05
+Cusco,Cuzco|-71.97|-13.53
+Machu Picchu|-72.54|-13.16
+Potosi|-65.75|-19.58
+La Paz|-68.15|-16.5
+Santiago|-70.67|-33.45
+Buenos Aires|-58.38|-34.6
+Rio de Janeiro|-43.17|-22.91
+Sao Paulo|-46.63|-23.55
+Salvador|-38.5|-12.97
+Brasilia|-47.88|-15.79
+Sydney|151.21|-33.87
+Melbourne|144.96|-37.81
+Auckland|174.76|-36.85`;
+
+// Words a script uses for a country, to the name in the map data. Former
+// states (the USSR, the Ottoman Empire) are left out: their borders were not
+// these borders, and a wrong map teaches the wrong thing.
+export const countryAliases: Record<string, string> = {
+  "united states": "United States of America", america: "United States of America", usa: "United States of America", "u.s.": "United States of America", "the us": "United States of America",
+  britain: "United Kingdom", "great britain": "United Kingdom", england: "United Kingdom", uk: "United Kingdom", holland: "Netherlands", "czech republic": "Czechia",
+  "ivory coast": "Côte d'Ivoire", burma: "Myanmar", siam: "Thailand", ceylon: "Sri Lanka", swaziland: "eSwatini", "democratic republic of the congo": "Dem. Rep. Congo",
+  "dominican republic": "Dominican Rep.", "central african republic": "Central African Rep.", "south sudan": "S. Sudan", "north macedonia": "Macedonia", bosnia: "Bosnia and Herz.",
+};
+
+const plain = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim();
+
+const cityIndex = new Map<string, Place>();
+for (const row of cities.split("\n")) {
+  const [names, lon, lat] = row.split("|");
+  const all = names === "Washington DC,Washington, D.C." ? ["Washington DC", "Washington, D.C."] : names.split(",");
+  for (const name of all) cityIndex.set(plain(name), { name: name.trim(), coords: [Number(lon), Number(lat)], zoom: 9 });
+}
+export const cityNames = [...cityIndex.values()].map((p) => p.name);
+
+export type CountryInfo = { name: string; center: [number, number]; zoom: number };
+
+// Exact name first, then names that start with the text.
+export function searchPlaces(text: string, countries: CountryInfo[], limit = 6): Place[] {
+  const q = plain(text);
+  if (q.length < 2) return [];
+  const alias = countryAliases[q];
+  const pool: Place[] = [...countries.map((c) => ({ name: c.name, coords: c.center, zoom: c.zoom, country: c.name })), ...cityIndex.values()];
+  const rank = (p: Place) => (p.name === alias ? -1 : plain(p.name) === q ? 0 : plain(p.name).startsWith(q) ? 1 : plain(p.name).includes(q) ? 2 : 9);
+  return pool.map((p) => ({ p, r: rank(p) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.p.name.length - b.p.name.length).slice(0, limit).map((x) => x.p);
+}
+
+// Common English words that are also places in the lists.
+const ambiguous = new Set(["turkey", "chad", "jordan", "georgia", "guinea", "mali", "cuba libre"]);
+
+// Places named in a passage, in order of appearance. Names must be capitalised.
+export function placesIn(text: string, countries: CountryInfo[]): Place[] {
+  const names = new Map<string, Place>();
+  for (const [key, p] of cityIndex) names.set(key, p);
+  for (const c of countries) names.set(plain(c.name), { name: c.name, coords: c.center, zoom: c.zoom, country: c.name });
+  for (const [alias, real] of Object.entries(countryAliases)) {
+    const c = names.get(plain(real));
+    if (c) names.set(alias, { ...c, name: alias.length > 4 ? alias.replace(/\b[a-z]/g, (x) => x.toUpperCase()) : real });
+  }
+  const low = plain(text);
+  const same = low.length === text.length; // accents removed one for one
+  const found: { at: number; len: number; place: Place }[] = [];
+  for (const [key, place] of names) {
+    if (key.length < 3 || (ambiguous.has(key) && same && !new RegExp(`\\b${key[0].toUpperCase()}${key.slice(1)}\\b`).test(text))) continue;
+    for (let at = low.indexOf(key); at >= 0; at = low.indexOf(key, at + 1)) {
+      if (/[a-z0-9]/.test(low[at - 1] ?? " ") || /[a-z0-9]/.test(low[at + key.length] ?? " ")) continue;
+      if (same && !/[A-Z]/.test(text.slice(at, at + key.length))) continue;
+      found.push({ at, len: key.length, place });
+      break;
+    }
+  }
+  found.sort((a, b) => a.at - b.at || b.len - a.len);
+  const out: Place[] = [];
+  let end = -1;
+  for (const f of found) {
+    if (f.at < end) continue; // inside a longer name
+    end = f.at + f.len;
+    if (!out.some((p) => p.coords[0] === f.place.coords[0] && p.coords[1] === f.place.coords[1])) out.push(f.place);
+  }
+  return out;
+}
+
+// The city closest to a point, for naming a pin dropped by hand.
+export function cityNear([lon, lat]: [number, number], degrees: number): Place | null {
+  let best: Place | null = null, least = degrees;
+  for (const p of cityIndex.values()) {
+    const d = Math.hypot((p.coords[0] - lon) * Math.cos((lat * Math.PI) / 180), p.coords[1] - lat);
+    if (d < least) [best, least] = [p, d];
+  }
+  return best;
+}

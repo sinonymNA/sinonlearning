@@ -1,0 +1,66 @@
+// Demo episode: the Dojima Rice Exchange, Osaka, 1730. The chart is labelled
+// illustrative on purpose; replace it with sourced figures.
+import { parseStoryboard, type Storyboard } from "./schema.ts";
+
+const osaka = [135.5, 34.69], edo = [139.69, 35.69];
+const sticker = (name: string, aspect: number, more: object) => ({ kind: "image", mediaUrl: `/studio/stickers/${name}.svg`, mediaType: "image", mediaName: name, aspect, ...more });
+
+const res = parseStoryboard({
+  meta: { title: "Rice, Promises and the First Futures Market" },
+  scenes: [
+    {
+      id: "open", type: "title", durationInSeconds: 4.5, kicker: "Osaka, 1730", title: "They traded rice that *didn't exist*", subtitle: "Inside an early futures market",
+      narrationText: "Three hundred years ago, people got rich trading rice that did not exist yet.",
+      layers: [
+        sticker("rice-bale", 1.625, { x: 0.78, y: 0.62, w: 0.3, rotation: -8, start: 0.6, enter: "stamp", motion: "float" }),
+        sticker("gold-koban", 0.64, { x: 0.93, y: 0.34, w: 0.09, rotation: 14, start: 1, enter: "pop", motion: "wiggle" }),
+        sticker("gold-koban", 0.64, { x: 0.66, y: 0.36, w: 0.07, rotation: -20, start: 1.2, enter: "pop", motion: "float" }),
+      ],
+    },
+    {
+      id: "osaka-map", type: "map", durationInSeconds: 7, projection: "orthographic", focusCoords: [136.4, 35.3], zoom: 13, headline: "Osaka", subtitle: "The nation's kitchen",
+      narrationText: "In Tokugawa Japan, samurai were paid in rice. Osaka, the nation's kitchen, is where that rice became money.",
+      highlights: [{ country: "Japan" }],
+      pins: [{ label: "Osaka", coords: osaka }, { label: "Edo", coords: edo, style: "flag" }],
+      routes: [{ from: osaka, to: edo, label: "Goods and credit", traveller: "ship", bend: 0.35, style: "dashed" }],
+    },
+    {
+      id: "tickets", type: "framedClip", durationInSeconds: 6, frameStyle: "torn", mediaUrl: "/studio/rice-ticket.svg", mediaType: "image", fit: "cover",
+      sourceLabel: "Illustration: Sinon Learning", caption: "Rice tickets and the bales behind them", highlightQuote: "A paper promise, traded like the rice itself.",
+      narrationText: "Merchants did not haul bales around. They traded rice tickets: paper promises for rice sitting in Osaka warehouses.",
+      layers: [
+        { kind: "mark", shape: "circle", x: 0.503, y: 0.405, w: 0.19, aspect: 0.72, start: 2.4, enter: "draw", thickness: 12 },
+        { kind: "text", font: "hand", text: "worth real rice!", x: 0.235, y: 0.18, w: 0.28, size: 0.075, rotation: -5, start: 3, enter: "type" },
+        { kind: "mark", shape: "curve", x: 0.375, y: 0.25, w: 0.075, aspect: 1.35, start: 3.4, enter: "draw", thickness: 9 },
+      ],
+    },
+    {
+      id: "swap", type: "versus", durationInSeconds: 6, headline: "One ticket, two jobs",
+      narrationText: "The same ticket did two jobs. You could hand it in for rice, or sell it to someone who never wanted the rice at all.",
+      left: { label: "Hand it in", note: "Collect rice from the warehouse", mediaUrl: "/studio/stickers/kura-warehouse.svg", mediaType: "image" },
+      right: { label: "Sell it on", note: "Profit if the price has risen", mediaUrl: "/studio/stickers/gold-koban.svg", mediaType: "image" },
+    },
+    {
+      id: "futures", type: "dataCallout", durationInSeconds: 7, headline: "The market goes official", metric: "1730", sublabel: "The shogunate recognises trading at Dojima",
+      narrationText: "In 1730 the shogunate officially recognised trading at Dojima, including contracts for rice not yet delivered.",
+      chartPoints: [42, 47, 44, 55, 51, 63, 58, 71, 66, 78], chartLabel: "Illustrative price swings, not historical data",
+      layers: [{ kind: "text", font: "hand", text: "prices move every day", x: 0.71, y: 0.72, w: 0.3, size: 0.06, rotation: -3, start: 3.2, enter: "type" }],
+    },
+    {
+      id: "years", type: "timeline", durationInSeconds: 8, headline: "From warehouse to exchange",
+      narrationText: "The rice market moved to Dojima in 1697. It won official approval in 1730, and Chicago opened its own board of trade in 1848.",
+      events: [
+        { date: "1697", label: "The rice market moves to Dojima", mediaUrl: "/studio/stickers/kura-warehouse.svg" },
+        { date: "1730", label: "The shogunate approves it", mediaUrl: "/studio/stickers/rice-ticket.svg" },
+        { date: "1848", label: "Chicago founds its Board of Trade", mediaUrl: "/studio/stickers/rice-bale.svg" },
+      ],
+    },
+    {
+      id: "end", type: "title", durationInSeconds: 4.5, align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
+      narrationText: "Rice was the product. But trust was what they were really trading.",
+      layers: [{ kind: "mark", shape: "underline", x: 0.5, y: 0.7, w: 0.42, aspect: 9, start: 1.6, enter: "draw", thickness: 12 }],
+    },
+  ],
+});
+if (!res.ok) throw new Error("The demo episode is not valid: " + res.errors.join("; "));
+export const demoStoryboard: Storyboard = res.storyboard;
