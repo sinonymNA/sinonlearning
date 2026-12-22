@@ -12,7 +12,7 @@ const frame = (i) => {
   const cloud = (cx, cy, s) => `<g transform="translate(${(((cx - t * 16) % 1160) + 1160) % 1160 - 100} ${cy}) scale(${s})" fill="#fff"><circle r="34"/><circle cx="38" cy="10" r="26"/><circle cx="-38" cy="12" r="24"/><rect x="-60" y="10" width="124" height="26" rx="13"/></g>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
     <rect width="${W}" height="${H}" fill="#bfd9d2"/><circle cx="690" cy="${150 + t * 3}" r="70" fill="#f6efd8"/>
-    ${cloud(180, 96, 1)}${cloud(620, 60, 0.7)}${cloud(980, 130, 1.15)}
+    ${cloud(180, 190, 1)}${cloud(620, 165, 0.7)}${cloud(980, 205, 1.15)}
     <path d="M430 372L640 150L700 205L742 172L960 372Z" fill="#6f978a"/><path d="M640 150L586 207L618 200L640 224L668 196L700 205Z" fill="#fff"/>
     ${wave(352, 7, t * 1.1, '#3f7d6b')}
     <image href="${uri('kura-warehouse')}" x="700" y="222" width="190" height="160"/>
@@ -20,9 +20,9 @@ const frame = (i) => {
     ${wave(382, 9, -t * 1.6, '#2c6353')}
     <g transform="translate(${x} ${196 + bob}) rotate(${(Math.sin(t * 2.6 + 0.8) * 3).toFixed(2)} 130 180)"><image href="${uri('trading-ship')}" width="280" height="236"/></g>
     ${wave(424, 12, t * 2.3, '#1c4a3c')}
-    <rect y="446" width="${W}" height="94" fill="#0b2e21"/><rect y="446" width="${W}" height="7" fill="#fff"/><rect x="0" y="453" width="190" height="87" fill="#e8efe9"/>
-    <text x="95" y="508" text-anchor="middle" font-family="A" font-size="34" fill="#0b2e21">1730</text>
-    <text x="218" y="512" font-family="A" font-size="40" fill="#fff">RICE NOT YET GROWN: SOLD</text></svg>`
+    <rect y="26" width="${W}" height="94" fill="#0b2e21"/><rect y="113" width="${W}" height="7" fill="#fff"/><rect x="0" y="26" width="190" height="87" fill="#e8efe9"/>
+    <text x="105" y="82" text-anchor="middle" font-family="A" font-size="34" fill="#0b2e21">1730</text>
+    <text x="218" y="85" font-family="A" font-size="40" fill="#fff">RICE NOT YET GROWN: SOLD</text></svg>`
 }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 const page = await browser.newPage({ viewport: { width: W, height: H } })
