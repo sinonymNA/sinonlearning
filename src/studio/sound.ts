@@ -2,7 +2,8 @@
 // stay in time however a scene is edited. Pure, in seconds.
 import type { Scene, SceneOf } from "./schema.ts";
 
-export type SoundName = "whoosh" | "pop" | "tick" | "ding" | "thud" | "scratch" | "paper" | "rise" | "static" | "switch" | "dive" | "beep" | "crackle" | "shutter" | "steps";
+export const soundNames = ["whoosh", "pop", "tick", "ding", "thud", "scratch", "paper", "rise", "static", "switch", "dive", "beep", "crackle", "shutter", "steps"] as const;
+export type SoundName = (typeof soundNames)[number];
 export type Cue = { sound: SoundName; at: number; volume: number };
 
 const forLayer = { pop: "pop", stamp: "thud", draw: "scratch", up: "whoosh", down: "whoosh", left: "whoosh", right: "whoosh", fade: null, none: null, type: null, bounce: "thud", toss: "paper", swing: "whoosh", spin: "whoosh", flip: "whoosh", unroll: "paper", focus: null, neon: "switch", glitch: "static", letters: "pop" } as const;
@@ -17,7 +18,8 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
   add(forTransition[transition], 0, 0.45);
   if (scene.type === "map") {
     scene.pins.forEach((_, i) => add("pop", pinAt(scene, i), 0.5));
-    scene.routes.forEach((_, i) => add("scratch", routeAt(scene, i), 0.25));
+    scene.routes.forEach((r, i) => add(r.style === "army" ? "steps" : "scratch", routeAt(scene, i), 0.25));
+    scene.areas.forEach((_, i) => add("scratch", areaAt(scene, i), 0.35));
   }
   if (scene.type === "title") add("thud", 0.25, 0.5);
   if (scene.type === "framedClip" && scene.frameStyle !== "fullBleed") add("paper", 0.1, 0.35);
@@ -35,6 +37,10 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
       add("scratch", v.strike, 0.5);
       add("thud", v.strike + 0.5, 0.5);
       add("ding", v.truth, 0.3);
+    } else if (scene.layout === "accounts") {
+      add("paper", v.left + 0.1, 0.4);
+      add("paper", v.right + 0.1, 0.4);
+      if (scene.verdict.trim()) add("ding", v.agree, 0.35);
     } else add("whoosh", v.sweep, 0.4);
   }
   if (scene.type === "dive") {
@@ -46,6 +52,13 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
     else if (scene.screen !== "painting") add("static", d.arrive - 0.25, 0.3);
     if (scene.ending === "off") add("switch", d.leave, 0.55);
     if (scene.ending === "back") add("whoosh", d.leave, 0.4);
+  }
+  if (scene.type === "document") {
+    add("paper", 0.1, 0.4);
+    spotTimes(scene).forEach((at) => {
+      add("whoosh", at, 0.25);
+      add("scratch", at + 0.6, 0.45);
+    });
   }
   if (scene.type === "photos") photoTimes(scene).forEach((at) => add(scene.layout === "reel" ? "shutter" : "paper", at, 0.4));
   if (scene.type === "question") {
@@ -83,10 +96,11 @@ const land = (at: number | undefined, d: number, usual: number) => (at === undef
 // The beats of a versus, in seconds.
 export function versusTimes(s: SceneOf<"versus">) {
   const d = s.durationInSeconds;
-  const left = land(s.left.at, d, 0), right = land(s.right.at, d, 0), turn = (usual: number) => land(s.turnAt, d, usual);
+  const left = land(s.left.at, d, 0), right = land(s.right.at, d, s.layout === "accounts" ? Math.min(d * 0.32, 3) : 0), turn = (usual: number) => land(s.turnAt, d, usual);
   const strike = turn(Math.min(d * 0.32, 2.4));
   return {
     left, right, strike,
+    agree: turn(Math.max(right + 1.2, d * 0.66)),
     tip: turn(Math.max(left, right) + 0.8),
     truth: s.right.at === undefined ? strike + 0.9 : Math.max(strike + 0.5, right),
     sweep: turn(s.right.at === undefined ? Math.min(d * 0.28, 2) : right),
@@ -102,6 +116,12 @@ export const eventTimes = (s: SceneOf<"timeline">) => inOrder(s.events.map((x, i
 export const pinAt = (s: SceneOf<"map">, i: number) => land(s.pins[i].at, s.durationInSeconds, mapArrival(s) * 0.75 + i * 0.2);
 export const routeAt = (s: SceneOf<"map">, i: number) => land(s.routes[i].at, s.durationInSeconds, mapArrival(s) * 0.85 + i * 0.35);
 export const highlightAt = (s: SceneOf<"map">, i: number) => land(s.highlights[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.23);
+export const areaAt = (s: SceneOf<"map">, i: number) => land(s.areas[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.5);
+// The page is seen whole first; then each marked line has an even share.
+export const spotTimes = (s: SceneOf<"document">) => {
+  const d = s.durationInSeconds, first = Math.min(1.5, d * 0.2);
+  return s.spots.map((x, i) => land(x.at, d, first + (i * (d - first)) / Math.max(1, s.spots.length)));
+};
 export const metricTime = (s: SceneOf<"dataCallout">) => land(s.metricAt, s.durationInSeconds, 0.27);
 export const bulletTime = (s: SceneOf<"dataCallout">, i: number) =>
   land(s.bulletTimes?.[i], s.durationInSeconds, 0.8 + ((s.chartPoints?.length ?? 0) > 1 ? Math.min(s.durationInSeconds * 0.35, 1.8) * 0.6 : 0) + i * 0.45);

@@ -137,11 +137,22 @@ export const routeSchema = z.object({
   to: lonLat,
   label: z.string().optional(),
   color: themed,
-  style: z.enum(["solid", "dashed"]).default("solid"),
+  style: z.enum(["solid", "dashed", "army"]).default("solid"),
   arrow: z.boolean().default(true),
   bend: z.number().min(-1).max(1).default(0.22),
   traveller: z.enum(["none", "ship", "train", "plane", "truck", "coins", "wheat", "swords", "scroll"]).default("none"),
   at: when,
+});
+
+// Land that somebody held, sketched by the author: today's borders are not
+// those of the story. The coast trims it, so the sea side can be rough.
+export const areaSchema = z.object({
+  label: z.string().default(""),
+  color: themed,
+  points: z.array(lonLat).min(3).max(80),
+  overSea: z.boolean().default(false),
+  at: when,
+  until: when, // when it is lost; left out: until the scene ends
 });
 
 export const mapSceneSchema = z.object({
@@ -153,6 +164,7 @@ export const mapSceneSchema = z.object({
   camera: z.enum(["fly", "push", "still"]).default("fly"),
   pins: z.array(pinSchema).default([]),
   routes: z.array(routeSchema).default([]),
+  areas: z.array(areaSchema).max(12).default([]),
   // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
   highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when })).default([]),
   // The land carries today's borders. "auto" says so on a map of an older time; "none" leaves them off.
@@ -228,7 +240,7 @@ export const timelineSceneSchema = z.object({
 
 const side = z.object({ ...media, label: z.string().default(""), value: z.union([z.string(), z.number().transform(String)]).optional(), note: z.string().optional(), at: when });
 // How two sides are set against each other.
-export const versusLayouts = ["split", "pair", "scale", "bars", "tape", "myth", "reveal"] as const;
+export const versusLayouts = ["split", "pair", "scale", "bars", "tape", "myth", "reveal", "accounts"] as const;
 export const versusSceneSchema = z.object({
   ...base,
   type: z.literal("versus"),
@@ -237,9 +249,22 @@ export const versusSceneSchema = z.object({
   left: side,
   right: side,
   winner: z.enum(["none", "left", "right"]).default("none"),
+  verdict: z.string().default(""), // two accounts: what can be said for sure
   turnAt: when, // the myth is struck out, the scale tips, the loser fades
   // For the tale of the tape: what is compared, and each side's answer.
   rows: z.array(z.object({ label: z.string().default(""), left: z.union([z.string(), z.number().transform(String)]).default(""), right: z.union([z.string(), z.number().transform(String)]).default(""), at: when })).max(5).default([]),
+});
+
+// A letter, a treaty, a front page: read line by line.
+export const documentSceneSchema = z.object({
+  ...base,
+  ...media,
+  type: z.literal("document"),
+  aspect: z.number().min(0.2).max(5).default(0.77),
+  caption: z.string().default(""),
+  sourceLabel: z.string().default(""),
+  // Marked lines, as fractions of the page: the words as written, and in plain English.
+  spots: z.array(z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.01).max(1), h: z.number().min(0.005).max(1), words: z.string().default(""), plain: z.string().default(""), at: when })).max(8).default([]),
 });
 
 // An empty stage for collages: only its layers.
@@ -301,10 +326,18 @@ export const questionSceneSchema = z.object({
 });
 
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
+
+// A look taken from a picture (look.ts). It stands in for the theme's colours.
+export const ownLookSchema = z.object({
+  name: z.string().default("Your look"),
+  bg: color, contour: color, ocean: color, waterline: color, land: color, landSide: color, border: color, highlight: color,
+  ink: color, muted: color, accent: color, onAccent: color, alert: color, card: color, onCard: color, cardMuted: color,
+});
+export type OwnLook = z.infer<typeof ownLookSchema>;
 
 export const metaSchema = z.object({
   title: z.string().default("Untitled episode"),
@@ -313,6 +346,7 @@ export const metaSchema = z.object({
   height: z.number().int().min(320).max(3840).default(1080),
   aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
   theme: z.enum(themeIds).default("atlas"),
+  own: ownLookSchema.optional(),
   accent: themed, // the owner's own accent colour
   fonts: z.enum(fontPairIds).default("chunky"),
   grain: z.boolean().default(true),
@@ -350,6 +384,7 @@ export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
 export type VersusLayout = (typeof versusLayouts)[number];
 export type Halo = (typeof halos)[number];
+export type Area = z.infer<typeof areaSchema>;
 export type Shot = Scene["shots"][number];
 export type Look = (typeof looks)[number];
 export type Effect = (typeof effects)[number];
@@ -422,6 +457,7 @@ const starters: Record<SceneType, object> = {
   canvas: { durationInSeconds: 6 },
   dive: { durationInSeconds: 9, label: "CH 3" },
   photos: { durationInSeconds: 8 },
+  document: { durationInSeconds: 8 },
   question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };

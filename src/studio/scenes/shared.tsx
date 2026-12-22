@@ -11,6 +11,7 @@ import type { Look, Meta } from "../schema";
 import { fontPairs, themes, type FontPair, type Theme } from "../themes";
 import { makeProjection, useWorld, viewOf } from "../geo";
 import { simplifyFor } from "../lod";
+import { themeOf } from "../look";
 import { playable } from "../media";
 import type { Story } from "../era";
 import { starred } from "../text";
@@ -35,9 +36,8 @@ const StyleContext = createContext<Style>({ t: themes.atlas, f: fontPairs.chunky
 export function StyleProvider({ meta, length, story, children }: { meta: Meta; length: number; story?: Story; children: ReactNode }) {
   const { year } = story ?? {}, [lon, lat] = story?.place ?? [];
   const value = useMemo(() => {
-    const base: Theme = themes[meta.theme];
-    return { t: meta.accent ? { ...base, accent: meta.accent, onAccent: inkOn(meta.accent) } : base, f: fontPairs[meta.fonts], length, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
-  }, [meta.theme, meta.accent, meta.fonts, length, year, lon, lat]);
+    return { t: themeOf({ theme: meta.theme, own: meta.own, accent: meta.accent }), f: fontPairs[meta.fonts], length, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
+  }, [meta.theme, meta.own, meta.accent, meta.fonts, length, year, lon, lat]);
   return <StyleContext.Provider value={value}>{children}</StyleContext.Provider>;
 }
 export const useStyle = () => useContext(StyleContext);
@@ -85,6 +85,12 @@ export function useMount() {
     const m = Math.min(W, H) * 0.066;
     return { x: m, y: m, w: W - m * 2, h: H - m * 2 };
   }
+  // A sheet on the table or the board, or a panel on the page.
+  if (t.world === "warroom" || t.world === "casefile") return tall ? { x: 70, y: 110, w: W - 140, h: H - 110 - 330 } : { x: W * 0.07, y: H * 0.065, w: W * 0.86, h: H * 0.82 };
+  if (t.world === "newsreel" || t.world === "comic") {
+    const m = Math.min(W, H) * (t.world === "comic" ? 0.045 : 0.078);
+    return { x: m, y: m, w: W - m * 2, h: H - m * 2 };
+  }
   return { x: 0, y: 0, w: W, h: H };
 }
 
@@ -95,7 +101,7 @@ export function WorldBackdrop({ children }: { children?: ReactNode }) {
   const frame = useCurrentFrame();
   const shape = useShape();
   if (!t.world) return null;
-  const near = t.world === "museum" ? 1 + progress(frame, 0, 40, smooth) * 0.02 + (frame / length) * 0.02 : 1 + (frame / length) * 0.022;
+  const near = t.world === "newsreel" ? 1 : t.world === "museum" ? 1 + progress(frame, 0, 40, smooth) * 0.02 + (frame / length) * 0.02 : 1 + (frame / length) * 0.022;
   return (
     <AbsoluteFill style={{ backgroundColor: t.landSide, overflow: "hidden" }}>
       <Img src={`/studio/worlds/${t.world}-${shape}.webp`} style={{ ...fill, objectFit: "cover", transform: `scale(${near})` }} />
@@ -141,6 +147,43 @@ export function GiltFrame({ w, h, b = 34, lamp = true }: { w: number; h: number;
         </g>
       ))}
     </svg>
+  );
+}
+
+// A pushpin, a brass drawing pin.
+export function Pushpin({ x, y, r = 15, brass }: { x: number; y: number; r?: number; brass?: boolean }) {
+  return (
+    <svg width={r * 4} height={r * 4} viewBox="-20 -20 40 40" style={{ position: "absolute", left: x - r * 2, top: y - r * 2 }}>
+      <ellipse cx={5} cy={8} rx={11} ry={7} fill="#000000" fillOpacity={0.38} />
+      <circle r={10} fill={brass ? "#A87A2E" : "#A81E1E"} />
+      <circle r={7} fill={brass ? "#D9AE5C" : "#CE3A33"} />
+      <circle cx={-3} cy={-3} r={3} fill={brass ? "#FBE7B4" : "#F6A89F"} />
+    </svg>
+  );
+}
+
+// What a world puts under a full-size map, and round it.
+export function MapBed({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+  const { t } = useStyle();
+  if (!t.world || t.world === "journal") return null;
+  const m = t.world === "casefile" ? 16 : t.world === "warroom" ? 12 : 0;
+  const shadow = t.world === "comic" ? "14px 16px 0 #111111" : t.world === "newsreel" ? "none" : "0 40px 60px rgba(2,8,10,0.6)";
+  return <div style={{ position: "absolute", left: x - m, top: y - m, width: w + m * 2, height: h + m * 2, backgroundColor: m ? t.card : "#D8D2BC", boxShadow: shadow }} />;
+}
+export function MapRim({ x, y, w, h, lamp }: { x: number; y: number; w: number; h: number; lamp: boolean }) {
+  const { t } = useStyle();
+  const at: CSSProperties = { position: "absolute", left: x, top: y };
+  if (t.world === "museum") return <div style={{ ...at, width: w, height: h }}><GiltFrame w={w} h={h} b={44} lamp={lamp} /></div>;
+  if (t.world === "journal") return <div style={at}><Neatline w={w} h={h} /></div>;
+  if (t.world === "comic") return <div style={{ ...at, width: w, height: h, border: "12px solid #111111" }} />;
+  if (t.world === "newsreel") return <div style={{ ...at, width: w, height: h, border: `5px solid ${t.ink}` }} />;
+  const pins = [[0, 0], [w, 0], [0, h], [w, h]] as const;
+  return (
+    <div style={at}>
+      {t.world === "warroom" && <Neatline w={w} h={h} />}
+      {t.world === "casefile" && <div style={{ width: w, height: h, border: `3px solid ${t.landSide}`, opacity: 0.6 }} />}
+      {pins.map(([px, py], i) => <Pushpin key={i} x={px + (px ? -20 : 20)} y={py + (py ? -20 : 20)} r={17} brass={t.world === "warroom"} />)}
+    </div>
   );
 }
 
@@ -308,14 +351,14 @@ export const isImage = (url: string, type?: "image" | "video") => (type ? type =
 // A picture or clip filling its parent, with crop, colour look and Ken Burns.
 export function Picture({ src, type, fit = "cover", look = "none", crop, flip, startFrom = 0, speed = 1, muted = true, volume = 1, since = 0, until, style }: PictureProps) {
   const { fps } = useVideoConfig();
-  const { length } = useStyle();
+  const { t, length } = useStyle();
   const zoom = crop?.cropZoom ?? 1;
   const at = crop ? `${crop.cropX * 100}% ${crop.cropY * 100}%` : "50% 50%";
   const wrap: CSSProperties = {
     ...fill,
     transform: `scale(${flip ? -zoom : zoom}, ${zoom})`,
     transformOrigin: at,
-    filter: lookFilter[look],
+    filter: lookFilter[look === "none" && t.world === "newsreel" ? "bw" : look],
   };
   return (
     <div style={{ ...fill, ...style }}>
@@ -380,20 +423,37 @@ export function Paper({ w, h, lamp = false, seed = 3, pad = 22, color = "#FFFFFF
         </div>
       </div>
     );
+  // A comic panel, or a card from the silent screen: straight edges and a rule.
+  if ((t.world === "comic" || t.world === "newsreel") && !always)
+    return (
+      <div style={{ position: "relative", width: w, height: h, backgroundColor: color === "#FFFFFF" ? t.card : color, boxShadow: t.world === "comic" ? "14px 14px 0 #111111" : "0 24px 40px rgba(0,0,0,0.6)" }}>
+        <div style={{ position: "absolute", left: pad, top: pad, width: w - pad * 2, height: h - pad * 2, overflow: "hidden" }}>{children}</div>
+        <div style={{ position: "absolute", left: t.world === "comic" ? 0 : 7, top: t.world === "comic" ? 0 : 7, width: t.world === "comic" ? w : w - 14, height: t.world === "comic" ? h : h - 14, border: t.world === "comic" ? "10px solid #111111" : `3px solid ${t.onCard}` }} />
+      </div>
+    );
+  // A print on the cork board, a sheet on the table: cut straight and pinned.
+  if ((t.world === "casefile" || t.world === "warroom") && !always)
+    return (
+      <div style={{ position: "relative", width: w, height: h, backgroundColor: color === "#FFFFFF" ? t.card : color, boxShadow: "0 22px 34px rgba(8,4,0,0.55)" }}>
+        <div style={{ position: "absolute", left: pad, top: pad, width: w - pad * 2, height: h - pad * 2, overflow: "hidden" }}>{children}</div>
+        <Pushpin x={w / 2} y={6} r={19} brass={t.world === "warroom"} />
+      </div>
+    );
   return (
     <div style={{ width: w, height: h, filter: lift }}>
-      <div style={{ position: "relative", width: w, height: h, backgroundColor: t.world === "journal" && color === "#FFFFFF" ? t.card : color, clipPath: outer }}>
+      <div style={{ position: "relative", width: w, height: h, backgroundColor: t.world && color === "#FFFFFF" ? t.card : color, clipPath: outer }}>
         <div style={{ position: "absolute", left: pad, top: pad, width: w - pad * 2, height: h - pad * 2, clipPath: inner, overflow: "hidden" }}>{children}</div>
       </div>
     </div>
   );
 }
 
+const tapes: Record<string, string | undefined> = { journal: "#DCC68C", casefile: "#E8DDA8", warroom: "#CBB989", newsreel: "#CFC9BB" };
 export function Tape({ w = 170, style }: { w?: number; style?: CSSProperties }) {
   const { t } = useStyle();
   const zig = Array.from({ length: 6 }, (_, i) => `${i % 2 ? 6 : 0}px ${i * 20}%`).join(",");
   const zag = Array.from({ length: 6 }, (_, i) => `${i % 2 ? w - 6 : w}px ${100 - i * 20}%`).join(",");
-  return <div style={{ position: "absolute", width: w, height: 46, backgroundColor: t.world === "journal" ? "#DCC68C" : t.accent, opacity: 0.88, clipPath: `polygon(${zig},${zag})`, ...style }} />;
+  return <div style={{ position: "absolute", width: w, height: 46, backgroundColor: tapes[t.world ?? "none"] ?? t.accent, opacity: 0.88, clipPath: `polygon(${zig},${zag})`, ...style }} />;
 }
 
 // ---- Type ------------------------------------------------------------------
@@ -435,7 +495,7 @@ export function MovingType({ text, w, h, max, start = 0, gap = 2.2, color, align
                     style={{ position: "absolute", left: s * -0.1, right: joined ? 0 : s * (last ? -0.1 : 0.12), top: s * 0.08, bottom: s * 0.06, backgroundColor: t.accent, transform: `scaleX(${progress(frame, at + 3, at + 14)})`, transformOrigin: "0% 50%" }}
                   />
                 )}
-                <span style={{ display: "inline-block", overflow: "hidden", position: "relative", padding: `0 0 ${s * 0.16}px`, margin: `0 0 ${s * -0.16}px`, verticalAlign: "top" }}>
+                <span style={{ display: "inline-block", overflow: "hidden", position: "relative", padding: `0 ${last ? s * 0.14 : 0}px ${s * 0.16}px 0`, margin: `0 ${last ? s * -0.14 : 0}px ${s * -0.16}px 0`, verticalAlign: "top" }}>
                   <span style={{ display: "inline-block", transform: `translateY(${(1 - up) * 125}%)`, color: star ? t.onAccent : undefined }}>{word + (last ? "" : " ")}</span>
                 </span>
               </span>
@@ -484,12 +544,16 @@ export function Strip({ children, start, kind, size = 40, fit, style }: { childr
   const skin: CSSProperties =
     t.world === "journal" ? { backgroundColor: card ? t.card : t.accent, clipPath: label }
     : t.world === "museum" ? card ? { backgroundColor: t.card, borderRadius: 3 } : { background: "linear-gradient(180deg,#F3D692 0%,#D9AC55 45%,#B98A3A 100%)", borderRadius: 5 }
+    : t.world === "comic" ? { backgroundColor: card ? t.card : t.accent, border: "6px solid #111111", boxShadow: "8px 8px 0 #111111" }
+    : t.world === "newsreel" ? { backgroundColor: card ? "#0F0E0D" : t.accent, border: `4px solid ${card ? t.ink : t.onAccent}` }
+    : t.world === "casefile" ? card ? { backgroundColor: t.card, boxShadow: "0 7px 12px rgba(8,4,0,0.5)" } : { backgroundColor: t.accent, borderRadius: 5, boxShadow: "0 6px 10px rgba(8,4,0,0.5)" }
+    : t.world === "warroom" ? { backgroundColor: card ? t.card : t.accent, boxShadow: "0 7px 12px rgba(4,4,0,0.5)" }
     : { backgroundColor: card ? t.card : t.accent };
   return (
     <div style={{ clipPath: open < 1 ? `inset(-20px ${(1 - open) * 100}% -20px -20px)` : undefined, width: "fit-content", maxWidth: "100%", ...style }}>
       <div
         style={{
-          ...skin, color: card ? t.onCard : t.onAccent, padding: `${at * (t.world ? 0.3 : 0.24)}px ${at * 0.46}px`,
+          ...skin, color: card ? (t.world === "newsreel" ? t.ink : t.onCard) : t.onAccent, padding: `${at * (t.world ? 0.3 : 0.24)}px ${at * 0.46}px`,
           ...(set ? { ...displayType(f, at), whiteSpace: "nowrap" } : { fontFamily: f.text, fontWeight: 600, fontSize: at, lineHeight: 1.28 }),
           transform: `translateX(${(1 - open) * -30}px)`, boxShadow: t.world === "museum" ? "0 7px 12px rgba(2,8,10,0.45)" : undefined,
         }}

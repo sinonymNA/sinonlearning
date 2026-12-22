@@ -2,6 +2,8 @@
 import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from "@remotion/web-renderer";
 import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-renderer";
 import { VideoComposition } from "./VideoComposition";
+import { POSTER_FRAME, PosterComposition, posterSize } from "./Poster";
+import { slidesOf } from "./formats";
 import { totalFrames, type Storyboard } from "./schema";
 import { hasMusic } from "./music";
 import { fontPairs, type FontPairId } from "./themes";
@@ -68,6 +70,37 @@ export async function exportStill(sb: Storyboard, frame: number): Promise<Blob> 
   const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } };
   const still = await renderStillOnWeb({ composition: compositionOf(storyboard), inputProps: { storyboard }, frame, scale: 1, licenseKey });
   return still.blob({ format: "png" });
+}
+
+// The poster, 1600 by 2400: sharp enough for a page of paper.
+export async function exportPoster(sb: Storyboard): Promise<Blob> {
+  await loadStudioFonts(sb);
+  const still = await renderStillOnWeb({ composition: { id: "sinon-poster", component: PosterComposition, fps: 30, ...posterSize, durationInFrames: POSTER_FRAME + 1, defaultProps: { storyboard: sb } }, inputProps: { storyboard: sb }, frame: POSTER_FRAME, scale: 1, licenseKey });
+  return still.blob({ format: "png" });
+}
+
+const dataUrl = (b: Blob) => new Promise<string>((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result as string);
+  r.onerror = () => no(new Error("A slide could not be read."));
+  r.readAsDataURL(b);
+});
+// A PowerPoint file: every scene as a full picture, the script as speaker notes.
+export async function exportSlides(sb: Storyboard, onSlide: (n: number, of: number) => void): Promise<Blob> {
+  const [{ default: Deck }] = await Promise.all([import("pptxgenjs"), loadStudioFonts(sb)]);
+  const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } }, slides = slidesOf(storyboard), { width, height, title } = sb.meta;
+  const deck = new Deck(), k = 13.333 / Math.max(width, height), w = width * k, h = height * k;
+  deck.title = title;
+  deck.defineLayout({ name: "STORY", width: w, height: h });
+  deck.layout = "STORY";
+  for (const [i, s] of slides.entries()) {
+    onSlide(i + 1, slides.length);
+    const still = await renderStillOnWeb({ composition: compositionOf(storyboard), inputProps: { storyboard }, frame: s.frame, scale: 1, licenseKey });
+    const slide = deck.addSlide();
+    slide.addImage({ data: await dataUrl(await still.blob({ format: "jpeg", quality: 0.9 })), x: 0, y: 0, w, h, altText: s.notes.slice(0, 200) });
+    if (s.notes) slide.addNotes(s.notes);
+  }
+  return (await deck.write({ outputType: "blob" })) as Blob;
 }
 
 export async function exportVideo(

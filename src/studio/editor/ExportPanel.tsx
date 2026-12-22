@@ -1,23 +1,27 @@
 // Everything that leaves the editor: the video, its thumbnail, subtitles,
 // credits and the project itself.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Clapperboard, Download, GraduationCap, FileJson, Image as ImageIcon, Package, ScrollText, Share2, X } from "lucide-react";
+import { Captions, Clapperboard, Download, Frame, GraduationCap, FileJson, Image as ImageIcon, Package, Presentation, ScrollText, Share2, Smartphone, X } from "lucide-react";
 import { isMissing, packProject } from "../media";
-import { checkSupport, download, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
+import { checkSupport, download, exportPoster, exportSlides, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
 import { creditsOf } from "../credits";
 import { srt } from "../text";
 import { forAudience } from "../actions";
 import { SheetView } from "./Sheet";
+import { ShortCut } from "./ShortCut";
+import type { Storyboard } from "../schema";
 import { button, ChoiceField, iconButton, lime, note, tile, warn } from "./fields";
 import { useStudio } from "./store";
 
 type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string; file: File } | { state: "failed"; note: string };
 
-export function ExportDialog({ onClose }: { onClose: () => void }) {
+export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (sb: Storyboard) => void }) {
   const { sb: whole, player, say } = useStudio();
   const forClass = whole.scenes.some((s) => s.audience === "class");
   const [who, setWho] = useState<"all" | "class">("all");
   const [sheet, setSheet] = useState(false);
+  const [cutting, setCutting] = useState(false);
+  const [slide, setSlide] = useState("");
   const sb = useMemo(() => forAudience(whole, who), [whole, who]);
   const { width, height, fps, title } = sb.meta;
   const muted = !hasSound(sb);
@@ -81,6 +85,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     } finally {
       setBusy(false);
     }
+  }
+  async function slides() {
+    await save(() => exportSlides(sb, (n, of) => setSlide(`Slide ${n} of ${of}`)), ".pptx");
+    setSlide("");
   }
   const text = (s: string, type = "text/plain") => new Blob([s], { type });
   const subtitles = () => {
@@ -159,14 +167,18 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {extra(<ImageIcon size={18} />, "Thumbnail", "This moment as a PNG, without captions", () => void save(() => exportStill(whole, player.current?.getCurrentFrame() ?? Math.round(fps * 2)), ".png"))}
+          {extra(<Frame size={18} />, "Poster", "Your title and best picture, for the wall", () => void save(() => exportPoster(sb), "-poster.png"))}
+          {extra(<Presentation size={18} />, "Slides", "PowerPoint: scenes as pictures, your script as notes", () => void slides())}
+          {extra(<Smartphone size={18} />, "Vertical short", "Pick the best scenes for a 9:16 cut", () => setCutting(true), whole.scenes.length < 2)}
           {extra(<Captions size={18} />, "Subtitles", "An SRT file for YouTube", () => void save(() => text(subtitles()), ".srt"), !sb.scenes.some((s) => s.narrationText.trim()))}
           {extra(<ScrollText size={18} />, "Credits", credits.length ? `${credits.length} source${credits.length > 1 ? "s" : ""} for the description` : "No sources yet", () => void save(() => text(["Sources and credits", ...credits].join("\n")), "-credits.txt"), !credits.length)}
           {extra(<GraduationCap size={18} />, "Class sheet", "One page: questions, dates, sources. Print or PDF", () => setSheet(true))}
           {extra(<Package size={18} />, "Project file", "Everything, to open on another computer", () => void save(() => packProject(whole), ".story"))}
           {extra(<FileJson size={18} />, "Storyboard JSON", "The script and settings, without your files", () => void save(() => text(JSON.stringify(whole, null, 2), "application/json"), ".json"))}
         </div>
-        {busy && <p className={note}><Download size={12} className="inline" /> Preparing the file…</p>}
+        {busy && <p className={note}><Download size={12} className="inline" /> {slide || "Preparing the file…"}</p>}
       </div>
+      {cutting && <ShortCut onNew={onNew} onClose={() => setCutting(false)} />}
       {sheet && <SheetView onClose={() => setSheet(false)} />}
     </dialog>
   );

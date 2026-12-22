@@ -1,5 +1,5 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
-import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
+import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type OwnLook, type Scene, type Storyboard } from "./schema.ts";
 import { diveTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
 import { cameraAt } from "./camera.ts";
@@ -10,8 +10,10 @@ export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...
 // A look is a theme with the typeface that suits it.
 export function withLook(sb: Storyboard, theme: ThemeId): Storyboard {
   const suits = (themes[theme] as Theme).fonts as FontPairId | undefined, had = (themes[sb.meta.theme] as Theme).fonts;
-  return withMeta(sb, { theme, accent: undefined, fonts: suits ?? (sb.meta.fonts === had ? "chunky" : sb.meta.fonts) });
+  return withMeta(sb, { theme, own: undefined, accent: undefined, fonts: suits ?? (sb.meta.fonts === had ? "chunky" : sb.meta.fonts) });
 }
+export const withOwnLook = (sb: Storyboard, own: OwnLook): Storyboard =>
+  withMeta(sb, { theme: "atlas", own, accent: undefined, fonts: (themes[sb.meta.theme] as Theme).fonts === sb.meta.fonts ? "chunky" : sb.meta.fonts });
 export const withScene = (sb: Storyboard, id: string, f: (s: Scene) => Scene): Storyboard => ({ ...sb, scenes: sb.scenes.map((s) => (s.id === id ? f(s) : s)) });
 export const withLayer = (sb: Storyboard, sceneId: string, id: string, p: Partial<Layer>): Storyboard =>
   withScene(sb, sceneId, (s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...p } as Layer) : l)) }));

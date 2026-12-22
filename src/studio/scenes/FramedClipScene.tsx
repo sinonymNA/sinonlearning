@@ -169,7 +169,7 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
         {!bare && <div>
           <div style={card}>
             {style === "torn" && <Paper lamp w={w} h={h} seed={w} pad={24} rough={13}>{media}</Paper>}
-            {style === "evidenceCard" && (hung ? <Paper lamp w={w} h={h} pad={26}>{media}</Paper> : <Print w={w} h={h}>{media}</Print>)}
+            {style === "evidenceCard" && (hung || t.world === "comic" || t.world === "newsreel" ? <Paper lamp w={w} h={h} pad={26}>{media}</Paper> : <Print w={w} h={h}>{media}</Print>)}
             {style === "polaroid" && <Polaroid w={w * 0.86} h={h - 30} caption={says}>{media}</Polaroid>}
             {style === "vintageTV" && <VintageTV w={w} h={h}>{media}</VintageTV>}
             {style === "newspaper" && <Newspaper w={w} h={h}>{media}</Newspaper>}

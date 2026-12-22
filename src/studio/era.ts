@@ -14,7 +14,7 @@ const middle = (list: number[]) => (list.length ? [...list].sort((a, b) => a - b
 
 function textOf(s: Scene): string {
   const own = s.type === "title" ? [s.kicker, s.title, s.subtitle] : s.type === "map" ? [s.headline, s.subtitle] : s.type === "dataCallout" ? [s.headline, s.metric, s.sublabel]
-    : s.type === "timeline" ? s.events.map((e) => e.date) : s.type === "versus" ? [s.headline, s.left.value, s.left.label, s.right.value, s.right.label] : s.type === "framedClip" || s.type === "dive" ? [s.caption] : s.type === "quote" ? [s.role] : [];
+    : s.type === "timeline" ? s.events.map((e) => e.date) : s.type === "versus" ? [s.headline, s.left.value, s.left.label, s.right.value, s.right.label] : s.type === "framedClip" || s.type === "dive" || s.type === "document" ? [s.caption] : s.type === "quote" ? [s.role] : [];
   return [s.narrationText, ...own, ...s.layers.map((l) => (l.kind === "text" ? l.text : ""))].filter(Boolean).join(" \n ");
 }
 export const sceneYears = (s: Scene) => yearsIn(textOf(s));

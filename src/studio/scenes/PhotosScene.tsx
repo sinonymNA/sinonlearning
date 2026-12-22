@@ -40,7 +40,7 @@ function Print({ item, w, h, children }: { item: Item; w: number; h: number; chi
 }
 // Where the pictures are centred, and how much height they may use: lower and
 // smaller when a headline sits above them.
-const room = (scene: Data, tall: boolean) => (scene.headline ? { y: tall ? 0.46 : 0.515, k: tall ? 0.94 : 0.84 } : { y: tall ? 0.42 : 0.45, k: 1 });
+const room = (scene: Data, tall: boolean) => (scene.headline ? { y: tall ? 0.46 : 0.53, k: tall ? 0.94 : 0.84 } : { y: tall ? 0.42 : 0.45, k: 1 });
 // The size that shows a picture whole inside a box.
 const fitted = (aspect: number, w: number, h: number): [number, number] => (w / aspect <= h ? [w, w / aspect] : [h * aspect, h]);
 
@@ -90,7 +90,7 @@ function Board({ scene, times }: { scene: Data; times: number[] }) {
   // The camera visits each picture, then steps back to show how they connect.
   const x0 = Math.min(...spots.map((s) => s.x - s.w / 2)), x1 = Math.max(...spots.map((s) => s.x + s.w / 2));
   const y0 = Math.min(...spots.map((s) => s.y - s.h / 2)), y1 = Math.max(...spots.map((s) => s.y + s.h / 2));
-  const wide = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(1, (W * 0.86) / (x1 - x0), (H * (tall ? 0.6 : 0.72) * (scene.headline ? 0.88 : 1)) / (y1 - y0)) };
+  const wide = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(1, (W * 0.86) / (x1 - x0), (H * (tall ? 0.6 : 0.72) * (scene.headline ? 0.8 : 1)) / (y1 - y0)) };
   const last = (Math.min(length, durationInFrames) / fps) - 1.7;
   const stops = [...spots.map((s, i) => ({ x: s.x, y: s.y, k: 1, at: i ? times[i] : -9 })), ...(n > 1 ? [{ ...wide, at: Math.max(times[n - 1] + 0.5, last) }] : [])];
   let cam = stops[0];

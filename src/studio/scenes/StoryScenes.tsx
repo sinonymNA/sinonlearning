@@ -12,7 +12,7 @@ import { geoGraticule10, geoPath } from "d3-geo";
 const graticule = geoGraticule10();
 
 // A globe that turns to where the story happens, half off the screen; in the museum, on its stand.
-function TurningGlobe({ centered, place }: { centered: boolean; place?: [number, number] }) {
+export function TurningGlobe({ centered, place }: { centered: boolean; place?: [number, number] }) {
   const { t, story } = useStyle();
   const [lon, lat] = place ?? story?.place ?? [30, 18];
   const frame = useCurrentFrame();
@@ -20,7 +20,7 @@ function TurningGlobe({ centered, place }: { centered: boolean; place?: [number,
   const world = useWorld("110m");
   const size = Math.min(width, height);
   const tall = height > width, stand = t.world === "museum" && !centered;
-  const drawn = t.world === "journal" && !centered; // whole, like an engraving on the page
+  const drawn = !!t.world && t.world !== "museum" && t.world !== "comic" && !centered; // whole, like an engraving on the page
   const zoom = centered ? 1.02 : stand ? (tall ? 0.76 : 0.72) : drawn ? (tall ? 0.92 : 0.8) : 1.32;
   const at: [number, number] = centered ? [0.5, 0.5] : stand ? (tall ? [0.5, 0.64] : [0.79, 0.45]) : drawn ? (tall ? [0.5, 0.71] : [0.77, 0.5]) : tall ? [0.64, 0.95] : [0.87, 0.62];
   const rise = stand || drawn ? 1 : progress(frame, 0, 26);
@@ -103,13 +103,13 @@ export function QuoteScene({ scene }: { scene: SceneOf<"quote"> }) {
         {src && (
           <div style={{ opacity: Math.min(1, s * 1.5), transform: `translateX(${(1 - s) * -200}px) rotate(${hung ? 0 : -2.5 - (1 - s) * 8 + (frame / fps) * 0.15}deg)` }}>
             <Paper w={portrait ? 560 : square ? 350 : hung ? 540 : 600} h={portrait ? 600 : square ? 440 : hung ? 660 : 740} pad={22} rough={13}>
-              <Picture src={src} type={scene.mediaType} look={t.world ? "sepia" : "bw"} />
+              <Picture src={src} type={scene.mediaType} look={t.world === "journal" || t.world === "museum" ? "sepia" : t.world === "comic" ? "punchy" : "bw"} />
             </Paper>
           </div>
         )}
         <div style={{ width: w }}>
           <svg width={150} height={104} viewBox="0 0 150 104" style={{ display: "block", marginBottom: 22, transform: `scale(${pop(5)})` }}>
-            <path d="M0 104V58Q0 8 54 0V26Q32 32 32 54H60V104ZM84 104V58Q84 8 138 0V26Q116 32 116 54H144V104Z" fill={t.accent} />
+            <path d="M0 104V58Q0 8 54 0V26Q32 32 32 54H60V104ZM84 104V58Q84 8 138 0V26Q116 32 116 54H144V104Z" fill={t.bright ?? t.accent} />
           </svg>
           <MovingType text={scene.quote} w={w} h={portrait ? (src ? 470 : 860) : 520} max={portrait ? 136 : square ? 104 : 124} start={10} />
           {scene.speaker && (
@@ -151,7 +151,7 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
   const gap = portrait ? (slides ? 330 : Math.min(430, (1360 - first) / Math.max(1, n - 1))) : slides ? (square ? 480 : 700) : Math.min(620, (width - (square ? 110 : 200)) / n);
   const x0 = portrait ? 150 : slides ? width * 0.3 - along * gap : (width - gap * n) / 2 + 40;
   const y0 = portrait ? first + (slides ? 330 - along * gap : 0) : height * 0.56;
-  const rim = t.world === "journal" ? 72 : 0; // the line stays on the page
+  const rim = t.world === "journal" ? 72 : t.world === "newsreel" ? 60 : 0; // the line stays on the page
   const dateMax = portrait ? Math.min(168, gap * 0.4) : square ? 96 : 122, labelSize = portrait ? Math.min(58, Math.max(38, gap * 0.15)) : square ? 32 : 40;
   const room = portrait ? 790 : Math.min(600, gap - (square ? 24 : 50));
   return (
@@ -183,7 +183,7 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
               </div>
             )}
             <div style={{ position: "absolute", left: portrait ? 220 : x - 24, top: portrait ? y - dateMax * 0.56 : y + 48, width: src && portrait ? 470 : room, opacity: Math.min(1, s), transform: `translateY(${(1 - s) * 50}px)` }}>
-              <div style={{ ...displayType(f, fitLine(e.date, f, src && portrait ? 470 : room, dateMax)), color: t.accent, whiteSpace: "nowrap" }}>{e.date}</div>
+              <div style={{ ...displayType(f, fitLine(e.date, f, src && portrait ? 470 : room, dateMax)), color: t.bright ?? t.accent, whiteSpace: "nowrap" }}>{e.date}</div>
               <div style={{ fontFamily: f.text, fontWeight: 700, fontSize: labelSize, lineHeight: 1.22, color: t.ink, marginTop: 4 }}>{spoken(e.label)}</div>
             </div>
           </div>

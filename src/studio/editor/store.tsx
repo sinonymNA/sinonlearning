@@ -5,6 +5,7 @@ import type { PlayerRef } from "@remotion/player";
 import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { creditsOf } from "../credits";
+import { remember } from "../versions";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
 import type { Snipping } from "./Scissors";
@@ -36,6 +37,9 @@ type Studio = {
   setPinning: (on: boolean) => void;
   aiming: number | null; // the next click is where the camera goes: a new move (-1) or this one
   setAiming: (shot: number | null) => void;
+  outline: [number, number][] | null; // the territory being sketched on the map
+  setOutline: (points: [number, number][] | null) => void;
+  closeOutline: () => void;
   snipping: Snipping | null; // the picture under the scissors
   setSnipping: (s: Snipping | null) => void;
   pop: () => void;
@@ -94,6 +98,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [savedAs, setSavedAs] = useState<Storyboard>(first);
   const [pinning, setPinning] = useState(false);
   const [aiming, setAiming] = useState<number | null>(null);
+  const [outline, setOutline] = useState<[number, number][] | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
   const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
@@ -104,7 +109,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   useEffect(() => {
     if (sb === savedAs) return;
     const t = setTimeout(() => {
-      saveProject({ id, updated: Date.now(), storyboard: sb }).then(() => setSavedAs(sb), () => setNotice({ text: "This browser could not save. Use Export, then Project file, to keep your work.", bad: true }));
+      saveProject({ id, updated: Date.now(), storyboard: sb }).then(() => (void remember(id, sb).catch(() => {}), setSavedAs(sb)), () => setNotice({ text: "This browser could not save. Use Export, then Project file, to keep your work.", bad: true }));
     }, 500);
     return () => clearTimeout(t);
   }, [sb, savedAs, id]);
@@ -152,13 +157,13 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       const main = hasMain(scene);
       if (scene.type === "photos" && !as?.match(/layer|scene/)) return addPhotos([m]);
       // Scenes that are waiting for a picture take it; on the others it is added on top.
-      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "quote" || scene.backdrop === "picture");
+      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "document" || scene.type === "quote" || scene.backdrop === "picture");
       const kind = as ?? (waiting && !at ? "main" : "layer");
       const source = { mediaUrl: m.url, mediaType: m.type, mediaName: m.name };
       if (kind === "main" && main) {
         // A dive needs time to get in, and then for the clip itself.
         const long = scene.type === "dive" && m.type === "video" && m.seconds ? { durationInSeconds: Math.min(120, Math.max(scene.durationInSeconds, Math.round(diveTimes(scene).clear + Math.min(m.seconds, 10)))) } : {};
-        const more = scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...(scene.type === "framedClip" ? { aspect: m.aspect } : {}), ...(isNote(scene.caption) ? { caption: "" } : {}), ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
+        const more = scene.type === "document" ? { aspect: Math.min(5, Math.max(0.2, m.aspect ?? 0.77)), ...(isNote(scene.caption) ? { caption: "" } : {}), ...(m.credit && !scene.sourceLabel ? { sourceLabel: m.credit } : {}) } : scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...(scene.type === "framedClip" ? { aspect: m.aspect } : {}), ...(isNote(scene.caption) ? { caption: "" } : {}), ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
         return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more }) as Scene), scene.id);
       }
       if (kind === "scene") {
@@ -226,7 +231,13 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       peeking.current = () => clearTimeout(wait);
     };
     return {
-      sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, snipping, setSnipping, peek, hunt, find: (words) => setHunt({ words }),
+      sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, outline, setOutline, snipping, setSnipping, peek,
+      closeOutline: () => {
+        setOutline(null);
+        if (!outline || scene.type !== "map") return;
+        if (outline.length < 3) return say("A territory needs at least three points.");
+        update((x) => withScene(x, scene.id, (s) => (s.type === "map" ? { ...s, areas: [...s.areas, { label: "", points: outline, overSea: false }] } : s)));
+      }, hunt, find: (words) => setHunt({ words }),
       pop: () => {
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
@@ -245,6 +256,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         setPicked({ scene: sceneId, layer: layerId });
         setPinning(false);
         setAiming(null);
+        setOutline(null);
         if (!seek || player.current?.isPlaying()) return;
         const l = sb.scenes.find((s) => s.id === sceneId)?.layers.find((x) => x.id === layerId);
         const now = player.current ? sceneAt(sb, player.current.getCurrentFrame()) : null;
@@ -279,7 +291,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, aiming, outline, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

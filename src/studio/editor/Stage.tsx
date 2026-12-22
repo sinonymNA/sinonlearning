@@ -160,6 +160,15 @@ export function Stage() {
       s.say(`The camera closes in at ${when} s. Change it under Camera.`);
       return s.peek(when - 0.5, 2.6);
     }
+    if (s.outline && map) {
+      const c = map.proj.invert?.([p.x * width, p.y * height]);
+      if (!c || !c.every(Number.isFinite)) return s.say("That spot is off the map.");
+      const start = s.outline[0] && map.toScreen(s.outline[0]);
+      // Back at the first point: the ring is closed.
+      if (start && s.outline.length > 2 && Math.hypot(start[0] - p.x * width, start[1] - p.y * height) < 24 / p.scale) return s.closeOutline();
+      if (s.outline.length < 80) s.setOutline([...s.outline, [round(c[0], 100), round(c[1], 100)]]);
+      return;
+    }
     if (s.pinning && map) {
       const c = map.proj.invert?.([p.x * width, p.y * height]);
       s.setPinning(false);
@@ -259,7 +268,7 @@ export function Stage() {
         e.preventDefault();
         e.stopPropagation();
         // Onto an empty frame it fills the frame; anywhere else it lands where dropped.
-        const empty = scene.type === "photos" || ((scene.type === "framedClip" || scene.type === "dive") && !scene.mediaUrl);
+        const empty = scene.type === "photos" || ((scene.type === "framedClip" || scene.type === "dive" || scene.type === "document") && !scene.mediaUrl);
         if (media) s.placeMedia(JSON.parse(media), empty ? "main" : "layer", at);
         else void s.addFiles([...e.dataTransfer.files], empty ? undefined : at);
       }}
@@ -274,7 +283,7 @@ export function Stage() {
           />
           <div
             ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
-            className={`absolute inset-0 touch-none outline-none ${s.pinning || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            className={`absolute inset-0 touch-none outline-none ${s.pinning || s.outline || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onDoubleClick={() => layer?.kind === "text" && document.querySelector<HTMLTextAreaElement>("#inspector textarea")?.select()}
           >
             <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
@@ -298,10 +307,38 @@ export function Stage() {
               </>
             )}
             </div>
+            {s.outline && <Sketch points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={s.closeOutline} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
             {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+// The territory being sketched, over the map.
+function Sketch({ points, width, height, toScreen, onDone, onBack }: { points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onBack: () => void }) {
+  const [line, setLine] = useState<[number, number][]>([]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const f = toScreen();
+      setLine(f ? points.flatMap((p) => { const q = f(p); return q ? [q] : []; }) : []);
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map stands still while it is drawn on
+  }, [points]);
+  const stop = { onPointerDown: (e: RPointer) => e.stopPropagation() };
+  return (
+    <>
+      <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
+        {line.length > 1 && <path d={"M" + line.map((p) => p.join(" ")).join("L") + (line.length > 2 ? "Z" : "")} fill="#F0BE4E" fillOpacity={0.35} stroke="#2B2119" strokeWidth={5} strokeDasharray="16 12" strokeLinejoin="round" />}
+        {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i ? 9 : 16} fill={i ? "#FFFFFF" : "#F0BE4E"} stroke="#2B2119" strokeWidth={5} />)}
+      </svg>
+      <div className="absolute inset-x-0 top-2 flex justify-center gap-2" {...stop}>
+        <span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">{points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
+        {points.length > 0 && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onBack}>Undo point</button>}
+        {points.length > 2 && <button type="button" className="cursor-pointer rounded-lg bg-[#F0BE4E] px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onDone}>Done</button>}
+      </div>
+    </>
   );
 }

@@ -1,0 +1,19 @@
+// Every file of its own the studio may ask for, so that it can keep them all
+// for working without the internet. The museum list is left out: its pictures
+// need the internet anyway. A test holds this against the disk. Pure.
+import { pack } from "./pack.ts";
+import { halos } from "./schema.ts";
+import { soundNames } from "./sound.ts";
+import { themes, type Theme } from "./themes.ts";
+import { trackIds } from "./tracks.ts";
+
+export const ownFiles = (): string[] =>
+  [
+    "grain.webp", "static-1.webp", "static-2.webp", "rice-ticket.svg", "rice-news.mp4", "worlds/paper.webp",
+    ...["gold-koban", "kura-warehouse", "rice-bale", "rice-ticket", "trading-ship"].map((n) => `stickers/${n}.svg`),
+    ...halos.flatMap((h) => (h === "none" ? [] : [`halo/${h}.webp`])),
+    ...soundNames.map((n) => `sfx/${n}.wav`),
+    ...trackIds.map((id) => `music/${id}.mp3`),
+    ...Object.values(themes as Record<string, Theme>).flatMap((t) => (t.world ? ["wide", "tall", "square"].map((s) => `worlds/${t.world}-${s}.webp`) : [])),
+    ...pack.flatMap((c) => [`pack/${c.id}.webp`, `pack/t/${c.id}.webp`]),
+  ].map((f) => `/studio/${f}`);

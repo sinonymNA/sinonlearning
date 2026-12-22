@@ -104,7 +104,7 @@ test("text stays readable in every theme", () => {
     assert.ok(contrast(t.muted, t.bg) >= 4.5, t.name + " muted");
     assert.ok(contrast(t.onCard, t.card) >= 7, t.name + " card");
     assert.ok(contrast(t.onAccent, t.accent) >= 3, t.name + " accent label"); // only ever large type
-    assert.ok(contrast(t.accent, t.bg) >= 3, t.name + " accent");
+    assert.ok(contrast(t.bright ?? t.accent, t.bg) >= 3, t.name + " accent lettering");
   }
   assert.ok(Object.keys(fontPairs).length >= 5);
 });

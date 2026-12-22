@@ -1,4 +1,4 @@
-// Two sides set against each other, seven ways. All of them read the same
+// Two sides set against each other, eight ways. All of them read the same
 // words and pictures, so changing the arrangement never loses anything.
 import { useMemo, type ReactNode } from "react";
 import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
@@ -7,7 +7,7 @@ import { playable } from "../media";
 import { versusTimes } from "../sound";
 import { metricAt } from "../text";
 import { comparable, linesOf, metricParts, spoken } from "../type";
-import { ContourBackdrop, displayType, fitLine, fitSize, inkOn, Lines, Paper, Picture, progress, smooth, standOut, Strip, Tape, usePop, usePortrait, useStyle, Vignette } from "./shared";
+import { ContourBackdrop, displayType, fitLine, fitSize, inkOn, Lines, MovingType, Paper, Picture, progress, smooth, standOut, Strip, Tape, usePop, usePortrait, useStyle, Vignette } from "./shared";
 
 type Data = SceneOf<"versus">;
 type Side = Data["left"];
@@ -48,7 +48,7 @@ function Words({ s, w, figure: most, label, at = 8, align = "center", paper }: {
   const { t, f } = useStyle();
   const frame = useCurrentFrame();
   const value = s.value?.trim(), [figure, unit] = value ? metricParts(value) : ["", undefined];
-  const ink = paper ? t.onCard : t.ink, on = progress(frame, at, at + 14), bold = paper ? standOut(t.card, t.accent, t.highlight, ink) : t.accent;
+  const ink = paper ? t.onCard : t.ink, on = progress(frame, at, at + 14), bold = paper ? standOut(t.card, t.accent, t.highlight, ink) : (t.bright ?? t.accent);
   return (
     <div style={{ width: w, textAlign: align, opacity: on, transform: `translateY(${(1 - on) * 30}px)` }}>
       {figure && <div style={{ ...displayType(f, fitLine(figure, f, w, most)), lineHeight: 1.02, color: bold, whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, at, at + 34))}</div>}
@@ -85,7 +85,7 @@ function Split({ scene }: { scene: Data }) {
     const room = portrait ? 900 : height === width ? 420 : 700;
     return (
       <AbsoluteFill style={{ clipPath: clip, backgroundColor: bg, transform: portrait ? `translateY(${off}%)` : `translateX(${off}%)` }}>
-        {t.world && <Img src={t.world === "journal" ? "/studio/worlds/paper.webp" : "/studio/worlds/museum-square.webp"} style={{ position: "absolute", left: 0, top: 0, width, height, maxWidth: "none", objectFit: "cover", opacity: first ? 0.5 : 0.16 }} />}
+        {t.world && <Img src={t.world === "journal" ? "/studio/worlds/paper.webp" : `/studio/worlds/${t.world}-square.webp`} style={{ position: "absolute", left: 0, top: 0, width, height, maxWidth: "none", objectFit: "cover", opacity: t.world === "journal" && first ? 0.5 : 0.14 }} />}
         <div
           style={{
             position: "absolute", left: portrait ? 60 : first ? 0 : width / 2, width: portrait ? width - 120 : width / 2, top: portrait && !first ? height / 2 + 30 : 0, height: portrait ? height / 2 - (first ? 0 : 320) : height,
@@ -97,8 +97,8 @@ function Split({ scene }: { scene: Data }) {
               <Picture src={src} type={s.mediaType} fit="contain" />
             </div>
           )}
-          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, from + 14, from + 50))}</div>}
-          {unit && <Lines text={unit} w={room} h={110} max={92} style={{ color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink) }} />}
+          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? (t.bright ?? t.accent) : t.highlight, t.bright ?? t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, from + 14, from + 50))}</div>}
+          {unit && <Lines text={unit} w={room} h={110} max={92} style={{ color: standOut(bg, first ? (t.bright ?? t.accent) : t.highlight, t.bright ?? t.accent, ink) }} />}
           <Lines text={s.label} w={room} h={value ? 200 : 300} max={value ? 100 : 150} style={{ color: ink, opacity: Math.min(1, arrive) }} />
           {spoken(s.note) && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 46 : 38, lineHeight: 1.25, color: ink, opacity: progress(frame, from + 26, from + 42) * 0.86 }}>{spoken(s.note)}</div>}
         </div>
@@ -394,6 +394,47 @@ function Reveal({ scene }: { scene: Data }) {
   );
 }
 
+// Two people saw it. Their words side by side, and what holds up underneath.
+function Accounts({ scene }: { scene: Data }) {
+  const { t, f } = useStyle();
+  const r = useRoom(scene);
+  const pop = usePop();
+  const v = versusTimes(scene), hung = t.world === "museum", settled = !!spoken(scene.verdict);
+  const shelf = settled ? (r.tall ? 230 : r.square ? 170 : 150) : 0, gap = r.tall ? 34 : 50, space = r.bottom - r.top - shelf - (hung ? 40 : 10);
+  const w = r.tall ? 900 : r.square ? 450 : 820, h = r.tall ? (space - gap) / 2 : space, pad = r.square ? 30 : 44, inner = w - pad * 2;
+  const red = standOut(t.card, t.world === "museum" ? t.highlight : t.accent, t.highlight, t.onCard);
+  const card = (k: "left" | "right", i: number) => {
+    const s = scene[k], from = r.at(k, i ? 8 : 3), p = hung ? progress(r.frame, from, from + 14) : pop(from), src = playable(s.mediaUrl), face = src ? (r.square ? 110 : 150) : 0, words = spoken(s.note), about = spoken(s.value);
+    const foot = Math.max(face, r.tall ? 150 : 140), x = r.tall ? (r.W - w) / 2 + (i ? 24 : -24) : r.W / 2 + (i ? gap / 2 : -gap / 2 - w), y = r.top + (hung ? 26 : 0) + (r.tall ? i * (h + gap) : 0);
+    return p > 0.01 && (
+      <div key={k} style={{ position: "absolute", left: x, top: y, opacity: Math.min(1, p * 1.4), transform: `translateX(${(1 - p) * (i ? 200 : -200)}px) rotate(${hung ? 0 : i ? 0.9 : -0.9}deg)` }}>
+        <Paper w={w} h={h} pad={0} seed={i ? 12 : 5} rough={7} color={t.card}>
+          <div style={{ position: "absolute", left: pad, top: pad * 0.8, width: inner, height: h - foot - pad * 1.8, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+            <MovingType text={words ? `“${words}”` : "Their own words"} w={inner} h={h - foot - pad * 2} max={r.tall ? 74 : r.square ? 50 : 66} start={from + 8} gap={1.6} color={words ? t.onCard : t.cardMuted} />
+          </div>
+          <div style={{ position: "absolute", left: pad, bottom: pad * 0.6, width: inner, height: foot, display: "flex", alignItems: "center", gap: 24, borderTop: `4px solid ${red}` }}>
+            {src && <div style={{ position: "relative", width: face - 14, height: face - 14, flexShrink: 0 }}><Picture src={src} type={s.mediaType} fit="cover" /></div>}
+            <div>
+              <Lines text={s.label || (i ? "Second witness" : "First witness")} w={inner - (src ? face + 10 : 0)} h={foot * 0.5} max={r.square ? 44 : 58} style={{ color: red }} />
+              {about && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: r.tall ? 34 : r.square ? 26 : 29, lineHeight: 1.2, color: t.cardMuted, marginTop: 6 }}>{about}</div>}
+            </div>
+          </div>
+        </Paper>
+      </div>
+    );
+  };
+  return (
+    <Room scene={scene}>
+      {card("left", 0)}{card("right", 1)}
+      {settled && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: r.bottom - shelf + (hung ? 34 : 20), height: shelf - 20, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Strip start={v.agree * r.fps} kind="accent" fit={[r.tall ? 920 : r.square ? 940 : 1500, shelf - 50, r.tall ? 70 : 60]}>{spoken(scene.verdict)}</Strip>
+        </div>
+      )}
+    </Room>
+  );
+}
+
 export function VersusScene({ scene }: { scene: Data }) {
   const both = comparable(scene.left.value, scene.right.value);
   if (scene.layout === "scale") return <Balance scene={scene} />;
@@ -401,6 +442,7 @@ export function VersusScene({ scene }: { scene: Data }) {
   if (scene.layout === "tape") return <TapeSheet scene={scene} />;
   if (scene.layout === "myth") return <Myth scene={scene} />;
   if (scene.layout === "reveal") return <Reveal scene={scene} />;
+  if (scene.layout === "accounts") return <Accounts scene={scene} />;
   if (scene.layout === "split") return <Split scene={scene} />;
   return <Pair scene={scene} />;
 }

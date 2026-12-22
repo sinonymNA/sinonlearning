@@ -2,7 +2,7 @@
 // Each can be moved by hand, by tapping along with the recording, or onto the
 // word in the narration that names it. Pure.
 import type { Layer, Scene } from "./schema.ts";
-import { bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, versusTimes } from "./sound.ts";
+import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, versusTimes } from "./sound.ts";
 import { unstar, wordTimes } from "./text.ts";
 import { spoken } from "./type.ts";
 
@@ -34,6 +34,10 @@ export function momentsOf(scene: Scene): Moment[] {
     scene.highlights.forEach((h, i) => entry("highlights", i, h.label || h.country, `${h.label ?? ""} ${h.country}`, highlightAt(scene, i), h.at !== undefined));
     scene.pins.forEach((p, i) => entry("pins", i, p.label || `Pin ${i + 1}`, p.label, pinAt(scene, i), p.at !== undefined));
     scene.routes.forEach((r, i) => entry("routes", i, r.label ? `Route: ${r.label}` : `Route ${i + 1}`, r.label ?? "", routeAt(scene, i), r.at !== undefined));
+    scene.areas.forEach((r, i) => entry("areas", i, r.label ? `Land: ${r.label}` : `Territory ${i + 1}`, r.label, areaAt(scene, i), r.at !== undefined));
+  } else if (scene.type === "document") {
+    const t = spotTimes(scene);
+    scene.spots.forEach((x, i) => entry("spots", i, x.words || x.plain || `Line ${i + 1}`, `${x.words} ${x.plain}`, t[i], x.at !== undefined));
   } else if (scene.type === "timeline") {
     const t = eventTimes(scene);
     scene.events.forEach((e, i) => entry("events", i, `${e.date} ${spoken(e.label)}`, `${e.date} ${spoken(e.label)}`, t[i], e.at !== undefined, i === 0));
@@ -48,7 +52,7 @@ export function momentsOf(scene: Scene): Moment[] {
     if (scene.layout !== "myth" && scene.layout !== "reveal") side("left", true);
     if (scene.layout === "tape") scene.rows.forEach((r, i) => entry("rows", i, r.label || `Row ${i + 1}`, r.label, v.row(i), r.at !== undefined));
     side("right", false);
-    const turn = scene.layout === "myth" ? ["The myth is struck out", v.strike] as const : scene.layout === "scale" ? ["The scale tips", v.tip] as const : scene.layout === "bars" ? ["The columns rise", v.tip] as const : scene.winner !== "none" && scene.layout !== "reveal" ? ["The winner stays", v.verdict] as const : null;
+    const turn = scene.layout === "myth" ? ["The myth is struck out", v.strike] as const : scene.layout === "scale" ? ["The scale tips", v.tip] as const : scene.layout === "bars" ? ["The columns rise", v.tip] as const : scene.layout === "accounts" ? (scene.verdict.trim() ? ["What we can say", v.agree] as const : null) : scene.winner !== "none" && scene.layout !== "reveal" ? ["The winner stays", v.verdict] as const : null;
     if (turn) field("turnAt", turn[0], "", turn[1], scene.turnAt !== undefined);
   } else if (scene.type === "dataCallout") {
     if (scene.metric?.trim()) field("metricAt", scene.metric, scene.metric, metricTime(scene), scene.metricAt !== undefined);

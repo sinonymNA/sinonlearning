@@ -17,6 +17,8 @@ const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a])
 ff('-f', 'lavfi', '-i', 'testsrc=size=640x480:rate=24:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(dir, 'clip.mp4'))
 ff('-f', 'lavfi', '-i', 'sine=frequency=880:duration=2', join(dir, 'voice.wav'))
 ff('-f', 'lavfi', '-i', 'sine=frequency=220:duration=2', join(dir, 'music.wav'))
+// Three spoken phrases with silence between them.
+ff('-f', 'lavfi', '-i', "sine=frequency=300:duration=8,volume='if(between(t,0.4,2)+between(t,3.6,5)+between(t,5.8,7.6),1,0)':eval=frame", '-ar', '16000', join(dir, 'phrases.wav'))
 // A red square on white, for the cut-out.
 ff('-f', 'lavfi', '-i', 'color=white:s=400x300,drawbox=x=120:y=70:w=160:h=160:color=red:t=fill', '-frames:v', '1', join(dir, 'square.png'))
 const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-show_streams', '-of', 'json', f])).streams
@@ -432,7 +434,7 @@ const tests = {
     await button(page, 'Add Versus scene').click()
     const pick = page.getByRole('group', { name: 'Arrangement' })
     await pick.waitFor()
-    assert.equal(await pick.getByRole('button').count(), 7)
+    assert.equal(await pick.getByRole('button').count(), 8)
     await page.getByLabel('Name', { exact: true }).nth(0).fill('Union')
     await page.getByLabel('Number', { exact: true }).nth(0).fill('22,000 miles')
     await page.getByLabel('Name', { exact: true }).nth(1).fill('Confederacy')
@@ -471,7 +473,7 @@ const tests = {
     assert.deepEqual(errors, [])
     assert.deepEqual(outside.filter((o) => !o.url.includes('remotion')), [])
     await close()
-    return `built from questions, seven versus arrangements exported in ${seconds.toFixed(0)} s, signed`
+    return `built from questions, eight versus arrangements exported in ${seconds.toFixed(0)} s, signed`
   },
 
   // Things land when they are named, on a tap, or where the camera is sent.
@@ -583,6 +585,194 @@ const tests = {
     assert.deepEqual(errors, [])
     await close()
     return '4 s for everyone, 10 s for class, and a sheet'
+  },
+
+  // Editing by words, the command box, tidying up, earlier versions.
+  async words() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await tool(page, 'Sound')
+    await page.getByLabel('Upload music').setInputFiles(join(dir, 'phrases.wav'))
+    await page.getByText('phrases.wav').waitFor()
+    const { musicUrl } = (await board(page)).meta
+    await setBoard(page, { meta: { title: 'Cutting', soundEffects: false, grain: false }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 8.4, focusCoords: [135, 35], zoom: 3, voiceUrl: musicUrl, voiceSeconds: 8, speech: [[0.4, 2], [3.6, 5], [5.8, 7.6]],
+      narrationText: 'Rice was money. Honestly who knows. Then Osaka changed everything.', pins: [{ label: 'Osaka', coords: [135.5, 34.7], at: 6.4 }] }] })
+    await page.waitForTimeout(300)
+    await page.locator('summary', { hasText: 'Cut it by the words' }).click()
+    const words = page.getByRole('group', { name: 'Words in this scene' })
+    await words.getByRole('button', { name: 'Honestly' }).click()
+    await words.getByRole('button', { name: 'knows.' }).click()
+    await page.getByRole('button', { name: /^Cut these 3 words|^Cut 3 words|^Cut/ }).first().click()
+    await page.getByText(/closed up/).waitFor()
+    let s = (await board(page)).scenes[0]
+    assert.equal(s.narrationText, 'Rice was money. Then Osaka changed everything.')
+    assert.ok(s.voiceSeconds > 4.5 && s.voiceSeconds < 6.6, `the voice is ${s.voiceSeconds} s`)
+    near(8.4 - s.durationInSeconds, 8 - s.voiceSeconds, 0.1, 'scene and voice shorten alike')
+    near(6.4 - s.pins[0].at, 8 - s.voiceSeconds, 0.1, 'the pin came along')
+    assert.notEqual(s.voiceUrl, musicUrl)
+    await page.getByRole('button', { name: /^Close up \d long pause/ }).click()
+    await page.getByText(/of silence gone/).waitFor()
+    const tight = (await board(page)).scenes[0]
+    assert.ok(tight.durationInSeconds < s.durationInSeconds - 0.3)
+    // What is heard: sound to the end, in one stretch.
+    const cut = await render(page, 'words')
+    assert.ok(loudness(cut.path, 0.6, 1.2) > -40 && loudness(cut.path, tight.voiceSeconds - 1, tight.voiceSeconds - 0.6) > -40)
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+    await button(page, 'Undo').first().click()
+    await button(page, 'Undo').first().click()
+    s = (await board(page)).scenes[0]
+    assert.equal(s.voiceUrl, musicUrl, 'undo gives the whole recording back')
+    assert.deepEqual(errors, [])
+    await close()
+    return `8 s of talk became ${tight.voiceSeconds.toFixed(1)} s`
+  },
+
+  async commands() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Ask' }, scenes: [{ id: 'a', type: 'title', durationInSeconds: 4, title: 'One' }] })
+    const ask = async (words) => {
+      await page.getByTestId('stage').click({ position: { x: 5, y: 5 } })
+      await page.keyboard.press('Control+k')
+      await page.getByRole('combobox', { name: 'What do you want to do?' }).fill(words)
+      await page.keyboard.press('Enter')
+      await page.getByRole('dialog', { name: 'Do anything' }).waitFor({ state: 'hidden' })
+      await page.waitForTimeout(150)
+      return board(page)
+    }
+    let sb = await ask('add a map of Boston')
+    assert.equal(sb.scenes.at(-1).type, 'map')
+    near(sb.scenes.at(-1).focusCoords[0], -71.06, 0.3, 'Boston')
+    const before = sb.scenes.at(-1).durationInSeconds
+    sb = await ask('make this slower')
+    near(sb.scenes.at(-1).durationInSeconds, before + 1.5, 0.01, 'longer')
+    assert.equal((await ask('tense music')).meta.score, 'tense')
+    assert.equal((await ask('newsreel')).meta.theme, 'newsreel')
+    assert.equal((await ask('tall')).meta.aspectRatio, '9:16')
+    sb = await ask('write “Nobody paid”')
+    assert.ok(JSON.stringify(sb).includes('Nobody paid'))
+    // Tidy moves words that hang off the edge, and says what it did.
+    await setBoard(page, { meta: { title: 'Mess' }, scenes: [{ id: 'c', type: 'canvas', durationInSeconds: 5, narrationText: 'Some words.', layers: [{ id: 't', kind: 'text', text: 'Hanging off the edge', x: 0.98, y: 0.95, w: 0.5, size: 0.08 }] }] })
+    sb = await ask('tidy')
+    const [l] = sb.scenes[0].layers
+    assert.ok(l.x + l.w / 2 <= 1.01 && l.y < 0.88, JSON.stringify(l))
+    // An earlier version: kept by name, brought back whole, and that can be undone too.
+    const history = async () => { await page.getByRole('button', { name: /Earlier versions/ }).first().click(); return page.getByRole('dialog', { name: 'Earlier versions' }) }
+    let h = await history()
+    await h.getByLabel('Keep how it is now').fill('Tidy one')
+    await h.getByRole('button', { name: 'Keep it' }).click()
+    await h.getByText('Tidy one').waitFor()
+    await h.getByRole('button', { name: 'Close the history' }).click()
+    await setBoard(page, { meta: { title: 'Ruined' }, scenes: [{ id: 'z', type: 'title', durationInSeconds: 2, title: 'Oops' }] })
+    h = await history()
+    await h.getByRole('listitem').filter({ hasText: 'Tidy one' }).getByRole('button', { name: 'Go back to this' }).click()
+    await page.waitForTimeout(400)
+    if (await h.isVisible()) await h.getByRole('button', { name: 'Close the history' }).click()
+    assert.equal((await board(page)).scenes[0].layers[0].text, 'Hanging off the edge')
+    await button(page, 'Undo').first().click()
+    assert.equal((await board(page)).meta.title, 'Ruined')
+    assert.deepEqual(errors, [])
+    await close()
+    return 'asked for in words, tidied, and brought back'
+  },
+
+  // The internet goes away in the middle: the page still opens, edits and exports.
+  // Its own context, with no requests answered by Playwright, which would stand in for the worker.
+  async offline() {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), page = await context.newPage()
+    await page.goto(url)
+    await page.getByRole('button', { name: /^See a finished one/ }).click()
+    await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByText('Start from a shape').waitFor()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'On a train', theme: 'casefile', fonts: 'typed', score: 'tense' }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 2, camera: 'still', focusCoords: [10, 45], zoom: 3, pins: [{ label: 'Venice', coords: [12.3, 45.4], at: 0 }] }] })
+    const { path } = await render(page, 'offline')
+    assert.equal(Number(probe(path).find((s) => s.codec_type === 'video').nb_read_packets), 60)
+    // The board, not a blank frame.
+    const [r, g, b] = colour(path, 1.5, 0.3, 0.3, 0.4, 0.4)
+    assert.ok(r > 120 && g > 110 && b > 90, `${r} ${g} ${b}`)
+    assert.ok(loudness(path, 0.5, 1.8) > -45, 'with its music')
+    await context.close()
+    return 'opened, edited and exported with no internet'
+  },
+
+  // Old borders drawn by hand, a document read line by line, a look from a picture.
+  async tools() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Borders', soundEffects: false }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 4, camera: 'still', projection: 'mercator', focusCoords: [-85, 40], zoom: 5 }] })
+    await page.waitForTimeout(400)
+    await page.locator('summary', { hasText: /^Territories/ }).click()
+    await button(page, 'Draw a territory').click()
+    const ring = [[0.3, 0.3], [0.6, 0.25], [0.65, 0.55], [0.35, 0.6]]
+    for (const [x, y] of ring) { await page.mouse.click(...(await stageAt(page, x, y))); await page.waitForTimeout(60) }
+    await page.mouse.click(...(await stageAt(page, ...ring[0])))
+    await page.getByRole('textbox', { name: 'Territory 1' }).fill('New France')
+    let s = (await board(page)).scenes[0]
+    assert.equal(s.areas.length, 1)
+    assert.equal(s.areas[0].points.length, 4)
+    assert.equal(s.areas[0].label, 'New France')
+    assert.ok(s.areas[0].points.every(([lon, lat]) => lon < -50 && lon > -125 && lat > 15 && lat < 62), JSON.stringify(s.areas[0].points))
+    // The document: a picture, then a box dragged round a line.
+    await setBoard(page, { meta: { title: 'Doc', soundEffects: false }, scenes: [{ id: 'd', type: 'document', durationInSeconds: 4, caption: 'The deed' }] })
+    await page.getByLabel('Upload clip or picture').setInputFiles(join(dir, 'square.png'))
+    await button(page, 'Mark a line').click()
+    const paper = await page.getByTestId('page').boundingBox()
+    near(paper.width / paper.height, 4 / 3, 0.02, 'the page keeps its shape')
+    await drag(page, [paper.x + paper.width * 0.2, paper.y + paper.height * 0.3], [paper.x + paper.width * 0.8, paper.y + paper.height * 0.4])
+    await button(page, 'Mark it').click()
+    await page.getByLabel('Line 1, as written').fill('all goods *shall pay*')
+    await page.getByLabel('In plain English').fill('You owe tax.')
+    s = (await board(page)).scenes[0]
+    near(s.spots[0].x, 0.2, 0.01, 'x'); near(s.spots[0].w, 0.6, 0.01, 'w'); near(s.spots[0].h, 0.1, 0.01, 'h')
+    assert.equal(s.spots[0].plain, 'You owe tax.')
+    assert.ok(s.durationInSeconds >= 5)
+    // Its colours become the look of the whole video.
+    await tool(page, 'Style')
+    await page.getByRole('group', { name: 'Pictures in this episode' }).getByRole('button').first().click()
+    await page.getByText(/wears this picture/).waitFor()
+    const { own } = (await board(page)).meta
+    const [r, g] = [1, 3].map((i) => parseInt(own.accent.slice(i, i + 2), 16))
+    assert.ok(r > g + 80, `the red of the picture leads: ${own.accent}`)
+    assert.deepEqual(errors, [])
+    await close()
+    return `a territory, a marked line, a look led by ${own.accent}`
+  },
+
+  // One story: a poster, slides with notes, and a vertical short.
+  async formats() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^See a finished one/ }).click()
+    const long = await board(page)
+    await button(page, 'Export').click()
+    const poster = await save(page, /^Poster/, 'poster')
+    const [img] = probe(poster)
+    assert.deepEqual([img.width, img.height], [1600, 2400])
+    const deck = await save(page, /^Slides/, 'slides')
+    const files = execFileSync('unzip', ['-Z1', deck]).toString().split('\n')
+    assert.equal(files.filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length, long.scenes.length)
+    assert.equal(files.filter((f) => /^ppt\/media\/.*\.jpe?g$/.test(f)).length, long.scenes.length)
+    const said = long.scenes.findIndex((s) => s.narrationText.length > 20)
+    const notes = execFileSync('unzip', ['-p', deck, `ppt/notesSlides/notesSlide${said + 1}.xml`]).toString()
+    assert.ok(notes.includes(long.scenes[said].narrationText.split(/[^A-Za-z ]/)[0]), 'the script is in the notes')
+    await page.getByRole('button', { name: /^Vertical short/ }).click()
+    const cut = page.getByRole('dialog', { name: 'Vertical short' })
+    const on = await cut.locator('[aria-pressed=true]').count()
+    assert.ok(on >= 2 && on < long.scenes.length)
+    await cut.locator('[aria-pressed=true]').last().click()
+    await cut.getByRole('button', { name: 'Make the short' }).click()
+    await page.getByRole('dialog', { name: 'Export' }).waitFor({ state: 'hidden' })
+    const short = await board(page)
+    assert.equal(short.meta.aspectRatio, '9:16')
+    assert.equal(short.scenes.length, on - 1)
+    await page.getByRole('button', { name: /All episodes|Home|Your episodes/ }).first().click()
+    await page.getByRole('button', { name: `Open ${long.meta.title}`, exact: true }).waitFor()
+    await page.getByRole('button', { name: `Open ${long.meta.title} (short)`, exact: true }).waitFor()
+    assert.deepEqual(errors, [])
+    await close()
+    return `a poster, ${long.scenes.length} slides with notes, a ${on - 1}-scene short`
   },
 
   async demo() {

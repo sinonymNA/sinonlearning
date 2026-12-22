@@ -2,7 +2,7 @@
 // Sinon Story Studio. The home screen picks an episode; the editor shows it as
 // a video you can take hold of, with a timeline under it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GraduationCap, ArrowLeft, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
+import { GraduationCap, ArrowLeft, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, History as HistoryIcon, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
 import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
 import { loadStudioFonts } from "../exportVideo";
@@ -13,6 +13,9 @@ import { CoachPanel, AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, S
 import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
+import { Commands, CommandsButton } from "./Commands";
+import { History } from "./History";
+import { workOffline } from "./offline";
 import { useView, useWide } from "./screen";
 import { Stage } from "./Stage";
 import { kinds, Timeline } from "./Timeline";
@@ -63,6 +66,7 @@ export default function StudioApp() {
   const refresh = () => listProjects().then((list) => setProjects(list), () => setProjects([]));
   useEffect(() => {
     void (async () => {
+      workOffline();
       const ok = await openLibrary();
       setSaved(ok);
       await Promise.allSettled([loadWorld("110m"), loadWorld("50m")]);
@@ -84,17 +88,19 @@ export default function StudioApp() {
   if (!open) return <Home projects={projects} saved={saved} onOpen={setOpen} onNew={begin} onGone={() => void refresh()} />;
   return (
     <StudioProvider key={open.id} id={open.id} first={open.storyboard}>
-      <Editor onHome={() => void refresh().then(() => setOpen(null))} />
+      <Editor id={open.id} onNew={begin} onHome={() => void refresh().then(() => setOpen(null))} />
     </StudioProvider>
   );
 }
 
-function Editor({ onHome }: { onHome: () => void }) {
+function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: (sb: Storyboard) => void }) {
   const s = useStudio();
   const { sb, scene, layer, player } = s;
   const wide = useWide(), view = useView();
   const [tab, setTab] = useState<Tab | null>(wide ? "add" : null);
   const [exporting, setExporting] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [looking, setLooking] = useState(false);
   const [dropping, setDropping] = useState(false);
   useLibrary(); // pictures and sounds appear the moment they are added
 
@@ -112,6 +118,10 @@ function Editor({ onHome }: { onHome: () => void }) {
     const key = (e: KeyboardEvent) => {
       const x = live.current, p = x.player.current;
       const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        return setAsking((on) => !on || !document.querySelector("dialog[open]"));
+      }
       if (typing(e)) return;
       const k = e.key.toLowerCase();
       const button = e.target instanceof HTMLElement && !!e.target.closest("button, summary, a");
@@ -161,6 +171,12 @@ function Editor({ onHome }: { onHome: () => void }) {
     setTab("media");
   }
 
+  const outside = [
+    { name: "Export the video", also: "render save download mp4 publish finish", run: () => { player.current?.pause(); setExporting(true); } },
+    { name: "Go back to an earlier version", also: "history versions restore", run: () => { player.current?.pause(); setLooking(true); } },
+    ...(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => ({ name: `Open ${tabs[k].name}`, also: `panel ${{ add: "scenes stickers icons", script: "words teleprompter record", media: "pictures museum search upload clips", style: "theme fonts captions", sound: "music voice effects", coach: "notes check advice", json: "storyboard text" }[k]}`, run: () => setTab(k) })),
+  ];
+
   const Panel = tab && tab !== "edit" && tabs[tab].panel;
   const { icon: Icon, name } = kinds[scene.type];
   const at = sb.scenes.indexOf(scene);
@@ -197,6 +213,8 @@ function Editor({ onHome }: { onHome: () => void }) {
           className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-base hover:border-[#D8CEBC] focus:border-[#B4472E] focus:outline-none sm:max-w-md lg:text-[15px]" />
         <span aria-live="polite" className="hidden items-center gap-1 text-xs text-[#6B5F50] sm:flex">{s.saved ? <><Check size={13} /> Saved</> : "Saving…"}</span>
         <span className="hidden flex-1 sm:block" />
+        <CommandsButton onClick={() => setAsking(true)} />
+        <button type="button" className={iconButton + " hidden sm:inline-flex"} aria-label="Earlier versions" title="Earlier versions" onClick={() => { player.current?.pause(); setLooking(true); }}><HistoryIcon size={18} /></button>
         <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={s.undo}><Undo2 size={18} /></button>
         <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.canRedo} onClick={s.redo}><Redo2 size={18} /></button>
         <button type="button" className={lime + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
@@ -233,7 +251,9 @@ function Editor({ onHome }: { onHome: () => void }) {
       )}
       {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[#B4472E] pt-20"><span className={button + " !border-[#B4472E] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
       {s.snipping && <Scissors of={s.snipping} />}
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}
+      {looking && <History project={id} onClose={() => setLooking(false)} />}
+      {exporting && <ExportDialog onNew={onNew} onClose={() => setExporting(false)} />}
     </main>
   );
 }

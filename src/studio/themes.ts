@@ -1,5 +1,6 @@
 // Colour themes and font pairings. Scenes only ever read colours from here, so
 // one click restyles a whole episode. Pure data, no React.
+export type World = "journal" | "museum" | "warroom" | "newsreel" | "comic" | "casefile";
 export type Theme = {
   name: string;
   bg: string; // cards-free backdrop
@@ -14,12 +15,13 @@ export type Theme = {
   muted: string;
   accent: string;
   onAccent: string;
+  bright?: string; // the accent as lettering on the backdrop, where the accent itself would sink
   alert: string;
   card: string;
   onCard: string;
   cardMuted: string;
-  // A theme with a world of its own: a journal you leaf through, or a museum you walk through.
-  world?: "journal" | "museum";
+  // A theme with a world of its own: a journal you leaf through, a museum you walk through.
+  world?: World;
   fonts?: string; // the pair that suits it, set along with it
   about?: string;
   sides?: [string, string]; // the two halves of a versus
@@ -55,6 +57,26 @@ export const themes = {
     name: "Museum walk", about: "A lit gallery. You walk from piece to piece.", world: "museum", fonts: "gallery", sides: ["#1F4452", "#5C2027"],
     bg: "#173540", contour: "#24505F", ocean: "#B9CBC4", waterline: "#5F8583", land: "#F3E7C9", landSide: "#10242C", border: "#A58B57", highlight: "#C0582F",
     ink: "#F8F0DC", muted: "#C6CFC4", accent: "#E2B354", onAccent: "#21170A", alert: "#E4572E", card: "#F8F0DC", onCard: "#1C2A2E", cardMuted: "#55625E",
+  },
+  casefile: {
+    name: "Case file", about: "A cork board, photographs, red string. History as a cold case.", world: "casefile", fonts: "typed", sides: ["#2F3F4A", "#7C1F1B"],
+    bg: "#6A4A2C", contour: "#8A6238", ocean: "#C4D0CC", waterline: "#7F9696", land: "#F4EDDA", landSide: "#2A1A0E", border: "#A5987A", highlight: "#B4392C",
+    ink: "#FFF7E4", muted: "#EADBBD", accent: "#C62828", onAccent: "#FFFFFF", bright: "#FFD667", alert: "#E53935", card: "#FBF8EF", onCard: "#1E1A16", cardMuted: "#5E564C",
+  },
+  warroom: {
+    name: "War room", about: "Maps under a lamp, red pencil, orders on the table.", world: "warroom", fonts: "rally", sides: ["#3B5546", "#7A2A20"],
+    bg: "#3A3826", contour: "#5A573E", ocean: "#A9BDB4", waterline: "#64847C", land: "#E9DDB8", landSide: "#1B1D14", border: "#9A8A5C", highlight: "#4C6B57",
+    ink: "#F6EFD8", muted: "#D2CBAE", accent: "#D23B2A", onAccent: "#FFFFFF", bright: "#FF7B5E", alert: "#D23B2A", card: "#EADFBF", onCard: "#23251A", cardMuted: "#5F5C43",
+  },
+  newsreel: {
+    name: "Newsreel", about: "The silent screen of the 1920s. Pictures turn black and white.", world: "newsreel", fonts: "jazz", sides: ["#34312D", "#DCD7CB"],
+    bg: "#191816", contour: "#3A3733", ocean: "#45423D", waterline: "#7A756B", land: "#DAD5C9", landSide: "#0B0A0A", border: "#8F8A7E", highlight: "#625D53",
+    ink: "#F4F0E6", muted: "#BDB7AA", accent: "#E3BF6A", onAccent: "#17130A", alert: "#C4513F", card: "#EFEBE1", onCard: "#171512", cardMuted: "#5E594F",
+  },
+  comic: {
+    name: "Comic book", about: "Halftone dots, fat black lines, loud colours.", world: "comic", fonts: "comic", sides: ["#E8322B", "#1C62B8"],
+    bg: "#1F74CC", contour: "#124E9C", ocean: "#8FD3F4", waterline: "#2F86C8", land: "#FFF3B8", landSide: "#111111", border: "#C9A53A", highlight: "#F0433A",
+    ink: "#FFFFFF", muted: "#E3F0FF", accent: "#FFD91A", onAccent: "#111111", alert: "#E8322B", card: "#FFFFFF", onCard: "#111111", cardMuted: "#474747",
   },
 } as const satisfies Record<string, Theme>;
 export type ThemeId = keyof typeof themes;

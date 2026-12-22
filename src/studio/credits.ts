@@ -9,7 +9,7 @@ export const creditOf = (url: string | undefined) => itemOf(url)?.credit ?? cuto
 // Every source in an episode, once. `named` puts the file's name before it.
 export function creditsOf(sb: Storyboard, named = false): string[] {
   const all = JSON.stringify(sb.scenes.filter((s) => s.type !== "credits"));
-  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" || s.type === "dive" ? [spoken(s.sourceLabel)] : s.type === "photos" ? s.items.map((i) => i.credit ?? "") : s.type === "dataCallout" ? [spoken(s.chartLabel)] : []));
+  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" || s.type === "dive" || s.type === "document" ? [spoken(s.sourceLabel)] : s.type === "photos" ? s.items.map((i) => i.credit ?? "") : s.type === "dataCallout" ? [spoken(s.chartLabel)] : []));
   const found = [...new Set(all.match(/media:[\w-]+/g) ?? [])].flatMap((u) => {
     const m = itemOf(u);
     return m?.credit && !typed.includes(m.credit) ? [named ? `${m.name}: ${m.credit}` : m.credit] : [];

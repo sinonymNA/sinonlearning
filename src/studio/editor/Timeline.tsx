@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
@@ -26,11 +26,12 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   timeline: { name: "Timeline", icon: Clock, about: "Dates in a row" },
   versus: { name: "Versus", icon: Swords, about: "Two sides compared" },
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
+  document: { name: "Document", icon: FileText, about: "Read a letter line by line" },
   question: { name: "Question", icon: CircleHelp, about: "Stop and think, for class" },
   credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };
 export const titleOf = (s: Scene) =>
-  unstar((s.type === "framedClip" || s.type === "dive" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.type === "question" ? s.question : s.headline) || s.narrationText || kinds[s.type].name);
+  unstar((s.type === "framedClip" || s.type === "dive" || s.type === "document" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.type === "question" ? s.question : s.headline) || s.narrationText || kinds[s.type].name);
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.icon);
 
 type Where = { lon?: number; lat?: number; year?: number }; // where and when the story is, as plain numbers so that stills are only redrawn when they change

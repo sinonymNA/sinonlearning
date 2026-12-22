@@ -5,7 +5,8 @@ import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 
 import { Audio } from "@remotion/media";
 import { sceneFrames, sceneStarts, type MapScene as MapSceneData, type Meta, type Scene, type Storyboard, type Transition } from "./schema";
 import { captionWords } from "./text";
-import { themes, type Theme } from "./themes";
+import type { World } from "./themes";
+import { themeOf } from "./look";
 import { cuesFor } from "./sound";
 import { musicLevel, musicPlan, type Stretch } from "./music";
 import { cameraAt, cssOf } from "./camera";
@@ -16,6 +17,7 @@ import { FramedClipScene } from "./scenes/FramedClipScene";
 import { DataCalloutScene } from "./scenes/DataCalloutScene";
 import { CanvasScene, QuoteScene, TimelineScene, TitleScene } from "./scenes/StoryScenes";
 import { VersusScene } from "./scenes/VersusScene";
+import { DocumentScene } from "./scenes/DocumentScene";
 import { DiveScene } from "./scenes/DiveScene";
 import { PhotosScene } from "./scenes/PhotosScene";
 import { CreditsScene } from "./scenes/CreditsScene";
@@ -29,9 +31,9 @@ export type VideoProps = { storyboard: Storyboard };
 
 const variety: Arrival[] = ["wipe", "zoom", "paper", "push", "iris", "ink", "film", "flash", "blinds"];
 // A journal turns its pages; in a museum you walk to the next piece.
-const inWorld: Record<"journal" | "museum", Arrival[]> = { journal: ["page", "paper", "page", "ink"], museum: ["walk"] };
+const inWorld: Record<World, Arrival[]> = { journal: ["page", "paper", "page", "ink"], museum: ["walk"], warroom: ["push", "paper", "wipe", "push"], newsreel: ["film", "iris", "film", "clock"], comic: ["push", "wipe", "zoom", "blinds"], casefile: ["flash", "paper", "push", "flash"] };
 export function arrivals({ meta, scenes }: Storyboard): Arrival[] {
-  const world = (themes[meta.theme] as Theme).world, list = world ? inWorld[world] : variety;
+  const world = themeOf(meta).world, list = world ? inWorld[world] : variety;
   return scenes.map((s, i) => {
     const before = scenes[i - 1];
     if (!before) return "cut";
@@ -95,6 +97,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "dive" && <DiveScene scene={scene} />}
       {scene.type === "photos" && <PhotosScene scene={scene} />}
       {scene.type === "credits" && <CreditsScene scene={scene} />}
+      {scene.type === "document" && <DocumentScene scene={scene} />}
       {scene.type === "question" && <QuestionScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>

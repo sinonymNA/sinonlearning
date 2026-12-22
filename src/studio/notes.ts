@@ -13,7 +13,7 @@ import { comparable, todoIn, wanted } from "./type.ts";
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards" };
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents" };
 
 // The moments at which something new appears in a scene, in seconds. Two
 // exhibits that open a scene are not news, nor is a move of the camera.
@@ -27,7 +27,7 @@ function beats(s: Scene): number[] {
 // Every picture in a scene, with where it came from.
 function pictures(s: Scene): { name: string; credit: string }[] {
   const all = [
-    ...("mediaUrl" in s && s.mediaUrl ? [{ url: s.mediaUrl, name: s.mediaName, credit: s.type === "framedClip" || s.type === "dive" ? s.sourceLabel : "" }] : []),
+    ...("mediaUrl" in s && s.mediaUrl ? [{ url: s.mediaUrl, name: s.mediaName, credit: s.type === "framedClip" || s.type === "dive" || s.type === "document" ? s.sourceLabel : "" }] : []),
     ...(s.type === "photos" ? s.items.map((p) => ({ url: p.mediaUrl, name: p.mediaName, credit: p.credit ?? "" })) : []),
     ...(s.type === "versus" && s.layout !== "reveal" ? [s.left, s.right].map((x) => ({ url: x.mediaUrl, name: x.mediaName, credit: "" })) : []),
     ...(s.type === "timeline" ? s.events.map((e) => ({ url: e.mediaUrl ?? "", name: "", credit: "" })) : []),
@@ -57,9 +57,9 @@ export function notesFor(sb: Storyboard): Note[] {
     if (still >= 6.5 && !moving(s) && s.type !== "question") add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
     if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
     if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
-    if ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : "This scene is waiting for a picture or clip.");
+    if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
-    if ((s.type === "framedClip" || s.type === "dive") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
+    if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
     if (s.type === "dataCallout" && s.chartPoints && !s.chartLabel) add(s, "Proof", "This chart has no source.");
     if (s.type === "dataCallout") for (const text of [s.sublabel, s.chartLabel]) if (todoIn(text)) add(s, "Proof", `Your note to yourself: “${todoIn(text)}” It stays out of the video. Check it, then say where the figure is from.`);
     if (s.type === "credits" && !s.people.some((p) => p.name.trim())) add(s, "Missing", "Put your name on it.");
@@ -68,6 +68,8 @@ export function notesFor(sb: Storyboard): Note[] {
     const late = momentsOf(s).find((m) => m.key.startsWith("layer:") && m.at >= s.durationInSeconds - 0.3);
     if (late) add(s, "Missing", `${late.name} arrives after the scene is over, so nobody sees it. Bring it forward under “When things land”.`);
     if (s.hushAt !== undefined && !music.stretches.some((m) => m.from < starts[i] + s.durationInSeconds && m.to > starts[i])) add(s, "Missing", "The music is meant to fall silent here, but none is playing. Pick a soundtrack in Sound.");
+    if (s.type === "document" && s.mediaUrl && !s.spots.length) add(s, "Pace", "Mark the line that matters. The camera will go to it.");
+    if (s.type === "versus" && s.layout === "accounts") for (const x of [s.left, s.right]) if (!x.label.trim() || !x.value?.trim()) add(s, "Proof", "Say who gives each account, and where they stood when it happened.");
     // History has to hold up.
     const { year } = storyAt(sb, i);
     const wrong = s.type === "map" ? s.highlights.map((h) => outOfTime(h.country, year)).find(Boolean) : null;

@@ -75,7 +75,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const portrait = usePortrait();
   const square = useShape() === "square", stack = portrait || square;
   const pop = usePop();
-  const accent = scene.accentColor ?? t.accent;
+  const accent = scene.accentColor ?? t.bright ?? t.accent;
   const points = scene.chartPoints && scene.chartPoints.length > 1 ? scene.chartPoints : null;
   const bullets = scene.bulletPoints ?? [];
   const hasSide = !!points || bullets.length > 0;
@@ -100,7 +100,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
         <div style={{ width: colW }}>
           <MovingType text={scene.headline} w={colW} h={metric ? (portrait ? 260 : square ? 110 : 190) : square && hasSide ? 230 : 460} max={metric ? (portrait ? 104 : 84) : 150} />
           {metric && (
-            <div style={{ ...displayType(f, size), lineHeight: 1.02, color: accent, whiteSpace: "nowrap", opacity: Math.min(1, land * 2), transform: `scale(${0.7 + land * 0.3})`, transformOrigin: "0% 60%", margin: `${size * 0.04}px 0` }}>
+            <div style={{ ...displayType(f, size), lineHeight: 1.02, color: accent, whiteSpace: "nowrap", opacity: Math.min(1, land * 2), transform: `scale(${0.7 + land * 0.3})`, transformOrigin: "0% 60%", margin: `${size * 0.08}px 0 ${size * 0.04}px` }}>
               {metricAt(figure, progress(frame, shown + 2, shown + 2 + span))}
               {unit && <Lines text={unit} w={colW} h={size * 0.75} max={size * 0.5} style={{ marginTop: -size * 0.06, opacity: progress(frame, shown + 8, shown + 20) }} />}
             </div>

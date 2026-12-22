@@ -8,6 +8,7 @@ import { boardFrom, templates } from "../templates";
 import { withLook } from "../actions";
 import { themeIds, type ThemeId } from "../themes";
 import { beats, storyFrom, type Answers } from "../story";
+import { forgetProject } from "../versions";
 import { deleteProject, unpackProject, type Project } from "../media";
 import { parseStoryboard } from "../schema";
 import { button, FileButton, iconButton, lime, note, primary, tile } from "./fields";
@@ -165,7 +166,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
                       <p className="text-sm font-bold">Delete this episode for good?</p>
                       <div className="flex gap-2">
                         <button type="button" className={button} onClick={() => setDoomed(null)}>Keep it</button>
-                        <button type="button" className={primary + " !bg-[#B3261E]"} onClick={() => void deleteProject(p.id).then(onGone)}>Delete</button>
+                        <button type="button" className={primary + " !bg-[#B3261E]"} onClick={() => void Promise.all([deleteProject(p.id), forgetProject(p.id).catch(() => {})]).then(onGone)}>Delete</button>
                       </div>
                     </div>
                   ) : <button type="button" aria-label={`Delete ${p.storyboard.meta.title}`} className={iconButton + " absolute bottom-2.5 right-2"} onClick={() => setDoomed(p.id)}><Trash2 size={15} /></button>}

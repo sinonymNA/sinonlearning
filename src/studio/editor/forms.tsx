@@ -1,6 +1,6 @@
 // The inspector: every setting of the selected scene or layer.
 import { useDeferredValue, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
@@ -15,10 +15,12 @@ import { moveLayer } from "../actions";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, lime, ListField, note, NumberField, primary, Section, SelectField, SliderField, TextField, warn } from "./fields";
 import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
-import { diveTimes } from "../sound";
+import { diveTimes, spotTimes } from "../sound";
 import { SceneRecorder, useSceneVoice } from "./Recorder";
 import { CameraForm, ScoreForm, TimingForm } from "./Timing";
 import { Selfie } from "./Selfie";
+import { Words } from "./Words";
+import { LineMarker } from "./LineMarker";
 import { oldMap, storyAt } from "../era";
 import { keepMakers, useStudio } from "./store";
 
@@ -32,7 +34,7 @@ export const transitionNames = { auto: "Surprise me", cut: "Cut", fade: "Fade", 
 const enterNames = { pop: "Pop", bounce: "Bounce", toss: "Tossed in", stamp: "Stamp", swing: "Swing in", spin: "Spin in", flip: "Flip", unroll: "Unroll", focus: "Into focus", neon: "Neon flicker", glitch: "Glitch", fade: "Fade", up: "Slide up", down: "Drop down", left: "From left", right: "From right", none: "Already there" } as const;
 const exitNames = { none: "With the scene", fade: "Fade", shrink: "Shrink", tear: "Tears in half", burn: "Burns up", spin: "Spins away", focus: "Blurs out", glitch: "Glitch", up: "Flies up", down: "Falls", left: "To the left", right: "To the right" } as const;
 const motionNames = { none: "Stays still", stopMotion: "Stop motion", float: "Floats", swing: "Swings", wiggle: "Wiggles", heartbeat: "Heartbeat", pulse: "Pulses", grow: "Grows slowly", shake: "Trembles", spin: "Turns", flicker: "Flickers" } as const;
-const effectNames: Record<Effect, string> = { film: "Old film", vhs: "VHS tape", dust: "Dust", snow: "Snow", rain: "Rain", embers: "Embers", smoke: "Smoke", confetti: "Confetti", money: "Raining money", spotlight: "Spotlight", shake: "Shaky camera" };
+export const effectNames: Record<Effect, string> = { film: "Old film", vhs: "VHS tape", dust: "Dust", snow: "Snow", rain: "Rain", embers: "Embers", smoke: "Smoke", confetti: "Confetti", money: "Raining money", spotlight: "Spotlight", shake: "Shaky camera" };
 const list = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T, string][];
 
 export const countryList = (): CountryInfo[] => [...(worldNow("50m") ?? worldNow("110m"))?.countries.values() ?? []].map(({ name, center, zoom }) => ({ name, center, zoom }));
@@ -115,7 +117,7 @@ function Coords({ name, value, onChange }: { name: string; value: [number, numbe
 }
 
 function MapForm({ scene }: { scene: SceneOf<"map"> }) {
-  const { setScene: set, pinning, setPinning, sb } = useStudio();
+  const { setScene: set, pinning, setPinning, outline, setOutline, closeOutline, player, sb } = useStudio();
   const { year } = storyAt(sb, sb.scenes.indexOf(scene));
   const pin = (i: number, p: Partial<Pin>, k = Object.keys(p).join()) => set({ pins: at(scene.pins, i, p) }, `pin${i}${k}`);
   const route = (i: number, p: Partial<Route>, k = Object.keys(p).join()) => set({ routes: at(scene.routes, i, p) }, `route${i}${k}`);
@@ -146,6 +148,23 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
           </div>
         ))}
         {scene.highlights.length > 0 && <p className={note}>These are today&apos;s borders. Say so if the story is older than they are.</p>}
+      </Section>
+      <Section title={`Territories (${scene.areas.length})`} open={scene.areas.length > 0}>
+        <button type="button" aria-pressed={!!outline} className={button + (outline ? " !bg-[#F0BE4E]" : "")} onClick={() => { player.current?.pause(); if (outline) closeOutline(); else setOutline([]); }}><PenLine size={14} /> {outline ? "Done" : "Draw a territory"}</button>
+        <p className={note}>For borders as they were. Click round the land on the video. Go straight over the sea: the coast trims it.</p>
+        {scene.areas.map((a, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+            <div className="flex items-end gap-1">
+              <TextField label={`Territory ${i + 1}`} value={a.label} placeholder="New France" onChange={(label) => set({ areas: at(scene.areas, i, { label }) }, `al${i}`)} />
+              <button type="button" className={iconButton} aria-label={`Remove territory ${i + 1}`} onClick={() => set({ areas: without(scene.areas, i) }, "")}><Trash2 size={15} /></button>
+            </div>
+            <div className="flex gap-2">
+              <ColorField label="Colour" value={a.color} onChange={(color) => set({ areas: at(scene.areas, i, { color }) }, `ac${i}`)} />
+              <NumberField label="Gone after (seconds)" min={0} max={120} step={0.5} value={a.until ?? scene.durationInSeconds} onChange={(v) => set({ areas: at(scene.areas, i, { until: v >= scene.durationInSeconds ? undefined : v }) }, `au${i}`)} />
+            </div>
+            <CheckField label="Colour the sea too" checked={a.overSea} onChange={(overSea) => set({ areas: at(scene.areas, i, { overSea }) }, "")} />
+          </div>
+        ))}
       </Section>
       <Section title={`Pins (${scene.pins.length})`}>
         <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[#F0BE4E]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
@@ -185,7 +204,7 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
             )}
             <div className="flex gap-2">
               <SelectField label="Travelling" value={r.traveller} options={[["none", "Arrow"], ["ship", "Ship"], ["train", "Train"], ["plane", "Plane"], ["truck", "Truck"], ["coins", "Coins"], ["wheat", "Grain"], ["swords", "Army"], ["scroll", "Ideas"]]} onChange={(traveller) => route(i, { traveller })} />
-              <SelectField label="Line" value={r.style} options={[["solid", "Solid"], ["dashed", "Dashed"]]} onChange={(style) => route(i, { style })} />
+              <SelectField label="Line" value={r.style} options={[["solid", "Solid"], ["dashed", "Dashed"], ["army", "Army on the march"]]} onChange={(style) => route(i, { style })} />
               <ColorField label="Colour" value={r.color} onChange={(color) => route(i, { color })} />
             </div>
             <SliderField label="Bend" min={-0.6} max={0.6} step={0.02} value={r.bend} onChange={(bend) => route(i, { bend })} />
@@ -361,8 +380,8 @@ function CalloutForm({ scene }: { scene: SceneOf<"dataCallout"> }) {
   );
 }
 
-const layoutNames = { split: "Split screen", pair: "Two exhibits", scale: "On the scales", bars: "To scale", tape: "Tale of the tape", myth: "Myth and fact", reveal: "Then and now" } as const;
-const sideNames: Partial<Record<SceneOf<"versus">["layout"], [string, string]>> = { myth: ["What people say", "What is true"], reveal: ["Then", "Now"] };
+const layoutNames = { split: "Split screen", pair: "Two exhibits", scale: "On the scales", bars: "To scale", tape: "Tale of the tape", myth: "Myth and fact", reveal: "Then and now", accounts: "Two witnesses" } as const;
+const sideNames: Partial<Record<SceneOf<"versus">["layout"], [string, string]>> = { myth: ["What people say", "What is true"], reveal: ["Then", "Now"], accounts: ["First witness", "Second witness"] };
 // Every arrangement, drawn with this scene's own words and pictures.
 function VersusPicker({ scene }: { scene: SceneOf<"versus"> }) {
   const { sb, setScene, peek } = useStudio();
@@ -385,6 +404,42 @@ function LayoutStill({ scene, layout, width }: { scene: SceneOf<"versus">; layou
   const { sb } = useStudio();
   const own = useMemo(() => ({ ...scene, layout, layers: [], effects: [] }), [scene, layout]);
   return <span className="block overflow-hidden rounded-lg text-left"><SceneStill scene={own} meta={sb.meta} width={width} /></span>;
+}
+
+function DocumentForm({ scene }: { scene: SceneOf<"document"> }) {
+  const { setScene: set, peek, player } = useStudio();
+  const [marking, setMarking] = useState<number | null>(null); // which line, or -1 for a new one
+  const times = spotTimes(scene);
+  const line = (i: number, p: object, key: string) => set({ spots: at(scene.spots, i, p) }, key + i);
+  return (
+    <>
+      <Section title="The document">
+        <MainMedia scene={scene} />
+        <TextField label="What it is" value={scene.caption} placeholder="Jackson\u2019s veto message, 1832" onChange={(caption) => set({ caption })} />
+        <TextField label="Source" value={scene.sourceLabel} placeholder="Archive, year, licence" onChange={(sourceLabel) => set({ sourceLabel })} />
+      </Section>
+      <Section title={`Marked lines (${scene.spots.length})`}>
+        <button type="button" className={button} disabled={!playable(scene.mediaUrl) || scene.spots.length >= 8} onClick={() => { player.current?.pause(); setMarking(-1); }}><Highlighter size={14} /> Mark a line</button>
+        <p className={note}>The camera closes in on each line in turn. Give the words as written, then say them your way or in English.</p>
+        {scene.spots.map((s, i) => (
+          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+            <TextField label={`Line ${i + 1}, as written`} rows={2} value={s.words} placeholder="*Star* words to highlight them" onChange={(words) => line(i, { words }, "sw")} />
+            <TextField label="In plain English" rows={2} value={s.plain} onChange={(plain) => line(i, { plain }, "sp")} />
+            <div className="flex gap-1">
+              <button type="button" className={button} onClick={() => setMarking(i)}>Mark again</button>
+              <button type="button" className={iconButton} aria-label={`Play line ${i + 1}`} onClick={() => peek(times[i] - 0.3, 3.4)}><Play size={14} /></button>
+              <button type="button" className={iconButton} aria-label={`Remove line ${i + 1}`} onClick={() => set({ spots: without(scene.spots, i) }, "")}><Trash2 size={15} /></button>
+            </div>
+          </div>
+        ))}
+      </Section>
+      {marking !== null && <LineMarker scene={scene} at={marking} onClose={() => setMarking(null)} onDone={(box) => {
+        setMarking(null);
+        const n = marking < 0 ? scene.spots.length + 1 : scene.spots.length;
+        set({ spots: marking < 0 ? [...scene.spots, { ...box, words: "", plain: "" }] : at(scene.spots, marking, box), durationInSeconds: Math.max(scene.durationInSeconds, 2 + n * 3) }, "");
+      }} />}
+    </>
+  );
 }
 
 function QuestionForm({ scene }: { scene: SceneOf<"question"> }) {
@@ -469,7 +524,8 @@ function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | Sce
         <VersusPicker scene={scene} />
         {scene.layout === "bars" && !comparable(scene.left.value, scene.right.value) && <p className={warn}>To draw these to scale, give both sides a number of the same thing, like 40 ships and 12 ships.</p>}
         <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
-        {scene.layout !== "myth" && scene.layout !== "reveal" && <ChoiceField label="Winner" value={scene.winner} options={[["none", "No winner"], ["left", "Left"], ["right", "Right"]]} onChange={(winner) => set({ winner })} />}
+        {scene.layout === "accounts" && <TextField label="What we can say for sure" rows={2} value={scene.verdict} placeholder="Both say the soldiers fired. Only one says who shouted first." onChange={(verdict) => set({ verdict })} />}
+        {scene.layout !== "myth" && scene.layout !== "reveal" && scene.layout !== "accounts" && <ChoiceField label="Winner" value={scene.winner} options={[["none", "No winner"], ["left", "Left"], ["right", "Right"]]} onChange={(winner) => set({ winner })} />}
       </Section>
       {scene.layout === "tape" && (
         <Section title="Rows">
@@ -491,8 +547,8 @@ function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | Sce
       {(["left", "right"] as const).map((k) => (
         <Section key={k} title={sideNames[scene.layout]?.[k === "left" ? 0 : 1] ?? (k === "left" ? "Left side" : "Right side")}>
           <TextField label={scene.layout === "myth" ? "Words" : "Name"} rows={scene.layout === "myth" ? 2 : undefined} value={scene[k].label} onChange={(label) => set({ [k]: { ...scene[k], label } }, k + "l")} />
-          <TextField label={scene.layout === "myth" ? "Stamp" : scene.layout === "reveal" ? "Year" : "Number"} value={scene[k].value ?? ""} placeholder={scene.layout === "myth" ? (k === "left" ? "Myth" : "Fact") : undefined} onChange={(v) => set({ [k]: { ...scene[k], value: opt(v) } }, k + "v")} />
-          <TextField label="Note" value={scene[k].note ?? ""} onChange={(v) => set({ [k]: { ...scene[k], note: opt(v) } }, k + "n")} />
+          <TextField label={scene.layout === "myth" ? "Stamp" : scene.layout === "reveal" ? "Year" : scene.layout === "accounts" ? "Who they were, and when" : "Number"} value={scene[k].value ?? ""} placeholder={scene.layout === "myth" ? (k === "left" ? "Myth" : "Fact") : undefined} onChange={(v) => set({ [k]: { ...scene[k], value: opt(v) } }, k + "v")} />
+          <TextField label={scene.layout === "accounts" ? "Their words" : "Note"} rows={scene.layout === "accounts" ? 3 : undefined} value={scene[k].note ?? ""} onChange={(v) => set({ [k]: { ...scene[k], note: opt(v) } }, k + "n")} />
           <FileButton label={`Picture for the ${k} side`} accept="image/*,video/*" onFiles={(f) => void upload(f[0], (mediaUrl, mediaType) => set({ [k]: { ...scene[k], mediaUrl, mediaType } }, ""))}><Upload size={14} /> {scene[k].mediaUrl ? "Change picture" : "Add picture"}</FileButton>
         </Section>
       ))}
@@ -571,8 +627,9 @@ export function SceneInspector() {
   const { scene } = useStudio();
   return (
     <>
-      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
       <VoiceForm scene={scene} />
+      {scene.narrationText.trim() && <Section title="Cut it by the words" open={false}><Words key={scene.id} scene={scene} /></Section>}
       <TimingForm key={scene.id} scene={scene} />
       <CameraForm scene={scene} />
       <ScoreForm scene={scene} />

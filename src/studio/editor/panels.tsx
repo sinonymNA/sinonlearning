@@ -1,7 +1,7 @@
 // The panels on the left: add things, write the script, find pictures, and set
 // the look and sound of the whole episode.
 import { useEffect, useRef, useState } from "react";
-import { ClipboardCopy, Clock, Mic, Music, Pause, Play, Search, Trash2, Upload } from "lucide-react";
+import { ClipboardCopy, Clock, Mic, Music, Palette, Pause, Play, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
 import { fontPairIds, fontPairs, themes, type Theme, type ThemeId } from "../themes";
 import { icons } from "../icons";
@@ -10,10 +10,13 @@ import { fetchPicture, searchCommons, type FreePicture } from "../commons";
 import { searchMuseums } from "../museum";
 import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
+import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt } from "../prompt";
-import { withLook } from "../actions";
+import { withLook, withOwnLook } from "../actions";
+import { lookFrom, themeOf } from "../look";
+import { pixelsOf } from "./pixels";
 import { readingTime, scriptToScenes } from "../script";
 import { strokes } from "../scenes/Layers";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, TextField, tile, warn } from "./fields";
@@ -22,8 +25,8 @@ import { kinds, titleOf } from "./Timeline";
 import { Teleprompter } from "./Recorder";
 import { useStudio } from "./store";
 
-const markNames = { circle: "Circle", underline: "Underline", arrow: "Arrow", curve: "Curved arrow", highlight: "Highlight", cross: "Cross", box: "Box", scribble: "Scribble" };
-const markShape = { circle: 1.5, underline: 5, arrow: 2.6, curve: 1.3, highlight: 6, cross: 1, box: 1.5, scribble: 2.4 };
+export const markNames = { circle: "Circle", underline: "Underline", arrow: "Arrow", curve: "Curved arrow", highlight: "Highlight", cross: "Cross", box: "Box", scribble: "Scribble" };
+export const markShape = { circle: 1.5, underline: 5, arrow: 2.6, curve: 1.3, highlight: 6, cross: 1, box: 1.5, scribble: 2.4 };
 const stickers = [["rice-bale", "Rice bale", 1.625], ["gold-koban", "Gold coin", 0.64], ["rice-ticket", "Rice ticket", 0.655], ["kura-warehouse", "Warehouse", 1.19], ["trading-ship", "Trading ship", 1.1875]] as const;
 
 // Ready-made cut-outs. One tap puts one on the scene.
@@ -150,11 +153,11 @@ export function PartnerPrompt() {
 }
 
 // The worlds come first: they change how the whole video is staged.
-const looks: ThemeId[] = ["journal", "museum", "atlas", "daylight", "midnight", "classic"];
-export function LookPicker({ value, onPick, dark }: { value: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean }) {
+const looks: ThemeId[] = ["journal", "museum", "casefile", "warroom", "newsreel", "comic", "atlas", "daylight", "midnight", "classic"];
+export function LookPicker({ value, onPick, dark }: { value?: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean }) {
   return (
     <div role="group" aria-label="Look" className={dark ? "-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0" : "grid grid-cols-2 gap-2"}>
-      {(dark ? looks.slice(0, 3) : looks).map((id) => {
+      {(dark ? looks.slice(0, 7) : looks).map((id) => {
         const t: Theme = themes[id], f = fontPairs[(t.fonts ?? "chunky") as keyof typeof fontPairs];
         return (
           <button key={id} type="button" aria-pressed={value === id} aria-label={`${t.name} look`} onClick={() => onPick(id)}
@@ -315,14 +318,49 @@ export function MediaPanel() {
   );
 }
 
+// Colours taken from a picture: a poster, an old map, a painting.
+function OwnLook() {
+  const { sb, update, say } = useStudio();
+  const own = sb.meta.own, used = [...new Set(JSON.stringify(sb.scenes).match(/media:[\w-]+/g) ?? [])].filter((u) => itemOf(u)?.type === "image" && playable(u)).slice(0, 8);
+  async function from(url: string) {
+    try {
+      const look = lookFrom(await pixelsOf(url));
+      if (!look) return say("This picture has no colours to take.", true);
+      update((x) => withOwnLook(x, look));
+      say("The whole video now wears this picture\u2019s colours.");
+    } catch {
+      say("This picture could not be read.", true);
+    }
+  }
+  return (
+    <div className={`space-y-2 rounded-xl border-2 p-2.5 ${own ? "border-[#B4472E]" : "border-[#E2DACB]"}`}>
+      <p className="text-[13px] font-bold">Make your own look</p>
+      {own && <div className="flex h-8 overflow-hidden rounded-lg border border-[#E2DACB]" aria-label="The colours of your look" role="img">{([own.bg, own.ocean, own.accent, own.highlight, own.land, own.card] as const).map((c, i) => <span key={i} className="flex-1" style={{ backgroundColor: c }} />)}</div>}
+      <FileButton label="Take the colours of a picture" accept="image/*" onFiles={(f) => { const url = URL.createObjectURL(f[0]); void from(url).finally(() => URL.revokeObjectURL(url)); }}><Palette size={14} /> Take the colours of a picture</FileButton>
+      {used.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pictures in this episode">
+          {used.map((u) => (
+            <button key={u} type="button" aria-label={`Colours of ${itemOf(u)?.name ?? "this picture"}`} onClick={() => void from(playable(u))} className="size-12 cursor-pointer overflow-hidden rounded-lg border border-[#E2DACB] bg-[#F6F1E7] hover:border-[#B4472E]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL */}
+              <img src={playable(u)} alt="" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+      <p className={note}>A poster, an old map, a painting. Unreadable pairs of colours are pushed apart for you.</p>
+    </div>
+  );
+}
+
 export function StylePanel() {
   const { sb, setMeta, update } = useStudio();
   const { meta } = sb;
   return (
     <>
       <Section title="Look">
-        <LookPicker value={meta.theme} onPick={(id) => update((x) => withLook(x, id))} />
-        <ColorField label="Accent" value={meta.accent} fallback={themes[meta.theme].accent} onChange={(accent) => setMeta({ accent })} />
+        <LookPicker value={meta.own ? undefined : meta.theme} onPick={(id) => update((x) => withLook(x, id))} />
+        <OwnLook />
+        <ColorField label="Accent" value={meta.accent} fallback={themeOf({ ...meta, accent: undefined }).accent} onChange={(accent) => setMeta({ accent })} />
       </Section>
       <Section title="Fonts">
         <div className="grid grid-cols-2 gap-2">
@@ -442,12 +480,18 @@ export function SoundPanel() {
 
 // Notes on the draft. Clicking one goes to its scene.
 export function CoachPanel() {
-  const { sb, select, update } = useStudio();
+  const { sb, select, update, say } = useStudio();
   const notes = notesFor(sb);
   const short = (s: Scene) => !s.voiceUrl && !!s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5;
   return (
     <Section title={notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""} on this draft` : "No notes"}>
       <p className={note}>{notes.length ? "Simple rules of thumb, not a verdict. Break them on purpose." : "Strong opening, steady pace, sources named. Go and record it."}</p>
+      <button type="button" className={button} onClick={() => {
+        const { board, fixed } = tidyBoard(sb);
+        if (!fixed.length) return say("Nothing is out of place.");
+        update(() => board);
+        say(`${fixed.length} thing${fixed.length > 1 ? "s" : ""} put right: ${[...new Set(fixed.map((f) => f.what))].join(", ")}. Undo puts ${fixed.length > 1 ? "them" : "it"} back.`);
+      }}><Sparkles size={14} /> Tidy the layout</button>
       {sb.scenes.some(short) && <button type="button" className={button} onClick={() => update((x) => ({ ...x, scenes: x.scenes.map((s) => (short(s) ? { ...s, durationInSeconds: readingTime(s.narrationText) } : s)) }))}><Clock size={14} /> Make every scene fit its words</button>}
       <ul className="space-y-2">
         {notes.map((n) => {
