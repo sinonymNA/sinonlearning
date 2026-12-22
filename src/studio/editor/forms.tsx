@@ -1,14 +1,16 @@
 // The inspector: every setting of the selected scene or layer.
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Crosshair, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Trash2, Upload } from "lucide-react";
-import { effects, transitions, looks, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
+import { ArrowDown, ArrowUp, Copy, Crosshair, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { effects, halos, transitions, looks, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
 import { readingTime } from "../script";
 import { addMedia, isMissing, itemOf, playable, refOf } from "../media";
 import { cutOut } from "../cutout";
+import { creditOf } from "../credits";
+import { haloColors } from "../scenes/Layers";
 import { moveLayer } from "../actions";
-import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, ListField, note, NumberField, Section, SelectField, SliderField, TextField, warn } from "./fields";
+import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, lime, ListField, note, NumberField, primary, Section, SelectField, SliderField, TextField, warn } from "./fields";
 import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
 import { diveTimes } from "../sound";
@@ -56,6 +58,7 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
 // The picture or clip a scene is built around.
 function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
   const { addMain, setScene } = useMain();
+  const { setSnipping, player } = useStudio();
   const has = !!scene.mediaUrl;
   const src = playable(scene.mediaUrl);
   return (
@@ -72,6 +75,7 @@ function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
             <Upload size={14} /> {has ? "Replace" : "Upload clip or picture"}
           </FileButton>
           {has && <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
+          {src && scene.mediaType !== "video" && <button type="button" className={button} onClick={() => { player.current?.pause(); setSnipping({ url: scene.mediaUrl, name: scene.mediaName ?? "Picture", credit: creditOf(scene.mediaUrl) }); }}><SquareScissors size={14} /> Cut someone out</button>}
         </div>
       </div>
       {isMissing(scene.mediaUrl) && <p className={warn}>{scene.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
@@ -467,8 +471,30 @@ export function SceneInspector() {
   );
 }
 
+function PopIt({ l }: { l: LayerOf<"image"> }) {
+  const { setLayer: set, pop } = useStudio();
+  return (
+    <Section title="Pop it">
+      <button type="button" className={lime + " w-full"} onClick={pop}><Sparkles size={15} /> {l.halo === "none" ? "Pop it" : "Another colour"}</button>
+      {l.halo === "none" ? <p className={note}>Adds a printed circle, a dash of colour and a springy entrance. Best on a cut-out.</p> : (
+        <>
+          <div role="group" aria-label="Circle colour" className="flex flex-wrap gap-2">
+            {halos.map((h) => (
+              <button key={h} type="button" aria-label={h === "none" ? "No circle" : `${h[0].toUpperCase()}${h.slice(1)} circle`} aria-pressed={l.halo === h} onClick={() => set(h === "none" ? { halo: h, sparks: false } : { halo: h })}
+                className={`flex size-10 cursor-pointer items-center justify-center rounded-full border-2 text-lg lg:size-8 ${l.halo === h ? "border-[#0B3D2C]" : "border-[#CFE3D7]"}`} style={{ backgroundColor: h === "none" ? "#FFFFFF" : haloColors[h] }}>
+                {h === "none" && "×"}
+              </button>
+            ))}
+          </div>
+          <CheckField label="Dashes beside it" checked={l.sparks} onChange={(sparks) => set({ sparks })} />
+        </>
+      )}
+    </Section>
+  );
+}
+
 function CutOut({ l }: { l: LayerOf<"image"> }) {
-  const { setLayer: set, say } = useStudio();
+  const { setLayer: set, say, setSnipping, player } = useStudio();
   const [tolerance, setTolerance] = useState(28);
   const [busy, setBusy] = useState(false);
   const from = l.originalUrl ?? l.mediaUrl;
@@ -478,7 +504,7 @@ function CutOut({ l }: { l: LayerOf<"image"> }) {
       const blob = itemOf(from)?.blob ?? (await (await fetch(playable(from))).blob());
       const out = await cutOut(blob, tolerance, outline);
       if (out.cleared < 0.02) return say("No plain background was found. Raise the strength, or crop closer to the subject first.");
-      const m = await addMedia(out.blob, `${(l.mediaName ?? "Picture").replace(/\.\w+$/, "")} cut-out.png`, { credit: itemOf(from)?.credit });
+      const m = await addMedia(out.blob, `${(l.mediaName ?? "Picture").replace(/\.\w+$/, "")} cut-out.png`, { credit: creditOf(from) });
       set({ mediaUrl: refOf(m), originalUrl: from, aspect: out.aspect, style: "plain", cropX: 0.5, cropY: 0.5, cropZoom: 1 }, "");
     } catch {
       say("This picture could not be cut out. Save it to your computer and upload it first.", true);
@@ -488,7 +514,8 @@ function CutOut({ l }: { l: LayerOf<"image"> }) {
   }
   return (
     <Section title="Cut out">
-      <p className={note}>Removes a plain background. It suits scans, coins, stamps and portraits on a blank wall.</p>
+      <button type="button" className={primary + " w-full"} disabled={!playable(from)} onClick={() => { player.current?.pause(); setSnipping({ url: from, name: l.mediaName ?? "Picture", credit: creditOf(from), layer: l.id }); }}><SquareScissors size={15} /> Cut someone out</button>
+      <p className={note}>Draw round a person or a thing. For a picture on a plain background, let the page do it:</p>
       <SliderField label="Strength" min={6} max={90} step={2} value={tolerance} onChange={setTolerance} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={busy || !playable(from)} onClick={() => void run(true)}><Scissors size={14} /> {busy ? "Cutting…" : "Sticker edge"}</button>
@@ -538,6 +565,7 @@ export function LayerInspector({ layer: l }: { layer: Layer }) {
             </div>
             {l.mediaType === "video" && <Trim key={l.mediaUrl} url={l.mediaUrl} start={l.startFromSeconds} uses={max} onChange={(startFromSeconds) => set({ startFromSeconds })} />}
           </Section>
+          <PopIt l={l} />
           {l.mediaType !== "video" && <CutOut key={l.id} l={l} />}
           <Section title="Crop" open={false}>
             <SliderField label="Shape" min={0.4} max={2.5} step={0.05} value={Math.min(2.5, Math.max(0.4, l.aspect))} show={(v) => (v > 1.05 ? "wide" : v < 0.95 ? "tall" : "square")} onChange={(aspect) => set({ aspect })} />

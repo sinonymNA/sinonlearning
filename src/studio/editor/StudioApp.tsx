@@ -1,8 +1,8 @@
 "use client";
 // Sinon Story Studio. The home screen picks an episode; the editor shows it as
 // a video you can take hold of, with a timeline under it.
-import { useEffect, useRef, useState } from "react";
-import { GraduationCap, ArrowLeft, Braces, Check, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, Undo2, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GraduationCap, ArrowLeft, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
 import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
 import { loadStudioFonts } from "../exportVideo";
@@ -12,6 +12,8 @@ import { LayerInspector, SceneInspector } from "./forms";
 import { CoachPanel, AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, StylePanel } from "./panels";
 import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
+import { Scissors } from "./Scissors";
+import { useView, useWide } from "./screen";
 import { Stage } from "./Stage";
 import { kinds, Timeline } from "./Timeline";
 import { StudioProvider, useStudio } from "./store";
@@ -27,6 +29,32 @@ const tabs = {
   coach: { name: "Coach", icon: GraduationCap, panel: CoachPanel },
   json: { name: "Code", icon: Braces, panel: JsonPanel },
 };
+
+type Tab = keyof typeof tabs | "edit"; // "edit" is the settings, which have their own column on a desk
+
+// A phone's panel: it slides up under the video, never over it. Pull its
+// handle up for more room, or down to put it away.
+function Sheet({ name, title, full, onClose, children }: { name: string; title: string; full: boolean; onClose: () => void; children: ReactNode }) {
+  const [tall, setTall] = useState(false);
+  const from = useRef<number | null>(null);
+  return (
+    <aside id={name === "Settings" ? "inspector" : undefined} aria-label={name} className="order-2 flex shrink-0 flex-col rounded-t-2xl border-t border-[#D5E8DC] bg-white shadow-[0_-8px_24px_rgba(11,61,44,0.12)]" style={{ height: full ? "64%" : tall ? "74%" : "50%", transition: "height 180ms ease-out" }}>
+      <div className="relative flex shrink-0 touch-none items-center pl-4 pr-1.5 pt-1.5" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("button")) { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); } }}
+        onPointerUp={(e) => {
+          const by = from.current === null ? 0 : e.clientY - from.current;
+          from.current = null;
+          if (by < -24) setTall(true);
+          else if (by > 24) (tall ? () => setTall(false) : onClose)();
+        }} onPointerCancel={() => (from.current = null)}>
+        <span aria-hidden className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-[#CFE3D7]" />
+        <h2 className="flex-1 text-[15px] font-bold">{title}</h2>
+        <button type="button" className={iconButton} aria-label={tall ? "Make the panel smaller" : "Make the panel taller"} onClick={() => setTall(!tall)}>{tall ? <ChevronDown size={19} /> : <ChevronUp size={19} />}</button>
+        <button type="button" className={iconButton + " !w-auto px-3 text-[13px] font-bold !text-[#0E7A49]"} onClick={onClose}>Done</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">{children}</div>
+    </aside>
+  );
+}
 
 export default function StudioApp() {
   const [projects, setProjects] = useState<Project[] | null>(null);
@@ -64,7 +92,8 @@ export default function StudioApp() {
 function Editor({ onHome }: { onHome: () => void }) {
   const s = useStudio();
   const { sb, scene, layer, player } = s;
-  const [tab, setTab] = useState<keyof typeof tabs | null>("add");
+  const wide = useWide(), view = useView();
+  const [tab, setTab] = useState<Tab | null>(wide ? "add" : null);
   const [exporting, setExporting] = useState(false);
   const [dropping, setDropping] = useState(false);
   useLibrary(); // pictures and sounds appear the moment they are added
@@ -116,64 +145,86 @@ function Editor({ onHome }: { onHome: () => void }) {
     };
   }, []);
 
-  const Panel = tab && tabs[tab].panel;
+  // On a phone, whatever was just added comes into view, and new words can be typed straight away.
+  const count = sb.scenes.reduce((n, x) => n + 1 + x.layers.length, 0);
+  const pictures = sb.scenes.map((x) => ("mediaUrl" in x && x.mediaUrl) || ("items" in x && x.items.length) || "").join();
+  const [had, setHad] = useState({ count, pictures });
+  if (had.count !== count || had.pictures !== pictures) {
+    setHad({ count, pictures });
+    if (!wide && (count > had.count || (count === had.count && pictures.length >= had.pictures.length)) && (tab === "add" || tab === "media")) setTab(layer?.kind === "text" ? "edit" : null);
+  }
+
+  const Panel = tab && tab !== "edit" && tabs[tab].panel;
   const { icon: Icon, name } = kinds[scene.type];
+  const at = sb.scenes.indexOf(scene);
+  const settings = layer ? (
+    <>
+      <button type="button" className="mb-2 min-h-10 cursor-pointer text-xs font-semibold text-[#0E7A49] hover:underline lg:min-h-0" onClick={() => s.select(scene.id, null, false)}>‹ Back to the scene</button>
+      <LayerInspector key={layer.id} layer={layer} />
+    </>
+  ) : (
+    <>
+      <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold">
+        <Icon size={17} className="text-[#0E7A49]" /> {name} scene
+        <span className="flex-1" />
+        <button type="button" className={iconButton} aria-label="Move scene earlier" title="Move earlier" disabled={at === 0} onClick={() => s.reorder(scene.id, at - 1)}><ChevronLeft size={18} /></button>
+        <button type="button" className={iconButton} aria-label="Move scene later" title="Move later" disabled={at === sb.scenes.length - 1} onClick={() => s.reorder(scene.id, at + 2)}><ChevronRight size={18} /></button>
+      </h2>
+      <SceneInspector key={scene.id} />
+    </>
+  );
+  // With the keyboard up there is only room for the video and what is being typed.
+  const typing = !wide && view.keyboard;
   return (
     <main
-      className="flex min-h-dvh flex-col bg-[#EAF5EE] text-[#0B2E21] lg:h-dvh lg:overflow-hidden" style={{ colorScheme: "light", fontFamily: '"Studio Hanken", system-ui, sans-serif' }}
+      className={`flex flex-col overflow-hidden bg-[#EAF5EE] text-[#0B2E21] ${wide ? "h-dvh" : "fixed inset-x-0"}`} style={{ colorScheme: "light", fontFamily: '"Studio Hanken", system-ui, sans-serif', ...(wide ? {} : { top: view.top, height: view.height }) }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropping(true); } }}
       onDragLeave={(e) => { if (!e.relatedTarget) setDropping(false); }}
       onDropCapture={() => setDropping(false)}
       onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void s.addFiles([...e.dataTransfer.files]); }}
     >
-      <header className="flex items-center gap-1.5 border-b border-[#D5E8DC] bg-white px-3 py-2">
+      <header className={`${typing ? "hidden" : "flex"} items-center gap-0.5 border-b border-[#D5E8DC] bg-white px-1.5 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] lg:gap-1.5 lg:px-3 lg:py-2`}>
         <button type="button" className={iconButton} aria-label="All episodes" title="All episodes" disabled={!s.saved} onClick={onHome}><ArrowLeft size={18} /></button>
         <input aria-label="Episode title" value={sb.meta.title} onChange={(e) => s.setMeta({ title: e.target.value })} style={{ fontFamily: '"Studio Dela", sans-serif' }}
-          className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-[15px] hover:border-[#CFE3D7] focus:border-[#0E9F5E] focus:outline-none sm:max-w-md" />
+          className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-base hover:border-[#CFE3D7] focus:border-[#0E9F5E] focus:outline-none sm:max-w-md lg:text-[15px]" />
         <span aria-live="polite" className="hidden items-center gap-1 text-xs text-[#4F6F61] sm:flex">{s.saved ? <><Check size={13} /> Saved</> : "Saving…"}</span>
-        <span className="hidden flex-1 lg:block" />
+        <span className="hidden flex-1 sm:block" />
         <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={s.undo}><Undo2 size={18} /></button>
         <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.canRedo} onClick={s.redo}><Redo2 size={18} /></button>
         <button type="button" className={lime + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Tools" className="order-2 flex shrink-0 overflow-x-auto border-[#D5E8DC] bg-white lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:py-2">
-          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => {
-            const { icon: I, name: n } = tabs[k];
+        <nav aria-label="Tools" className={`${typing ? "hidden" : "flex"} order-3 shrink-0 overflow-x-auto border-t border-[#D5E8DC] bg-white pb-[env(safe-area-inset-bottom)] lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:border-t-0 lg:py-2`}>
+          {([...(wide ? [] : ["edit"]), ...Object.keys(tabs)] as Tab[]).map((k) => {
+            const { icon: I, name: n } = k === "edit" ? { icon: SlidersHorizontal, name: "Edit" } : tabs[k];
             return (
               <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(tab === k ? null : k)}
-                className={`m-1 flex min-w-14 flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[#0E9F5E] lg:flex-none ${tab === k ? "bg-[#0B3D2C] text-white" : "text-[#4F6F61] hover:bg-[#E3F3EA]"}`}>
+                className={`mx-0.5 my-1 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[#0E9F5E] lg:m-1 lg:min-h-0 lg:min-w-14 lg:px-1 lg:flex-none lg:py-2 ${tab === k ? "bg-[#0B3D2C] text-white" : "text-[#4F6F61] hover:bg-[#E3F3EA]"}`}>
                 <I size={19} /> {n}
               </button>
             );
           })}
         </nav>
-        {Panel && <aside aria-label={tabs[tab].name} className="relative order-3 shrink-0 overflow-y-auto border-[#D5E8DC] bg-white p-3.5 lg:order-none lg:w-[290px] lg:border-r"><Panel /></aside>}
-        <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none">
-          <div className="relative h-[46dvh] min-h-0 p-3 lg:h-auto lg:flex-1 lg:p-4"><Stage /></div>
-          <div className="h-[236px] shrink-0"><Timeline /></div>
-        </div>
-        <aside id="inspector" aria-label="Settings" className="relative order-4 shrink-0 overflow-y-auto border-[#D5E8DC] bg-white p-3.5 lg:order-none lg:w-[310px] lg:border-l">
-          {layer ? (
-            <>
-              <button type="button" className="mb-2 cursor-pointer text-xs font-semibold text-[#0E7A49] hover:underline" onClick={() => s.select(scene.id, null, false)}>‹ Back to the scene</button>
-              <LayerInspector key={layer.id} layer={layer} />
-            </>
-          ) : (
-            <>
-              <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold"><Icon size={17} className="text-[#0E7A49]" /> {name} scene</h2>
-              <SceneInspector key={scene.id} />
-            </>
+        {wide ? Panel && <aside aria-label={tabs[tab as keyof typeof tabs].name} className="relative w-[290px] shrink-0 overflow-y-auto border-r border-[#D5E8DC] bg-white p-3.5"><Panel /></aside>
+          : tab && (
+            <Sheet key={tab} name={tab === "edit" ? "Settings" : tabs[tab].name} title={tab === "edit" ? "Edit" : tabs[tab].name} full={typing} onClose={() => setTab(null)}>
+              {tab === "edit" ? settings : Panel && <Panel />}
+            </Sheet>
           )}
-        </aside>
+        <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none">
+          <div className="relative min-h-0 flex-1 p-2 lg:p-4"><Stage /></div>
+          <div className={typing ? "hidden" : `shrink-0 ${wide ? "h-[236px]" : tab ? "" : "h-[196px]"}`}><Timeline narrow={!wide} bare={!wide && !!tab} /></div>
+        </div>
+        {wide && <aside id="inspector" aria-label="Settings" className="relative w-[310px] shrink-0 overflow-y-auto border-l border-[#D5E8DC] bg-white p-3.5">{settings}</aside>}
       </div>
       {s.notice && (
-        <div role="status" className={`fixed bottom-60 left-1/2 z-40 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[#A8231D]" : "bg-[#0B3D2C]"}`}>
+        <div role="status" className={`fixed left-1/2 top-16 z-40 w-max lg:bottom-60 lg:top-auto flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[#A8231D]" : "bg-[#0B3D2C]"}`}>
           {s.notice.text}
           <button type="button" className={iconButton + " !size-6 !text-white hover:!bg-white/20"} aria-label="Dismiss" onClick={s.hush}><X size={14} /></button>
         </div>
       )}
       {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[#0E9F5E] pt-20"><span className={button + " !border-[#0E9F5E] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
+      {s.snipping && <Scissors of={s.snipping} />}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </main>
   );

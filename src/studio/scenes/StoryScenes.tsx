@@ -40,14 +40,16 @@ export function TitleScene({ scene }: { scene: SceneOf<"title"> }) {
   const mid = scene.align === "center";
   // Pictures placed on the right keep that side; otherwise the title may run wide.
   const beside = !mid && !portrait && (scene.backdrop === "map" || scene.layers.some((l) => l.x > 0.6));
+  // In a tall video the words move up to make room for a picture standing below them.
+  const above = portrait && scene.layers.some((l) => l.kind === "image" && l.y > 0.5);
   const w = portrait ? 920 : beside ? 960 : 1560;
-  const size = fitSize(scene.title, f, w, portrait ? 760 : 560, portrait ? 158 : 176);
+  const size = fitSize(scene.title, f, w, above ? 470 : portrait ? 760 : 560, portrait ? 158 : 176);
   return (
     <AbsoluteFill>
       {scene.backdrop === "picture" && scene.mediaUrl ? <PictureBackdrop url={scene.mediaUrl} type={scene.mediaType} /> : <ContourBackdrop />}
       {scene.backdrop === "map" && <TurningGlobe centered={mid} />}
       <Vignette />
-      <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: mid ? "center" : "flex-start", padding: portrait ? "0 80px 360px" : "0 100px 110px" }}>
+      <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: above ? "flex-start" : "center", alignItems: mid ? "center" : "flex-start", padding: above ? "170px 80px 0" : portrait ? "0 80px 360px" : "0 100px 110px" }}>
         {scene.kicker && (
           <Strip start={0} bg={t.accent} color={t.onAccent} size={42} style={{ marginBottom: 30 }}>
             {scene.kicker}

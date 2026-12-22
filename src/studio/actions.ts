@@ -1,5 +1,5 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
-import { framedClipSceneSchema, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
+import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
 import { diveTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
 
@@ -88,4 +88,20 @@ export function sceneAt(sb: Storyboard, frame: number): { index: number; start: 
     start += n;
   }
   return { index: 0, start: 0, seconds: 0 };
+}
+
+// Pop it: a halftone circle behind the picture, a dash of its colour beside it,
+// a springy arrival, and the small jumps of a paper puppet. Asked again, it
+// tries the next colour. Neighbours start on different colours by themselves.
+export function popIt(sb: Storyboard, sceneId: string, id: string): Storyboard {
+  const l = sb.scenes.find((s) => s.id === sceneId)?.layers.find((x) => x.id === id);
+  if (l?.kind !== "image") return sb;
+  const colours = halos.filter((h) => h !== "none");
+  if (l.halo !== "none") return withLayer(sb, sceneId, id, { halo: colours[(colours.indexOf(l.halo) + 1) % colours.length] });
+  const used = sb.scenes.flatMap((s) => s.layers.flatMap((x) => (x.kind === "image" && x.halo !== "none" ? [x.halo] : [])));
+  const halo = colours.slice(0, 5).sort((a, b) => used.filter((u) => u === a).length - used.filter((u) => u === b).length)[0];
+  // Something meant to be looked at should be large: over half the frame's height, or most of a tall frame's width.
+  const { width, height } = sb.meta;
+  const w = Math.max(l.w, Math.min((height * 0.56 * l.aspect) / width, 0.66));
+  return withLayer(sb, sceneId, id, { halo, sparks: true, enter: "pop", motion: l.motion === "none" ? "stopMotion" : l.motion, w: Math.round(w * 1000) / 1000 });
 }

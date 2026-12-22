@@ -2,13 +2,14 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
 import { StyleProvider } from "../scenes/shared";
 import { unstar } from "../text";
-import { iconButton } from "./fields";
+import { creditOf } from "../credits";
+import { iconButton, lime } from "./fields";
 import { clock } from "./Recorder";
 import { useFrame, usePlaying, useStudio } from "./store";
 
@@ -75,7 +76,9 @@ type Drag =
   | { kind: "seek" }
   | { kind: "layer"; id: string; part: "all" | "start" | "end"; x: number; start: number; end: number };
 
-export function Timeline() {
+// On a phone (`narrow`) the bar holds what is picked, within reach of a thumb,
+// and with a panel open only the bar stays (`bare`).
+export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; bare?: boolean }) {
   const s = useStudio();
   const { sb, scene, layer, player } = s;
   const fps = sb.meta.fps;
@@ -86,22 +89,28 @@ export function Timeline() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const playing = usePlaying(player);
   const seconds = totalFrames(sb) / fps;
-  const px = Math.max(8, ((room - 60) / seconds) * zoom);
+  const px = Math.max(narrow ? 15 : 8, ((room - 60) / seconds) * zoom);
   const later = useDeferredValue(sb); // thumbnails may lag behind typing
   const tall = sb.meta.height > sb.meta.width;
   const thumb = (54 * sb.meta.width) / sb.meta.height;
 
   useEffect(() => {
     const watch = new ResizeObserver(([e]) => setRoom(e.contentRect.width));
-    watch.observe(strip.current!);
+    if (strip.current) watch.observe(strip.current);
     return () => watch.disconnect();
-  }, []);
+  }, [bare]);
 
   const places = sb.scenes.reduce<{ scene: Scene; from: number }[]>((list, x) => {
     const last = list[list.length - 1];
     return [...list, { scene: x, from: last ? last.from + last.scene.durationInSeconds : 0 }];
   }, []);
   const mine = places.find((x) => x.scene.id === scene.id)!;
+  // The picked scene comes into view.
+  const [left, right] = [mine.from * px, (mine.from + scene.durationInSeconds) * px];
+  useEffect(() => {
+    const el = strip.current;
+    if (el && (right < el.scrollLeft + 30 || left > el.scrollLeft + el.clientWidth - 60)) el.scrollLeft = left - 30;
+  }, [left, right, bare]);
   const timeAt = (e: RPointer) => (e.clientX - lane.current!.getBoundingClientRect().left) / px;
   const seek = (t: number) => player.current?.seekTo(Math.min(totalFrames(sb) - 1, Math.max(0, Math.round(t * fps))));
   const grab = (e: RPointer, d: Drag) => {
@@ -150,24 +159,30 @@ export function Timeline() {
   const mark = drag?.kind === "scene" && drag.to !== null ? (places[drag.to]?.from ?? seconds) * px : null;
   return (
     <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t border-[#D5E8DC] bg-white">
-      <div className="flex flex-wrap items-center gap-1 px-3 py-1.5">
-        <button type="button" aria-label={playing ? "Pause" : "Play"} title="Play or pause (space)" onClick={() => player.current?.toggle()} className="mr-1 inline-flex size-9 cursor-pointer items-center justify-center rounded-full bg-[#0B3D2C] text-white hover:bg-[#0F5039] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E9F5E]">
+      <div className={`flex items-center px-3 ${narrow ? "gap-0.5 py-1" : "flex-wrap gap-1 py-1.5"}`}>
+        <button type="button" aria-label={playing ? "Pause" : "Play"} title="Play or pause (space)" onClick={() => player.current?.toggle()} className="mr-1 inline-flex size-11 shrink-0 lg:size-9 cursor-pointer items-center justify-center rounded-full bg-[#0B3D2C] text-white hover:bg-[#0F5039] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E9F5E]">
           {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
         </button>
         <Time />
-        <span className="mx-2 h-5 w-px bg-[#D5E8DC]" />
-        <button type="button" className={iconButton} aria-label="Split scene at the playhead" title="Split here (S)" onClick={s.split}><Scissors size={16} /></button>
+        <span className={narrow ? "flex-1" : "mx-2 h-5 w-px bg-[#D5E8DC]"} />
+        {layer?.kind === "image" && (
+          <>
+            <button type="button" className={lime + " !px-3"} title="Halftone circle, colour and a springy entrance" onClick={s.pop}><Sparkles size={15} /> Pop it</button>
+            {layer.mediaType !== "video" && <button type="button" className={iconButton} aria-label="Cut someone out of this picture" title="Scissors: cut someone out" onClick={() => { player.current?.pause(); s.setSnipping({ url: layer.originalUrl ?? layer.mediaUrl, name: layer.mediaName ?? "Picture", credit: creditOf(layer.originalUrl ?? layer.mediaUrl), layer: layer.id }); }}><SquareScissors size={17} /></button>}
+          </>
+        )}
+        {!(narrow && layer) && <button type="button" className={iconButton} aria-label="Split scene at the playhead" title="Split here (S)" onClick={s.split}><Scissors size={16} /></button>}
         <button type="button" className={iconButton} aria-label={layer ? "Duplicate layer" : "Duplicate scene"} title="Duplicate (Ctrl+D)" onClick={s.duplicate}><Copy size={16} /></button>
         <button type="button" className={iconButton} aria-label={layer ? "Delete layer" : "Delete scene"} title="Delete" onClick={s.remove}><Trash2 size={16} /></button>
-        <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>
-        <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#4F6F61]">
+        {!narrow && <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>}
+        {!narrow && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#4F6F61]">
           Timeline zoom
           <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#0A7D48]" />
-        </label>
+        </label>}
       </div>
-      <div ref={strip} data-strip className="min-h-0 flex-1 overflow-auto px-3 pb-2">
+      {!bare && <div ref={strip} data-strip className="min-h-0 flex-1 overflow-auto px-3 pb-2">
         <div ref={lane} className="relative select-none" onDragStart={(e) => e.preventDefault()} style={{ width: seconds * px + 40 }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
-          <div className="relative h-5 cursor-pointer touch-none" onPointerDown={(e) => { grab(e, { kind: "seek" }); seek(timeAt(e)); }}>
+          <div className="relative h-7 cursor-pointer touch-none lg:h-5" onPointerDown={(e) => { grab(e, { kind: "seek" }); seek(timeAt(e)); }}>
             {Array.from({ length: Math.floor(seconds / (px > 26 ? 2 : px > 12 ? 5 : 10)) + 1 }, (_, i) => i * (px > 26 ? 2 : px > 12 ? 5 : 10)).map((t) => (
               <span key={t} className="pointer-events-none absolute top-0 border-l border-[#CFE3D7] pl-1 text-[11px] tabular-nums text-[#4F6F61]" style={{ left: t * px }}>{clock(t)}</span>
             ))}
@@ -203,7 +218,7 @@ export function Timeline() {
                     </span>
                   </button>
                   <span aria-hidden title="Drag to change the length" onPointerDown={(e) => { s.select(x.id, null, false); grab(e, { kind: "length", id: x.id, x: e.clientX, seconds: x.durationInSeconds }); }}
-                    className="absolute -right-1.5 top-0 z-10 flex h-[56px] w-3 cursor-ew-resize touch-none items-center justify-center">
+                    className="absolute -right-4 top-0 z-10 flex h-[56px] w-8 cursor-ew-resize touch-none items-center justify-center lg:-right-1.5 lg:w-3 lg:cursor-ew-resize touch-none items-center justify-center">
                     <span className="h-6 w-1 rounded-full bg-[#C4F54A] shadow-[0_0_0_1px_#0B3D2C]" />
                   </span>
                 </li>
@@ -216,14 +231,14 @@ export function Timeline() {
               const Icon = l.kind === "text" ? Type : l.kind === "image" ? ImageIcon : Shapes;
               const end = Math.min(l.end ?? scene.durationInSeconds, scene.durationInSeconds);
               return (
-                <li key={l.id} className="relative h-6">
-                  <div className={`absolute flex h-6 items-center rounded-md border text-[11px] font-semibold ${l.id === layer?.id ? "border-[#0B3D2C] bg-[#C4F54A] text-[#0B2E21]" : "border-[#A9D9BF] bg-[#E3F3EA] text-[#0B2E21]"}`}
+                <li key={l.id} className="relative h-9 lg:h-6">
+                  <div className={`absolute flex h-9 items-center lg:h-6 rounded-md border text-[11px] font-semibold ${l.id === layer?.id ? "border-[#0B3D2C] bg-[#C4F54A] text-[#0B2E21]" : "border-[#A9D9BF] bg-[#E3F3EA] text-[#0B2E21]"}`}
                     style={{ left: (mine.from + Math.min(l.start, scene.durationInSeconds - 0.2)) * px, width: Math.max(22, (end - l.start) * px - 4) }}>
-                    <span aria-hidden className="h-full w-2 shrink-0 cursor-ew-resize touch-none" onPointerDown={(e) => grabBar(e, l, "start", end)} />
+                    <span aria-hidden className="h-full w-3.5 shrink-0 cursor-ew-resize lg:w-2 touch-none" onPointerDown={(e) => grabBar(e, l, "start", end)} />
                     <button type="button" aria-label={`Layer: ${layerName(l)}`} className="flex h-full min-w-0 flex-1 cursor-grab touch-none items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0E9F5E]" onPointerDown={(e) => grabBar(e, l, "all", end)} onKeyDown={(e) => e.key === "Enter" && s.select(scene.id, l.id)}>
                       <Icon size={11} className="shrink-0" /> <span className="truncate">{layerName(l)}</span>
                     </button>
-                    <span aria-hidden className="h-full w-2 shrink-0 cursor-ew-resize touch-none" onPointerDown={(e) => grabBar(e, l, "end", end)} />
+                    <span aria-hidden className="h-full w-3.5 shrink-0 cursor-ew-resize lg:w-2 touch-none" onPointerDown={(e) => grabBar(e, l, "end", end)} />
                   </div>
                 </li>
               );
@@ -231,7 +246,7 @@ export function Timeline() {
           </ul>
           <Playhead px={px} />
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

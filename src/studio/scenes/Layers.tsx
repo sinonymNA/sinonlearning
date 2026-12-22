@@ -1,7 +1,7 @@
 // Layers: the photos, words, hand-drawn marks and icons placed on a scene.
 import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
-import type { Layer, LayerOf } from "../schema";
+import { AbsoluteFill, Easing, Img, useCurrentFrame, useVideoConfig } from "remotion";
+import type { Halo, Layer, LayerOf } from "../schema";
 import { fontPairs, handFont } from "../themes";
 import { icons } from "../icons";
 import { playable } from "../media";
@@ -44,6 +44,36 @@ export function Mark({ shape, w, h, color, thickness, t }: { shape: LayerOf<"mar
         );
       })}
     </svg>
+  );
+}
+
+export const haloColors: Record<Exclude<Halo, "none">, string> = { gold: "#FFC94A", red: "#FF5A4E", lime: "#C4F54A", blue: "#5CC8FF", pink: "#FF8FC7", white: "#FFFFFF" };
+// The circle lands a moment after the picture, and the strokes after that.
+function Pop({ l, w, h, children }: { l: LayerOf<"image">; w: number; h: number; children: ReactNode }) {
+  const pop = usePop();
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (l.halo === "none" && !l.sparks) return children;
+  const from = l.start * fps;
+  // Around the head and shoulders of someone tall, and around all of anything else.
+  const size = Math.max(w * 1.12, Math.min(h * 0.94, w * 1.75));
+  const y = h > w * 1.2 ? size * 0.44 : h / 2;
+  const grow = Math.max(0.001, pop(from + 3));
+  const reach = size * 0.2, r = size / 2;
+  return (
+    <div style={{ position: "relative", width: w, height: h }}>
+      {l.halo !== "none" && <Img src={`/studio/halo/${l.halo}.webp`} style={{ position: "absolute", left: w / 2 - r, top: y - r, width: size, height: size, maxWidth: "none", transform: `scale(${grow})`, pointerEvents: "none" }} />}
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h }}>{children}</div>
+      {l.sparks && (
+        <svg width={reach * 2} height={reach * 2} viewBox="-50 -50 100 100" style={{ position: "absolute", left: w / 2 + r * 0.74 - reach / 2, top: y - r * 0.74 - reach * 1.5, overflow: "visible", pointerEvents: "none" }}>
+          {[-68, -45, -22].map((a, i) => {
+            const t = progress(frame, from + 8 + i * 2, from + 15 + i * 2);
+            const [c, s] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)], long = i === 1 ? 40 : 30;
+            return t > 0 && <line key={a} x1={-20 + c * 8} y1={20 + s * 8} x2={-20 + c * (8 + long * t)} y2={20 + s * (8 + long * t)} stroke={l.halo === "none" ? "#FFFFFF" : haloColors[l.halo]} strokeWidth={8} strokeLinecap="round" />;
+          })}
+        </svg>
+      )}
+    </div>
   );
 }
 
@@ -301,7 +331,7 @@ function LayerView({ l }: { l: Layer }) {
   }
 
   let body: ReactNode;
-  if (l.kind === "image") body = <ImageLayer l={l} w={w} h={h!} />;
+  if (l.kind === "image") body = <Pop l={l} w={w} h={h!}><ImageLayer l={l} w={w} h={h!} /></Pop>;
   else if (l.kind === "text") body = <TextLayer l={l} w={w} />;
   else if (l.kind === "icon") body = <IconLayer l={l} w={w} />;
   else body = <Mark shape={l.shape} w={w} h={h!} thickness={l.thickness} color={l.color ?? (l.shape === "highlight" ? t.accent : t.alert)} t={l.enter === "draw" ? progress(local, 0, 18, smooth) : 1} />;

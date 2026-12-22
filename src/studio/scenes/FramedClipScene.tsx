@@ -10,6 +10,7 @@ function Media({ scene }: { scene: FramedClipData }) {
   const { length } = useStyle();
   const frame = useCurrentFrame();
   const src = playable(scene.mediaUrl);
+  if (!src && scene.layers.some((l) => l.kind === "image")) return <MapBackdrop />; // a cut-out stands here instead
   if (!src) return <Placeholder scene={scene} />;
   const t = frame / length;
   const zoom = scene.move === "in" ? interpolate(t, [0, 1], [1, 1.1]) : scene.move === "out" ? interpolate(t, [0, 1], [1.12, 1]) : scene.move === "still" ? 1 : 1.12;
@@ -145,6 +146,8 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
   }
   const w = portrait ? 960 : quote ? 1080 : 1240;
   const h = portrait ? 760 : quote ? 680 : 730;
+  // A cut-out standing on the scene takes the place of an empty frame.
+  const bare = !playable(scene.mediaUrl) && scene.layers.some((l) => l.kind === "image");
   const s = pop(1);
   const tilt = (style === "vintageTV" ? 0 : -1.6) + (1 - s) * -7;
   const media = <Media scene={scene} />;
@@ -153,7 +156,7 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
     <AbsoluteFill>
       <MapBackdrop />
       <AbsoluteFill style={{ display: "flex", flexDirection: portrait ? "column" : "row", alignItems: "center", justifyContent: "center", gap: portrait ? 50 : 80, padding: portrait ? "60px 50px 380px" : "0 80px 130px" }}>
-        <div>
+        {!bare && <div>
           <div style={card}>
             {style === "torn" && <Paper w={w} h={h} seed={w} pad={24} rough={13}>{media}</Paper>}
             {style === "evidenceCard" && <Print w={w} h={h}>{media}</Print>}
@@ -165,7 +168,7 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
             {caption}
             {credit}
           </div>
-        </div>
+        </div>}
         {quote && (
           <div style={{ width: portrait ? 900 : 600 }}>
             <MovingType text={quote} size={fitSize(quote, f, portrait ? 900 : 600, portrait ? 300 : 620, 84)} start={16} />

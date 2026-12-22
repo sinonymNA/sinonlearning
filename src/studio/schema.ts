@@ -52,6 +52,8 @@ const crop = {
   cropY: z.number().min(0).max(1).default(0.5),
   cropZoom: z.number().min(1).max(6).default(1),
 };
+// The printed halftone circle behind a cut-out.
+export const halos = ["none", "gold", "red", "lime", "blue", "pink", "white"] as const;
 export const looks = ["none", "bw", "sepia", "green", "faded", "punchy"] as const;
 
 export const layerSchema = z.discriminatedUnion("kind", [
@@ -68,6 +70,8 @@ export const layerSchema = z.discriminatedUnion("kind", [
     muted: z.boolean().default(true),
     startFromSeconds: z.number().min(0).default(0),
     originalUrl: z.string().optional(), // the picture before its background was removed
+    halo: z.enum(halos).default("none"),
+    sparks: z.boolean().default(false), // three quick strokes beside it, in the halo's colour
   }),
   z.object({
     ...layerBase,
@@ -297,6 +301,7 @@ export type FramedClipScene = SceneOf<"framedClip">;
 export type DataCalloutScene = SceneOf<"dataCallout">;
 export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
+export type Halo = (typeof halos)[number];
 export type Look = (typeof looks)[number];
 export type Effect = (typeof effects)[number];
 export type Transition = (typeof transitions)[number];

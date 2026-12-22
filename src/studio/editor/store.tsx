@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PlayerRef } from "@remotion/player";
 import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
-import { insertScenes, moveScene, removeScene, copyScene, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
+import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { diveTimes } from "../sound";
+import type { Snipping } from "./Scissors";
 import { addMedia, kindOf, playable, refOf, saveProject, type MediaItem } from "../media";
 
 type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
@@ -31,6 +32,9 @@ type Studio = {
   canRedo: boolean;
   pinning: boolean; // the next click on the map drops a pin
   setPinning: (on: boolean) => void;
+  snipping: Snipping | null; // the picture under the scissors
+  setSnipping: (s: Snipping | null) => void;
+  pop: () => void;
   say: (text: string, bad?: boolean) => void;
   hush: () => void;
   undo: () => void;
@@ -67,6 +71,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [notice, setNotice] = useState<Notice | null>(null);
   const [savedAs, setSavedAs] = useState<Storyboard>(first);
   const [pinning, setPinning] = useState(false);
+  const [snipping, setSnipping] = useState<Snipping | null>(null);
   const player = useRef<PlayerRef>(null);
   const sb = h.now;
   const scene = sb.scenes.find((s) => s.id === picked.scene) ?? sb.scenes[0];
@@ -140,7 +145,8 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       const [fw, fh] = [sb.meta.width, sb.meta.height];
       const w = Math.min(0.42, (0.55 * fh * aspect) / fw);
       const cut = /\.(png|svg|webp)$/i.test(m.name) || m.url.startsWith("/studio/");
-      addLayer(newLayer("image", { ...source, aspect, w, x: at?.x ?? 0.5, y: at?.y ?? 0.45, style: cut ? "plain" : "print", rotation: cut ? 0 : -2 }));
+      addLayer(newLayer("image", { ...source, aspect, w, x: at?.x ?? (scene.type === "title" && fw > fh ? 0.78 : 0.5), y: at?.y ?? (scene.type === "title" && fw < fh ? 0.61 : 0.45), // clear of a title's words
+        style: cut ? "plain" : "print", rotation: cut ? 0 : -2 }));
     };
     const addFiles: Studio["addFiles"] = async (files, at) => {
       const good = files.filter((f) => kindOf(f.type, f.name));
@@ -166,8 +172,42 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       else if (seen.length > 1)
         addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
     };
+    const peek: Studio["peek"] = (from, seconds) => {
+      peeking.current();
+      const begin = sceneStarts(sb)[sb.scenes.indexOf(scene)] + Math.round(from * sb.meta.fps);
+      const first = Math.max(0, begin), last = begin + Math.round(seconds * sb.meta.fps);
+      // A moment later, once the change being shown has reached the player.
+      const wait = setTimeout(() => {
+        const p = player.current;
+        if (!p) return;
+        const stop = () => {
+          const now = p.getCurrentFrame();
+          if (now >= last || now < first - 2) peeking.current();
+        };
+        // Pressing pause takes over from here.
+        const done = () => {
+          p.removeEventListener("frameupdate", stop);
+          p.removeEventListener("pause", done);
+          peeking.current = () => {};
+        };
+        peeking.current = () => {
+          done();
+          p.pause();
+        };
+        p.seekTo(first);
+        p.play();
+        p.addEventListener("frameupdate", stop);
+        p.addEventListener("pause", done);
+      }, 90);
+      peeking.current = () => clearTimeout(wait);
+    };
     return {
-      sb, scene, layer, player, notice, pinning, setPinning, say, update, addScenes, addLayer, placeMedia, addFiles,
+      sb, scene, layer, player, notice, pinning, setPinning, snipping, setSnipping, peek,
+      pop: () => {
+        if (layer?.kind !== "image") return;
+        update((x) => popIt(x, scene.id, layer.id));
+        peek(layer.start - 0.1, 1.9);
+      }, say, update, addScenes, addLayer, placeMedia, addFiles,
       saved: sb === savedAs,
       canUndo: h.past.length > 0,
       canRedo: h.next.length > 0,
@@ -212,38 +252,9 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         if (next === sb) return say("Move the playhead at least one second into a scene to split it there.");
         apply(next, next.scenes[now!.index + 1].id, null, 0);
       },
-      peek: (from, seconds) => {
-        peeking.current();
-        const begin = sceneStarts(sb)[sb.scenes.indexOf(scene)] + Math.round(from * sb.meta.fps);
-        const first = Math.max(0, begin), last = begin + Math.round(seconds * sb.meta.fps);
-        // A moment later, once the change being shown has reached the player.
-        const wait = setTimeout(() => {
-          const p = player.current;
-          if (!p) return;
-          const stop = () => {
-            const now = p.getCurrentFrame();
-            if (now >= last || now < first - 2) peeking.current();
-          };
-          // Pressing pause takes over from here.
-          const done = () => {
-            p.removeEventListener("frameupdate", stop);
-            p.removeEventListener("pause", done);
-            peeking.current = () => {};
-          };
-          peeking.current = () => {
-            done();
-            p.pause();
-          };
-          p.seekTo(first);
-          p.play();
-          p.addEventListener("frameupdate", stop);
-          p.addEventListener("pause", done);
-        }, 90);
-        peeking.current = () => clearTimeout(wait);
-      },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, snipping, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

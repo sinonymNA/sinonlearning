@@ -1,15 +1,16 @@
 // Everything that leaves the editor: the video, its thumbnail, subtitles,
 // credits and the project itself.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Captions, Clapperboard, Download, FileJson, Image as ImageIcon, Package, ScrollText, X } from "lucide-react";
+import { Captions, Clapperboard, Download, FileJson, Image as ImageIcon, Package, ScrollText, Share2, X } from "lucide-react";
 import { isMissing, itemOf, packProject } from "../media";
 import { checkSupport, download, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
+import { cutoutOf } from "../pack";
 import { srt } from "../text";
 import type { Storyboard } from "../schema";
 import { button, iconButton, lime, note, tile, warn } from "./fields";
 import { useStudio } from "./store";
 
-type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string } | { state: "failed"; note: string };
+type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string; file: File } | { state: "failed"; note: string };
 
 export function creditsOf(sb: Storyboard): string[] {
   const urls = JSON.stringify(sb).match(/media:[\w-]+/g) ?? [];
@@ -18,14 +19,15 @@ export function creditsOf(sb: Storyboard): string[] {
     const m = itemOf(u);
     return m?.credit && !typed.includes(m.credit) ? [`${m.name}: ${m.credit}`] : [];
   });
-  return [...new Set([...typed, ...found])];
+  const packed = (JSON.stringify(sb).match(/\/studio\/pack\/[\w-]+\.webp/g) ?? []).flatMap((u) => cutoutOf(u)?.credit ?? []);
+  return [...new Set([...typed, ...found, ...packed])];
 }
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { sb, player, say } = useStudio();
   const { width, height, fps, title } = sb.meta;
   const muted = !hasSound(sb);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(innerWidth < 1024 ? 2 / 3 : 1); // a phone renders the smaller size in half the time
   const [support, setSupport] = useState<Support | null>(null);
   const [job, setJob] = useState<Job>({ state: "idle" });
   const [busy, setBusy] = useState(false);
@@ -49,9 +51,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   }, [width, height, scale, muted]);
   useEffect(() => {
     if (!rendering) return;
+    // A phone that goes to sleep stops rendering.
+    let lock: WakeLockSentinel | null = null, over = false;
+    navigator.wakeLock?.request("screen").then((l) => (over ? void l.release() : (lock = l)), () => {});
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", stay);
-    return () => removeEventListener("beforeunload", stay);
+    return () => {
+      over = true;
+      void lock?.release();
+      removeEventListener("beforeunload", stay);
+    };
   }, [rendering]);
 
   async function render() {
@@ -64,7 +73,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       const blob = await exportVideo(sb, { format, scale, signal: ctrl.signal, onProgress: (progress) => setJob((j) => (j.state === "rendering" ? { state: "rendering", progress } : j)) });
       const name = `${file}.${format.container}`;
       download(blob, name);
-      setJob({ state: "done", note: `Saved ${name} (${(blob.size / 1e6).toFixed(1)} MB) to your downloads.` });
+      setJob({ state: "done", note: `Saved ${name} (${(blob.size / 1e6).toFixed(1)} MB) to your downloads.`, file: new File([blob], name, { type: blob.type || `video/${format.container}` }) });
     } catch (e) {
       setJob(ctrl.signal.aborted ? { state: "idle" } : { state: "failed", note: e instanceof Error ? e.message : String(e) });
     }
@@ -99,7 +108,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     </button>
   );
   return (
-    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto w-[min(600px,94vw)] rounded-2xl bg-white p-0 text-[#0B2E21] shadow-2xl backdrop:bg-[#0B2E21]/55">
+    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#0B2E21] shadow-2xl backdrop:bg-[#0B2E21]/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Export</h2>
@@ -110,7 +119,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             {rendering ? <button type="button" className={button} onClick={() => abort.current?.abort()}><X size={15} /> Cancel</button> : (
               <button type="button" className={lime} disabled={!support?.format} onClick={() => void render()}><Clapperboard size={16} /> {support?.format?.container === "webm" ? "Render WebM" : "Render MP4"}</button>
             )}
-            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer rounded-lg border border-[#2C8461] bg-[#0F5039] px-2 py-2 text-[13px] font-semibold text-white">
+            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer min-h-11 rounded-lg border border-[#2C8461] bg-[#0F5039] px-2 py-2 text-base lg:min-h-0 lg:text-[13px] font-semibold text-white">
               <option value={1}>{short}p</option>
               <option value={2 / 3}>{Math.round((short * 2) / 3)}p, faster</option>
               <option value={4 / 3}>{Math.round((short * 4) / 3)}p, slower</option>
@@ -126,7 +135,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <div aria-live="polite" className="text-[13px]">
-            {job.state === "done" && <p className="text-[#C4F54A]">{job.note}</p>}
+            {job.state === "done" && (
+              <>
+                <p className="text-[#C4F54A]">{job.note}</p>
+                {navigator.canShare?.({ files: [job.file] }) && <button type="button" className={button + " mt-2"} onClick={() => navigator.share({ files: [job.file], title }).catch(() => {})}><Share2 size={15} /> Share, or save to Photos</button>}
+              </>
+            )}
             {job.state === "failed" && <p className="text-[#FFB4AE]">The render stopped: {job.note}</p>}
           </div>
           {support && !support.format && (

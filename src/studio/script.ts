@@ -137,7 +137,7 @@ export function scriptToScenes(script: string, countries: CountryInfo[]): { titl
   flushDates();
   flush();
   if (scenes.length && scenes[0].type !== "title") {
-    title = trim(scenes[0].narrationText.split(/[.!?]/)[0], 60);
+    title = trim(/^.*?[.!?](?=\s|$)/.exec(scenes[0].narrationText)?.[0] ?? scenes[0].narrationText, 84); // a question keeps its question mark
     // The opening line is spoken over the title card itself.
     const first = scenes[0];
     if (first.type === "framedClip") scenes[0] = blankScene("title", { title, kicker: undefined, narrationText: first.narrationText, durationInSeconds: first.durationInSeconds });

@@ -2,11 +2,11 @@
 import { useId, useState, type ReactNode } from "react";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0E9F5E]";
-const box = `w-full rounded-lg border border-[#CFE3D7] bg-white px-2.5 py-1.5 text-[13px] text-[#0B2E21] placeholder:text-[#8AA598] focus:border-[#0E9F5E] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/25`;
-export const button = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#CFE3D7] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0B2E21] hover:border-[#0E9F5E] hover:bg-[#EEF8F2] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B3D2C] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#0F5039] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const lime = `inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#C4F54A] px-3.5 py-2 text-[13px] font-bold text-[#0B2E21] hover:bg-[#D5FA74] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const iconButton = `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#4F6F61] hover:bg-[#E3F3EA] hover:text-[#0B2E21] ${focus} disabled:cursor-not-allowed disabled:opacity-30`;
+const box = `w-full rounded-lg border border-[#CFE3D7] bg-white px-2.5 py-2 text-base text-[#0B2E21] lg:py-1.5 lg:text-[13px] placeholder:text-[#8AA598] focus:border-[#0E9F5E] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/25`;
+export const button = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#CFE3D7] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0B2E21] hover:border-[#0E9F5E] hover:bg-[#EEF8F2] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const primary = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B3D2C] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#0F5039] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const lime = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#C4F54A] px-3.5 py-2 text-[13px] font-bold text-[#0B2E21] hover:bg-[#D5FA74] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const iconButton = `inline-flex size-11 shrink-0 lg:size-8 cursor-pointer items-center justify-center rounded-lg text-[#4F6F61] hover:bg-[#E3F3EA] hover:text-[#0B2E21] ${focus} disabled:cursor-not-allowed disabled:opacity-30`;
 export const tile = `cursor-pointer rounded-xl border border-[#D5E8DC] bg-white text-left hover:border-[#0E9F5E] hover:bg-[#F3FAF5] ${focus}`;
 export const note = "text-xs leading-relaxed text-[#4F6F61]";
 export const warn = "text-xs leading-relaxed text-[#A8401A]";
@@ -26,7 +26,7 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 export function Section({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
     <details open={open} className="group border-t border-[#E3EFE8] py-3 first:border-t-0">
-      <summary className={`flex cursor-pointer list-none items-center justify-between rounded text-[13px] font-bold text-[#0B2E21] ${focus}`}>
+      <summary className={`flex min-h-10 cursor-pointer lg:min-h-0 list-none items-center justify-between rounded text-[13px] font-bold text-[#0B2E21] ${focus}`}>
         {title}
         <span aria-hidden className="text-[#8AA598] transition-transform group-open:rotate-90">›</span>
       </summary>
@@ -75,7 +75,7 @@ export function NumberField({ label, value, onChange, min, max, step = 1 }: { la
 export function SliderField({ label, value, onChange, min, max, step, show }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; show?: (v: number) => string }) {
   return (
     <Field label={`${label}${show ? `: ${show(value)}` : ""}`}>
-      {(id) => <input id={id} type="range" className="w-full cursor-pointer accent-[#0A7D48]" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
+      {(id) => <input id={id} type="range" className="h-9 w-full cursor-pointer accent-[#0A7D48] lg:h-auto" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
     </Field>
   );
 }
@@ -101,10 +101,10 @@ export function ChoiceField<T extends string>({ label, value, options, onChange 
   return (
     <div role="group" aria-label={label}>
       <div className="mb-1 text-xs font-semibold text-[#4F6F61]">{label}</div>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1.5 lg:gap-1">
         {options.map(([v, name]) => (
           <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-            className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold ${focus} ${v === value ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>
+            className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${focus} ${v === value ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>
             {name}
           </button>
         ))}
@@ -121,7 +121,7 @@ export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { l
     <Field label={label}>
       {(id) => (
         <div className="flex items-center gap-2">
-          <input id={id} type="color" className="h-8 w-12 shrink-0 cursor-pointer rounded-lg border border-[#CFE3D7] bg-white p-1" value={six} onChange={(e) => onChange(e.target.value)} />
+          <input id={id} type="color" className="h-11 w-14 shrink-0 lg:h-8 lg:w-12 cursor-pointer rounded-lg border border-[#CFE3D7] bg-white p-1" value={six} onChange={(e) => onChange(e.target.value)} />
           {value === undefined ? <span className={note}>Theme</span> : (
             <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => onChange(undefined)}>Use theme</button>
           )}
@@ -133,8 +133,8 @@ export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { l
 
 export function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#0B2E21]">
-      <input type="checkbox" className="size-4 accent-[#0A7D48]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] lg:min-h-0 text-[#0B2E21]">
+      <input type="checkbox" className="size-5 lg:size-4 accent-[#0A7D48]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

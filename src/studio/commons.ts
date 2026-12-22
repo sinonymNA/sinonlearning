@@ -1,7 +1,7 @@
 // Free pictures from Wikimedia Commons. The search words go from this browser
 // to Wikimedia, and nothing else does. Only pictures whose licence allows
 // reuse are shown, each with the credit it needs.
-export type FreePicture = { id: string; title: string; thumb: string; full: string; page: string; credit: string; licence: string };
+export type FreePicture = { id: string; title: string; thumb: string; full: string; spare?: string; page: string; credit: string; licence: string };
 
 type Field = { value?: string };
 type Info = { url: string; thumburl?: string; width: number; mime: string; descriptionurl: string; extmetadata?: Record<string, Field> };
@@ -30,10 +30,28 @@ export async function searchCommons(words: string, signal?: AbortSignal): Promis
     });
 }
 
+// Museums keep pictures far larger than any video needs.
+const MOST = 2400;
+async function shrink(blob: Blob): Promise<Blob> {
+  const img = await createImageBitmap(blob).catch(() => null);
+  if (!img) return blob;
+  const k = MOST / Math.max(img.width, img.height);
+  if (k >= 1) return blob;
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  const g = c.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  img.close();
+  return (await new Promise<Blob | null>((ok) => c.toBlob(ok, blob.type === "image/png" ? "image/png" : "image/jpeg", 0.92))) ?? blob;
+}
+
 export async function fetchPicture(p: FreePicture): Promise<{ blob: Blob; name: string }> {
-  for (const url of [p.full, p.thumb]) {
-    const res = await fetch(url).catch(() => null);
-    if (res?.ok) return { blob: await res.blob(), name: p.title.slice(0, 80) };
+  for (const url of [p.full, p.spare, p.thumb]) {
+    const res = url ? await fetch(url).catch(() => null) : null;
+    const blob = res?.ok ? await res.blob().catch(() => null) : null;
+    if (blob && /^image\//.test(blob.type)) return { blob: await shrink(blob), name: p.title.slice(0, 80) };
   }
   throw new Error("That picture would not download. Open its page and save it by hand.");
 }

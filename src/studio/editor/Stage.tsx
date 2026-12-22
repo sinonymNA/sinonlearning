@@ -18,6 +18,8 @@ type Drag =
   | { kind: "move" | "end"; layer: Layer; x: number; y: number }
   | { kind: "size"; layer: Layer; from: number }
   | { kind: "turn"; layer: Layer; from: number }
+  | { kind: "pinch"; layer: Layer; mid: [number, number]; apart: number; angle: number }
+  | { kind: "pinchMap"; scene: SceneOf<"map">; apart: number }
   | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number }
   | { kind: "pin"; scene: SceneOf<"map">; i: number };
 
@@ -30,6 +32,7 @@ export function Stage() {
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
   const stroke = useRef(0); // each drag is its own step to undo
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
@@ -92,8 +95,31 @@ export function Stage() {
     return () => el.removeEventListener("wheel", f);
   }, []);
 
+  // Two fingers, in video pixels: where between them, how far apart, at what angle.
+  function pinch() {
+    const [a, b] = [...fingers.current.values()];
+    return { mid: [(a.x + b.x) / 2, (a.y + b.y) / 2] as [number, number], apart: Math.max(1, Math.hypot((a.x - b.x) * width, (a.y - b.y) * height)), angle: Math.atan2((b.y - a.y) * height, (b.x - a.x) * width) };
+  }
+  // Words grow with their box, however they are resized.
+  const sized = (l: Layer, w: number) => {
+    const real = w / l.w;
+    return { w: round(w), ...(l.kind === "text" ? { size: round(clamp(l.size * real, 0.01, 0.6)) } : l.kind === "mark" ? { thickness: round(clamp(l.thickness * Math.sqrt(real), 1, 60), 10) } : {}) };
+  };
+
   function down(e: RPointer<HTMLDivElement>) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.isPrimary) return;
+    fingers.current.set(e.pointerId, spot(e));
+    if (fingers.current.size === 2) {
+      // A second finger: the picked layer is resized and turned, or the map zoomed.
+      overlay.current!.setPointerCapture(e.pointerId);
+      stroke.current++;
+      const d = drag.current, held = d && "layer" in d ? sb.scenes.flatMap((x) => x.layers).find((l) => l.id === d.layer.id) : layer;
+      const { map } = onScreen();
+      drag.current = held && !playing ? { kind: "pinch", layer: held, ...pinch() } : map && !playing ? { kind: "pinchMap", scene: map.scene, apart: pinch().apart } : null;
+      setGuides({});
+      return;
+    }
+    if (fingers.current.size > 2) return;
     stroke.current++;
     const p = spot(e);
     const role = (e.target as HTMLElement).dataset.grip;
@@ -136,9 +162,20 @@ export function Stage() {
   }
 
   function move(e: RPointer<HTMLDivElement>) {
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, spot(e));
     const d = drag.current;
     if (!d) return;
     const p = spot(e);
+    if (d.kind === "pinch" || d.kind === "pinchMap") {
+      if (fingers.current.size < 2) return;
+      const now = pinch();
+      if (d.kind === "pinchMap") return s.setScene({ zoom: round(clamp((d.scene.zoom * now.apart) / d.apart, 0.8, 24), 100) }, "drag" + stroke.current, d.scene.id);
+      let turn = d.layer.rotation + ((now.angle - d.angle) * 180) / Math.PI;
+      turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+      // Level is easy to find again.
+      if (Math.abs(turn) < 4) turn = 0;
+      return s.setLayer({ ...sized(d.layer, clamp((d.layer.w * now.apart) / d.apart, 0.01, 3)), rotation: Math.round(turn), x: round(clamp(d.layer.x + now.mid[0] - d.mid[0], -0.5, 1.5)), y: round(clamp(d.layer.y + now.mid[1] - d.mid[1], -0.5, 1.5)) }, "drag" + stroke.current, d.layer.id);
+    }
     if (d.kind === "map") {
       const deg = 57.3 / d.scale, [lon, lat] = d.scene.focusCoords;
       const dx = (p.x - d.x) * width, dy = (p.y - d.y) * height;
@@ -168,10 +205,7 @@ export function Stage() {
       const dx = (p.x - d.layer.x) * width, dy = (p.y - d.layer.y) * height;
       if (d.kind === "size") {
         const by = Math.hypot(dx, dy) / Math.max(1, d.from);
-        const w = clamp(d.layer.w * by, 0.01, 3);
-        const real = w / d.layer.w;
-        // Words grow with their box, as they do everywhere else.
-        s.setLayer({ w: round(w), ...(d.layer.kind === "text" ? { size: round(clamp(d.layer.size * real, 0.01, 0.6)) } : d.layer.kind === "mark" ? { thickness: round(clamp(d.layer.thickness * Math.sqrt(real), 1, 60), 10) } : {}) }, "drag" + stroke.current, d.layer.id);
+        s.setLayer(sized(d.layer, clamp(d.layer.w * by, 0.01, 3)), "drag" + stroke.current, d.layer.id);
       } else {
         let turn = d.layer.rotation + ((Math.atan2(dy, dx) - d.from) * 180) / Math.PI;
         turn = ((((turn + 180) % 360) + 360) % 360) - 180;
@@ -180,12 +214,14 @@ export function Stage() {
       }
     }
   }
-  function up() {
+  function up(e: RPointer<HTMLDivElement>) {
+    fingers.current.delete(e.pointerId);
     drag.current = null;
     setGuides({});
   }
 
-  const grip = "absolute size-3.5 rounded-full border-2 border-[#0B3D2C] bg-white shadow";
+  // Easier to hit than it looks: the ring around it counts too.
+  const grip = "before:absolute before:-inset-2.5 before:rounded-full before:content-[''] lg:before:-inset-1 absolute size-3.5 rounded-full border-2 border-[#0B3D2C] bg-white shadow";
   return (
     <div
       ref={holder} className="relative h-full select-none" onDragStart={(e) => e.preventDefault() /* or the browser drags selected text instead */} style={{ containerType: "size" }}

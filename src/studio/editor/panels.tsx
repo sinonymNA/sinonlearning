@@ -7,6 +7,8 @@ import { fontPairIds, fontPairs, themeIds, themes } from "../themes";
 import { icons } from "../icons";
 import { addMedia, isMissing, itemOf, playable, refOf, removeMedia, useLibrary } from "../media";
 import { fetchPicture, searchCommons, type FreePicture } from "../commons";
+import { searchMuseums } from "../museum";
+import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
 import { promptFor } from "../prompt";
 import { readingTime, scriptToScenes } from "../script";
@@ -21,12 +23,36 @@ const markNames = { circle: "Circle", underline: "Underline", arrow: "Arrow", cu
 const markShape = { circle: 1.5, underline: 5, arrow: 2.6, curve: 1.3, highlight: 6, cross: 1, box: 1.5, scribble: 2.4 };
 const stickers = [["rice-bale", "Rice bale", 1.625], ["gold-koban", "Gold coin", 0.64], ["rice-ticket", "Rice ticket", 0.655], ["kura-warehouse", "Warehouse", 1.19], ["trading-ship", "Trading ship", 1.1875]] as const;
 
+// Ready-made cut-outs. One tap puts one on the scene.
+function Pack() {
+  const { placeMedia: place } = useStudio();
+  const [group, setGroup] = useState<(typeof packGroups)[number]>("People");
+  return (
+    <Section title="Cut-outs">
+      <ChoiceField label="Real pictures from the Smithsonian, free to use" value={group} options={packGroups.map((g) => [g, g] as const)} onChange={setGroup} />
+      <div className="grid grid-cols-4 gap-2 lg:grid-cols-3">
+        {pack.filter((c) => c.group === group).map((c) => {
+          const m = { url: packUrl(c), type: "image" as const, name: c.name, aspect: c.aspect };
+          return (
+            <button key={c.id} type="button" aria-label={`Add ${c.name}`} title={c.name} draggable className={tile + " flex h-24 flex-col items-center justify-end gap-1 !bg-[#E3F3EA] p-1.5"} onClick={() => place(m, "layer")}
+              onDragStart={(e) => e.dataTransfer.setData("application/x-studio", JSON.stringify(m))}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- small local pictures */}
+              <img src={`/studio/pack/t/${c.id}.webp`} alt="" loading="lazy" draggable={false} className="min-h-0 max-w-full flex-1 object-contain" />
+              <span className="w-full truncate text-center text-[11px] font-semibold text-[#4F6F61]">{c.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
 export function AddPanel() {
   const { addScene, addLayer, placeMedia: place, addFiles } = useStudio();
   return (
     <>
       <Section title="Scene">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
           {(Object.keys(kinds) as SceneType[]).map((k) => {
             const { icon: Icon, name, about } = kinds[k];
             return (
@@ -39,6 +65,7 @@ export function AddPanel() {
           })}
         </div>
       </Section>
+      <Pack />
       <Section title="On this scene">
         <FileButton label="Add a picture or clip on top" accept="image/*,video/*" multiple className={primary + " w-full"} onFiles={(f) => void addFiles(f, { x: 0.5, y: 0.45 })}><Upload size={15} /> Picture or clip</FileButton>
         <div className="grid grid-cols-3 gap-2">
@@ -67,7 +94,7 @@ export function AddPanel() {
         </div>
       </Section>
       <Section title="Icons">
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1 lg:grid-cols-7">
           {iconNames.map((n) => {
             const Icon = icons[n];
             return <button key={n} type="button" aria-label={`Add ${n} icon`} title={n} className={iconButton} onClick={() => addLayer(newLayer("icon", { icon: n, x: 0.5, y: 0.45, w: 0.09 }))}><Icon size={18} /></button>;
@@ -155,18 +182,24 @@ export function MediaPanel() {
   const items = useLibrary();
   const [words, setWords] = useState("");
   const [found, setFound] = useState<FreePicture[] | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (found?.length) results.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [found]);
+  const [where, setWhere] = useState<"museums" | "commons">("museums");
   const [busy, setBusy] = useState<string>("");
   const search = useRef<AbortController | null>(null);
   useEffect(() => () => search.current?.abort(), []);
-  async function go() {
+  async function go(from = where) {
     if (!words.trim()) return;
     search.current?.abort();
     const mine = (search.current = new AbortController());
     setBusy("search");
     try {
-      setFound(await searchCommons(words, mine.signal));
+      const list = await (from === "museums" ? searchMuseums(words) : searchCommons(words, mine.signal));
+      if (!mine.signal.aborted) setFound(list);
     } catch (e) {
-      if (!mine.signal.aborted) say(`Wikimedia Commons could not be reached. ${(e as Error).message}`, true);
+      if (!mine.signal.aborted) say(`${from === "museums" ? "The museum pictures" : "Wikimedia Commons"} could not be reached. ${(e as Error).message}`, true);
     } finally {
       if (search.current === mine) setBusy("");
     }
@@ -201,26 +234,28 @@ export function MediaPanel() {
                   <img src={playable(refOf(m))} alt="" className="size-full object-contain" />
                 )}
               </button>
-              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-7 !bg-white/90 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"}
+              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-7 !bg-white/90 focus-visible:opacity-100 group-hover:opacity-100 lg:opacity-0"}
                 onClick={() => (used.includes(m.id) ? say("This is used in the episode. Remove it there first.") : void removeMedia(m.id))}><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
       </Section>
       <Section title="Free pictures">
+        <ChoiceField label="Look in" value={where} options={[["museums", "Museums"], ["commons", "Wikimedia"]]} onChange={(v) => { setWhere(v); setFound(null); if (words.trim()) void go(v); }} />
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void go(); }}>
-          <TextField label="Search Wikimedia Commons" value={words} placeholder="Tokugawa Osaka print" onChange={setWords} />
+          <TextField label={where === "museums" ? "Search the Smithsonian" : "Search Wikimedia Commons"} value={words} placeholder={where === "museums" ? "Andrew Jackson" : "Tokugawa Osaka print"} onChange={setWords} />
           <button type="submit" aria-label="Search" className={button + " !px-2.5 !py-2"} disabled={busy === "search"}><Search size={15} /></button>
         </form>
-        <p className={note}>Only reusable pictures are shown, and the credit is filled in for you. Your search words go to Wikimedia.</p>
+        <p className={note}>{where === "museums" ? "43,000 portraits, prints, coins, stamps and objects, all free to use. The search happens on this page; the pictures come from the Smithsonian." : "Only reusable pictures are shown. Your search words go to Wikimedia."} The credit is filled in for you.</p>
         {found && !found.length && <p className={note}>Nothing free was found. Try fewer words, or the object&apos;s museum name.</p>}
-        <div className="grid grid-cols-2 gap-2">
+        <div ref={results} className="grid scroll-mt-2 grid-cols-2 gap-2">
           {found?.map((p) => (
             <div key={p.id}>
               <button type="button" aria-label={`Use ${p.title}`} title={p.title} disabled={!!busy} className={tile + " block h-24 w-full overflow-hidden disabled:opacity-50"} onClick={() => void take(p)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- remote thumbnail */}
-                <img src={p.thumb} alt="" className="size-full object-cover" />
+                <img src={p.thumb} alt={p.title} loading="lazy" className={"size-full text-[11px] " + (where === "museums" ? "object-contain" : "object-cover")} />
               </button>
+              {where === "museums" && <span className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-tight">{p.title}</span>}
               <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[#0E7A49] underline">{p.licence}</a>
             </div>
           ))}
