@@ -73,7 +73,7 @@ function Vhs() {
 }
 
 // Things that fall, drift or rise. `t` is in seconds.
-function Particles({ kind }: { kind: Exclude<Effect, "film" | "vhs" | "spotlight" | "shake"> }) {
+function Particles({ kind, behind }: { behind?: boolean; kind: Exclude<Effect, "film" | "vhs" | "spotlight" | "shake"> }) {
   const { t: theme } = useStyle();
   const id = useId();
   const frame = useCurrentFrame();
@@ -97,7 +97,9 @@ function Particles({ kind }: { kind: Exclude<Effect, "film" | "vhs" | "spotlight
         {bits.map((b, i) => {
           const big = kind === "money", size = (big ? 62 + b.z * 50 : 13 + b.z * 15) * s;
           const y = wrap(b.y * h * 1.3 + t * (big ? 130 + b.v * 130 : 210 + b.v * 230) * s, h * 1.3) - h * 0.15;
-          const x = b.x * w + Math.sin(t * (1 + b.v) + b.a) * (big ? 80 : 40) * s;
+          // In front of a picture, banknotes keep to the two sides.
+          const across = big && !behind ? (b.x < 0.5 ? b.x * 0.36 : 1 - (1 - b.x) * 0.36) : b.x;
+          const x = across * w + Math.sin(t * (1 + b.v) + b.a) * (big && !behind ? 26 : 40) * s;
           const turn = `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((t * (40 + b.v * 90) + b.a * 57) % 360).toFixed(1)}) scale(1 ${(0.18 + 0.82 * Math.abs(Math.cos(t * (2 + b.z * 2) + b.a))).toFixed(3)})`;
           if (!big) return <rect key={i} transform={turn} x={-size / 2} y={-size / 3} width={size} height={size * 0.66} fill={colours[i % colours.length]} />;
           return (
@@ -167,8 +169,8 @@ function Spotlight() {
   );
 }
 
-export function Effects({ list }: { list: Effect[] }) {
-  return list.map((e) => (e === "film" ? <FilmDirt key={e} /> : e === "vhs" ? <Vhs key={e} /> : e === "spotlight" ? <Spotlight key={e} /> : e === "shake" ? null : <Particles key={e} kind={e} />));
+export function Effects({ list, behind }: { list: Effect[]; behind?: boolean }) {
+  return list.map((e) => (e === "film" ? <FilmDirt key={e} /> : e === "vhs" ? <Vhs key={e} /> : e === "spotlight" ? <Spotlight key={e} /> : e === "shake" ? null : <Particles key={e} kind={e} behind={behind} />));
 }
 
 // How the picture itself moves: an unsteady hand, or film slipping in its gate.

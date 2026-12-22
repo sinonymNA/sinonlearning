@@ -19,7 +19,7 @@ try {
   if (sb.meta.aspectRatio) { delete sb.meta.width; delete sb.meta.height }
   await box.fill(JSON.stringify(sb))
   await page.waitForTimeout(1200)
-  if (await page.getByRole('alert').count()) console.log(await page.getByRole('alert').innerText())
+  for (const text of await page.getByRole('alert').allInnerTexts()) if (text.trim()) console.log(text)
   await page.screenshot({ path: `${out}/page.png` })
   let from = 0
   const all = sb.scenes.map((s) => { const t = from + s.durationInSeconds * 0.82; from += s.durationInSeconds; return t })

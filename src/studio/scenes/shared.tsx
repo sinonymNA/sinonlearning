@@ -86,7 +86,12 @@ function contours(w: number, h: number) {
   });
 }
 
+// What falls between the backdrop and the words, such as banknotes, which are
+// big enough to hide a word. Every backdrop draws it last.
+export const BehindWords = createContext<ReactNode>(null);
+
 export function ContourBackdrop({ color, line }: { color?: string; line?: string }) {
+  const behind = useContext(BehindWords);
   const { t, length } = useStyle();
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -98,12 +103,14 @@ export function ContourBackdrop({ color, line }: { color?: string; line?: string
           <path key={i} d={d} fill="none" stroke={line ?? t.contour} strokeWidth={3} strokeLinejoin="round" />
         ))}
       </svg>
+      {behind}
     </AbsoluteFill>
   );
 }
 
 // A wide world map, out of focus, so footage of any resolution sits on the same surface.
 export function MapBackdrop() {
+  const behind = useContext(BehindWords);
   const { t } = useStyle();
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -123,11 +130,13 @@ export function MapBackdrop() {
           <path d={d} fill={t.contour} />
         </svg>
       </AbsoluteFill>
+      {behind}
     </AbsoluteFill>
   );
 }
 
 export function PictureBackdrop({ url, type }: { url: string; type?: "image" | "video" }) {
+  const behind = useContext(BehindWords);
   const { t, length } = useStyle();
   const frame = useCurrentFrame();
   const src = playable(url);
@@ -136,6 +145,7 @@ export function PictureBackdrop({ url, type }: { url: string; type?: "image" | "
     <AbsoluteFill style={{ backgroundColor: t.bg, overflow: "hidden" }}>
       <Picture src={src} type={type} style={{ transform: `scale(${1.04 + (frame / length) * 0.08})` }} look="bw" />
       <AbsoluteFill style={{ backgroundColor: t.bg, opacity: 0.62 }} />
+      {behind}
     </AbsoluteFill>
   );
 }

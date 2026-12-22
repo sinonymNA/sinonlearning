@@ -2,13 +2,14 @@
 // fill in, routes draw themselves with something travelling along them, then
 // pins and labels land.
 import { geoGraticule10, geoPath } from "d3-geo";
+import { useContext } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { MapScene as MapSceneData, Pin } from "../schema";
 import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, viewOf, type LonLat } from "../geo";
 import { simplifyFor, thinLand } from "../lod";
 import { mapArrival } from "../sound";
 import { icons } from "../icons";
-import { displayType, inkOn, isDark, progress, smooth, standOut, TitleStrips, usePop, usePortrait, useStyle } from "./shared";
+import { BehindWords, displayType, inkOn, isDark, progress, smooth, standOut, TitleStrips, usePop, usePortrait, useStyle } from "./shared";
 
 const graticule = geoGraticule10();
 
@@ -64,6 +65,7 @@ function PinMark({ pin, p, s, frame, i, color, dark }: { pin: Pin; p: P; s: numb
 }
 
 export function MapScene({ scene, previous }: { scene: MapSceneData; previous: MapSceneData | null }) {
+  const behind = useContext(BehindWords);
   const { t, f, length } = useStyle();
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
@@ -140,6 +142,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           return s > 0.01 && <PinMark key={i} pin={pin} p={p!} s={s} frame={frame} i={i} color={pin.color ?? (pin.style === "burst" ? t.alert : route)} dark={dark} />;
         })}
       </svg>
+      {behind}
       {scene.highlights.map((h, i) => {
         const country = world?.countries.get(h.country);
         const p = country && at(country.center);

@@ -47,6 +47,7 @@ Ten scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline
 - The exporter redraws the page on a canvas and supports a subset of CSS. Use one gradient per element. Avoid `repeating-linear-gradient` and `backdrop-filter`. Never set `background` next to `backgroundColor`: an undefined shorthand wipes the colour.
 - Clips and sounds use `Video` and `Audio` from `@remotion/media`. Other players do not export.
 - Anything loaded late must hold a `useDelayRender()` handle, as `useWorld` does.
+- Banknotes and confetti fall behind the words: `SceneContent` hands them to the scene through `BehindWords`, and every backdrop and the map draw it before any text. Scenes without a backdrop get them on top, banknotes at the sides only.
 - A new animation, effect or transition is a name in `schema.ts`, its drawing in `Layers`, `Effects` or `Travel`, its label in `editor/forms.tsx` and its sound in `sound.ts`. TypeScript complains until the label and sound exist.
 - SVG ids must be unique per instance (`useId`): the timeline shows the same scenes as the preview.
 - Chart data must say where it comes from. The demo's chart is illustrative and says so.

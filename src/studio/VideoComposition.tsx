@@ -16,7 +16,7 @@ import { PhotosScene } from "./scenes/PhotosScene";
 import { Layers } from "./scenes/Layers";
 import { Effects, useJolt } from "./scenes/Effects";
 import { spanOf, stays, Travel, type Arrival } from "./scenes/Travel";
-import { Grain, progress, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
+import { BehindWords, Grain, progress, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
 
 export type VideoProps = { storyboard: Storyboard };
 
@@ -62,6 +62,9 @@ function Captions({ text, seconds, style }: { text: string; seconds?: number; st
   );
 }
 
+// Scenes with a backdrop or a map, where banknotes and confetti can fall behind the words.
+const roomBehind = (s: Scene) => s.type !== "dive" && s.type !== "versus" && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
+
 export function SceneContent({ scene, previous }: { scene: Scene; previous: MapSceneData | null }) {
   const jolt = useJolt(scene.effects);
   const content = (
@@ -80,10 +83,11 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
     </AbsoluteFill>
   );
   if (!scene.effects.length) return content;
+  const behind = roomBehind(scene) ? scene.effects.filter((e) => e === "money" || e === "confetti") : [];
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      {content}
-      <Effects list={scene.effects} />
+      <BehindWords.Provider value={behind.length ? <Effects list={behind} behind /> : null}>{content}</BehindWords.Provider>
+      <Effects list={scene.effects.filter((e) => !(behind as string[]).includes(e))} />
     </AbsoluteFill>
   );
 }
