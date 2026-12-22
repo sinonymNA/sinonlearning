@@ -45,6 +45,7 @@ async function open(viewport = { width: 1440, height: 900 }, more = {}) {
         2: { pageid: 2, index: 2, title: 'File:Not free.png', imageinfo: [{ url: 'https://upload.wikimedia.org/b.png', thumburl: 'https://upload.wikimedia.org/b.png', width: 1000, mime: 'image/png', descriptionurl: '', extmetadata: { LicenseShortName: { value: 'Fair use' } } }] },
       } } } })
     if (u.hostname === 'upload.wikimedia.org') return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: join(dir, 'square.png') })
+    if (u.hostname === 'ids.si.edu') return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, path: join(dir, 'square.png') })
     return route.fulfill({ json: { success: true, billable: false, classification: 'development' } })
   })
   await page.goto(url)
@@ -263,6 +264,7 @@ const tests = {
     await tool(page, 'Add')
     await button(page, 'Add Clip scene').click()
     await tool(page, 'Media')
+    await button(page, 'Wikimedia').click()
     await page.getByLabel('Search Wikimedia Commons').fill('Osaka castle')
     await button(page, 'Search').click()
     await button(page, 'Use Osaka castle').click()
@@ -436,6 +438,128 @@ const tests = {
   },
 
   // An unsupported browser is told so; small screens still work.
+  async cutouts() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await page.getByTestId('stage').waitFor()
+    // Two ready-made cut-outs: the second is popped, and asked again it changes colour.
+    await button(page, 'Add Andrew Jackson').first().click()
+    await button(page, 'Money').click()
+    await page.getByRole('button', { name: /^Add / }).filter({ has: page.locator('img[src*="/pack/t/"]') }).first().click()
+    await button(page, 'Pop it').first().click()
+    let layers = (await board(page)).scenes[0].layers
+    assert.deepEqual(layers.map((l) => [l.kind, l.halo, l.sparks]), [['image', 'none', false], ['image', 'gold', true]])
+    assert.equal(layers[1].enter, 'pop')
+    await button(page, 'Another colour').click()
+    assert.equal((await board(page)).scenes[0].layers[1].halo, 'red')
+    await button(page, 'No circle').click()
+    assert.deepEqual((await board(page)).scenes[0].layers.map((l) => l.halo), ['none', 'none'])
+    // The museum search happens here; only pictures are asked for, never the words.
+    await tool(page, 'Media')
+    await page.getByLabel('Search the Smithsonian').fill('nicholas biddle')
+    await button(page, 'Search').click()
+    await page.getByRole('button', { name: /^Use Nicholas Biddle/ }).first().waitFor()
+    assert.ok(outside.every((o) => /^https:\/\/ids\.si\.edu\/ids\/deliveryService\?id=[\w.-]+&max=\d+$/.test(o.url)), JSON.stringify(outside[0]))
+    await page.getByRole('button', { name: /^Use Nicholas Biddle/ }).first().click()
+    await button(page, 'Cut someone out').waitFor()
+    await page.waitForFunction(() => document.querySelector('#inspector')?.textContent.includes('Cut someone out'))
+    await page.waitForTimeout(400)
+    const before = (await board(page)).scenes[0].layers.at(-1)
+    // A loose loop round the red square, with the mouse. It tightens by itself.
+    await button(page, 'Cut someone out').click()
+    const box = await page.getByTestId('scissors').boundingBox()
+    const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+    const corners = [[0.24, 0.14], [0.76, 0.16], [0.75, 0.86], [0.25, 0.85], [0.24, 0.15]]
+    await page.mouse.move(...at(...corners[0]))
+    await page.mouse.down()
+    for (const c of corners.slice(1)) await page.mouse.move(...at(...c), { steps: 8 })
+    await page.mouse.up()
+    await page.getByText('Missed a bit?').waitFor()
+    // Take away a corner, and undo that.
+    await button(page, 'Take away').click()
+    await drag(page, at(0.32, 0.26), at(0.4, 0.3))
+    await button(page, 'Step back').click()
+    await page.getByText('Missed a bit?').waitFor()
+    await button(page, 'Cut it out').click()
+    await page.getByText('Cut out. Now press Pop it.').waitFor()
+    const after = (await board(page)).scenes[0].layers.at(-1)
+    assert.ok(after.originalUrl === before.mediaUrl && after.mediaUrl !== before.mediaUrl)
+    near(after.aspect, 1, 0.05, 'the square came out square')
+    near(after.w / before.w, 0.41, 0.03, 'and the size it was')
+    near(after.x, before.x, 0.01, 'where it was')
+    // Undone in one step.
+    await button(page, 'Undo').click()
+    assert.equal((await board(page)).scenes[0].layers.at(-1).mediaUrl, before.mediaUrl)
+    await button(page, 'Redo').click()
+    // Everything used is credited by itself.
+    await button(page, 'Export').click()
+    const credits = readFileSync(await save(page, /^Credits/, 'cut-credits'), 'utf8')
+    assert.match(credits, /Andrew Jackson/)
+    assert.match(credits, /Nicholas Biddle.*Smithsonian, CC0/)
+    const { path } = await render(page, 'cutouts')
+    assert.equal(probe(path)[0].codec_type, 'video')
+    assert.deepEqual(errors, [])
+    await close()
+    return 'pack, Pop it, museum search, scissors with touch-up, credits'
+  },
+
+  async phone() {
+    const { page, errors, close } = await open({ width: 390, height: 664 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+    const fits = async (where) => {
+      const by = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
+      assert.ok(by[0] <= 0 && (where === 'home' || by[1] <= 0), `${where} scrolls: ${by}`)
+    }
+    const small = () => page.evaluate(() => [...document.querySelectorAll('header button, nav button, aside button, [data-strip] ~ button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 36 }).map((e) => e.getAttribute('aria-label') ?? e.textContent))
+    await fits('home')
+    await page.getByLabel('Your script').fill('Why is the president who hated paper money on the twenty-dollar bill?\n\nIn 1832, the most powerful bank in America sat in Philadelphia.\n\nThe boss of the bank fought back by handing out loans to powerful friends.')
+    await button(page, 'Make my storyboard').tap()
+    await page.getByTestId('stage').waitFor()
+    // The video and the timeline are both on the screen, and nothing scrolls.
+    await fits('the editor')
+    const stage = await page.getByTestId('stage').boundingBox()
+    assert.ok(stage.height > 280 && stage.height > stage.width * 1.7, `a tall video, large: ${JSON.stringify(stage)}`)
+    const tap = (name) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name }).tap()
+    for (const name of ['Edit', 'Add', 'Script', 'Media', 'Style', 'Sound', 'Coach']) {
+      await tap(name)
+      await fits(name)
+      const panel = await page.getByRole('complementary').boundingBox(), video = await page.getByTestId('stage').boundingBox()
+      assert.ok(video.y + video.height <= panel.y + 1, `${name} covers the video`)
+      assert.deepEqual(await small(), [], `${name} has buttons too small for a thumb`)
+      await button(page, 'Done').tap()
+    }
+    // Adding something puts the panel away, and its actions are under the video.
+    await tap('Add')
+    await button(page, 'Add Andrew Jackson').first().tap()
+    await page.getByRole('complementary').waitFor({ state: 'detached' })
+    await button(page, 'Pop it').tap()
+    await page.waitForTimeout(300)
+    let l = (await board(page)).scenes[0].layers[0]
+    assert.deepEqual([l.halo, l.sparks], ['gold', true])
+    assert.ok(l.y > 0.5, 'clear of the title')
+    await button(page, 'Done').tap()
+    await button(page, 'Pause').tap().catch(() => {})
+    // Two fingers make it larger.
+    const cdp = await page.context().newCDPSession(page)
+    const s = await page.getByTestId('stage').boundingBox()
+    const fingers = (type, gap) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: gap ? [{ x: s.x + s.width * l.x - gap, y: s.y + s.height * l.y, id: 1 }, { x: s.x + s.width * l.x + gap, y: s.y + s.height * l.y, id: 2 }] : [] })
+    await fingers('touchStart', 20)
+    for (let g = 22; g <= 26; g++) await fingers('touchMove', g)
+    await fingers('touchEnd')
+    await page.waitForTimeout(200)
+    const big = (await board(page)).scenes[0].layers[0]
+    near(big.w / l.w, 1.3, 0.05, 'pinched larger')
+    near(big.x, l.x, 0.02, 'still in place')
+    await button(page, 'Done').tap()
+    // Turned on its side, everything still fits.
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.waitForTimeout(300)
+    await fits('sideways')
+    assert.ok((await page.getByTestId('stage').boundingBox()).height > 90)
+    assert.deepEqual(errors, [])
+    await close()
+    return 'video always in view, thumb-sized controls, panel steps aside, pinch, sideways'
+  },
+
   async limits() {
     const { page, errors, close } = await open({ width: 390, height: 800 })
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)

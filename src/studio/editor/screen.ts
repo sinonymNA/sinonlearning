@@ -28,5 +28,5 @@ const readView = () => {
 };
 export function useView() {
   const [height, top] = useSyncExternalStore(watchView, readView).split(" ").map(Number);
-  return { height, top, keyboard: height < screen.height * 0.62 && innerHeight > innerWidth };
+  return { height, top, keyboard: height < screen.height * 0.62 && innerHeight > innerWidth, sideways: innerWidth > innerHeight && innerHeight < 520 };
 }

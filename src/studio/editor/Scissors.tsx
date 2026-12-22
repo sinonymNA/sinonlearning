@@ -121,13 +121,12 @@ export function Scissors({ of }: { of: Snipping }) {
       const l = scene.layers.find((x) => x.id === of.layer);
       if (l?.kind === "image") {
         // It stays exactly where it was in the picture.
-        const whole = !l.originalUrl && l.cropZoom === 1 && l.rotation === 0 && !l.flip && Math.abs(l.aspect / ratio - 1) < 0.03;
-        const { x, y, w, h } = out.box, tall = l.w / l.aspect; // in frame widths
-        const box = board.current!.ownerDocument.querySelector("[data-testid=stage]")?.getBoundingClientRect();
-        const frame = box ? box.width / box.height : 16 / 9;
+        const whole = !l.originalUrl && l.cropZoom === 1 && !l.flip && Math.abs(l.aspect / ratio - 1) < 0.03;
+        const { x, y, w, h } = out.box, turn = (l.rotation * Math.PI) / 180;
+        const [dx, dy] = [(x + w / 2 - 0.5) * l.w, ((y + h / 2 - 0.5) * l.w) / l.aspect]; // in frame widths
         setLayer({
           mediaUrl: refOf(m), mediaName: m.name, originalUrl: l.originalUrl ?? l.mediaUrl, aspect: out.aspect, style: "plain", cropX: 0.5, cropY: 0.5, cropZoom: 1,
-          ...(whole ? { w: Math.max(0.14, l.w * w), x: l.x + (x + w / 2 - 0.5) * l.w, y: l.y + (y + h / 2 - 0.5) * tall * frame } : {}),
+          ...(whole ? { w: Math.max(0.14, l.w * w), x: l.x + dx * Math.cos(turn) - dy * Math.sin(turn), y: l.y + ((dx * Math.sin(turn) + dy * Math.cos(turn)) * sb.meta.width) / sb.meta.height } : {}),
         }, "", l.id);
       } else {
         // Out of the scene's own picture: the cut-out takes that picture's place, standing large.

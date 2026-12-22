@@ -234,7 +234,7 @@ export function MediaPanel() {
                   <img src={playable(refOf(m))} alt="" className="size-full object-contain" />
                 )}
               </button>
-              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-7 !bg-white/90 focus-visible:opacity-100 group-hover:opacity-100 lg:opacity-0"}
+              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-9 lg:!size-7 !bg-white/90 focus-visible:opacity-100 group-hover:opacity-100 lg:opacity-0"}
                 onClick={() => (used.includes(m.id) ? say("This is used in the episode. Remove it there first.") : void removeMedia(m.id))}><Trash2 size={14} /></button>
             </div>
           ))}
@@ -338,7 +338,7 @@ export function SoundPanel() {
         {voice?.seconds && Math.abs(voice.seconds - seconds) > 1 && (
           <p className={warn}>
             The voiceover is {Math.round(voice.seconds)} s and the scenes are {Math.round(seconds)} s.{" "}
-            <button type="button" className="cursor-pointer font-bold underline" onClick={() => {
+            <button type="button" className="min-h-10 cursor-pointer lg:min-h-0 font-bold underline" onClick={() => {
               const by = voice.seconds! / seconds;
               update((x) => ({ ...x, scenes: x.scenes.map((s) => ({ ...s, durationInSeconds: Math.min(120, Math.max(1, Math.round(s.durationInSeconds * by * 10) / 10)) })) }));
             }}>Stretch the scenes to match</button>

@@ -8,13 +8,17 @@ import { prepare, simplifyFor } from "../../src/studio/lod.ts";
 import { aspects, blankScene, effects, enters, exits, iconNames, marks, motions, newLayer, parseStoryboard, readStoryboard, sceneStarts, totalFrames, transitions, withAspect } from "../../src/studio/schema.ts";
 import { demoStoryboard } from "../../src/studio/demo.ts";
 import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred, unstar } from "../../src/studio/text.ts";
-import { copyScene, insertScenes, moveLayer, moveScene, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
+import { copyScene, insertScenes, moveLayer, moveScene, popIt, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
 import { promptExample, promptFor } from "../../src/studio/prompt.ts";
 import { cuesFor, diveTimes, photoAt } from "../../src/studio/sound.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
+import { close, edgeOf, fillLoop, hints, lift } from "../../src/studio/lift.ts";
+import { pictureOf, searchRows } from "../../src/studio/museum.ts";
+import { cutoutOf, pack, packGroups, packUrl } from "../../src/studio/pack.ts";
+import { area, even, outline } from "../../src/studio/snip.ts";
 import { notesFor } from "../../src/studio/notes.ts";
 import { fontPairs, themes } from "../../src/studio/themes.ts";
 
@@ -360,4 +364,118 @@ test("map detail is thinned to the shot without moving coasts or flooding the gl
       const out = simplifyFor(prepared, { center: [20, 20], radius: Math.PI, pixel, flat });
       for (const polygon of out.land.coordinates) assert.ok(geoArea({ type: "Polygon", coordinates: polygon }) < 2 * Math.PI);
     }
+});
+
+test("Pop it adds a circle, varies its colour and leaves other scenes alone", () => {
+  const cut = (id, more) => newLayer("image", { id, mediaUrl: "/a.webp", aspect: 0.5, w: 0.1, ...more });
+  assert.deepEqual([cut("x").halo, cut("x").sparks], ["none", false]); // older episodes look as they did
+  const sb = boardFrom("t", [blankScene("title", { id: "a", layers: [cut("1"), cut("2"), newLayer("text", { id: "w" })] })]);
+  const one = popIt(sb, "a", "1"), [l] = one.scenes[0].layers;
+  assert.deepEqual([l.halo, l.sparks, l.enter, l.motion], ["gold", true, "pop", "stopMotion"]);
+  assert.ok(l.w > 0.15 && l.w < 0.2, `large enough to look at: ${l.w}`);
+  assert.equal(popIt(one, "a", "2").scenes[0].layers[1].halo, "red"); // not its neighbour's colour
+  assert.equal(popIt(one, "a", "1").scenes[0].layers[0].halo, "red"); // again: the next colour, nothing else
+  assert.equal(popIt(sb, "a", "w"), sb);
+  assert.ok(parseStoryboard(one).ok);
+  for (const c of ["lime", "red", "gold", "blue", "pink", "white"]) assert.ok(inPublic(`/studio/halo/${c}.webp`), c);
+});
+
+test("every ready-made cut-out is there, small, and credited", () => {
+  assert.ok(pack.length >= 40);
+  assert.equal(new Set(pack.map((c) => c.id)).size, pack.length);
+  for (const c of pack) {
+    assert.ok(inPublic(packUrl(c)) && inPublic(`/studio/pack/t/${c.id}.webp`), c.id);
+    assert.ok(packGroups.includes(c.group) && c.aspect > 0.1 && c.aspect < 8, c.id);
+    assert.match(c.credit, /Smithsonian.*CC0/, c.id);
+  }
+  assert.equal(cutoutOf(packUrl(pack[3])), pack[3]);
+  assert.equal(cutoutOf("https://example.com/studio/pack/none.webp"), undefined);
+});
+
+test("museum search wants every word, prefers titles, and fills in the credit", () => {
+  const rows = [
+    ["Letter about a bank", "", "1832", 1, "a", "1", "andrew jackson paper"],
+    ["Andrew Jackson", "Ralph Eleaser Whiteside Earl", "c. 1835", 0, "NPG_1_2", "NPG.1.2", "print president"],
+    ["Coin Bank", "", "1890s", 1, "b", "https://example.org/b", "toy iron"],
+    ["Émile Zola", "Nadar", "", 0, "z", "z", "photograph"],
+  ];
+  const titles = (q) => searchRows(rows, q).map((r) => r[0]);
+  assert.deepEqual(titles("andrew jackson"), ["Andrew Jackson", "Letter about a bank"]);
+  assert.deepEqual(titles("the banks"), ["Coin Bank", "Letter about a bank"]);
+  assert.deepEqual(titles("emile"), ["Émile Zola"]);
+  assert.deepEqual([titles("jackson zeppelin"), titles("  "), titles("the")], [[], [], []]);
+  const p = pictureOf(rows[1]);
+  assert.equal(p.credit, "Andrew Jackson, Ralph Eleaser Whiteside Earl, c. 1835, National Portrait Gallery, Smithsonian, CC0");
+  assert.match(p.thumb, /^https:\/\/ids\.si\.edu\/.*id=NPG-NPG_1_2&max=320$/);
+  assert.match(p.spare, /\/media\/npg\/NPG-NPG_1_2\.jpg$/);
+  assert.equal(pictureOf(rows[2]).page, "https://example.org/b");
+});
+
+test("the museum index is whole, and finds what a history video needs", () => {
+  const rows = JSON.parse(readFileSync(new URL("../../public/studio/museum.json", import.meta.url)));
+  assert.ok(rows.length > 40000);
+  assert.ok(rows.every((r) => r.length === 7 && r[0] && r[3] >= 0 && r[3] < 6 && r[4]));
+  for (const q of ["Andrew Jackson", "Nicholas Biddle", "bank note", "Harriet Tubman", "typewriter", "gold coin"]) {
+    const found = searchRows(rows, q);
+    assert.ok(found.length >= 2, q);
+    assert.ok(new URL(pictureOf(found[0]).page).protocol === "https:", q);
+  }
+  assert.match(searchRows(rows, "Andrew Jackson")[0][0], /^Andrew Jackson/);
+});
+
+// A dark figure with a round head on a pale, slightly noisy ground.
+function figure(w = 120, h = 160) {
+  const px = new Uint8ClampedArray(w * h * 4), truth = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, inside = Math.hypot(x - 60, y - 45) < 18 || (y >= 58 && y < 130 && Math.abs(x - 60) < 14 + (y - 58) * 0.2);
+    const n = ((x * 7 + y * 13) % 9) - 4;
+    truth[i] = inside ? 1 : 0;
+    px.set(inside ? (y < 60 ? [196 + n, 140 + n, 110 + n, 255] : [40 + n, 44 + n, 60 + n, 255]) : [225 + n, 215 + n, 190 + n, 255], i * 4);
+  }
+  return { px, truth, w, h };
+}
+const alike = (a, b) => {
+  let both = 0, any = 0;
+  a.forEach((v, i) => ((both += v && b[i] ? 1 : 0), (any += v || b[i] ? 1 : 0)));
+  return both / any;
+};
+
+test("the scissors tighten a loose loop onto the figure, head and all", () => {
+  const { px, truth, w, h } = figure();
+  const loop = [[60, 14], [34, 30], [34, 56], [26, 80], [20, 140], [100, 140], [94, 80], [86, 56], [86, 30]];
+  const drawn = fillLoop(loop, w, h);
+  assert.ok(alike(drawn, truth) < 0.7);
+  const found = lift(px, w, h, hints(loop, w, h));
+  assert.ok(alike(found, truth) > 0.97, `${alike(found, truth)}`);
+  const parts = loop.map(([x, y]) => [x / w, y / h]);
+  const line = (snug, dabs) => fillLoop(outline(parts, { w, h, px }, snug, dabs).map(([x, y]) => [x * w, y * h]), w, h);
+  assert.ok(alike(line(true), truth) > 0.93);
+  assert.ok(alike(line(false), drawn) > 0.97); // as drawn, when asked
+  // The brushes win over whatever was found.
+  const spot = (keep, x, y) => line(true, [{ keep, path: [[x / w, y / h]] }])[y * w + x];
+  assert.deepEqual([line(true)[100 * w + 84], spot(true, 84, 100), line(true)[128 * w + 60], spot(false, 60, 128)], [0, 1, 1, 0]);
+});
+
+test("scissor geometry: even spacing, outside edges, and pieces kept together", () => {
+  const square = [[10, 10], [50, 10], [50, 50], [10, 50]];
+  const dots = even(square, 2);
+  assert.ok(Math.abs(dots.length - 80) <= 1);
+  const m = fillLoop(square, 80, 80);
+  assert.equal(m.reduce((n, v) => n + v, 0), 1600);
+  assert.equal(area(edgeOf(m, 80, 80)), 1600);
+  m[30 * 80 + 30] = 0; // a hole is filled
+  assert.equal(area(edgeOf(m, 80, 80)), 1600);
+  assert.deepEqual(edgeOf(new Uint8Array(100), 10, 10), []);
+  // A hat held away from the body stays with it; a stray speck does not.
+  const big = new Uint8Array(400 * 400);
+  const box = (x, y, w, h) => { for (let j = y; j < y + h; j++) big.fill(1, j * 400 + x, j * 400 + x + w); };
+  box(100, 100, 100, 200); box(208, 150, 40, 40); box(330, 330, 4, 4);
+  const xs = edgeOf(big, 400, 400).map((p) => p[0]);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs)], [100, 248]);
+  assert.equal(close(big, 400, 400, 2).reduce((n, v) => n + v, 0), 20000 + 1600 + 16); // nothing grows
+});
+
+test("an opening question becomes the title, question mark and all", () => {
+  const q = "Why is the president who hated paper money on the twenty-dollar bill?";
+  assert.equal(scriptToScenes(q + "\n\nThen it got ugly.", countries).scenes[0].title, q);
 });

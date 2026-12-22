@@ -34,11 +34,11 @@ type Tab = keyof typeof tabs | "edit"; // "edit" is the settings, which have the
 
 // A phone's panel: it slides up under the video, never over it. Pull its
 // handle up for more room, or down to put it away.
-function Sheet({ name, title, full, onClose, children }: { name: string; title: string; full: boolean; onClose: () => void; children: ReactNode }) {
+function Sheet({ name, title, full, side, onClose, children }: { name: string; title: string; full: boolean; side: boolean; onClose: () => void; children: ReactNode }) {
   const [tall, setTall] = useState(false);
   const from = useRef<number | null>(null);
   return (
-    <aside id={name === "Settings" ? "inspector" : undefined} aria-label={name} className="order-2 flex shrink-0 flex-col rounded-t-2xl border-t border-[#D5E8DC] bg-white shadow-[0_-8px_24px_rgba(11,61,44,0.12)]" style={{ height: full ? "64%" : tall ? "74%" : "50%", transition: "height 180ms ease-out" }}>
+    <aside id={name === "Settings" ? "inspector" : undefined} aria-label={name} className={`order-2 flex shrink-0 flex-col ${side ? "border-l" : "rounded-t-2xl border-t"} border-[#D5E8DC] bg-white shadow-[0_-8px_24px_rgba(11,61,44,0.12)]`} style={side ? { width: tall ? "64%" : "46%" } : { height: full ? "64%" : tall ? "74%" : "50%", transition: "height 180ms ease-out" }}>
       <div className="relative flex shrink-0 touch-none items-center pl-4 pr-1.5 pt-1.5" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("button")) { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); } }}
         onPointerUp={(e) => {
           const by = from.current === null ? 0 : e.clientY - from.current;
@@ -175,6 +175,7 @@ function Editor({ onHome }: { onHome: () => void }) {
   );
   // With the keyboard up there is only room for the video and what is being typed.
   const typing = !wide && view.keyboard;
+  const side = !wide && view.sideways; // a phone on its side: panels go beside the video
   return (
     <main
       className={`flex flex-col overflow-hidden bg-[#EAF5EE] text-[#0B2E21] ${wide ? "h-dvh" : "fixed inset-x-0"}`} style={{ colorScheme: "light", fontFamily: '"Studio Hanken", system-ui, sans-serif', ...(wide ? {} : { top: view.top, height: view.height }) }}
@@ -193,13 +194,13 @@ function Editor({ onHome }: { onHome: () => void }) {
         <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.canRedo} onClick={s.redo}><Redo2 size={18} /></button>
         <button type="button" className={lime + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Tools" className={`${typing ? "hidden" : "flex"} order-3 shrink-0 overflow-x-auto border-t border-[#D5E8DC] bg-white pb-[env(safe-area-inset-bottom)] lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:border-t-0 lg:py-2`}>
+      <div className={`flex min-h-0 flex-1 lg:flex-row ${side ? "flex-row" : "flex-col"}`}>
+        <nav aria-label="Tools" className={`${typing ? "hidden" : "flex"} ${side ? "w-16 flex-col overflow-y-auto border-r pl-[env(safe-area-inset-left)]" : "order-3 border-t pb-[env(safe-area-inset-bottom)]"} shrink-0 border-[#D5E8DC] bg-white lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:border-t-0 lg:py-2`}>
           {([...(wide ? [] : ["edit"]), ...Object.keys(tabs)] as Tab[]).map((k) => {
             const { icon: I, name: n } = k === "edit" ? { icon: SlidersHorizontal, name: "Edit" } : tabs[k];
             return (
               <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(tab === k ? null : k)}
-                className={`mx-0.5 my-1 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[#0E9F5E] lg:m-1 lg:min-h-0 lg:min-w-14 lg:px-1 lg:flex-none lg:py-2 ${tab === k ? "bg-[#0B3D2C] text-white" : "text-[#4F6F61] hover:bg-[#E3F3EA]"}`}>
+                className={`mx-0.5 my-1 flex min-h-12 min-w-0 flex-1 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-[#0E9F5E] lg:m-1 lg:min-h-0 lg:min-w-14 lg:px-1 lg:flex-none lg:py-2 ${tab === k ? "bg-[#0B3D2C] text-white" : "text-[#4F6F61] hover:bg-[#E3F3EA]"}`}>
                 <I size={19} /> {n}
               </button>
             );
@@ -207,13 +208,13 @@ function Editor({ onHome }: { onHome: () => void }) {
         </nav>
         {wide ? Panel && <aside aria-label={tabs[tab as keyof typeof tabs].name} className="relative w-[290px] shrink-0 overflow-y-auto border-r border-[#D5E8DC] bg-white p-3.5"><Panel /></aside>
           : tab && (
-            <Sheet key={tab} name={tab === "edit" ? "Settings" : tabs[tab].name} title={tab === "edit" ? "Edit" : tabs[tab].name} full={typing} onClose={() => setTab(null)}>
+            <Sheet key={tab} name={tab === "edit" ? "Settings" : tabs[tab].name} title={tab === "edit" ? "Edit" : tabs[tab].name} full={typing} side={side} onClose={() => setTab(null)}>
               {tab === "edit" ? settings : Panel && <Panel />}
             </Sheet>
           )}
         <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none">
           <div className="relative min-h-0 flex-1 p-2 lg:p-4"><Stage /></div>
-          <div className={typing ? "hidden" : `shrink-0 ${wide ? "h-[236px]" : tab ? "" : "h-[196px]"}`}><Timeline narrow={!wide} bare={!wide && !!tab} /></div>
+          <div className={typing ? "hidden" : `shrink-0 ${wide ? "h-[236px]" : tab ? "" : side ? "h-[128px]" : "h-[196px]"}`}><Timeline narrow={!wide} bare={!wide && !!tab} /></div>
         </div>
         {wide && <aside id="inspector" aria-label="Settings" className="relative w-[310px] shrink-0 overflow-y-auto border-l border-[#D5E8DC] bg-white p-3.5">{settings}</aside>}
       </div>

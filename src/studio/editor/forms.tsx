@@ -43,7 +43,7 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
         <ul className="mt-1 overflow-hidden rounded-lg border border-[#CFE3D7] bg-white">
           {found.map((p) => (
             <li key={p.name + p.coords}>
-              <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 py-1.5 text-left text-[13px] hover:bg-[#EEF8F2]" onClick={() => { onPick(p); setText(""); }}>
+              <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 min-h-11 py-1.5 lg:min-h-0 text-left text-[13px] hover:bg-[#EEF8F2]" onClick={() => { onPick(p); setText(""); }}>
                 {p.name} <span className="text-xs text-[#6B8A7C]">{p.country ? "Country" : "City"}</span>
               </button>
             </li>
@@ -74,7 +74,7 @@ function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
           <FileButton label="Upload clip or picture" accept="video/*,image/*" onFiles={(f) => void addMain(f[0])}>
             <Upload size={14} /> {has ? "Replace" : "Upload clip or picture"}
           </FileButton>
-          {has && <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
+          {has && <button type="button" className="min-h-10 cursor-pointer lg:min-h-0 text-xs font-semibold text-[#0E7A49] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
           {src && scene.mediaType !== "video" && <button type="button" className={button} onClick={() => { player.current?.pause(); setSnipping({ url: scene.mediaUrl, name: scene.mediaName ?? "Picture", credit: creditOf(scene.mediaUrl) }); }}><SquareScissors size={14} /> Cut someone out</button>}
         </div>
       </div>
@@ -311,7 +311,7 @@ function Atmosphere({ scene }: { scene: Scene }) {
           const on = scene.effects.includes(e);
           return (
             <button key={e} type="button" aria-pressed={on} onClick={() => set({ effects: on ? scene.effects.filter((x) => x !== e) : [...scene.effects, e] }, "")}
-              className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold ${on ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>{effectNames[e]}</button>
+              className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${on ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>{effectNames[e]}</button>
           );
         })}
       </div>
@@ -447,7 +447,7 @@ function VoiceForm({ scene }: { scene: Scene }) {
       {rushed && (
         <p className={warn}>
           Reading this takes about {needs} s.{" "}
-          <button type="button" className="cursor-pointer font-bold underline" onClick={() => set({ durationInSeconds: needs })}>Make the scene fit</button>
+          <button type="button" className="min-h-10 cursor-pointer lg:min-h-0 font-bold underline" onClick={() => set({ durationInSeconds: needs })}>Make the scene fit</button>
         </p>
       )}
       <div className="flex gap-2">
