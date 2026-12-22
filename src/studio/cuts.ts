@@ -1,6 +1,7 @@
 // Editing a recording by its words. Cut a phrase and the sound, the pictures
 // and the captions close up over it. Pure: samples in, samples out.
 import { momentsOf, narrationTimes, retime } from "./moments.ts";
+import { afterCut } from "./readers.ts";
 import { newId, type Scene } from "./schema.ts";
 
 export type Range = [number, number]; // seconds
@@ -108,8 +109,6 @@ export function closeUp(scene: Scene, ranges: Range[], words?: [number, number],
     else list.push(r);
     return list;
   }, []);
-  return {
-    ...s, layers, speech, durationInSeconds: end, ...voice,
-    narrationText: words ? [...said.slice(0, words[0]), ...said.slice(words[1] + 1)].join(" ") : s.narrationText,
-  } as Scene;
+  const narrationText = words ? [...said.slice(0, words[0]), ...said.slice(words[1] + 1)].join(" ") : s.narrationText;
+  return { ...s, layers, speech, durationInSeconds: end, ...voice, narrationText, voiceBy: afterCut(s.voiceBy, narrationText) } as Scene;
 }

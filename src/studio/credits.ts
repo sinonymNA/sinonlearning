@@ -16,5 +16,6 @@ export function creditsOf(sb: Storyboard, named = false): string[] {
   });
   const packed = (all.match(/\/studio\/pack\/[\w-]+\.webp/g) ?? []).map((u) => cutoutOf(u)?.credit ?? "");
   const maps = sb.scenes.flatMap((s) => (s.type === "battle" && s.coords ? ["Maps: Natural Earth, public domain"] : s.type !== "map" ? [] : ["Maps: Natural Earth, public domain", ...s.areas.map((a) => a.source.trim() && `Borders: ${a.source.trim()}`), s.figures?.source.trim() ? `Figures: ${s.figures.source.trim()}` : ""]));
-  return [...new Set([...typed, ...found, ...packed, ...maps].map((s) => s.trim()))].filter(Boolean);
+  const read = sb.scenes.some((s) => s.voiceBy && s.voiceUrl) ? ["Narration: a computer voice, Kokoro, Apache 2.0"] : [];
+  return [...new Set([...typed, ...found, ...packed, ...maps, ...read].map((s) => s.trim()))].filter(Boolean);
 }

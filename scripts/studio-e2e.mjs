@@ -943,6 +943,68 @@ const tests = {
     return 'placed, moved, turned, broken, a river, down from the map, an example opened'
   },
 
+  // The narrator, with a stand-in for the voice model (a hum as long as the
+  // words), which is 90 MB: everything round it is the real thing.
+  async narrator() {
+    const { page, errors, outside, close } = await open()
+    await page.context().route('**/studio-voice/kokoro.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+      class T { constructor(t, d, dims) { this.data = d; this.dims = dims } }
+      export const env = {}
+      export const KokoroTTS = { async from_pretrained(id, o) {
+        o.progress_callback({ status: 'progress', file: 'onnx', loaded: 9e7, total: 9.2e7 })
+        await (await caches.open('transformers-cache')).put('https://huggingface.co/' + id + '/resolve/main/onnx/model_quantized.onnx', new Response('x'))
+        return { tokenizer: (s) => ({ input_ids: new T('int64', s, [1, s.length]) }),
+          model: async ({ input_ids, style }) => { if (/[{\\[]/.test(input_ids.data)) throw new Error('a mark was left in: ' + input_ids.data); const n = 24000 * (0.4 + input_ids.data.length * 0.06); return { waveform: { data: Float32Array.from({ length: n }, (_, i) => (i < 4000 || i > n - 4000 ? 0 : 0.2 * Math.sin(i / 20))) } } },
+          async generate(text, { speed }) { return this.generate_from_ids(this.tokenizer(text).input_ids, { speed }) } }
+      } }` }))
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    const text = ['In 216 BCE, Hannibal met the Romans at Cannae. It was a trap.', 'I say this one myself.', 'Louis XIV built Versailles.']
+    await setBoard(page, { meta: { title: 'Read', soundEffects: false }, scenes: text.map((narrationText, i) => ({ id: 's' + i, type: 'title', title: 'One', durationInSeconds: 3, narrationText })) })
+    const it = async () => (await board(page)).scenes, all = async () => (await board(page))
+    // One is recorded by a person.
+    await tool(page, 'Script')
+    await page.getByLabel('2. One').focus()
+    await page.getByLabel('Upload voice for this scene').setInputFiles(join(dir, 'voice.wav'))
+    await page.waitForFunction(() => document.querySelectorAll('#inspector audio').length === 1)
+    // Without the voice, asking for it shows how to get it.
+    await page.getByLabel('1. One').focus()
+    await button(page, 'Read it for me').click()
+    const desk = page.getByRole('dialog', { name: 'Narrator' })
+    await desk.getByRole('button', { name: 'Hear George' }).click()
+    await desk.getByRole('button', { name: 'Stop' }).click()
+    await desk.getByRole('radio', { name: /^Michael/ }).click()
+    await desk.getByLabel('Mix in a second voice').selectOption('heart')
+    await desk.getByText('KAN-ee').waitFor(); await desk.getByText('ver-SIGH').waitFor()
+    await desk.getByLabel('Name', { exact: true }).fill('Hannibal'); await desk.getByLabel('Said', { exact: true }).fill('HAN-ih-bul')
+    await desk.getByRole('button', { name: 'Add', exact: true }).click()
+    await desk.getByRole('button', { name: 'Get the voice' }).click()
+    await desk.getByRole('button', { name: 'Hear my script' }).click()
+    await desk.getByRole('button', { name: 'Stop' }).waitFor()
+    await desk.getByText('1 with your own voice stays as it is').waitFor()
+    await desk.getByRole('button', { name: 'Read 2 scenes' }).click()
+    await desk.getByRole('button', { name: 'Everything is read' }).waitFor({ timeout: 40000 })
+    await desk.getByRole('button', { name: 'Close the narrator' }).click()
+    let s = await it()
+    const { meta } = await all()
+    assert.deepEqual([meta.narrator.voice, meta.narrator.blend, meta.sayAs], ['michael', 'heart', [{ word: 'Hannibal', say: 'HAN-ih-bul' }]])
+    assert.deepEqual(s.map((x) => !!x.voiceBy), [true, false, true]); assert.ok(s.every((x) => x.voiceUrl))
+    assert.ok(Math.abs(s[0].durationInSeconds - s[0].voiceSeconds) < 0.5 && s[0].speech.length === 2, JSON.stringify(s[0]))
+    // Changed words are noticed, and read again on their own.
+    await tool(page, 'Script')
+    await page.getByLabel('3. One').fill('Louis XIV built Versailles for himself.')
+    await page.getByText('have changed since this was read').waitFor()
+    const was = s[2].voiceUrl
+    await page.getByRole('button', { name: 'Read it again' }).click()
+    await page.getByText('have changed since this was read').waitFor({ state: 'detached', timeout: 20000 })
+    s = await it(); assert.notEqual(s[2].voiceUrl, was)
+    const { path } = await render(page, 'narrator')
+    assert.ok(loudness(path, 0.3, 2) > -32, `${loudness(path, 0.3, 2)} dB`)
+    assert.ok(outside.every((x) => /remotion/.test(x.url)), JSON.stringify(outside))
+    assert.deepEqual(errors, [])
+    await close()
+    return 'chosen, mixed, taught a name, read two of three, noticed a change, exported'
+  },
+
   // A document read line by line, a look from a picture.
   async tools() {
     const { page, errors, close } = await open()

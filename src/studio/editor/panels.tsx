@@ -22,6 +22,7 @@ import { strokes } from "../scenes/Layers";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, TextField, tile, warn } from "./fields";
 import { countryList, transitionNames } from "./forms";
 import { kinds, titleOf } from "./Timeline";
+import { NarratorButton } from "./Narrator";
 import { Teleprompter } from "./Recorder";
 import { useStudio } from "./store";
 
@@ -207,11 +208,12 @@ export function ScriptPanel() {
       </Section>
       <Section title="Narration">
         <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>
+        <NarratorButton wide />
         <ol className="space-y-2">
           {sb.scenes.map((s, i) => (
             <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
               <TextField label={`${i + 1}. ${titleOf(s).slice(0, 34)}`} rows={2} value={s.narrationText} onChange={(narrationText) => setScene({ narrationText }, "narr", s.id)} />
-              <p className="mt-1 text-[11px] text-[#6B5F50]">{s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
+              <p className="mt-1 text-[11px] text-[#6B5F50]">{s.voiceBy ? "Read by the narrator" : s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
             </li>
           ))}
         </ol>
@@ -440,6 +442,7 @@ export function SoundPanel() {
       <Section title="Voice">
         <button type="button" className={primary + " w-full"} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={15} /> Record from a teleprompter</button>
         <p className={note}>One take per scene, and each scene becomes exactly as long as its take.</p>
+        <NarratorButton wide />
         <div className="flex flex-wrap items-center gap-2">
           <FileButton label="Upload one voiceover for the whole episode" accept="audio/*" onFiles={(f) => void take(f[0], "voiceover")}><Upload size={14} /> {meta.voiceoverUrl ? "Replace full voiceover" : "Upload full voiceover"}</FileButton>
           {meta.voiceoverUrl && <button type="button" className={iconButton} aria-label="Remove voiceover" onClick={() => setMeta({ voiceoverUrl: undefined, voiceoverName: undefined })}><Trash2 size={15} /></button>}

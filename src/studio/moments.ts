@@ -50,7 +50,7 @@ export function momentsOf(scene: Scene): Moment[] {
     scene.spots.forEach((x, i) => entry("spots", i, x.words || x.plain || `Line ${i + 1}`, `${x.words} ${x.plain}`, t[i], x.at !== undefined));
   } else if (scene.type === "battle") {
     const t = phaseTimes(scene);
-    scene.phases.forEach((p, i) => entry("phases", i, [p.time, p.title].filter(Boolean).join(": ") || `Phase ${i + 1}`, `${p.time} ${p.title} ${p.focus.map((id) => scene.units.find((u) => u.id === id)?.name ?? "").join(" ")}`, t[i], p.at !== undefined));
+    scene.phases.forEach((p, i) => entry("phases", i, [p.time, p.title].filter(Boolean).join(": ") || `Phase ${i + 1}`, p.title.trim() ? `${p.time} ${p.title}` : `${p.time} ${p.focus.map((id) => scene.units.find((u) => u.id === id)?.name ?? "").join(" ")}`, t[i], p.at !== undefined));
     const end = endsAt(scene);
     if (end !== null) field("outcomeAt", scene.outcome || scene.outcomeNote, `${scene.outcome} ${scene.outcomeNote}`, end, scene.outcomeAt !== undefined);
   } else if (scene.type === "timeline") {
@@ -120,12 +120,15 @@ export function namedAt(words: string, spokenWords: { text: string; from: number
 // on stays, so that nobody looks at an empty stage.
 export function landOnWords(scene: Scene): { scene: Scene; landed: string[] } {
   const said = narrationTimes(scene), landed: string[] = [], times: Record<string, number> = {}, taken: number[] = [];
+  let told = -1; // a battle is told in order: a phase is never named before the one it follows
   for (const m of momentsOf(scene)) {
-    const hit = !m.first && namedAt(m.words, said);
+    const next = scene.type === "battle" && (m.key.startsWith("phases:") || m.key === "outcomeAt");
+    const hit = !m.first && namedAt(m.words, next ? said.filter((w) => w.from > told) : said);
     if (!hit) continue;
     let at = Math.max(0, hit.at - EARLY);
     while (taken.some((t) => Math.abs(t - at) < 0.12)) at += 0.15; // named in one breath: one after another
     if (at > scene.durationInSeconds - 0.6) continue; // it would hardly be seen
+    if (next) told = hit.at;
     taken.push(at);
     times[m.key] = at;
     landed.push(m.name);
@@ -153,7 +156,7 @@ export function fitTake(s: Scene, voiceUrl: string, seconds: number, speech?: [n
   const length = seconds ? Math.min(120, Math.max(1, Math.ceil((seconds + 0.35) * 10) / 10)) : s.durationInSeconds;
   const old = narrationTimes(s), line = s.hushAt === undefined ? -1 : old.reduce((m, w, i) => (Math.abs(w.from - s.hushAt!) < Math.abs(old[m].from - s.hushAt!) ? i : m), 0);
   const layers = s.layers.map((l) => ({ ...l, start: Math.min(l.start, Math.max(0, length - 1)), end: l.end !== undefined && l.end >= length ? undefined : l.end }));
-  const taken: Scene = { ...s, voiceUrl, voiceSeconds: seconds || undefined, speech, durationInSeconds: length, layers, shots: s.shots.map((c) => ({ ...c, at: Math.min(c.at, Math.max(0, length - 0.8)) })) };
+  const taken: Scene = { ...s, voiceBy: undefined, voiceUrl, voiceSeconds: seconds || undefined, speech, durationInSeconds: length, layers, shots: s.shots.map((c) => ({ ...c, at: Math.min(c.at, Math.max(0, length - 0.8)) })) };
   const words = narrationTimes(taken);
   return landOnWords(line >= 0 && words[line] ? { ...taken, hushAt: tidy(words[line].from) } : taken);
 }

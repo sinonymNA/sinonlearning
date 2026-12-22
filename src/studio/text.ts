@@ -86,6 +86,16 @@ export const unstar = (text: string) => text.replace(/\*/g, "");
 // A word and when it is said: seconds in wordTimes, 0..1 through the scene in captionWords.
 export type Word = { text: string; from: number; to: number };
 const wordsOf = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+// How long a word is once it is said, in letters. "1066" is "ten sixty-six",
+// and BCE is spelled out.
+function saidLength(w: string): number {
+  const bare = w.replace(/[’']s\b/g, "").replace(/[^\p{L}\p{N},.$€£%]/gu, "").replace(/[.,]+$/, "");
+  if (/\d/.test(bare)) {
+    const digits = bare.replace(/\D/g, "").length, whole = /,\d{3}/.test(bare) ? bare.replace(/[^1-9]/g, "").length * 6 + 9 : digits * 3.5;
+    return Math.max(w.length, whole + (/[$€£%]/.test(bare) ? 7 : 0));
+  }
+  return /^(\p{Lu}\.?){2,5}$/u.test(bare) ? bare.replace(/\./g, "").length * 5 : w.length;
+}
 const PAUSE = /[.!?]["”’)]?$/, BREATH = /[,;:]["”’)]?$|[—–-]$/;
 
 // When each word is said, in seconds. Longer words take longer. With the
@@ -97,12 +107,12 @@ export function wordTimes(text: string, seconds: number, speech?: [number, numbe
   if (!words.length) return [];
   const spans = speech?.filter(([a, b]) => b > a) ?? [];
   if (!spans.length) {
-    const cost = words.map((w) => w.length + 2 + (PAUSE.test(w) ? 6 : BREATH.test(w) ? 3 : 0));
+    const cost = words.map((w) => saidLength(w) + 2 + (PAUSE.test(w) ? 6 : BREATH.test(w) ? 3 : 0));
     const total = cost.reduce((a, b) => a + b, 0);
     let at = 0;
     return words.map((w, i) => ({ text: w, from: (at / total) * seconds, to: ((at += cost[i]) / total) * seconds }));
   }
-  const weight = words.map((w) => w.length + 2), sum = [0];
+  const weight = words.map((w) => saidLength(w) + 2), sum = [0];
   for (const w of weight) sum.push(sum[sum.length - 1] + w);
   const n = words.length, talk = spans.reduce((t, [a, b]) => t + b - a, 0), said = sum.map((s) => (s / sum[n]) * talk);
   // best[i]: the least cost of putting the pauses so far at or before word i.

@@ -20,6 +20,7 @@ import { TerritoriesForm, YearField } from "./Territories";
 import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
 import { diveTimes, spotTimes } from "../sound";
+import { ReadIt, ReadNotes } from "./Narrator";
 import { SceneRecorder, useSceneVoice } from "./Recorder";
 import { CameraForm, ScoreForm, TimingForm } from "./Timing";
 import { Selfie } from "./Selfie";
@@ -609,12 +610,14 @@ function VoiceForm({ scene }: { scene: Scene }) {
       <div className="flex flex-wrap gap-2">
         {filming && <Selfie scene={scene} onClose={() => setFilming(false)} />}
         <SceneRecorder key={scene.id} />
+        <ReadIt scene={scene} />
         <button type="button" className={button} onClick={() => { player.current?.pause(); setFilming(true); }}><Camera size={14} /> Film yourself</button>
         <FileButton label="Upload voice for this scene" accept="audio/*" onFiles={(f) => void save(scene.id, f[0], f[0].name)}><Upload size={14} /> Upload</FileButton>
-        {scene.voiceUrl && <button type="button" className={button} onClick={() => set({ voiceUrl: undefined, voiceSeconds: undefined, speech: undefined })}><Trash2 size={14} /> Remove</button>}
+        {scene.voiceUrl && <button type="button" className={button} onClick={() => set({ voiceUrl: undefined, voiceSeconds: undefined, speech: undefined, voiceBy: undefined })}><Trash2 size={14} /> Remove</button>}
       </div>
       {isMissing(scene.voiceUrl) && <p className={warn}>This recording is not in this browser. Record it again.</p>}
       {playable(scene.voiceUrl) && <audio controls src={playable(scene.voiceUrl)} className="h-9 w-full" />}
+      <ReadNotes scene={scene} />
       {rushed && (
         <p className={warn}>
           Reading this takes about {needs} s.{" "}

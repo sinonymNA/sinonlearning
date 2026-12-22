@@ -1,6 +1,6 @@
 # Sinon Story Studio (`/studio`)
 
-Makes pop history videos in the browser. Paste a script and get a draft; then drag, drop, draw and record on it; then export an MP4. No backend, no accounts, no map tiles, no paid APIs, no AI. Clips, pictures and recordings never leave the computer.
+Makes pop history videos in the browser. Paste a script and get a draft; then drag, drop, draw and record on it; then export an MP4. No backend, no accounts, no map tiles, no paid APIs, and no AI that writes or draws. (The optional narrator is an AI voice; it reads only what the author wrote, on the author's own device.) Clips, pictures and recordings never leave the computer.
 
 ## Making an episode
 
@@ -67,6 +67,25 @@ Everything that arrives in a scene can carry `at` (seconds into the scene). With
 `shots` move the camera over the scene and its layers, never over captions, grain or the watermark. Clicks on the stage are turned back through the same camera (`spot` in `Stage.tsx`).
 
 `audience: "class"` keeps a scene out of the video for everyone (`forAudience`).
+
+## The narrator (text to speech)
+
+Free, runs on the device, and reads only what the author wrote. The voice is Kokoro-82M (Apache 2.0) through `kokoro-js`: about 90 MB fetched once from Hugging Face (its files come from a second address, `us.aws.cdn.hf.co`; some school networks block both), then kept in the browser's `transformers-cache`. No text is ever sent. "Finest sound" uses the 326 MB version on the graphics card, where the browser offers WebGPU.
+
+| File | Job |
+| --- | --- |
+| `public/studio-speech.js` | The worker: loads the model, swaps marks for exact sounds, mixes two voices. |
+| `src/studio/speak.ts` | How a text is said ("1066", "Louis XIV", "216 BCE"), breaths, joining, one loudness (-18 dB). Pure. |
+| `src/studio/say.ts` | Names from history and how they are said; textbook respelling (`toh-koo-GAH-wuh`) to sounds. Pure. |
+| `src/studio/readers.ts` | The twelve voices, and which scenes need reading. Pure. |
+| `src/studio/editor/reading.ts`, `Narrator.tsx` | Up to three workers at once on a computer (one on a phone), and the window. |
+| `scripts/copy-hd-assets.mjs` | Copies the engine and voices to `public/studio-voice/` (not in git) before dev and build. |
+
+- `voiceBy` on a scene holds the words and voice it was read with. It is how a changed script is noticed, and how the app knows a take is not a person's: **a scene without `voiceBy` that has a voice is somebody's own recording and is never read over.** `fitTake` clears it; the narrator sets it afterwards.
+- The voice cuts off long texts without saying so (about 510 sounds), so everything goes through `breathsOf` (240 letters at most).
+- `wordTimes` weighs a word by how long it takes to say, not to write ("216 BCE" is two seconds). A battle's phases land in order, on their own titles.
+- The credits say that a computer voice was used. Keep that.
+- Samples in `public/studio/voices` were made with the same voices.
 
 ## Worlds
 

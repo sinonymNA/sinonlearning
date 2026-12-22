@@ -2,6 +2,7 @@
 // for working without the internet. The museum list is left out: its pictures
 // need the internet anyway. A test holds this against the disk. Pure.
 import { pack } from "./pack.ts";
+import { readerIds } from "./readers.ts";
 import { halos } from "./schema.ts";
 import { soundNames } from "./sound.ts";
 import { themes, type Theme } from "./themes.ts";
@@ -13,6 +14,7 @@ export const ownFiles = (): string[] =>
     ...["gold-koban", "kura-warehouse", "rice-bale", "rice-ticket", "trading-ship"].map((n) => `stickers/${n}.svg`),
     ...halos.flatMap((h) => (h === "none" ? [] : [`halo/${h}.webp`])),
     ...soundNames.map((n) => `sfx/${n}.wav`),
+    ...readerIds.map((id) => `voices/${id}.mp3`),
     ...trackIds.map((id) => `music/${id}.mp3`),
     ...Object.values(themes as Record<string, Theme>).flatMap((t) => (t.world ? ["wide", "tall", "square"].map((s) => `worlds/${t.world}-${s}.webp`) : [])),
     ...pack.flatMap((c) => [`pack/${c.id}.webp`, `pack/t/${c.id}.webp`]),

@@ -14,6 +14,9 @@ import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
 import { Commands, CommandsButton } from "./Commands";
+import { NarratorDesk, readScenes } from "./Narrator";
+import { openNarrator } from "./reading";
+import { unread } from "../readers";
 import { History } from "./History";
 import { workOffline } from "./offline";
 import { useView, useWide } from "./screen";
@@ -173,6 +176,9 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
 
   const outside = [
     { name: "Export the video", also: "render save download mp4 publish finish", run: () => { player.current?.pause(); setExporting(true); } },
+    { name: "Narrator voice", also: "text to speech tts read aloud ai voiceover pronounce say names", run: () => { player.current?.pause(); openNarrator(); } },
+    ...(scene.narrationText.trim() ? [{ name: "Read this scene for me", also: "text to speech tts narrator voice aloud", run: () => readScenes([scene.id]) }] : []),
+    ...(unread(sb.scenes, sb.meta).length ? [{ name: "Read the whole episode for me", also: "text to speech tts narrator voice all", run: () => readScenes(unread(sb.scenes, sb.meta).map((x) => x.id)) }] : []),
     { name: "Go back to an earlier version", also: "history versions restore", run: () => { player.current?.pause(); setLooking(true); } },
     ...(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => ({ name: `Open ${tabs[k].name}`, also: `panel ${{ add: "scenes stickers icons", script: "words teleprompter record", media: "pictures museum search upload clips", style: "theme fonts captions", sound: "music voice effects", coach: "notes check advice", json: "storyboard text" }[k]}`, run: () => setTab(k) })),
   ];
@@ -253,6 +259,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       {s.snipping && <Scissors of={s.snipping} />}
       {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}
       {looking && <History project={id} onClose={() => setLooking(false)} />}
+      <NarratorDesk />
       {exporting && <ExportDialog onNew={onNew} onClose={() => setExporting(false)} />}
     </main>
   );

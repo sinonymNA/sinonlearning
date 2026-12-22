@@ -43,6 +43,7 @@ Not worth it: borders drawn by a chatbot (they look certain and are wrong), simu
 
 ## Decided against
 
+- A cloud voice. The narrator runs on the device, costs nothing, and is there as a guide track or a stand-in; your own voice is still the better one.
 - AI that writes the script. The videos are worth watching because a person found the story.
 - AI pictures of the past. A real object from a museum is better, and true.
 - Hundreds of templates. Six strong worlds beat a wall of thumbnails.

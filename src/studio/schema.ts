@@ -2,6 +2,7 @@
 // episode, so a script written by hand or by an LLM can be pasted straight
 // into the JSON tab. The zod schema is the single source of truth: types are
 // inferred from it and every edit is validated through it.
+import { readerIds } from "./readers.ts";
 import { z } from "zod";
 import { fontPairIds, themeIds } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
@@ -114,6 +115,10 @@ const base = {
   voiceSeconds: z.number().min(0).optional(),
   // Where in the recording somebody is talking, so captions wait in the pauses.
   speech: z.array(z.tuple([z.number().min(0), z.number().min(0)])).max(600).optional(),
+  // Set when the recording was made by the narrator: what it was made from, so
+  // that changed words can be told from finished ones.
+  voiceBy: z.string().optional(),
+  reader: z.enum(readerIds).optional(), // somebody else reads this scene
   // Camera moves: at a moment it glides to a point (0..1 across and down) and closes in.
   shots: z.array(z.object({ at: z.number().min(0).max(120).default(0), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.5), zoom: z.number().min(1).max(5).default(1.8), glide: z.number().min(0.05).max(20).default(0.9) })).max(20).default([]),
   score: z.enum(["keep", "none", ...trackIds]).default("keep"), // the music from this scene on
@@ -442,6 +447,15 @@ export const metaSchema = z.object({
   grain: z.boolean().default(true),
   transition: z.enum(transitions).default("auto"),
   soundEffects: z.boolean().default(true),
+  // The narrator: a voice made in this browser, for anything not recorded.
+  narrator: z.object({
+    voice: z.enum(readerIds).default("heart"),
+    blend: z.enum(readerIds).optional(), // a second voice mixed in
+    mix: z.number().min(0).max(1).default(0.35), // how much of it
+    pace: z.number().min(0.7).max(1.3).default(1),
+    rest: z.number().min(0.4).max(2).default(1), // the length of the pauses
+  }).prefault({}),
+  sayAs: z.array(z.object({ word: z.string(), say: z.string() })).max(120).default([]),
   voiceoverUrl: z.string().optional(),
   voiceoverName: z.string().optional(),
   score: z.enum(["none", ...trackIds]).default("none"), // the studio's own music

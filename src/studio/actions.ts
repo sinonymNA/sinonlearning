@@ -69,6 +69,7 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
     narrationText: lines.slice(n).join(" "),
     transition: "cut",
     voiceUrl: undefined,
+    voiceBy: undefined,
     voiceSeconds: undefined,
     speech: undefined,
     score: "keep",
