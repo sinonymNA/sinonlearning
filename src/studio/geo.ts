@@ -1,0 +1,151 @@
+// World geometry and the map camera. Land comes from the bundled Natural Earth
+// data in world-atlas (public domain): no tiles, no API keys. Wide shots use
+// the 1:110m set, close shots the 1:50m set.
+import { useEffect, useLayoutEffect, useState } from "react";
+import { useDelayRender } from "remotion";
+import { feature, mesh } from "topojson-client";
+import type { GeometryCollection, Topology } from "topojson-specification";
+import type { MultiLineString, MultiPolygon } from "geojson";
+import type { GeoProjection } from "d3-geo";
+import { geoDistance, geoMercator, geoNaturalEarth1, geoOrthographic } from "d3-geo";
+import { prepare, type Prepared, type View } from "./lod";
+import type { MapScene } from "./schema";
+
+export type World = { land: MultiPolygon; borders: MultiLineString; prepared: Prepared };
+export type Detail = "110m" | "50m";
+
+const loading = new Map<Detail, Promise<World>>();
+const loaded = new Map<Detail, World>();
+
+export function loadWorld(detail: Detail): Promise<World> {
+  let p = loading.get(detail);
+  if (!p) {
+    p = (detail === "50m" ? import("world-atlas/countries-50m.json") : import("world-atlas/countries-110m.json"))
+      .then((m) => {
+        const topo: Topology = m.default;
+        const o = topo.objects as { countries: GeometryCollection; land: GeometryCollection };
+        const land = feature(topo, o.land).features[0].geometry as MultiPolygon;
+        const borders = mesh(topo, o.countries, (a, b) => a !== b);
+        const world: World = { land, borders, prepared: prepare(land, borders) };
+        loaded.set(detail, world);
+        return world;
+      })
+      .catch((e) => {
+        loading.delete(detail); // allow a retry after a dropped connection
+        throw e;
+      });
+    loading.set(detail, p);
+  }
+  return p;
+}
+
+export const detailFor = (zoom: number): Detail => (zoom >= 3 ? "50m" : "110m");
+
+// Returns the world once loaded. An export waits on the delayRender handle, so
+// no exported frame is ever missing its land.
+export function useWorld(detail: Detail): World | null {
+  const { delayRender, continueRender } = useDelayRender();
+  const [, refresh] = useState(0);
+  const world = loaded.get(detail) ?? null;
+  const ready = world !== null;
+  useLayoutEffect(() => {
+    if (ready) return;
+    const handle = delayRender("Loading map data " + detail);
+    return () => continueRender(handle);
+  }, [ready, detail, delayRender, continueRender]);
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    loadWorld(detail)
+      .then(() => live && refresh((n) => n + 1))
+      .catch((e) => console.error("Map data failed to load", e));
+    return () => {
+      live = false;
+    };
+  }, [ready, detail]);
+  return world;
+}
+
+export type LonLat = [number, number];
+export type Camera = { lon: number; lat: number; zoom: number };
+
+// zoom 1 shows the whole world. `focusAt` is where the camera's target sits on
+// screen, as fractions, so a headline card never covers it.
+export function makeProjection(
+  kind: MapScene["projection"],
+  cam: Camera,
+  width: number,
+  height: number,
+  focusAt: LonLat = [0.5, 0.5],
+): GeoProjection {
+  const at: LonLat = [width * focusAt[0], height * focusAt[1]];
+  if (kind === "orthographic")
+    return geoOrthographic()
+      .rotate([-cam.lon, -cam.lat])
+      .scale(Math.min(width, height) * 0.42 * cam.zoom)
+      .translate(at)
+      .clipAngle(90)
+      .clipExtent([[-20, -20], [width + 20, height + 20]])
+      .precision(0.4);
+  // Both flat projections are about 2π (Mercator) or 5.5 units wide.
+  const fit = kind === "mercator" ? width / (2 * Math.PI) : width / 5.5;
+  return (kind === "mercator" ? geoMercator() : geoNaturalEarth1())
+    .rotate([-cam.lon, 0])
+    .center([0, cam.lat])
+    .scale(fit * cam.zoom)
+    .translate(at)
+    .clipExtent([[-20, -20], [width + 20, height + 20]])
+    .precision(0.4);
+}
+
+// The part of the globe a shot can see, for the level of detail.
+export function viewOf(kind: MapScene["projection"], proj: GeoProjection, cam: Camera, width: number, height: number): View {
+  const mid = proj.invert?.([width / 2, height / 2]);
+  const center: LonLat = mid && mid.every(Number.isFinite) ? mid : [cam.lon, cam.lat];
+  let radius = 0;
+  for (const fx of [-0.03, 0.25, 0.5, 0.75, 1.03])
+    for (const fy of [-0.03, 0.5, 1.03]) {
+      const p: LonLat = [width * fx, height * fy];
+      const c = proj.invert?.(p);
+      const back = c && c.every(Number.isFinite) ? proj(c) : null;
+      // Past the edge of the map the inverse makes no sense: see everything.
+      if (!c || !back || Math.hypot(back[0] - p[0], back[1] - p[1]) > 1) return { center, radius: Math.PI, pixel: 1 / proj.scale(), flat: kind !== "orthographic" };
+      radius = Math.max(radius, geoDistance(center, c));
+    }
+  return { center, radius, pixel: 1 / proj.scale(), flat: kind !== "orthographic" };
+}
+
+export const DRIFT = 1.05; // slow push-in left running after the camera arrives
+
+export const settled = (s: MapScene): Camera => ({ lon: s.focusCoords[0], lat: s.focusCoords[1], zoom: s.zoom });
+
+// Camera at eased progress t (0..1). The opening shot is a wide view to one
+// side of the target; after another map scene it flies on from that view.
+export function cameraAt(scene: MapScene, previous: MapScene | null, t: number, drift: number): Camera {
+  const to = settled(scene);
+  const chained = previous && previous.projection === scene.projection;
+  const from: Camera = chained
+    ? { ...settled(previous), zoom: previous.zoom * DRIFT }
+    : {
+        lon: to.lon - 38,
+        lat: to.lat * 0.45,
+        zoom: Math.min(to.zoom, scene.projection === "orthographic" ? 0.95 : 1.1),
+      };
+  // Shortest way round the globe.
+  const dLon = ((((to.lon - from.lon) % 360) + 540) % 360) - 180;
+  // Pull back mid-flight on long hops between two close-ups.
+  const hop = chained ? geoDistance([from.lon, from.lat], [to.lon, to.lat]) : 0;
+  const rise = Math.min(1.6, Math.max(0, Math.log(Math.max(1, hop * Math.min(from.zoom, to.zoom) * 0.5))));
+  const logZoom = Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * t - rise * Math.sin(Math.PI * t);
+  return {
+    lon: from.lon + dLon * t,
+    lat: from.lat + (to.lat - from.lat) * t,
+    zoom: Math.exp(logZoom) * (1 + (DRIFT - 1) * drift),
+  };
+}
+
+// A projected point, or null when it is on the far side of the globe.
+export function screenPoint(kind: MapScene["projection"], proj: GeoProjection, cam: Camera, c: LonLat): LonLat | null {
+  if (kind === "orthographic" && geoDistance(c, [cam.lon, cam.lat]) > Math.PI / 2 - 0.02) return null;
+  return proj(c);
+}
