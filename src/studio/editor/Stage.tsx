@@ -198,7 +198,7 @@ export function Stage() {
         e.preventDefault();
         e.stopPropagation();
         // Onto an empty frame it fills the frame; anywhere else it lands where dropped.
-        const empty = "mediaUrl" in scene && !scene.mediaUrl && scene.type === "framedClip";
+        const empty = scene.type === "photos" || ((scene.type === "framedClip" || scene.type === "dive") && !scene.mediaUrl);
         if (media) s.placeMedia(JSON.parse(media), empty ? "main" : "layer", at);
         else void s.addFiles([...e.dataTransfer.files], empty ? undefined : at);
       }}

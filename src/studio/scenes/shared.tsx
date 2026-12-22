@@ -188,12 +188,14 @@ export type PictureProps = {
   speed?: number;
   muted?: boolean;
   volume?: number;
+  since?: number; // frames between which it may be heard
+  until?: number;
   style?: CSSProperties;
 };
 export const isImage = (url: string, type?: "image" | "video") => (type ? type === "image" : !/\.(mp4|webm|mov|m4v|mkv)(\?|#|$)/i.test(url));
 
 // A picture or clip filling its parent, with crop, colour look and Ken Burns.
-export function Picture({ src, type, fit = "cover", look = "none", crop, flip, startFrom = 0, speed = 1, muted = true, volume = 1, style }: PictureProps) {
+export function Picture({ src, type, fit = "cover", look = "none", crop, flip, startFrom = 0, speed = 1, muted = true, volume = 1, since = 0, until, style }: PictureProps) {
   const { fps } = useVideoConfig();
   const { length } = useStyle();
   const zoom = crop?.cropZoom ?? 1;
@@ -215,7 +217,7 @@ export function Picture({ src, type, fit = "cover", look = "none", crop, flip, s
             loop
             muted={muted}
             // Silent once the scene is over and only its last frame is showing.
-            volume={(f) => (f < length ? volume : 0)}
+            volume={(f) => (f >= since && f < (until ?? length) ? volume : 0)}
             playbackRate={speed}
             trimBefore={Math.round(startFrom * fps)}
             objectFit={fit}

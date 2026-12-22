@@ -5,20 +5,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { geoArea } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { prepare, simplifyFor } from "../../src/studio/lod.ts";
-import { aspects, blankScene, enters, iconNames, marks, newLayer, parseStoryboard, readStoryboard, sceneStarts, totalFrames, withAspect } from "../../src/studio/schema.ts";
+import { aspects, blankScene, effects, enters, exits, iconNames, marks, motions, newLayer, parseStoryboard, readStoryboard, sceneStarts, totalFrames, transitions, withAspect } from "../../src/studio/schema.ts";
 import { demoStoryboard } from "../../src/studio/demo.ts";
 import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred, unstar } from "../../src/studio/text.ts";
 import { copyScene, insertScenes, moveLayer, moveScene, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
 import { promptExample, promptFor } from "../../src/studio/prompt.ts";
-import { cuesFor } from "../../src/studio/sound.ts";
+import { cuesFor, diveTimes, photoAt } from "../../src/studio/sound.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
+import { notesFor } from "../../src/studio/notes.ts";
 import { fontPairs, themes } from "../../src/studio/themes.ts";
 
 const world50 = JSON.parse(readFileSync(new URL("../../node_modules/world-atlas/countries-50m.json", import.meta.url)));
-const types = ["title", "map", "framedClip", "dataCallout", "quote", "timeline", "versus", "canvas"];
+const types = ["title", "map", "framedClip", "dataCallout", "quote", "timeline", "versus", "canvas", "dive", "photos"];
 const inPublic = (path) => existsSync(new URL("../../public" + path, import.meta.url));
 const countries = [
   { name: "Japan", center: [138, 37], zoom: 6 }, { name: "Turkey", center: [35, 39], zoom: 6 }, { name: "Netherlands", center: [5.6, 52.2], zoom: 12 },
@@ -98,6 +99,78 @@ test("text stays readable in every theme", () => {
     assert.ok(contrast(t.accent, t.bg) >= 3, t.name + " accent");
   }
   assert.ok(Object.keys(fontPairs).length >= 5);
+});
+
+test("every font is on disk with its licence, and can be used on any text", () => {
+  const css = readFileSync(new URL("../../app/studio/fonts.css", import.meta.url), "utf8");
+  for (const [id, f] of Object.entries(fontPairs)) {
+    const family = /"([^"]+)"/.exec(f.display)[1];
+    const files = [...css.matchAll(new RegExp(`font-family:"${family}";font-weight:([^;]+);.*?url\\("([^"]+)"\\)`, "g"))];
+    assert.ok(files.length, family);
+    for (const [, weight, file] of files) {
+      const [lo, hi = lo] = weight.split(" ").map(Number);
+      assert.ok(lo <= f.weight && f.weight <= hi, `${id} weight`);
+      assert.ok(inPublic(file), file);
+      assert.ok(inPublic(file.replace(/([a-z]+)-latin.*$/, "LICENSE-$1.txt")), `${id} licence`);
+    }
+    assert.equal(newLayer("text", { font: id }).font, id);
+  }
+});
+
+test("a dive always leaves its clip time to play", () => {
+  for (const screen of ["tv", "computer", "cinema", "painting"])
+    for (const ending of ["stay", "back", "off"])
+      for (const durationInSeconds of [1, 1.5, 3, 9, 40])
+        for (const diveAt of [0.6, 1.6, 20]) {
+          const s = blankScene("dive", { screen, ending, durationInSeconds, diveAt });
+          const d = diveTimes(s);
+          assert.ok(0 < d.on && d.on < d.go && d.go < d.arrive && d.arrive < d.clear && d.clear < d.leave, JSON.stringify([screen, durationInSeconds, d]));
+          assert.ok(d.clear <= durationInSeconds * 0.6 + 1e-9);
+          assert.ok(d.leave <= durationInSeconds + 1e-9);
+          for (const c of cuesFor(s, "cut")) assert.ok(c.at >= 0 && c.at < durationInSeconds && inPublic(`/studio/sfx/${c.sound}.wav`), c.sound);
+        }
+  // Cut after the way in, the rest is just the clip, carrying on where it was.
+  const dive = blankScene("dive", { mediaUrl: "/a.mp4", mediaType: "video", startFromSeconds: 4, speed: 2, muted: false, ending: "off", durationInSeconds: 12 });
+  const [a, b] = splitScene(boardFrom("x", [dive]), dive.id, 8).scenes;
+  assert.deepEqual([a.type, a.ending, b.type, b.frameStyle, b.mediaUrl, b.muted], ["dive", "stay", "framedClip", "fullBleed", "/a.mp4", false]);
+  assert.ok(Math.abs(b.startFromSeconds - (4 + (8 - diveTimes(dive).clear) * 2)) < 1e-6);
+});
+
+test("photo scenes show every picture before they end, and split between pictures", () => {
+  for (const n of [1, 2, 7, 12]) for (let i = 0; i < n; i++) assert.ok(photoAt(i, n, 8) < 8 - 0.5);
+  const s = blankScene("photos", { items: ["a", "b", "c", "d"].map((x) => ({ mediaUrl: `/${x}.png` })) });
+  const halves = splitScene(boardFrom("x", [s]), s.id, 4).scenes;
+  assert.deepEqual(halves.map((h) => h.items.map((i) => i.mediaUrl)), [["/a.png", "/b.png"], ["/c.png", "/d.png"]]);
+  assert.equal(parseStoryboard({ scenes: [{ type: "photos", durationInSeconds: 4, items: Array(13).fill({ mediaUrl: "" }) }] }).ok, false);
+});
+
+test("every animation, effect and transition is accepted and its sound exists", () => {
+  for (const enter of enters) for (const exit of exits) {
+    const s = blankScene("canvas", { effects: [...effects], layers: [newLayer("text", { enter, exit, start: 1, end: 3 })] });
+    for (const c of cuesFor(s, "cut")) assert.ok(inPublic(`/studio/sfx/${c.sound}.wav`), c.sound);
+  }
+  for (const motion of motions) assert.equal(newLayer("icon", { motion }).motion, motion);
+  for (const t of transitions) for (const c of cuesFor(blankScene("canvas"), t)) assert.ok(inPublic(`/studio/sfx/${c.sound}.wav`), t);
+});
+
+test("the coach catches a weak draft and leaves a good one alone", () => {
+  const kinds = (scenes) => notesFor(boardFrom("x", scenes)).map((n) => n.kind);
+  const weak = notesFor(boardFrom("x", [
+    blankScene("title", { durationInSeconds: 8, narrationText: "In this video we will look at rice." }),
+    blankScene("framedClip"), blankScene("framedClip"), blankScene("framedClip"),
+    blankScene("dataCallout", { chartPoints: [1, 2], durationInSeconds: 3, narrationText: "word ".repeat(40) }),
+    blankScene("quote", { speaker: "" }),
+  ]));
+  assert.deepEqual([...new Set(weak.map((n) => n.kind))], ["Hook", "Missing", "Pace", "Proof", "Variety"]);
+  assert.equal(weak.filter((n) => n.kind === "Missing").length, 3);
+  assert.equal(weak.filter((n) => /in a row/.test(n.text)).length, 1);
+  assert.deepEqual(kinds([blankScene("title", { durationInSeconds: 3, title: "Why did they sell rice nobody had?" })]), []);
+  assert.deepEqual(notesFor(demoStoryboard), []); // the example practises what the coach preaches
+});
+
+test("a script that mentions television or film gets a screen to dive into", () => {
+  const { scenes } = scriptToScenes("Everything changed.\n\nMillions watched it live on television that night.\n\nNewsreel cameras rolled again.", countries);
+  assert.deepEqual(scenes.map((s) => [s.type, s.screen]), [["title", undefined], ["dive", "tv"], ["framedClip", undefined]]);
 });
 
 test("captions keep every word, fit the line and cover the whole scene", () => {

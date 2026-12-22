@@ -47,7 +47,7 @@ export const themeIds = Object.keys(themes) as [ThemeId, ...ThemeId[]];
 
 // Display face, its weight and size factor (faces differ a lot in width), text face.
 // `em` is the average letter width, for fitting text to a box.
-export type FontPair = { name: string; display: string; weight: number; scale: number; em: number; upper?: boolean; text: string };
+export type FontPair = { name: string; era?: string; display: string; weight: number; scale: number; em: number; upper?: boolean; text: string };
 const sans = '"Studio Hanken", system-ui, sans-serif';
 export const fontPairs = {
   chunky: { name: "Chunky", display: '"Studio Dela", sans-serif', weight: 400, scale: 0.84, em: 0.74, text: sans },
@@ -56,6 +56,18 @@ export const fontPairs = {
   modern: { name: "Modern", display: '"Studio Bricolage", sans-serif', weight: 800, scale: 1, em: 0.58, text: sans },
   broadsheet: { name: "Broadsheet", display: '"Studio Abril", serif', weight: 400, scale: 1.02, em: 0.55, text: sans },
   marker: { name: "Marker", display: '"Studio Marker", cursive', weight: 400, scale: 0.94, em: 0.68, text: sans },
+  empire: { name: "Empire", era: "Rome, monuments", display: '"Studio Cinzel", serif', weight: 800, scale: 0.98, em: 0.71, text: sans },
+  medieval: { name: "Medieval", era: "Knights, plague", display: '"Studio Pirata", serif', weight: 400, scale: 1.3, em: 0.43, text: sans },
+  royal: { name: "Royal", era: "Courts, letters", display: '"Studio Playfair", serif', weight: 900, scale: 1.04, em: 0.57, text: sans },
+  western: { name: "Western", era: "Gold rush", display: '"Studio Rye", serif', weight: 400, scale: 0.92, em: 0.65, text: sans },
+  wanted: { name: "Wanted", era: "1800s posters", display: '"Studio Alfa", serif', weight: 400, scale: 0.92, em: 0.67, text: sans },
+  jazz: { name: "Jazz Age", era: "1920s", display: '"Studio Limelight", serif', weight: 400, scale: 1, em: 0.66, text: sans },
+  rally: { name: "Rally", era: "1930s posters", display: '"Studio Staatliches", sans-serif', weight: 400, scale: 1.26, em: 0.46, upper: true, text: sans },
+  typed: { name: "Typewriter", era: "Case files", display: '"Studio Elite", monospace', weight: 400, scale: 0.98, em: 0.64, text: sans },
+  atomic: { name: "Atomic", era: "1950s", display: '"Studio Righteous", sans-serif', weight: 400, scale: 1.04, em: 0.58, text: sans },
+  comic: { name: "Comic", era: "Pow!", display: '"Studio Bangers", sans-serif', weight: 400, scale: 1.2, em: 0.45, upper: true, text: sans },
+  groovy: { name: "Groovy", era: "1970s", display: '"Studio Shrikhand", serif', weight: 400, scale: 1.04, em: 0.64, text: sans },
+  arcade: { name: "Arcade", era: "1980s", display: '"Studio Press", monospace', weight: 400, scale: 0.58, em: 1.02, upper: true, text: sans },
 } as const satisfies Record<string, FontPair>;
 export type FontPairId = keyof typeof fontPairs;
 export const fontPairIds = Object.keys(fontPairs) as [FontPairId, ...FontPairId[]];

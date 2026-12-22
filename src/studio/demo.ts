@@ -10,7 +10,7 @@ const res = parseStoryboard({
   scenes: [
     {
       id: "open", type: "title", durationInSeconds: 4.5, kicker: "Osaka, 1730", title: "They traded rice that *didn't exist*", subtitle: "Inside an early futures market",
-      narrationText: "Three hundred years ago, people got rich trading rice that did not exist yet.",
+      narrationText: "Who pays for rice nobody has grown yet?",
       layers: [
         sticker("rice-bale", 1.625, { x: 0.78, y: 0.62, w: 0.3, rotation: -8, start: 0.6, enter: "stamp", motion: "float" }),
         sticker("gold-koban", 0.64, { x: 0.93, y: 0.34, w: 0.09, rotation: 14, start: 1, enter: "pop", motion: "wiggle" }),
@@ -25,9 +25,9 @@ const res = parseStoryboard({
       routes: [{ from: osaka, to: edo, label: "Goods and credit", traveller: "ship", bend: 0.35, style: "dashed" }],
     },
     {
-      id: "tickets", type: "framedClip", durationInSeconds: 6, frameStyle: "torn", mediaUrl: "/studio/rice-ticket.svg", mediaType: "image", fit: "cover",
+      id: "tickets", type: "framedClip", durationInSeconds: 6.5, frameStyle: "torn", mediaUrl: "/studio/rice-ticket.svg", mediaType: "image", fit: "cover",
       sourceLabel: "Illustration: Sinon Learning", caption: "Rice tickets and the bales behind them", highlightQuote: "A paper promise, traded like the rice itself.",
-      narrationText: "Merchants did not haul bales around. They traded rice tickets: paper promises for rice sitting in Osaka warehouses.",
+      narrationText: "Merchants did not haul bales. They traded rice tickets: paper promises for rice in a warehouse.",
       layers: [
         { kind: "mark", shape: "circle", x: 0.503, y: 0.405, w: 0.19, aspect: 0.72, start: 2.4, enter: "draw", thickness: 12 },
         { kind: "text", font: "hand", text: "worth real rice!", x: 0.235, y: 0.18, w: 0.28, size: 0.075, rotation: -5, start: 3, enter: "type" },
@@ -35,10 +35,16 @@ const res = parseStoryboard({
       ],
     },
     {
-      id: "swap", type: "versus", durationInSeconds: 6, headline: "One ticket, two jobs",
-      narrationText: "The same ticket did two jobs. You could hand it in for rice, or sell it to someone who never wanted the rice at all.",
+      id: "swap", type: "versus", durationInSeconds: 7, headline: "One ticket, two jobs",
+      narrationText: "One ticket, two jobs. Swap it for rice, or sell it to someone who never wanted rice.",
       left: { label: "Hand it in", note: "Collect rice from the warehouse", mediaUrl: "/studio/stickers/kura-warehouse.svg", mediaType: "image" },
       right: { label: "Sell it on", note: "Profit if the price has risen", mediaUrl: "/studio/stickers/gold-koban.svg", mediaType: "image" },
+      layers: [{ kind: "text", font: "hand", text: "no rice needed!", x: 0.87, y: 0.3, w: 0.2, size: 0.065, rotation: 7, fill: "tape", start: 3.6, enter: "bounce", motion: "swing" }],
+    },
+    {
+      id: "news", type: "dive", durationInSeconds: 9, screen: "tv", label: "CH 3", mediaUrl: "/studio/rice-news.mp4", mediaType: "video", look: "bw",
+      caption: "If Osaka had had the evening news", sourceLabel: "Animation: Sinon Learning",
+      narrationText: "What if Osaka had had television? In 1730, one story would have led the evening news.",
     },
     {
       id: "futures", type: "dataCallout", durationInSeconds: 7, headline: "The market goes official", metric: "1730", sublabel: "The shogunate recognises trading at Dojima",
@@ -48,7 +54,7 @@ const res = parseStoryboard({
     },
     {
       id: "years", type: "timeline", durationInSeconds: 8, headline: "From warehouse to exchange",
-      narrationText: "The rice market moved to Dojima in 1697. It won official approval in 1730, and Chicago opened its own board of trade in 1848.",
+      narrationText: "The market moved to Dojima in 1697. In 1730 it won approval. Chicago followed in 1848.",
       events: [
         { date: "1697", label: "The rice market moves to Dojima", mediaUrl: "/studio/stickers/kura-warehouse.svg" },
         { date: "1730", label: "The shogunate approves it", mediaUrl: "/studio/stickers/rice-ticket.svg" },
@@ -56,8 +62,8 @@ const res = parseStoryboard({
       ],
     },
     {
-      id: "end", type: "title", durationInSeconds: 4.5, align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
-      narrationText: "Rice was the product. But trust was what they were really trading.",
+      id: "end", type: "title", durationInSeconds: 4.5, effects: ["money"], align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
+      narrationText: "Rice was the product. Trust was what they traded.",
       layers: [{ kind: "mark", shape: "underline", x: 0.5, y: 0.7, w: 0.42, aspect: 9, start: 1.6, enter: "draw", thickness: 12 }],
     },
   ],

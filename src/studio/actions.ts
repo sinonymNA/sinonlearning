@@ -1,5 +1,6 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
-import { newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
+import { framedClipSceneSchema, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
+import { diveTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
 
 export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
@@ -60,7 +61,22 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
       .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter })),
   } as Scene;
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
-  return { ...sb, scenes: [...sb.scenes.slice(0, i), first, second, ...sb.scenes.slice(i + 1)] };
+  let rest = second;
+  if (s.type === "dive") {
+    // Past the way in, the second half is simply the clip.
+    const { clear } = diveTimes(s);
+    if (first.type === "dive") first.ending = "stay";
+    if (cut >= clear) {
+      const { mediaUrl, mediaType, mediaName, cropX, cropY, cropZoom, speed, volume, muted, look, sourceLabel } = s;
+      rest = framedClipSceneSchema.parse({ ...second, type: "framedClip", frameStyle: "fullBleed", move: "still", mediaUrl, mediaType, mediaName, cropX, cropY, cropZoom, speed, volume, muted, look, sourceLabel, startFromSeconds: s.startFromSeconds + (cut - (s.screen === "painting" ? 0 : clear)) * speed });
+    }
+  }
+  if (s.type === "photos" && first.type === "photos" && rest.type === "photos" && s.items.length > 1) {
+    const n = Math.min(s.items.length - 1, Math.max(1, Math.round((s.items.length * cut) / s.durationInSeconds)));
+    first.items = s.items.slice(0, n);
+    rest.items = s.items.slice(n);
+  }
+  return { ...sb, scenes: [...sb.scenes.slice(0, i), first, rest, ...sb.scenes.slice(i + 1)] };
 }
 
 // The scene playing at a frame, and how far into it we are.

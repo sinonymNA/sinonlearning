@@ -27,6 +27,13 @@ const sounds = {
   scratch: sweep(0.45, (p) => 2600 + 900 * Math.sin(p * 22), 2.2, (p) => bell(p) ** 0.6 * (0.55 + 0.45 * Math.sin(p * 34) ** 2)),
   paper: sweep(0.32, (p) => 1500 + 3500 * p, 0.9, (p) => (1 - p) ** 1.5 * Math.min(1, p * 30) * (0.5 + 0.5 * Math.abs(Math.sin(p * 41)))),
   rise: mix(sweep(0.9, (p) => 200 + 2600 * p * p, 3, (p) => p * p * Math.min(1, (1 - p) * 14)), make(0.9, (t, p) => 0.25 * Math.sin(TAU * (140 + 200 * p) * t) * p * p * Math.min(1, (1 - p) * 14))),
+  // Television snow, with the hum of the set under it.
+  static: mix(sweep(1.8, (p) => 4200 + 900 * Math.sin(p * 40), 0.7, (p) => Math.min(1, p * 9) * Math.min(1, (1 - p) * 5) * (0.75 + 0.25 * Math.sin(p * 97) ** 2)), make(1.8, (t, p) => 0.16 * Math.sin(TAU * 120 * t) * Math.min(1, p * 9) * Math.min(1, (1 - p) * 5))),
+  switch: mix(chirp(0.09, 900, 240, 60), sweep(0.05, () => 3200, 1.4, (p) => 0.9 * (1 - p) ** 5)),
+  dive: mix(sweep(1.1, (p) => 160 + 2400 * p ** 3, 1.8, (p) => p ** 1.6 * Math.min(1, (1 - p) * 12)), make(1.1, (t, p) => 0.5 * Math.sin(TAU * (46 + 60 * p * p) * t) * p * Math.min(1, (1 - p) * 12))),
+  beep: make(0.16, (t, p) => Math.sin(TAU * 1000 * t) * Math.min(1, p * 30) * Math.min(1, (1 - p) * 12)),
+  crackle: (() => { const air = sweep(0.9, () => 1100, 0.8, (p) => 0.3 * bell(p)); let snap = 0; return make(0.9, (t, p) => { if (rnd() > 0.9985) snap = 1; snap *= 0.985; return air[Math.round(t * RATE)] + snap * rnd() * bell(p) }) })(),
+  shutter: mix(sweep(0.05, () => 4200, 1.2, (p) => (1 - p) ** 3), Float64Array.from([...new Float64Array(Math.round(0.07 * RATE)), ...sweep(0.07, () => 2600, 1.2, (p) => 0.8 * (1 - p) ** 3)])),
 }
 mkdirSync('public/studio/sfx', { recursive: true })
 for (const [name, x] of Object.entries(sounds)) {

@@ -2,14 +2,14 @@
 // Sinon Story Studio. The home screen picks an episode; the editor shows it as
 // a video you can take hold of, with a timeline under it.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Braces, Check, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, Undo2, Volume2, X } from "lucide-react";
+import { GraduationCap, ArrowLeft, Braces, Check, Clapperboard, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, Undo2, Volume2, X } from "lucide-react";
 import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
 import { loadStudioFonts } from "../exportVideo";
 import { listProjects, openLibrary, saveProject, useLibrary, type Project } from "../media";
 import { button, iconButton, lime } from "./fields";
 import { LayerInspector, SceneInspector } from "./forms";
-import { AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, StylePanel } from "./panels";
+import { CoachPanel, AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, StylePanel } from "./panels";
 import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
 import { Stage } from "./Stage";
@@ -24,6 +24,7 @@ const tabs = {
   media: { name: "Media", icon: ImageIcon, panel: MediaPanel },
   style: { name: "Style", icon: Palette, panel: StylePanel },
   sound: { name: "Sound", icon: Volume2, panel: SoundPanel },
+  coach: { name: "Coach", icon: GraduationCap, panel: CoachPanel },
   json: { name: "Code", icon: Braces, panel: JsonPanel },
 };
 
@@ -33,7 +34,6 @@ export default function StudioApp() {
   const [saved, setSaved] = useState(true);
   const refresh = () => listProjects().then((list) => setProjects(list), () => setProjects([]));
   useEffect(() => {
-    void loadStudioFonts();
     void (async () => {
       const ok = await openLibrary();
       setSaved(ok);
@@ -70,6 +70,9 @@ function Editor({ onHome }: { onHome: () => void }) {
   useLibrary(); // pictures and sounds appear the moment they are added
 
   const live = useRef(s);
+  useEffect(() => {
+    void loadStudioFonts(live.current.sb);
+  }, [sb.meta.fonts]);
   useEffect(() => {
     live.current = s;
     // Lets scripts/studio-shot.mjs seek to an exact frame. Development only.

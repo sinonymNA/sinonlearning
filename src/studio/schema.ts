@@ -10,10 +10,12 @@ const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4
 // Left out, a colour follows the theme.
 const themed = color.optional();
 
-export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris"] as const;
-export const enters = ["pop", "fade", "up", "down", "left", "right", "stamp", "draw", "type", "none"] as const;
-export const exits = ["none", "fade", "shrink", "down", "left", "right"] as const;
-export const motions = ["none", "float", "wiggle", "pulse", "grow"] as const;
+export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris", "static", "film", "burn", "ink", "flash", "clock", "blinds", "curtain", "glitch"] as const;
+export const enters = ["pop", "fade", "up", "down", "left", "right", "stamp", "draw", "type", "none", "bounce", "toss", "swing", "spin", "flip", "unroll", "focus", "neon", "glitch", "letters"] as const;
+export const exits = ["none", "fade", "shrink", "down", "left", "right", "up", "spin", "tear", "burn", "focus", "glitch"] as const;
+export const motions = ["none", "float", "wiggle", "pulse", "grow", "swing", "shake", "spin", "heartbeat", "stopMotion", "flicker"] as const;
+// Weather, dirt and light over a whole scene. They can be combined.
+export const effects = ["film", "vhs", "dust", "snow", "rain", "embers", "smoke", "confetti", "money", "spotlight", "shake"] as const;
 export const marks = ["circle", "underline", "arrow", "curve", "highlight", "cross", "box", "scribble"] as const;
 export const iconNames = [
   "crown", "swords", "shield", "ship", "anchor", "train", "plane", "truck", "factory", "landmark", "castle", "church", "coins", "banknote", "gem", "wheat",
@@ -71,7 +73,7 @@ export const layerSchema = z.discriminatedUnion("kind", [
     ...layerBase,
     kind: z.literal("text"),
     text: z.string().default("Text"),
-    font: z.enum(["display", "text", "hand"]).default("display"),
+    font: z.enum(["display", "text", "hand", ...fontPairIds]).default("display"),
     size: z.number().min(0.01).max(0.6).default(0.08), // fraction of the frame's shorter side
     color: themed,
     fill: z.enum(["none", "label", "highlight", "tape", "outline"]).default("none"),
@@ -103,6 +105,7 @@ const base = {
   voiceUrl: z.string().optional(),
   voiceSeconds: z.number().min(0).optional(),
   transition: z.enum(transitions).optional(), // how the scene arrives; left out: the episode's choice
+  effects: z.array(z.enum(effects)).default([]),
   layers: z.array(layerSchema).default([]),
 };
 
@@ -218,8 +221,37 @@ export const canvasSceneSchema = z.object({
   backdrop: z.enum(["contours", "map", "picture", "paper"]).default("contours"),
 });
 
+// A screen appears, the camera goes into it, and the clip plays from inside.
+export const diveSceneSchema = z.object({
+  ...base,
+  ...media,
+  ...crop,
+  type: z.literal("dive"),
+  screen: z.enum(["tv", "computer", "cinema", "painting"]).default("tv"),
+  diveAt: z.number().min(0.6).max(20).default(1.6), // seconds before the camera goes in
+  ending: z.enum(["stay", "back", "off"]).default("stay"), // stay inside, pull back out, or switch the set off
+  startFromSeconds: z.number().min(0).default(0),
+  speed: z.number().min(0.25).max(4).default(1),
+  volume: z.number().min(0).max(1).default(1),
+  muted: z.boolean().default(true),
+  look: z.enum(looks).default("none"),
+  overlay: z.boolean().default(true), // scan lines, curved glass or film dirt over the clip
+  label: z.string().default(""), // on the screen: a channel, a date
+  caption: z.string().default(""),
+  sourceLabel: z.string().default(""),
+});
+
+// Several pictures or clips in one scene.
+export const photosSceneSchema = z.object({
+  ...base,
+  type: z.literal("photos"),
+  layout: z.enum(["pile", "board", "reel"]).default("pile"),
+  headline: z.string().optional(),
+  items: z.array(z.object({ ...media, aspect: z.number().min(0.2).max(5).default(1.33), caption: z.string().default(""), credit: z.string().optional() })).max(12).default([]),
+});
+
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -266,6 +298,7 @@ export type DataCalloutScene = SceneOf<"dataCallout">;
 export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
 export type Look = (typeof looks)[number];
+export type Effect = (typeof effects)[number];
 export type Transition = (typeof transitions)[number];
 
 export type ParseResult = { ok: true; storyboard: Storyboard } | { ok: false; errors: string[] };
@@ -333,6 +366,8 @@ const starters: Record<SceneType, object> = {
   timeline: { durationInSeconds: 8, headline: "How it unfolded", events: [{ date: "1700", label: "First event" }, { date: "1750", label: "Second event" }, { date: "1800", label: "Third event" }] },
   versus: { durationInSeconds: 6, left: { label: "This side" }, right: { label: "That side" } },
   canvas: { durationInSeconds: 6 },
+  dive: { durationInSeconds: 9, label: "CH 3" },
+  photos: { durationInSeconds: 8 },
 };
 export const blankScene = (type: SceneType, more: object = {}): Scene => sceneSchema.parse({ id: newId(type), type, ...starters[type], ...more });
 export const newLayer = (kind: LayerKind, more: object = {}): Layer => layerSchema.parse({ id: newId(kind), kind, ...more });

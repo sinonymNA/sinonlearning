@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { PlayerRef } from "@remotion/player";
 import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
 import { insertScenes, moveScene, removeScene, copyScene, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
+import { diveTimes } from "../sound";
 import { addMedia, kindOf, playable, refOf, saveProject, type MediaItem } from "../media";
 
 type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
@@ -17,6 +18,7 @@ function reduce(h: History, a: Action): History {
   return { past: same ? h.past : [...h.past.slice(-99), h.now], now: a.sb, next: [], key: a.key, at: a.at };
 }
 
+export type Media = { url: string; type: "image" | "video"; name: string; aspect?: number; credit?: string; seconds?: number };
 export type Notice = { text: string; bad?: boolean };
 type Studio = {
   sb: Storyboard;
@@ -44,8 +46,9 @@ type Studio = {
   duplicate: () => void;
   remove: () => void;
   split: () => void;
+  peek: (from: number, seconds: number) => void; // plays a moment of the selected scene, then stops
   reorder: (id: string, to: number) => void;
-  placeMedia: (m: { url: string; type: "image" | "video"; name: string; aspect?: number; credit?: string; seconds?: number }, as?: "layer" | "scene" | "main", at?: { x: number; y: number }) => void;
+  placeMedia: (m: Media, as?: "layer" | "scene" | "main", at?: { x: number; y: number }) => void;
   addFiles: (files: File[], at?: { x: number; y: number }) => Promise<void>;
 };
 const Ctx = createContext<Studio | null>(null);
@@ -77,6 +80,8 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
     return () => clearTimeout(t);
   }, [sb, savedAs, id]);
 
+  const peeking = useRef<() => void>(() => {});
+  useEffect(() => () => peeking.current(), []);
   const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
   useEffect(() => {
     if (!notice || notice.bad) return;
@@ -106,14 +111,25 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       const start = l.start !== 0.3 ? l.start : Math.max(0.3, Math.min(Math.round(here * 10) / 10, scene.durationInSeconds * 0.4));
       apply(withScene(sb, scene.id, (s) => ({ ...s, layers: [...s.layers, { ...l, start }] })), scene.id, l.id, Math.min(scene.durationInSeconds - 0.1, start + 1));
     };
+    // Each picture gets at least a second and a bit of its own.
+    const addPhotos = (list: Media[]) => {
+      if (scene.type !== "photos") return;
+      const items = [...scene.items, ...list.map((m) => ({ mediaUrl: m.url, mediaType: m.type, mediaName: m.name, aspect: Math.min(5, Math.max(0.2, m.aspect ?? 1.33)), caption: "", credit: m.credit }))];
+      if (items.length > 12) say("A photo scene holds twelve. Add another scene for the rest.");
+      const kept = items.slice(0, 12);
+      apply(withScene(sb, scene.id, (s) => ({ ...s, items: kept, durationInSeconds: Math.max(s.durationInSeconds, Math.round((kept.length * 1.2 + 1.8) * 2) / 2) }) as Scene), scene.id);
+    };
     const placeMedia: Studio["placeMedia"] = (m, as, at) => {
       const main = hasMain(scene);
+      if (scene.type === "photos" && !as?.match(/layer|scene/)) return addPhotos([m]);
       // Scenes that are waiting for a picture take it; on the others it is added on top.
-      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "quote" || scene.backdrop === "picture");
+      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "quote" || scene.backdrop === "picture");
       const kind = as ?? (waiting && !at ? "main" : "layer");
       const source = { mediaUrl: m.url, mediaType: m.type, mediaName: m.name };
       if (kind === "main" && main) {
-        const more = scene.type === "framedClip" ? { startFromSeconds: 0, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
+        // A dive needs time to get in, and then for the clip itself.
+        const long = scene.type === "dive" && m.type === "video" && m.seconds ? { durationInSeconds: Math.min(120, Math.max(scene.durationInSeconds, Math.round(diveTimes(scene).clear + Math.min(m.seconds, 10)))) } : {};
+        const more = scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
         return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more }) as Scene), scene.id);
       }
       if (kind === "scene") {
@@ -143,7 +159,9 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         update((x) => withMeta(x, { musicUrl: refOf(sound), musicName: sound.name }));
         say(`${sound.name} is now the background music. For a voiceover, use the Sound panel.`);
       }
-      if (seen.length === 1) placeMedia({ ...seen[0], type: seen[0].type as "image" | "video", url: refOf(seen[0]) }, undefined, at);
+      const media = seen.map((m): Media => ({ ...m, type: m.type as "image" | "video", url: refOf(m) }));
+      if (seen.length && scene.type === "photos") addPhotos(media);
+      else if (seen.length === 1) placeMedia(media[0], undefined, at);
       // Several at once become one scene each, in order.
       else if (seen.length > 1)
         addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
@@ -193,6 +211,35 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         const next = target ? splitScene(sb, target.id, now.seconds) : sb;
         if (next === sb) return say("Move the playhead at least one second into a scene to split it there.");
         apply(next, next.scenes[now!.index + 1].id, null, 0);
+      },
+      peek: (from, seconds) => {
+        peeking.current();
+        const begin = sceneStarts(sb)[sb.scenes.indexOf(scene)] + Math.round(from * sb.meta.fps);
+        const first = Math.max(0, begin), last = begin + Math.round(seconds * sb.meta.fps);
+        // A moment later, once the change being shown has reached the player.
+        const wait = setTimeout(() => {
+          const p = player.current;
+          if (!p) return;
+          const stop = () => {
+            const now = p.getCurrentFrame();
+            if (now >= last || now < first - 2) peeking.current();
+          };
+          // Pressing pause takes over from here.
+          const done = () => {
+            p.removeEventListener("frameupdate", stop);
+            p.removeEventListener("pause", done);
+            peeking.current = () => {};
+          };
+          peeking.current = () => {
+            done();
+            p.pause();
+          };
+          p.seekTo(first);
+          p.play();
+          p.addEventListener("frameupdate", stop);
+          p.addEventListener("pause", done);
+        }, 90);
+        peeking.current = () => clearTimeout(wait);
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };

@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Shapes, Swords, Trash2, Type } from "lucide-react";
+import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
@@ -15,6 +15,8 @@ import { useFrame, usePlaying, useStudio } from "./store";
 export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about: string }> = {
   title: { name: "Title", icon: Type, about: "Big moving words" },
   map: { name: "Map", icon: Globe2, about: "Fly in, pins, routes" },
+  dive: { name: "Into the TV", icon: Tv, about: "Zoom into a screen, then your clip" },
+  photos: { name: "Photos", icon: Images, about: "A stack of your pictures" },
   framedClip: { name: "Clip", icon: FilePlay, about: "Your video or picture" },
   dataCallout: { name: "Number", icon: ChartLine, about: "Big figure and chart" },
   quote: { name: "Quote", icon: Quote, about: "Words and a portrait" },
@@ -23,7 +25,7 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
 };
 export const titleOf = (s: Scene) =>
-  unstar((s.type === "framedClip" ? s.caption : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.headline) || s.narrationText || kinds[s.type].name);
+  unstar((s.type === "framedClip" || s.type === "dive" ? s.caption : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.headline) || s.narrationText || kinds[s.type].name);
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.icon);
 
 function Still({ scene, meta }: { scene: Scene; meta: Meta }) {

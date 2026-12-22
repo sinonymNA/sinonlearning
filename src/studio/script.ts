@@ -54,6 +54,14 @@ export function mapFor(places: Place[], text: string, more: object = {}): Scene 
   });
 }
 
+// Words that mean there is footage to find, and which screen it belongs on.
+const SCREENS = [
+  ["tv", /\b(tv|television|televised|broadcast|newscast|commercials?)\b/i],
+  ["computer", /\b(internet|website|computers?|online|video games?|dot-com)\b/i],
+  ["cinema", /\b(newsreels?|movies?|cinemas?|hollywood|silent film|footage)\b/i],
+  ["painting", /\b(painted|paintings?|portrait)\b/i],
+] as const;
+
 function sceneFor(text: string, countries: CountryInfo[], recent: Scene["type"][]): Scene {
   const common = { narrationText: text, durationInSeconds: readingTime(text) };
   const quote = QUOTE.exec(text);
@@ -61,6 +69,9 @@ function sceneFor(text: string, countries: CountryInfo[], recent: Scene["type"][
     const speaker = quote[2].replace(/^(said|wrote|declared|by)\s+/i, "").replace(/[.]+$/, "");
     return blankScene("quote", { ...common, quote: quote[1], speaker: trim(speaker, 40) });
   }
+  const screen = SCREENS.find(([, words]) => words.test(text))?.[0];
+  if (screen && !recent.slice(-4).includes("dive"))
+    return blankScene("dive", { ...common, screen, label: "", durationInSeconds: Math.max(8, common.durationInSeconds) });
   const places = placesIn(text, countries);
   // The same kind of scene three times running is dull; prefer a change.
   const tired = (t: Scene["type"]) => recent.length >= 2 && recent.slice(-2).every((r) => r === t);

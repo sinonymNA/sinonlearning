@@ -7,8 +7,10 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 1. **Start** from a script (one paragraph per scene), a template, a project file or the finished example. "Copy the prompt" gives any chatbot the format, and its answer can be pasted into the same box.
 2. **Edit on the video.** Click a layer to move, resize or turn it (hold Alt to stop snapping). Drag a map to move it, scroll to zoom, drag pins. Drop or paste pictures and clips anywhere; several at once become one scene each.
 3. **Time it** below: drag scenes to reorder, pull an edge to change length, slide layer bars, split at the playhead.
-4. **Record** from the teleprompter. Each scene becomes as long as its take.
-5. **Export** the video, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
+   Picking an animation or a transition plays it at once.
+4. **Check** the Coach tab: slow openings, dead air, rushed words, missing pictures and sources.
+5. **Record** from the teleprompter. Each scene becomes as long as its take.
+6. **Export** the video, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
@@ -22,16 +24,21 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/script.ts`, `places.ts`, `prompt.ts`, `templates.ts` | Script to scenes by rules; the offline gazetteer; the chatbot prompt; templates. |
 | `src/studio/text.ts`, `sound.ts` | Captions, counting numbers, subtitles; which sound effect plays when. |
 | `src/studio/VideoComposition.tsx` | Scenes, transitions, captions, voices, music and effects on one timeline. |
-| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `StoryScenes` (title, quote, timeline, versus, collage), `Layers`, and the look in `shared.tsx`. |
+| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, versus, collage), `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
+| `src/studio/notes.ts` | The Coach: notes on a draft, by fixed rules. |
 | `src/studio/geo.ts`, `lod.ts` | Projections and camera; level of detail, so a frame only projects what it shows. |
 | `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. |
 | `src/studio/cutout.ts`, `commons.ts` | Background removal for plain backgrounds; free picture search. |
 | `src/studio/exportVideo.ts` | Codec check, MP4 render, stills, download. |
-| `src/studio/editor/` | `StudioApp` (shell), `store` (state, undo, autosave), `Home`, `Stage`, `Timeline`, `panels` (left), `forms` (right), `Recorder`, `ExportPanel`, `fields`. |
+| `src/studio/editor/` | `StudioApp` (shell), `store` (state, undo, autosave), `Home`, `Stage`, `Timeline`, `panels` (left), `forms` (right), `Recorder`, `Trim` (choosing the part of a clip), `ExportPanel`, `fields`. |
 
 ## Storyboard
 
-Eight scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`. Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Ten scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+
+## The dive
+
+`diveTimes` in `sound.ts` is the only clock: the set comes on, the camera goes, it arrives in the static, the static clears, and it may leave again. The scene, its sound effects, the trimmer, the Coach and splitting all read it. The way in never takes more than 60% of a scene. The clip starts, and is first heard, when the static clears (a painting shows its picture all along). The set is drawn from one camera in frame pixels rather than with a CSS scale, so it stays sharp close up.
 
 ## Rules for scenes
 
@@ -40,6 +47,7 @@ Eight scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeli
 - The exporter redraws the page on a canvas and supports a subset of CSS. Use one gradient per element. Avoid `repeating-linear-gradient` and `backdrop-filter`. Never set `background` next to `backgroundColor`: an undefined shorthand wipes the colour.
 - Clips and sounds use `Video` and `Audio` from `@remotion/media`. Other players do not export.
 - Anything loaded late must hold a `useDelayRender()` handle, as `useWorld` does.
+- A new animation, effect or transition is a name in `schema.ts`, its drawing in `Layers`, `Effects` or `Travel`, its label in `editor/forms.tsx` and its sound in `sound.ts`. TypeScript complains until the label and sound exist.
 - SVG ids must be unique per instance (`useId`): the timeline shows the same scenes as the preview.
 - Chart data must say where it comes from. The demo's chart is illustrative and says so.
 
@@ -47,7 +55,7 @@ Eight scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeli
 
 - Map data: Natural Earth (public domain) through `world-atlas`. Borders are modern; do not present them as those of the period.
 - Fonts: `public/fonts/studio`, each with its licence file.
-- Sound effects: made by `scripts/studio-sfx.mjs`. Stickers and `rice-ticket.svg`: original drawings, not archival images. Icons: lucide (ISC).
+- Sound effects: made by `scripts/studio-sfx.mjs`. Stickers and `rice-ticket.svg`: original drawings, not archival images. `rice-news.mp4`: an original cartoon made by `scripts/studio-newsreel.mjs`. The static was generated from random numbers. Icons: lucide (ISC).
 - Free picture search sends the search words, and nothing else, from the browser to Wikimedia Commons. Only public domain, CC0, CC BY and CC BY-SA results are listed, and the credit is stored with the picture. CC BY-SA work asks for the same licence on adaptations.
 
 ## Remotion licence and usage ping
@@ -63,6 +71,6 @@ Eight scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeli
 
 ## Checks
 
-- `node --test arcade-server/tests/studio.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, map detail.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,sound,demo,limits]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node --test arcade-server/tests/studio.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,demo,limits]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
 - `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter.

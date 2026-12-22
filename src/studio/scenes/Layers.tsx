@@ -1,11 +1,11 @@
 // Layers: the photos, words, hand-drawn marks and icons placed on a scene.
 import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Layer, LayerOf } from "../schema";
-import { handFont } from "../themes";
+import { fontPairs, handFont } from "../themes";
 import { icons } from "../icons";
 import { playable } from "../media";
-import { displayType, inkOn, lift, Paper, Picture, progress, smooth, Tape, usePop, useStyle } from "./shared";
+import { dice, displayType, inkOn, lift, Paper, Picture, progress, smooth, Tape, usePop, useStyle } from "./shared";
 
 // Strokes for each hand-drawn mark, in a w by h box, in drawing order.
 export function strokes(shape: LayerOf<"mark">["shape"], w: number, h: number): string[] {
@@ -76,6 +76,55 @@ function ImageLayer({ l, w, h }: { l: LayerOf<"image">; w: number; h: number }) 
   );
 }
 
+// Letters drop in one by one. Words stay whole when a line breaks.
+function Letters({ text, start }: { text: string; start: number }) {
+  const pop = usePop();
+  let n = 0;
+  return text.split(/(\s+)/).map((word, i) =>
+    /^\s*$/.test(word) ? word : (
+      <span key={i} style={{ display: "inline-block", whiteSpace: "nowrap" }}>
+        {[...word].map((c, j) => {
+          const s = pop(start + n++ * 1.5);
+          return <span key={j} style={{ display: "inline-block", opacity: Math.min(1, s * 2), transform: `translateY(${(1 - s) * -90}%) rotate(${(1 - s) * (n % 2 ? 24 : -24)}deg)` }}>{c}</span>;
+        })}
+      </span>
+    ),
+  );
+}
+
+// Torn down the middle, the halves swing apart and fall.
+const jag = (() => {
+  const roll = dice(4);
+  return Array.from({ length: 24 }, (_, i) => `${(50 + (roll() - 0.5) * 7).toFixed(1)}% ${(-30 + (i / 23) * 160).toFixed(1)}%`);
+})();
+function Tear({ p, children }: { p: number; children: ReactNode }) {
+  if (p <= 0) return children;
+  return (
+    <>
+      <div style={{ clipPath: `polygon(-40% -30%,${jag.join(",")},-40% 130%)`, transform: `translate(${-p * 26}%, ${p * p * 90}%) rotate(${-p * 24}deg)` }}>{children}</div>
+      <div style={{ position: "absolute", left: 0, top: 0, width: "100%", clipPath: `polygon(140% -30%,${jag.join(",")},140% 130%)`, transform: `translate(${p * 26}%, ${p * p * 110}%) rotate(${p * 24}deg)` }}>{children}</div>
+    </>
+  );
+}
+
+// Fire climbs from the bottom edge.
+function Burn({ p, w, h, children }: { p: number; w: number; h?: number; children: ReactNode }) {
+  const frame = useCurrentFrame();
+  if (p <= 0) return children;
+  const roll = dice(8), y = 116 - p * 150;
+  const edge = Array.from({ length: 26 }, (_, i): [number, number] => [-20 + (i / 25) * 140, y + Math.sin(i * 0.9 + p * 5) * 7 + roll() * 9 + Math.sin(frame * 0.9 + i) * 1.2]);
+  return (
+    <>
+      <div style={{ clipPath: `polygon(-20% -40%,120% -40%,${[...edge].reverse().map(([a, b]) => `${a.toFixed(1)}% ${b.toFixed(1)}%`).join(",")})` }}>{children}</div>
+      {h && (
+        <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden" }}>
+          {([["#1C0A02", 0.07], ["#FF7A18", 0.032], ["#FFE3A0", 0.012]] as const).map(([c, k]) => <path key={c} d={"M" + edge.map(([a, b]) => `${((a * w) / 100).toFixed(1)} ${((b * h) / 100).toFixed(1)}`).join("L")} fill="none" stroke={c} strokeWidth={w * k} strokeLinejoin="round" />)}
+        </svg>
+      )}
+    </>
+  );
+}
+
 function TextLayer({ l, w }: { l: LayerOf<"text">; w: number }) {
   const { t, f } = useStyle();
   const frame = useCurrentFrame();
@@ -85,7 +134,7 @@ function TextLayer({ l, w }: { l: LayerOf<"text">; w: number }) {
   const bg = l.fillColor ?? (l.fill === "label" ? t.card : t.accent);
   const color = l.color ?? (block ? inkOn(bg) : l.font === "hand" ? t.accent : t.ink);
   const type: CSSProperties =
-    l.font === "display" ? displayType(f, size) : l.font === "hand" ? { fontFamily: handFont, fontSize: size * 1.12, lineHeight: 1.05 } : { fontFamily: f.text, fontWeight: 600, fontSize: size, lineHeight: 1.25 };
+    l.font === "hand" ? { fontFamily: handFont, fontSize: size * 1.12, lineHeight: 1.05 } : l.font === "text" ? { fontFamily: f.text, fontWeight: 600, fontSize: size, lineHeight: 1.25 } : displayType(l.font === "display" ? f : fontPairs[l.font], size);
   // Typed text keeps its final layout; letters just switch on.
   const shown = l.enter === "type" ? Math.floor(((frame - l.start * fps) / fps) * 26) : Infinity;
   const outline: CSSProperties = l.fill === "outline" ? { WebkitTextStroke: `${size * 0.16}px ${l.fillColor ?? inkOn(color)}`, paintOrder: "stroke fill" } : {};
@@ -105,7 +154,7 @@ function TextLayer({ l, w }: { l: LayerOf<"text">; w: number }) {
           clipPath: l.fill === "tape" ? "polygon(0 0,1.5% 20%,0 40%,1.5% 60%,0 80%,1% 100%,100% 100%,98.5% 80%,100% 60%,98.5% 40%,100% 20%,99% 0)" : undefined,
         }}
       >
-        {shown === Infinity ? l.text : [<span key="on">{l.text.slice(0, Math.max(0, shown))}</span>, <span key="off" style={{ opacity: 0 }}>{l.text.slice(Math.max(0, shown))}</span>]}
+        {l.enter === "letters" ? <Letters text={l.text} start={l.start * fps} /> : shown === Infinity ? l.text : [<span key="on">{l.text.slice(0, Math.max(0, shown))}</span>, <span key="off" style={{ opacity: 0 }}>{l.text.slice(Math.max(0, shown))}</span>]}
       </div>
     </div>
   );
@@ -150,8 +199,61 @@ function LayerView({ l }: { l: Layer }) {
     if (local > 8 && local < 16) turn += Math.sin(local * 2.4) * (16 - local) * 0.35;
   }
   if (["up", "down", "left", "right"].includes(l.enter)) opacity *= Math.min(1, inn * 3);
+  let clip: string | undefined, blur = 0, glow = false, hinge = false, tall = 1;
+  if (l.enter === "bounce") {
+    dy = (progress(local, 0, 26, Easing.bounce) - 1) * height * 0.75;
+    opacity *= Math.min(1, local / 3);
+  } else if (l.enter === "toss") {
+    // Thrown onto the page from the near corner.
+    dx = (1 - inn) * width * 0.55;
+    dy = (1 - inn) * height * 0.7;
+    turn += (1 - inn) * 95;
+    scale = 1 + (1 - inn) * 0.9;
+  } else if (l.enter === "swing") {
+    hinge = true;
+    turn += 85 * Math.exp((-local / fps) * 2.7) * Math.cos((local / fps) * 7.5);
+    opacity *= Math.min(1, local / 4);
+  } else if (l.enter === "spin") {
+    scale = inn;
+    turn -= (1 - inn) * 540;
+  } else if (l.enter === "flip") {
+    tall = Math.max(0.02, Math.abs(Math.cos((1 - progress(local, 0, 20)) * Math.PI * 1.5)));
+    opacity *= Math.min(1, local / 3);
+  } else if (l.enter === "unroll") clip = `inset(-30% ${((1 - progress(local, 0, 20, smooth)) * 112 - 12).toFixed(1)}% -30% -12%)`;
+  else if (l.enter === "focus") {
+    blur = (1 - progress(local, 0, 20)) * 26;
+    opacity *= Math.min(1, local / 8);
+    scale = 1.16 - 0.16 * inn;
+  } else if (l.enter === "neon") {
+    glow = true;
+    opacity *= local > 26 ? 1 : [0.1, 0.9, 0.15, 0.15, 1, 0.3, 0.1, 0.8, 1][Math.floor(local / 3)];
+  } else if (l.enter === "glitch" && local < 14) {
+    const roll = dice(Math.floor(local / 2) + 5);
+    dx = (roll() - 0.5) * width * 0.09;
+    opacity *= roll() > 0.25 ? 1 : 0.2;
+    clip = `inset(${(roll() * 45).toFixed(0)}% -20% ${(roll() * 45).toFixed(0)}% -20%)`;
+  }
+  let rip = 0, fire = 0;
   if (l.exit !== "none") {
-    const out = progress(frame, to - 12, to - 1, (x) => x * x);
+    const slow = l.exit === "tear" || l.exit === "burn";
+    const out = progress(frame, to - (slow ? 24 : 12), to - 1, slow ? (x) => x : (x) => x * x);
+    if (l.exit === "up") dy -= out * height;
+    if (l.exit === "spin") {
+      scale *= 1 - out;
+      turn += out * 540;
+    }
+    if (l.exit === "tear") rip = out * out;
+    if (l.exit === "burn") fire = out;
+    if (l.exit === "focus") {
+      blur = Math.max(blur, out * 26);
+      opacity *= 1 - out;
+    }
+    if (l.exit === "glitch" && out > 0) {
+      const roll = dice(frame + 5);
+      dx += (roll() - 0.5) * width * 0.1;
+      opacity *= roll() > out ? 1 : 0;
+      clip = `inset(${(roll() * 45).toFixed(0)}% -20% ${(roll() * 45).toFixed(0)}% -20%)`;
+    }
     if (l.exit === "fade") opacity *= 1 - out;
     if (l.exit === "shrink") scale *= 1 - out;
     if (l.exit === "down") dy += out * height;
@@ -172,6 +274,32 @@ function LayerView({ l }: { l: Layer }) {
   if (l.motion === "pulse") scale *= 1 + Math.sin(sec * 5) * 0.04;
   if (l.motion === "grow") scale *= 1 + (local / Math.max(1, to - from)) * 0.14;
 
+  if (l.motion === "swing") {
+    hinge = true;
+    turn += Math.sin(sec * 2.4) * 6;
+  }
+  if (l.motion === "shake") {
+    dx += Math.sin(sec * 43) * 5;
+    dy += Math.cos(sec * 37) * 5;
+  }
+  if (l.motion === "spin") turn += sec * 60;
+  if (l.motion === "heartbeat") {
+    const b = sec % 1.1;
+    scale *= 1 + 0.11 * Math.exp(-(((b - 0.12) / 0.06) ** 2)) + 0.07 * Math.exp(-(((b - 0.36) / 0.07) ** 2));
+  }
+  if (l.motion === "stopMotion") {
+    // Moved by hand between frames, eight times a second.
+    const roll = dice(Math.floor(frame / 4) + l.x * 100);
+    turn += (roll() - 0.5) * 3;
+    dx += (roll() - 0.5) * 8;
+    dy += (roll() - 0.5) * 8;
+  }
+  if (l.motion === "flicker") {
+    const roll = dice(Math.floor(frame / 3) + 31);
+    glow = true;
+    opacity *= roll() > 0.88 ? 0.35 : 0.92 + roll() * 0.08;
+  }
+
   let body: ReactNode;
   if (l.kind === "image") body = <ImageLayer l={l} w={w} h={h!} />;
   else if (l.kind === "text") body = <TextLayer l={l} w={w} />;
@@ -187,10 +315,13 @@ function LayerView({ l }: { l: Layer }) {
         width: w,
         height: h,
         opacity: Math.max(0, opacity),
-        transform: `translateY(-50%) rotate(${turn}deg) scale(${Math.max(0.001, scale)})`,
+        transform: `translateY(-50%) rotate(${turn}deg) scale(${Math.max(0.001, scale)}, ${Math.max(0.001, scale * tall)})`,
+        transformOrigin: hinge ? "50% 0%" : undefined,
+        clipPath: clip,
+        filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : glow ? `drop-shadow(0 0 ${Math.round(Math.min(width, height) * 0.02)}px ${(l.kind !== "image" && l.color) || t.accent})` : undefined,
       }}
     >
-      {body}
+      {rip > 0 ? <Tear p={rip}>{body}</Tear> : fire > 0 ? <Burn p={fire} w={w} h={h}>{body}</Burn> : body}
     </div>
   );
 }

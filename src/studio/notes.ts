@@ -1,0 +1,54 @@
+// Notes on a draft, the way a demanding producer would give them. Fixed rules,
+// no AI: they look at the opening, the pace, the variety and the proof.
+import type { Scene, Storyboard } from "./schema.ts";
+import { readingTime } from "./script.ts";
+import { diveTimes } from "./sound.ts";
+
+export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
+
+const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes" };
+
+// The moments at which something new appears in a scene, in seconds.
+function beats(s: Scene): number[] {
+  const own = s.type === "timeline" ? s.events.map((_, i) => (i * s.durationInSeconds) / s.events.length)
+    : s.type === "photos" ? s.items.map((_, i) => (i * s.durationInSeconds) / s.items.length)
+    : s.type === "dive" ? [diveTimes(s).go, diveTimes(s).clear]
+    : s.type === "map" ? [Math.min(s.durationInSeconds * 0.45, 2.6)] : [];
+  const layers = s.layers.flatMap((l) => [l.start, ...(l.end === undefined ? [] : [l.end])]);
+  return [0, ...own, ...layers, s.durationInSeconds].sort((a, b) => a - b);
+}
+const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video"; // a clip supplies its own change
+
+export function notesFor({ meta, scenes }: Storyboard): Note[] {
+  const notes: Note[] = [];
+  const add = (scene: Scene | null, kind: Note["kind"], text: string) => notes.push({ scene: scene?.id ?? null, kind, text });
+  const first = scenes[0];
+  const words = (s: Scene) => [s.narrationText, s.type === "title" ? s.title : "", "headline" in s ? (s.headline ?? "") : ""].join(" ");
+
+  if (first.durationInSeconds > 5.5) add(first, "Hook", `The opening lasts ${first.durationInSeconds} s. People decide in about three. Cut it, or land the surprise sooner.`);
+  if (DULL.test(first.narrationText)) add(first, "Hook", "This opening clears its throat. Start with the strangest true sentence in the story.");
+  if (scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
+
+  scenes.forEach((s, i) => {
+    const gaps = beats(s);
+    const still = Math.max(...gaps.slice(1).map((b, k) => b - gaps[k]));
+    if (still >= 6.5 && !moving(s)) add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
+    if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
+    if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
+    if ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) add(s, "Missing", s.type === "dive" ? "The screen is waiting for a clip." : "This scene is waiting for a picture or clip.");
+    if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
+    if ((s.type === "framedClip" || s.type === "dive") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
+    if (s.type === "dataCallout" && s.chartPoints && !s.chartLabel) add(s, "Proof", "This chart has no source.");
+    if (s.type === "quote" && !s.speaker.trim()) add(s, "Proof", "Who said this?");
+  });
+
+  const kinds = new Set(scenes.map((s) => s.type));
+  if (scenes.length >= 6 && kinds.size < 4) add(null, "Variety", `Only ${kinds.size} kinds of scene in ${scenes.length}. Try a versus, a timeline, a photo board or a dive into a screen.`);
+  const dives = scenes.filter((s) => s.type === "dive");
+  if (dives.length > 2) add(dives[2], "Variety", "Third dive into a screen. It is a trick that works once or twice.");
+  const total = scenes.reduce((n, s) => n + s.durationInSeconds, 0);
+  if (meta.aspectRatio === "9:16" && total > 90) add(null, "Pace", `A tall video of ${Math.round(total)} s is long. Could the best 60 stand alone?`);
+  const order = ["Hook", "Missing", "Pace", "Proof", "Variety"];
+  return notes.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+}

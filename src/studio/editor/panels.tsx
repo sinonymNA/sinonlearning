@@ -1,12 +1,13 @@
 // The panels on the left: add things, write the script, find pictures, and set
 // the look and sound of the whole episode.
 import { useEffect, useRef, useState } from "react";
-import { ClipboardCopy, Mic, Music, Search, Trash2, Upload } from "lucide-react";
-import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type SceneType, type Storyboard } from "../schema";
+import { ClipboardCopy, Clock, Mic, Music, Search, Trash2, Upload } from "lucide-react";
+import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
 import { fontPairIds, fontPairs, themeIds, themes } from "../themes";
 import { icons } from "../icons";
 import { addMedia, isMissing, itemOf, playable, refOf, removeMedia, useLibrary } from "../media";
 import { fetchPicture, searchCommons, type FreePicture } from "../commons";
+import { notesFor } from "../notes";
 import { promptFor } from "../prompt";
 import { readingTime, scriptToScenes } from "../script";
 import { strokes } from "../scenes/Layers";
@@ -256,7 +257,8 @@ export function StylePanel() {
             const f = fontPairs[id];
             return (
               <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
-                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 19 * f.scale }}>{f.name}</span>
+                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 17 * f.scale }}>{f.name}</span>
+                {"era" in f && <span className="block text-[11px] leading-tight text-[#4F6F61]">{f.era}</span>}
               </button>
             );
           })}
@@ -326,6 +328,34 @@ export function SoundPanel() {
         <CheckField label="Whooshes, pops and pencil scratches" checked={meta.soundEffects} onChange={(soundEffects) => setMeta({ soundEffects })} />
       </Section>
     </>
+  );
+}
+
+// Notes on the draft. Clicking one goes to its scene.
+export function CoachPanel() {
+  const { sb, select, update } = useStudio();
+  const notes = notesFor(sb);
+  const short = (s: Scene) => !s.voiceUrl && !!s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5;
+  return (
+    <Section title={notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""} on this draft` : "No notes"}>
+      <p className={note}>{notes.length ? "Simple rules of thumb, not a verdict. Break them on purpose." : "Strong opening, steady pace, sources named. Go and record it."}</p>
+      {sb.scenes.some(short) && <button type="button" className={button} onClick={() => update((x) => ({ ...x, scenes: x.scenes.map((s) => (short(s) ? { ...s, durationInSeconds: readingTime(s.narrationText) } : s)) }))}><Clock size={14} /> Make every scene fit its words</button>}
+      <ul className="space-y-2">
+        {notes.map((n) => {
+          const i = sb.scenes.findIndex((s) => s.id === n.scene);
+          const body = (
+            <>
+              <span className="flex items-center gap-2 text-[11px] font-bold">
+                <span className={`rounded px-1.5 py-0.5 ${n.kind === "Hook" || n.kind === "Missing" ? "bg-[#C4F54A] text-[#0B2E21]" : "bg-[#E3F3EA] text-[#0B3D2C]"}`}>{n.kind}</span>
+                <span className="truncate text-[#4F6F61]">{i < 0 ? "Whole episode" : `${i + 1}. ${titleOf(sb.scenes[i])}`}</span>
+              </span>
+              <span className="mt-1.5 block text-[13px] leading-snug text-[#0B2E21]">{n.text}</span>
+            </>
+          );
+          return <li key={n.kind + n.scene + n.text}>{i < 0 ? <div className="rounded-xl border border-[#D5E8DC] p-2.5">{body}</div> : <button type="button" className={tile + " block w-full p-2.5"} onClick={() => select(n.scene!)}>{body}</button>}</li>;
+        })}
+      </ul>
+    </Section>
   );
 }
 

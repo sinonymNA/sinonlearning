@@ -187,13 +187,13 @@ const tests = {
     assert.ok(map.pins[1].coords.every(Number.isFinite))
     // Every other kind of scene, mark, icon, sticker goes in without an error.
     await tool(page, 'Add')
-    for (const k of ['Clip', 'Number', 'Quote', 'Timeline', 'Versus', 'Collage']) await button(page, `Add ${k} scene`).click()
+    for (const k of ['Clip', 'Number', 'Quote', 'Timeline', 'Versus', 'Into the TV', 'Photos', 'Collage']) await button(page, `Add ${k} scene`).click()
     for (const k of ['circle', 'underline', 'arrow', 'curved arrow', 'highlight', 'cross', 'box', 'scribble']) await button(page, `Add ${k}`).click()
     await button(page, 'Add crown icon').click()
     await button(page, 'Add Rice bale').click()
     let sb = await board(page)
-    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'framedClip', 'dataCallout', 'quote', 'timeline', 'versus', 'canvas'])
-    assert.equal(sb.scenes[7].layers.length, 10)
+    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'framedClip', 'dataCallout', 'quote', 'timeline', 'versus', 'dive', 'photos', 'canvas'])
+    assert.equal(sb.scenes[9].layers.length, 10)
     assert.equal(await page.getByText('This scene could not be drawn').count(), 0)
 
     // Timeline: longer by its edge, reordered by dragging, split, deleted.
@@ -210,7 +210,7 @@ const tests = {
     assert.deepEqual(sb.scenes.slice(0, 2).map((s) => s.type), ['title', 'title'])
     near(sb.scenes[0].durationInSeconds + sb.scenes[1].durationInSeconds, 8, 0.6, 'split length')
     await button(page, 'Delete scene').click()
-    assert.equal((await board(page)).scenes.length, 8)
+    assert.equal((await board(page)).scenes.length, 10)
 
     // Style.
     await tool(page, 'Style')
@@ -288,6 +288,80 @@ const tests = {
     assert.ok(outside.every((o) => /^https:\/\/(commons|upload)\.wikimedia\.org\//.test(o.url) && !/title=|blank/i.test(o.url)))
     await other.close(); await close()
     return 'upload, drop, paste, cut-out, free pictures with credit, project file'
+  },
+
+  // Into the television: the clip that was chosen, from the moment that was
+  // chosen, plays after the static. Then a photo scene, and every new choice.
+  async tv() {
+    const { page, errors, outside, close } = await open()
+    const settings = page.locator('[aria-label="Settings"]')
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await button(page, 'Add Into the TV scene').click()
+    await settings.getByLabel('Upload clip or picture').setInputFiles(join(dir, 'clip.mp4'))
+    const bar = page.getByTestId('trim').locator('div.cursor-ew-resize')
+    await bar.waitFor()
+    await page.getByLabel('Start of the clip').fill('0')
+    await bar.scrollIntoViewIfNeeded()
+    const b = await bar.boundingBox()
+    await drag(page, [b.x + b.width * 0.1, b.y + 20], [b.x + b.width * 0.1 + b.width / 3, b.y + 20])
+    let sb = await board(page), dive = sb.scenes[1]
+    assert.deepEqual([dive.type, dive.mediaType, dive.muted], ['dive', 'video', true])
+    near(dive.startFromSeconds, 1, 0.15, 'the clip starts where the strip was dragged')
+    await settings.getByLabel('Mute the clip').uncheck()
+    for (const s of ['90s computer', 'Cinema', 'Painting', 'Old TV']) await button(page, s).click()
+    dive = (await board(page)).scenes[1]
+    assert.deepEqual([dive.screen, dive.label, dive.muted], ['tv', 'CH 3', false])
+
+    // Several files into one photo scene, which grows to hold them.
+    await tool(page, 'Add')
+    await button(page, 'Add Photos scene').click()
+    await settings.getByLabel('Add pictures and clips to this scene').setInputFiles([join(dir, 'square.png'), join(dir, 'clip.mp4'), join(dir, 'square.png')])
+    await settings.getByLabel('Caption 3').fill('Third')
+    for (const s of ['Evidence board', 'Film strip', 'Thrown on a pile']) await button(page, s).click()
+    sb = await board(page)
+    assert.deepEqual(sb.scenes[2].items.map((i) => [i.mediaType, i.caption]), [['image', ''], ['video', ''], ['image', 'Third']])
+
+    // Picking an animation shows it at once, then stops by itself.
+    await tool(page, 'Add')
+    await button(page, 'Add headline text').click()
+    await page.getByTestId('selection').waitFor()
+    for (const s of ['Bounce', 'Letter by letter', 'Heartbeat', 'Tears in half']) await settings.getByRole('button', { name: s, exact: true }).click()
+    await button(page, 'Pause').waitFor()
+    await button(page, 'Play').waitFor({ timeout: 6000 })
+    await settings.getByLabel('Font').selectOption('western')
+    const l = (await board(page)).scenes[2].layers[0]
+    assert.deepEqual([l.enter, l.motion, l.exit, l.font], ['letters', 'heartbeat', 'tear', 'western'])
+    await page.getByRole('button', { name: /Back to the scene/ }).click()
+    await settings.locator('summary', { hasText: 'Atmosphere' }).click()
+    for (const s of ['Old film', 'VHS tape', 'Dust', 'Snow', 'Rain', 'Embers', 'Smoke', 'Confetti', 'Raining money', 'Spotlight', 'Shaky camera']) await settings.getByRole('button', { name: s, exact: true }).click()
+    sb = await board(page)
+    assert.equal(sb.scenes[2].effects.length, 11)
+    // The coach's notes lead to their scene.
+    await tool(page, 'Coach')
+    await page.getByRole('button', { name: /Say where this comes from/ }).click()
+    await settings.locator('summary', { hasText: 'What plays inside' }).waitFor()
+
+    // The real thing: a set in the room, then static, then the clip and its sound.
+    sb = await board(page)
+    sb.meta = { ...sb.meta, grain: false, soundEffects: false, captions: 'off' }
+    sb.scenes = [{ ...sb.scenes[1], durationInSeconds: 6, overlay: false, transition: undefined }, { ...sb.scenes[2], durationInSeconds: 4, transition: 'curtain' }]
+    await setBoard(page, sb)
+    await tool(page, 'Add')
+    const { path, seconds } = await render(page, 'tv')
+    const grey = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b)
+    const wood = colour(path, 1.2, 0.267, 0.35, 0.004, 0.2)
+    assert.ok(wood[0] > wood[2] + 40, `the cabinet stands in the room: ${wood}`)
+    const snow = [colour(path, 2.95, 0.1, 0.1, 0.3, 0.3), colour(path, 2.95, 0.6, 0.6, 0.3, 0.3)]
+    for (const c of snow) assert.ok(grey(c) < 14 && c[0] > 60 && c[0] < 170, `static: ${c}`)
+    // testsrc's bars: strong colours from edge to edge.
+    const bars = [0.12, 0.3, 0.5, 0.7].map((x) => colour(path, 4.6, x, 0.05, 0.03, 0.05))
+    assert.ok(bars.filter((c) => grey(c) > 90).length >= 3, `the clip fills the frame: ${JSON.stringify(bars)}`)
+    const quiet = loudness(path, 0.3, 2.6), loud = loudness(path, 4, 5.8)
+    assert.ok(!(quiet > -60) && loud > -30, `the clip is heard only once it is on: ${quiet} then ${loud}`)
+    assert.ok(outside.every((o) => o.url.startsWith('https://www.remotion.pro/')))
+    assert.deepEqual(errors, [])
+    await close()
+    return `set, static, clip and its sound; trimming; photos; animations play when picked; ${seconds.toFixed(0)} s export`
   },
 
   // Voice per scene, music, clip sound, layers and effects in one real file.

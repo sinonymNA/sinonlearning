@@ -1,6 +1,6 @@
 // The whole episode as one Remotion composition. The preview player and the
 // MP4 export both render exactly this component.
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useMemo } from "react";
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
 import { sceneFrames, sceneStarts, type MapScene as MapSceneData, type Meta, type Scene, type Storyboard, type Transition } from "./schema";
@@ -11,14 +11,16 @@ import { MapScene } from "./scenes/MapScene";
 import { FramedClipScene } from "./scenes/FramedClipScene";
 import { DataCalloutScene } from "./scenes/DataCalloutScene";
 import { CanvasScene, QuoteScene, TimelineScene, TitleScene, VersusScene } from "./scenes/StoryScenes";
+import { DiveScene } from "./scenes/DiveScene";
+import { PhotosScene } from "./scenes/PhotosScene";
 import { Layers } from "./scenes/Layers";
-import { dice, Grain, progress, smooth, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
+import { Effects, useJolt } from "./scenes/Effects";
+import { spanOf, stays, Travel, type Arrival } from "./scenes/Travel";
+import { Grain, progress, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
 
 export type VideoProps = { storyboard: Storyboard };
 
-// "flow" is one continuous camera move from map to map.
-export type Arrival = Exclude<Transition, "auto"> | "flow";
-const variety: Arrival[] = ["wipe", "zoom", "paper", "push", "iris"];
+const variety: Arrival[] = ["wipe", "zoom", "paper", "push", "iris", "ink", "film", "flash", "blinds"];
 export function arrivals({ meta, scenes }: Storyboard): Arrival[] {
   return scenes.map((s, i) => {
     const before = scenes[i - 1];
@@ -61,8 +63,9 @@ function Captions({ text, seconds, style }: { text: string; seconds?: number; st
 }
 
 export function SceneContent({ scene, previous }: { scene: Scene; previous: MapSceneData | null }) {
-  return (
-    <AbsoluteFill>
+  const jolt = useJolt(scene.effects);
+  const content = (
+    <AbsoluteFill style={jolt ? { transform: jolt } : undefined}>
       {scene.type === "map" && <MapScene scene={scene} previous={previous} />}
       {scene.type === "framedClip" && <FramedClipScene scene={scene} />}
       {scene.type === "dataCallout" && <DataCalloutScene scene={scene} />}
@@ -71,61 +74,16 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "timeline" && <TimelineScene scene={scene} />}
       {scene.type === "versus" && <VersusScene scene={scene} />}
       {scene.type === "canvas" && <CanvasScene scene={scene} />}
+      {scene.type === "dive" && <DiveScene scene={scene} />}
+      {scene.type === "photos" && <PhotosScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>
   );
-}
-
-// Brings a scene on screen, and moves it off again as the next one arrives.
-function Travel({ arrive, leave, length, span, children }: { arrive: Arrival; leave: Arrival; length: number; span: number; children: ReactNode }) {
-  const { t } = useStyle();
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
-  const inn = progress(frame, 0, span, smooth), out = leave === "cut" || leave === "flow" ? 0 : progress(frame, length, length + span, smooth);
-  const style: CSSProperties = {};
-  let over: ReactNode = null;
-  if (inn < 1) {
-    if (arrive === "fade") style.opacity = inn;
-    if (arrive === "push") style.transform = `translateX(${(1 - inn) * 100}%)`;
-    if (arrive === "zoom") {
-      style.opacity = Math.min(1, inn * 1.8);
-      style.transform = `scale(${1.3 - inn * 0.3})`;
-    }
-    if (arrive === "iris") style.clipPath = `circle(${inn * Math.hypot(width, height) * 0.52}px at 50% 50%)`;
-    if (arrive === "wipe") {
-      const lean = height * 0.22, edge = -lean - 260 + inn * (width + lean * 2 + 520);
-      const bar = (from: number, wide: number) => `M${edge + from + lean} 0h${wide}L${edge + from + wide - lean} ${height}h${-wide}Z`;
-      style.clipPath = `polygon(0 0,${edge + lean}px 0,${edge - lean}px ${height}px,0 ${height}px)`;
-      over = (
-        <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
-          <path d={bar(-2, 90)} fill={t.accent} />
-          <path d={bar(86, 60)} fill="#FFFFFF" />
-          <path d={bar(144, 110)} fill={t.highlight} />
-        </svg>
-      );
-    }
-    if (arrive === "paper") {
-      const roll = dice(21), y = height + 90 - inn * (height + 200);
-      const jag = Array.from({ length: 34 }, (_, i) => [(i / 33) * width, y + roll() * 34] as const);
-      style.clipPath = `polygon(${jag.map(([a, b]) => `${a.toFixed(0)}px ${b.toFixed(0)}px`).join(",")},${width}px ${height + 200}px,0 ${height + 200}px)`;
-      const lip = jag.map(([a, b]) => `${a.toFixed(0)} ${(b - 26 - roll() * 22).toFixed(0)}`);
-      over = (
-        <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
-          <path d={`M${lip.join("L")}L${[...jag].reverse().map(([a, b]) => `${a.toFixed(0)} ${b.toFixed(0)}`).join("L")}Z`} fill="#FFFFFF" />
-        </svg>
-      );
-    }
-  }
-  const leaving: CSSProperties = {};
-  if (out > 0) {
-    if (leave === "push") leaving.transform = `translateX(${out * -100}%)`;
-    if (leave === "zoom") leaving.transform = `scale(${1 + out * 0.5})`;
-    if (leave === "paper") leaving.transform = `translateY(${out * -12}%)`;
-  }
+  if (!scene.effects.length) return content;
   return (
-    <AbsoluteFill style={leaving}>
-      <AbsoluteFill style={{ ...style, overflow: "hidden" }}>{children}</AbsoluteFill>
-      {over}
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      {content}
+      <Effects list={scene.effects} />
     </AbsoluteFill>
   );
 }
@@ -163,13 +121,13 @@ export function VideoComposition({ storyboard }: VideoProps) {
       {scenes.map((scene, i) => {
         const length = sceneFrames(scene, fps);
         const leave = arrive[i + 1] ?? "cut";
-        const span = Math.min(Math.round(fps * 0.6), length, i + 1 < scenes.length ? sceneFrames(scenes[i + 1], fps) : length);
-        const stay = leave === "cut" || leave === "flow" ? 0 : span;
+        const span = Math.min(spanOf(arrive[i], fps), length);
+        const stay = stays(leave) ? Math.min(spanOf(leave, fps), sceneFrames(scenes[i + 1], fps)) : 0;
         const before = scenes[i - 1];
         return (
           <Sequence key={scene.id} name={scene.id} from={starts[i]} durationInFrames={length + stay}>
             <StyleProvider meta={meta} length={length}>
-              <Travel arrive={arrive[i]} leave={leave} length={length} span={Math.min(Math.round(fps * 0.6), length)}>
+              <Travel arrive={arrive[i]} leave={leave} length={length} span={span} leaveSpan={stay}>
                 <Freeze frame={length - 1} active={(f) => f >= length}>
                   <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === "map" ? before : null} />
                 </Freeze>
@@ -196,7 +154,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
       {meta.soundEffects &&
         scenes.flatMap((s, i) =>
           cuesFor(s, arrive[i] === "flow" ? "cut" : (arrive[i] as Transition)).map((c, k) => (
-            <Sequence key={`${s.id}-${k}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={Math.round(fps * 1.2)} layout="none">
+            <Sequence key={`${s.id}-${k}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={Math.round(fps * 1.9)} layout="none">
               <Audio src={`/studio/sfx/${c.sound}.wav`} volume={c.volume} />
             </Sequence>
           )),

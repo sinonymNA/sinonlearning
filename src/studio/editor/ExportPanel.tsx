@@ -13,7 +13,7 @@ type Job = { state: "idle" } | { state: "rendering"; progress: number } | { stat
 
 export function creditsOf(sb: Storyboard): string[] {
   const urls = JSON.stringify(sb).match(/media:[\w-]+/g) ?? [];
-  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" && s.sourceLabel.trim() ? [s.sourceLabel.trim()] : []));
+  const typed = sb.scenes.flatMap((s) => ((s.type === "framedClip" || s.type === "dive") && s.sourceLabel.trim() ? [s.sourceLabel.trim()] : s.type === "photos" ? s.items.flatMap((i) => (i.credit ? [i.credit] : [])) : []));
   const found = [...new Set(urls)].flatMap((u) => {
     const m = itemOf(u);
     return m?.credit && !typed.includes(m.credit) ? [`${m.name}: ${m.credit}`] : [];
@@ -90,7 +90,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   };
   const credits = creditsOf(sb);
   const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
-  const empty = sb.scenes.filter((s) => s.type === "framedClip" && !s.mediaUrl).length;
+  const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length;
   const short = Math.min(width, height);
   const extra = (icon: ReactNode, name: string, about: string, go: () => void, off = false) => (
     <button type="button" className={tile + " flex items-start gap-2.5 p-3 disabled:cursor-not-allowed disabled:opacity-40"} disabled={rendering || busy || off} onClick={go}>
