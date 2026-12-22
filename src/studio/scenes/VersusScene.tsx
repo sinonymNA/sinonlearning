@@ -14,14 +14,16 @@ type Side = Data["left"];
 
 // The room between the headline and the captions, and where things stand.
 function useRoom(scene: Data) {
-  const { t, length } = useStyle();
+  const { t } = useStyle();
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const tall = H > W, square = H === W, floor = t.world === "museum" ? (tall ? 1690 : H * 0.9) : tall ? 1540 : H * 0.86;
-  const settle = scene.winner === "none" ? 0 : progress(frame, length * 0.62, length * 0.62 + 14, smooth);
+  const v = versusTimes(scene), settle = scene.winner === "none" ? 0 : progress(frame, v.verdict * fps, v.verdict * fps + 14, smooth);
   return {
     W, H, fps, frame, tall, square, floor, top: scene.headline ? (tall ? 370 : 235) : tall ? 170 : 140, bottom: tall ? 1540 : H * 0.86,
-    fade: (k: "left" | "right") => (scene.winner !== "none" && scene.winner !== k ? 1 - settle * 0.45 : 1),
+    // A side that has a moment of its own is not there before it.
+    fade: (k: "left" | "right") => (scene[k].at === undefined ? 1 : progress(frame, v[k] * fps, v[k] * fps + 12)) * (scene.winner !== "none" && scene.winner !== k ? 1 - settle * 0.45 : 1),
+    at: (k: "left" | "right", usual: number) => v[k] * fps + usual,
   };
 }
 
@@ -58,14 +60,14 @@ function Words({ s, w, figure: most, label, at = 8, align = "center", paper }: {
 }
 
 function Split({ scene }: { scene: Data }) {
-  const { t, f, length } = useStyle();
+  const { t, f } = useStyle();
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
+  const v = versusTimes(scene);
   const portrait = usePortrait();
   const pop = usePop();
-  const slide = progress(frame, 0, 18);
   const lean = portrait ? height * 0.05 : width * 0.05;
-  const settle = scene.winner === "none" ? 0 : progress(frame, length * 0.62, length * 0.62 + 14, smooth);
+  const settle = scene.winner === "none" ? 0 : progress(frame, v.verdict * fps, v.verdict * fps + 14, smooth);
   const panel = (k: "left" | "right") => {
     const s = scene[k];
     const first = k === "left";
@@ -73,11 +75,11 @@ function Split({ scene }: { scene: Data }) {
     const ink = inkOn(bg);
     const src = playable(s.mediaUrl);
     const lost = settle > 0 && scene.winner !== k ? settle : 0;
-    const off = (1 - slide) * (first ? -100 : 100);
+    const from = v[k] * fps, off = (1 - progress(frame, from, from + 18)) * (first ? -100 : 100);
     const clip = portrait
       ? first ? `polygon(0 0,100% 0,100% ${height / 2 - lean}px,0 ${height / 2 + lean}px)` : `polygon(0 ${height / 2 + lean}px,100% ${height / 2 - lean}px,100% 100%,0 100%)`
       : first ? `polygon(0 0,${width / 2 + lean}px 0,${width / 2 - lean}px 100%,0 100%)` : `polygon(${width / 2 + lean}px 0,100% 0,100% 100%,${width / 2 - lean}px 100%)`;
-    const arrive = pop(first ? 8 : 13);
+    const arrive = pop(from + (first ? 8 : 13));
     const value = s.value?.trim();
     const [figure, unit] = value ? metricParts(value) : ["", undefined];
     const room = portrait ? 900 : height === width ? 420 : 700;
@@ -95,15 +97,15 @@ function Split({ scene }: { scene: Data }) {
               <Picture src={src} type={s.mediaType} fit="contain" />
             </div>
           )}
-          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, 14, 50))}</div>}
+          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, from + 14, from + 50))}</div>}
           {unit && <Lines text={unit} w={room} h={110} max={92} style={{ color: standOut(bg, first ? t.accent : t.highlight, t.accent, ink) }} />}
           <Lines text={s.label} w={room} h={value ? 200 : 300} max={value ? 100 : 150} style={{ color: ink, opacity: Math.min(1, arrive) }} />
-          {spoken(s.note) && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 46 : 38, lineHeight: 1.25, color: ink, opacity: progress(frame, 26, 42) * 0.86 }}>{spoken(s.note)}</div>}
+          {spoken(s.note) && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 46 : 38, lineHeight: 1.25, color: ink, opacity: progress(frame, from + 26, from + 42) * 0.86 }}>{spoken(s.note)}</div>}
         </div>
       </AbsoluteFill>
     );
   };
-  const vs = pop(20);
+  const vs = pop(Math.max(v.left, v.right) * fps + 20);
   return (
     <AbsoluteFill style={{ backgroundColor: t.bg, overflow: "hidden" }}>
       {panel("left")}
@@ -130,7 +132,7 @@ function Pair({ scene }: { scene: Data }) {
   const pop = usePop();
   const hung = t.world === "museum", row = (r.bottom - r.top) / 2;
   const side = (k: "left" | "right") => {
-    const s = scene[k], first = k === "left", src = playable(s.mediaUrl), p = hung ? 1 : pop(first ? 2 : 10);
+    const s = scene[k], first = k === "left", src = playable(s.mediaUrl), p = hung ? 1 : pop(r.at(k, first ? 2 : 10));
     const w = r.tall ? 440 : r.square ? 400 : 620, h = r.tall ? Math.min(500, row - 90) : r.square ? 380 : scene.headline ? 400 : 460;
     const [figure, unit] = metricParts(s.value ?? "");
     // With no picture, the figure itself is what hangs in the frame.
@@ -140,7 +142,7 @@ function Pair({ scene }: { scene: Data }) {
         <Paper w={w} h={h} pad={src ? 22 : 0} seed={first ? 4 : 11} rough={8} lamp={hung && !r.square && (!r.tall || !first)}>
           {src ? <Picture src={src} type={s.mediaType} fit="contain" /> : (
             <div style={{ width: w, height: h, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 30, textAlign: "center", ...displayType(f, 100), color: t.world ? standOut(t.card, t.accent === "#E2B354" ? t.highlight : t.accent) : "#1D1712" }}>
-              <div style={{ fontSize: fitLine(shown || "?", f, w - 80, r.tall ? 190 : 200) * f.scale, whiteSpace: "nowrap", lineHeight: 1 }}>{shown ? metricAt(shown, progress(r.frame, 10, 46)) : "?"}</div>
+              <div style={{ fontSize: fitLine(shown || "?", f, w - 80, r.tall ? 190 : 200) * f.scale, whiteSpace: "nowrap", lineHeight: 1 }}>{shown ? metricAt(shown, progress(r.frame, r.at(k, 10), r.at(k, 46))) : "?"}</div>
               {unit && <Lines text={unit} w={w - 80} h={150} max={92} />}
             </div>
           )}
@@ -154,7 +156,7 @@ function Pair({ scene }: { scene: Data }) {
       return (
         <div key={k} style={{ opacity: r.fade(k) }}>
           <div style={{ position: "absolute", left: cx - w / 2, top: r.top + 20 }}>{piece}</div>
-          <div style={{ position: "absolute", left: cx - wide / 2, top: r.top + h + 82 }}><Words s={rest} w={wide} figure={110} label={r.square ? 58 : 76} at={first ? 10 : 18} /></div>
+          <div style={{ position: "absolute", left: cx - wide / 2, top: r.top + h + 82 }}><Words s={rest} w={wide} figure={110} label={r.square ? 58 : 76} at={r.at(k, first ? 10 : 18)} /></div>
         </div>
       );
     }
@@ -162,7 +164,7 @@ function Pair({ scene }: { scene: Data }) {
       <div key={k} style={{ opacity: r.fade(k) }}>
         <div style={{ position: "absolute", left: x, top: y }}>{piece}</div>
         <div style={{ position: "absolute", left: first ? x + w + 60 : 80, top: y, width: r.W - w - 230, height: h, display: "flex", alignItems: "center" }}>
-          <Words s={rest} w={r.W - w - 230} figure={150} label={88} at={first ? 10 : 18} align={first ? "left" : "right"} />
+          <Words s={rest} w={r.W - w - 230} figure={150} label={88} at={r.at(k, first ? 10 : 18)} align={first ? "left" : "right"} />
         </div>
       </div>
     );
@@ -201,7 +203,7 @@ function Balance({ scene }: { scene: Data }) {
           <path d={`M${x + pan * 0.2} ${foot + 55}Q${x + pan * 0.8} ${foot + 46} ${x + pan + 6} ${foot + 12}H${x + pan * 0.6}Z`} fill={brass[0]} fillOpacity={0.7} />
         </svg>
         {src && <div style={{ position: "absolute", left: x - size / 2, top: foot - size + 4, width: size, height: size }}><Picture src={src} type={side.mediaType} fit="contain" /></div>}
-        <div style={{ position: "absolute", left: Math.min(r.W - w - 24, Math.max(24, x - w / 2)), top: foot + 76 }}><Words s={side} w={w} figure={r.tall ? 175 : 110} label={r.tall ? 76 : 56} at={k === "left" ? 8 : 14} /></div>
+        <div style={{ position: "absolute", left: Math.min(r.W - w - 24, Math.max(24, x - w / 2)), top: foot + 76 }}><Words s={side} w={w} figure={r.tall ? 175 : 110} label={r.tall ? 76 : 56} at={r.at(k, k === "left" ? 8 : 14)} /></div>
       </div>
     );
   };
@@ -254,7 +256,7 @@ function Bars({ scene, both }: { scene: Data; both: [number, number] }) {
               {h > 90 && <rect x={cx - w * 0.55} y={r.floor - 26} width={w * 1.1} height={26} fill={c[1]} />}
             </svg>
             <div style={{ position: "absolute", left: cx - room / 2, bottom: r.H - r.floor + h + 40, width: room, display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <Words s={scene[k]} w={room} figure={r.tall ? 175 : 120} label={r.tall ? 70 : 56} at={i ? 12 : 6} />
+              <Words s={scene[k]} w={room} figure={r.tall ? 175 : 120} label={r.tall ? 70 : 56} at={r.at(k, i ? 12 : 6)} />
               {src && <div style={{ position: "relative", width: room * 0.7, height: pic, marginTop: 10 }}><Picture src={src} type={scene[k].mediaType} fit="contain" /></div>}
             </div>
           </div>
@@ -286,7 +288,7 @@ function TapeSheet({ scene }: { scene: Data }) {
       <div style={{ position: "absolute", left: (r.W - w) / 2, top: r.top + (hung ? 30 : 0) + (most - h) * 0.4 }}>
         <Paper w={w} h={h} pad={0} seed={8} rough={8} color={t.card}>
           {(["left", "right"] as const).map((k) => {
-            const src = playable(scene[k].mediaUrl), half = inner / 2 - 60, x = k === "left" ? pad : w - pad - half, on = progress(r.frame, k === "left" ? 4 : 9, k === "left" ? 20 : 25);
+            const src = playable(scene[k].mediaUrl), half = inner / 2 - 60, x = k === "left" ? pad : w - pad - half, from = r.at(k, k === "left" ? 4 : 9), on = progress(r.frame, from, from + 16);
             return (
               <div key={k} style={{ position: "absolute", left: x, top: pad, width: half, textAlign: "center", opacity: r.fade(k) * on, transform: `translateX(${(1 - on) * (k === "left" ? -120 : 120)}px)` }}>
                 {face > 0 && <div style={{ position: "relative", height: face, marginBottom: 8 }}>{src && <Picture src={src} type={scene[k].mediaType} fit="contain" />}</div>}

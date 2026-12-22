@@ -6,7 +6,7 @@ const osaka = [135.5, 34.69], edo = [139.69, 35.69];
 const sticker = (name: string, aspect: number, more: object) => ({ kind: "image", mediaUrl: `/studio/stickers/${name}.svg`, mediaType: "image", mediaName: name, aspect, ...more });
 
 const res = parseStoryboard({
-  meta: { title: "Rice, Promises and the First Futures Market" },
+  meta: { title: "Rice, Promises and the First Futures Market", score: "curious", musicVolume: 0.3 },
   scenes: [
     {
       id: "open", type: "title", durationInSeconds: 4.5, kicker: "Osaka, 1730", title: "They traded rice that *didn't exist*", subtitle: "Inside an early futures market",
@@ -62,7 +62,7 @@ const res = parseStoryboard({
       ],
     },
     {
-      id: "end", type: "title", durationInSeconds: 4.5, effects: ["money"], align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
+      id: "end", type: "title", durationInSeconds: 4.5, hushAt: 1.9, effects: ["money"], align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
       narrationText: "Rice was the product. Trust was what they traded.",
       layers: [{ kind: "mark", shape: "underline", x: 0.5, y: 0.7, w: 0.42, aspect: 9, start: 1.6, enter: "draw", thickness: 12 }],
     },

@@ -2,6 +2,8 @@
 import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
 import { diveTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
+import { cameraAt } from "./camera.ts";
+import { shiftMoments } from "./moments.ts";
 import { themes, type FontPairId, type Theme, type ThemeId } from "./themes.ts";
 
 export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
@@ -56,17 +58,23 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
   const lines = captionChunks(s.narrationText, 60);
   const n = Math.round((lines.length * cut) / s.durationInSeconds);
   const b = copyScene(s);
-  const first = { ...s, durationInSeconds: cut, narrationText: lines.slice(0, n).join(" "), layers: s.layers.filter((l) => l.start < cut) } as Scene;
+  const first = { ...s, durationInSeconds: cut, narrationText: lines.slice(0, n).join(" "), layers: s.layers.filter((l) => l.start < cut), shots: s.shots.filter((c) => c.at < cut), hushAt: s.hushAt !== undefined && s.hushAt < cut ? s.hushAt : undefined } as Scene;
+  // The second half opens on the view the first one closed with.
+  const { left, top, zoom } = cameraAt(s.shots, cut), held = zoom > 1.01 ? [{ at: 0, x: left + 0.5 / zoom, y: top + 0.5 / zoom, zoom, glide: 0.05 }] : [];
   const second = {
-    ...b,
+    ...shiftMoments(b, cut),
     durationInSeconds: Math.round((s.durationInSeconds - cut) * 10) / 10,
     narrationText: lines.slice(n).join(" "),
     transition: "cut",
     voiceUrl: undefined,
     voiceSeconds: undefined,
+    speech: undefined,
+    score: "keep",
+    hushAt: s.hushAt !== undefined && s.hushAt >= cut ? s.hushAt - cut : undefined,
+    shots: [...held, ...s.shots.filter((c) => c.at >= cut).map((c) => ({ ...c, at: c.at - cut }))],
     layers: b.layers
       .filter((l) => l.end === undefined || l.end > cut)
-      .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter })),
+      .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter, ...(l.kind === "image" && l.mediaType === "video" ? { startFromSeconds: l.startFromSeconds + cut } : {}) })),
   } as Scene;
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
   let rest = second;
@@ -112,4 +120,11 @@ export function popIt(sb: Storyboard, sceneId: string, id: string): Storyboard {
   const { width, height } = sb.meta;
   const w = Math.max(l.w, Math.min((height * 0.56 * l.aspect) / width, 0.66));
   return withLayer(sb, sceneId, id, { halo, sparks: true, enter: "pop", motion: l.motion === "none" ? "stopMotion" : l.motion, w: Math.round(w * 1000) / 1000 });
+}
+
+// What each audience gets: the class sees everything, everyone else skips the
+// stops for questions.
+export function forAudience(sb: Storyboard, who: "all" | "class"): Storyboard {
+  const scenes = who === "class" ? sb.scenes : sb.scenes.filter((s) => s.audience !== "class");
+  return scenes.length && scenes.length < sb.scenes.length ? { ...sb, scenes } : sb;
 }

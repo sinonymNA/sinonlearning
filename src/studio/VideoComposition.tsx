@@ -7,6 +7,9 @@ import { sceneFrames, sceneStarts, type MapScene as MapSceneData, type Meta, typ
 import { captionWords } from "./text";
 import { themes, type Theme } from "./themes";
 import { cuesFor } from "./sound";
+import { musicLevel, musicPlan, type Stretch } from "./music";
+import { cameraAt, cssOf } from "./camera";
+import { storyAt } from "./era";
 import { playable } from "./media";
 import { MapScene } from "./scenes/MapScene";
 import { FramedClipScene } from "./scenes/FramedClipScene";
@@ -16,6 +19,7 @@ import { VersusScene } from "./scenes/VersusScene";
 import { DiveScene } from "./scenes/DiveScene";
 import { PhotosScene } from "./scenes/PhotosScene";
 import { CreditsScene } from "./scenes/CreditsScene";
+import { QuestionScene } from "./scenes/QuestionScene";
 import { Layers } from "./scenes/Layers";
 import { Effects, useJolt } from "./scenes/Effects";
 import { spanOf, stays, Travel, type Arrival } from "./scenes/Travel";
@@ -38,17 +42,19 @@ export function arrivals({ meta, scenes }: Storyboard): Arrival[] {
   });
 }
 
-function Captions({ text, seconds, style }: { text: string; seconds?: number; style: Meta["captions"] }) {
+function Captions({ text, seconds, speech, style }: { text: string; seconds?: number; speech?: [number, number][]; style: Meta["captions"] }) {
   const { t, f, length } = useStyle();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const portrait = usePortrait();
   const pop = style === "pop";
-  const groups = useMemo(() => captionWords(text, pop ? (portrait ? 20 : 30) : portrait ? 44 : 70), [text, pop, portrait]);
+  const groups = useMemo(() => captionWords(text, pop ? (portrait ? 20 : 30) : portrait ? 44 : 70, seconds, seconds ? speech : undefined), [text, pop, portrait, seconds, speech]);
   // With a recording, words follow the voice; otherwise they fill the scene.
   const span = seconds ? Math.min(length, seconds * fps) : length * 0.96;
   const now = frame / span;
-  const group = groups.find((g) => g[g.length - 1].to > now) ?? (seconds ? undefined : groups[groups.length - 1]);
+  // Each group comes up as its first word is said, and stays through a breath but not a long silence.
+  const at = groups.findLastIndex((g) => g[0].from <= now + (2 / span)), last = groups[at];
+  const group = !last || (seconds && (now - last[last.length - 1].to) * seconds > 0.7) ? undefined : last;
   if (!group || frame >= length) return null; // gone before the next scene arrives
   const size = pop ? (portrait ? 74 : 60) : portrait ? 44 : 38;
   const land = progress(frame, group[0].from * span, group[0].from * span + 5);
@@ -73,7 +79,10 @@ const roomBehind = (s: Scene) => s.type !== "dive" && !(s.type === "versus" && s
 
 export function SceneContent({ scene, previous }: { scene: Scene; previous: MapSceneData | null }) {
   const jolt = useJolt(scene.effects);
-  const content = (
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const lens = scene.shots.length ? cssOf(cameraAt(scene.shots, frame / fps), width, height) : undefined;
+  const inside = (
     <AbsoluteFill style={jolt ? { transform: jolt } : undefined}>
       {scene.type === "map" && <MapScene scene={scene} previous={previous} />}
       {scene.type === "framedClip" && <FramedClipScene scene={scene} />}
@@ -86,9 +95,11 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "dive" && <DiveScene scene={scene} />}
       {scene.type === "photos" && <PhotosScene scene={scene} />}
       {scene.type === "credits" && <CreditsScene scene={scene} />}
+      {scene.type === "question" && <QuestionScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>
   );
+  const content = scene.shots.length ? <AbsoluteFill style={{ overflow: "hidden" }}><AbsoluteFill style={{ transform: lens, transformOrigin: "0 0" }}>{inside}</AbsoluteFill></AbsoluteFill> : inside;
   if (!scene.effects.length) return content;
   const behind = roomBehind(scene) ? scene.effects.filter((e) => e === "money" || e === "confetti") : [];
   return (
@@ -107,15 +118,22 @@ function Watermark({ text }: { text: string }) {
   );
 }
 
-function Music({ src, volume, quiet }: { src: string; volume: number; quiet: [number, number][] }) {
-  const { fps, durationInFrames } = useVideoConfig();
-  const level = (frame: number) => {
+// One stretch of music. `level` is worked out for the whole episode, so the
+// same silence falls on every stretch it touches.
+function Music({ src, volume, quiet, plan, stretch }: { src: string; volume: number; quiet: [number, number][]; plan: ReturnType<typeof musicPlan>; stretch: Stretch }) {
+  const { fps } = useVideoConfig();
+  const from = Math.round(stretch.from * fps);
+  const level = (f: number) => {
+    const frame = f + from;
     // 0 away from speech, 1 inside it, with a third of a second to move between.
     const near = Math.max(0, ...quiet.map(([a, b]) => Math.min(1, Math.max(0, 1 - Math.max(a - frame, frame - b) / (fps / 3)))));
-    const edge = Math.min(1, frame / (fps * 0.5), Math.max(0, durationInFrames - frame) / (fps * 1.2));
-    return volume * (1 - near * 0.7) * edge;
+    return volume * (1 - near * 0.7) * musicLevel(plan, stretch, frame / fps);
   };
-  return <Audio src={src} loop volume={level} loopVolumeCurveBehavior="extend" />;
+  return (
+    <Sequence from={from} durationInFrames={Math.max(1, Math.round((stretch.to - stretch.from) * fps))} layout="none">
+      <Audio src={src} loop volume={level} loopVolumeCurveBehavior="extend" />
+    </Sequence>
+  );
 }
 
 export function VideoComposition({ storyboard }: VideoProps) {
@@ -123,8 +141,9 @@ export function VideoComposition({ storyboard }: VideoProps) {
   const { fps } = meta;
   const starts = sceneStarts(storyboard);
   const arrive = arrivals(storyboard);
-  const voice = playable(meta.voiceoverUrl), music = playable(meta.musicUrl);
+  const voice = playable(meta.voiceoverUrl), music = musicPlan(storyboard);
   const total = starts[starts.length - 1] + sceneFrames(scenes[scenes.length - 1], fps);
+  // Down for the whole of a take, not up and down between its words.
   const speech = scenes.flatMap((s, i): [number, number][] => (playable(s.voiceUrl) ? [[starts[i], starts[i] + (s.voiceSeconds ?? s.durationInSeconds) * fps]] : []));
   const quiet: [number, number][] = !meta.duckMusic ? [] : voice ? [[0, total]] : speech;
   return (
@@ -137,12 +156,12 @@ export function VideoComposition({ storyboard }: VideoProps) {
         const before = scenes[i - 1];
         return (
           <Sequence key={scene.id} name={scene.id} from={starts[i]} durationInFrames={length + stay}>
-            <StyleProvider meta={meta} length={length}>
+            <StyleProvider meta={meta} length={length} story={storyAt(storyboard, i)}>
               <Travel arrive={arrive[i]} leave={leave} length={length} span={span} leaveSpan={stay}>
                 <Freeze frame={length - 1} active={(f) => f >= length}>
                   <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === "map" ? before : null} />
                 </Freeze>
-                {meta.captions !== "off" && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} style={meta.captions} />}
+                {meta.captions !== "off" && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} speech={scene.speech} style={meta.captions} />}
               </Travel>
             </StyleProvider>
           </Sequence>
@@ -171,7 +190,10 @@ export function VideoComposition({ storyboard }: VideoProps) {
           )),
         )}
       {voice && <Audio src={voice} />}
-      {music && <Music src={music} volume={meta.musicVolume} quiet={quiet} />}
+      {music.stretches.map((s, i) => {
+        const src = s.track === "own" ? playable(meta.musicUrl) : `/studio/music/${s.track}.mp3`;
+        return src && <Music key={i} src={src} volume={meta.musicVolume} quiet={quiet} plan={music} stretch={s} />;
+      })}
     </AbsoluteFill>
   );
 }

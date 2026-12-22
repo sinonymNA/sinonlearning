@@ -12,7 +12,7 @@ import { copyScene, withLook, insertScenes, moveLayer, moveScene, popIt, removeS
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
 import { layoutPrompt, partnerPrompt, promptExample } from "../../src/studio/prompt.ts";
-import { cuesFor, diveTimes, photoAt, versusTimes } from "../../src/studio/sound.ts";
+import { cuesFor, diveTimes, photoTimes, versusTimes } from "../../src/studio/sound.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
 import { close, edgeOf, fillLoop, hints, lift } from "../../src/studio/lift.ts";
@@ -145,7 +145,7 @@ test("a dive always leaves its clip time to play", () => {
 });
 
 test("photo scenes show every picture before they end, and split between pictures", () => {
-  for (const n of [1, 2, 7, 12]) for (let i = 0; i < n; i++) assert.ok(photoAt(i, n, 8) < 8 - 0.5);
+  for (const n of [1, 2, 7, 12]) for (const t of photoTimes({ ...blankScene("photos"), durationInSeconds: 8, items: Array.from({ length: n }, () => ({ mediaUrl: "/a.jpg", caption: "" })) })) assert.ok(t < 8 - 0.5);
   const s = blankScene("photos", { items: ["a", "b", "c", "d"].map((x) => ({ mediaUrl: `/${x}.png` })) });
   const halves = splitScene(boardFrom("x", [s]), s.id, 4).scenes;
   assert.deepEqual(halves.map((h) => h.items.map((i) => i.mediaUrl)), [["/a.png", "/b.png"], ["/c.png", "/d.png"]]);

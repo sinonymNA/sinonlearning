@@ -1,18 +1,24 @@
 // Everything that leaves the editor: the video, its thumbnail, subtitles,
 // credits and the project itself.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Captions, Clapperboard, Download, FileJson, Image as ImageIcon, Package, ScrollText, Share2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Captions, Clapperboard, Download, GraduationCap, FileJson, Image as ImageIcon, Package, ScrollText, Share2, X } from "lucide-react";
 import { isMissing, packProject } from "../media";
 import { checkSupport, download, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
 import { creditsOf } from "../credits";
 import { srt } from "../text";
-import { button, iconButton, lime, note, tile, warn } from "./fields";
+import { forAudience } from "../actions";
+import { SheetView } from "./Sheet";
+import { button, ChoiceField, iconButton, lime, note, tile, warn } from "./fields";
 import { useStudio } from "./store";
 
 type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string; file: File } | { state: "failed"; note: string };
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
-  const { sb, player, say } = useStudio();
+  const { sb: whole, player, say } = useStudio();
+  const forClass = whole.scenes.some((s) => s.audience === "class");
+  const [who, setWho] = useState<"all" | "class">("all");
+  const [sheet, setSheet] = useState(false);
+  const sb = useMemo(() => forAudience(whole, who), [whole, who]);
   const { width, height, fps, title } = sb.meta;
   const muted = !hasSound(sb);
   const [scale, setScale] = useState(innerWidth < 1024 ? 2 / 3 : 1); // a phone renders the smaller size in half the time
@@ -22,7 +28,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const abort = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const rendering = job.state === "rendering";
-  const file = slug(title);
+  const file = slug(title) + (forClass && who === "class" ? "-class" : "");
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -80,7 +86,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const subtitles = () => {
     let start = 0;
     return srt(sb.scenes.map((s) => {
-      const row = { start, length: s.voiceSeconds ?? s.durationInSeconds, text: s.narrationText };
+      const row = { start, length: s.voiceSeconds ?? s.durationInSeconds, text: s.narrationText, speech: s.voiceUrl ? s.speech : undefined };
       start += s.durationInSeconds;
       return row;
     }));
@@ -102,6 +108,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <h2 className="text-lg font-bold">Export</h2>
           <button type="button" className={iconButton} aria-label="Close" disabled={rendering} onClick={() => dialog.current?.close()}><X size={18} /></button>
         </div>
+        {forClass && (
+          <div className={rendering ? "pointer-events-none opacity-50" : ""}>
+            <ChoiceField label="Which version?" value={who} options={[["all", "For everyone"], ["class", "For class, with questions"]]} onChange={setWho} />
+            <p className={note + " mt-1"}>{who === "all" ? "Question cards and other class scenes are left out." : "It stops for every question."}</p>
+          </div>
+        )}
         <div className="space-y-3 rounded-xl bg-[#2B2119] p-4 text-white">
           <div className="flex flex-wrap items-center gap-2">
             {rendering ? <button type="button" className={button} onClick={() => abort.current?.abort()}><X size={15} /> Cancel</button> : (
@@ -146,14 +158,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {extra(<ImageIcon size={18} />, "Thumbnail", "This moment as a PNG, without captions", () => void save(() => exportStill(sb, player.current?.getCurrentFrame() ?? Math.round(fps * 2)), ".png"))}
+          {extra(<ImageIcon size={18} />, "Thumbnail", "This moment as a PNG, without captions", () => void save(() => exportStill(whole, player.current?.getCurrentFrame() ?? Math.round(fps * 2)), ".png"))}
           {extra(<Captions size={18} />, "Subtitles", "An SRT file for YouTube", () => void save(() => text(subtitles()), ".srt"), !sb.scenes.some((s) => s.narrationText.trim()))}
           {extra(<ScrollText size={18} />, "Credits", credits.length ? `${credits.length} source${credits.length > 1 ? "s" : ""} for the description` : "No sources yet", () => void save(() => text(["Sources and credits", ...credits].join("\n")), "-credits.txt"), !credits.length)}
-          {extra(<Package size={18} />, "Project file", "Everything, to open on another computer", () => void save(() => packProject(sb), ".story"))}
-          {extra(<FileJson size={18} />, "Storyboard JSON", "The script and settings, without your files", () => void save(() => text(JSON.stringify(sb, null, 2), "application/json"), ".json"))}
+          {extra(<GraduationCap size={18} />, "Class sheet", "One page: questions, dates, sources. Print or PDF", () => setSheet(true))}
+          {extra(<Package size={18} />, "Project file", "Everything, to open on another computer", () => void save(() => packProject(whole), ".story"))}
+          {extra(<FileJson size={18} />, "Storyboard JSON", "The script and settings, without your files", () => void save(() => text(JSON.stringify(whole, null, 2), "application/json"), ".json"))}
         </div>
         {busy && <p className={note}><Download size={12} className="inline" /> Preparing the file…</p>}
       </div>
+      {sheet && <SheetView onClose={() => setSheet(false)} />}
     </dialog>
   );
 }

@@ -83,21 +83,69 @@ export function starred(text: string): { text: string; star: boolean }[] {
 }
 export const unstar = (text: string) => text.replace(/\*/g, "");
 
-export type Word = { text: string; from: number; to: number }; // 0..1 through the scene
+// A word and when it is said: seconds in wordTimes, 0..1 through the scene in captionWords.
+export type Word = { text: string; from: number; to: number };
+const wordsOf = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+const PAUSE = /[.!?]["”’)]?$/, BREATH = /[,;:]["”’)]?$|[—–-]$/;
+
+// When each word is said, in seconds. Longer words take longer. With the
+// stretches of speech found in the recording, the pauses between them are laid
+// against the likeliest gaps between words (a full stop before a comma, a
+// comma before anywhere else), and words are only ever placed on speech.
+export function wordTimes(text: string, seconds: number, speech?: [number, number][]): Word[] {
+  const words = wordsOf(text);
+  if (!words.length) return [];
+  const spans = speech?.filter(([a, b]) => b > a) ?? [];
+  if (!spans.length) {
+    const cost = words.map((w) => w.length + 2 + (PAUSE.test(w) ? 6 : BREATH.test(w) ? 3 : 0));
+    const total = cost.reduce((a, b) => a + b, 0);
+    let at = 0;
+    return words.map((w, i) => ({ text: w, from: (at / total) * seconds, to: ((at += cost[i]) / total) * seconds }));
+  }
+  const weight = words.map((w) => w.length + 2), sum = [0];
+  for (const w of weight) sum.push(sum[sum.length - 1] + w);
+  const n = words.length, talk = spans.reduce((t, [a, b]) => t + b - a, 0), said = sum.map((s) => (s / sum[n]) * talk);
+  // best[i]: the least cost of putting the pauses so far at or before word i.
+  let best = Array.from({ length: n + 1 }, (_, i) => (i ? Infinity : 0)), clock = 0;
+  const from: number[][] = [];
+  for (let j = 0; j < spans.length - 1; j++) {
+    clock += spans[j][1] - spans[j][0];
+    const gap = spans[j + 1][0] - spans[j][1], next = Array<number>(n + 1).fill(Infinity), back = Array<number>(n + 1).fill(0);
+    let low = Infinity, at = 0;
+    for (let i = 0; i <= n; i++) {
+      // A stretch with no words in it is a cough or an "um": allowed, at a price.
+      const same = best[i] + 0.8, before = low;
+      const here = Math.min(same, before);
+      const off = (said[i] - clock) / 0.7, last = words[i - 1] ?? "";
+      const place = i === 0 || i === n ? 1.5 : PAUSE.test(last) ? 0 : BREATH.test(last) ? 0.12 : 0.25 + Math.min(1.2, gap * 1.4);
+      next[i] = here + off * off + place;
+      back[i] = same <= before ? i : at;
+      if (best[i] < low) [low, at] = [best[i], i];
+    }
+    best = next;
+    from.push(back);
+  }
+  const cuts = [n];
+  // The last stretch may be empty too, so the end is wherever it is cheapest.
+  let i = best.reduce((m, c, k) => (c + (k === n ? 0.8 : 0) < best[m] + (m === n ? 0.8 : 0) ? k : m), 0);
+  for (let j = spans.length - 2; j >= 0; j--) {
+    cuts.unshift(i);
+    i = from[j][i];
+  }
+  const out: Word[] = [];
+  spans.forEach(([a, b], j) => {
+    const first = j ? cuts[j - 1] : 0, last = cuts[j], all = sum[last] - sum[first];
+    for (let k = first; k < last; k++) out.push({ text: words[k], from: a + ((sum[k] - sum[first]) / all) * (b - a), to: a + ((sum[k + 1] - sum[first]) / all) * (b - a) });
+  });
+  return out;
+}
+
 // Splits narration into groups of a few words, each word with its own moment,
-// for captions that follow the voice. Longer words take longer to say.
-export function captionWords(text: string, maxChars: number): Word[][] {
-  const weigh = (w: string) => w.length + 2 + (/[.!?]["”’)]?$/.test(w) ? 6 : /[,;:]$/.test(w) ? 3 : 0);
-  const groups = captionChunks(text, maxChars).map((line) => line.split(" "));
-  const total = groups.flat().reduce((n, w) => n + weigh(w), 0) || 1;
+// for captions that follow the voice.
+export function captionWords(text: string, maxChars: number, seconds: number = 1, speech?: [number, number][]): Word[][] {
+  const times = wordTimes(text, seconds, speech);
   let at = 0;
-  return groups.map((g) =>
-    g.map((w) => {
-      const from = at / total;
-      at += weigh(w);
-      return { text: w, from, to: at / total };
-    }),
-  );
+  return captionChunks(text, maxChars).map((line) => line.split(" ").map(() => { const w = times[at++]; return { text: w.text, from: w.from / seconds, to: w.to / seconds }; }));
 }
 
 const stamp = (s: number, sep: string) => {
@@ -106,10 +154,10 @@ const stamp = (s: number, sep: string) => {
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
 };
 // Subtitles for YouTube, from { start, length, text } per scene in seconds.
-export function srt(scenes: { start: number; length: number; text: string }[]): string {
+export function srt(scenes: { start: number; length: number; text: string; speech?: [number, number][] }[]): string {
   const out: string[] = [];
   for (const s of scenes)
-    for (const g of captionWords(s.text, 60))
+    for (const g of captionWords(s.text, 60, s.length, s.speech))
       out.push(`${out.length + 1}\n${stamp(s.start + g[0].from * s.length, ",")} --> ${stamp(s.start + g[g.length - 1].to * s.length, ",")}\n${g.map((w) => w.text).join(" ")}\n`);
   return out.join("\n");
 }

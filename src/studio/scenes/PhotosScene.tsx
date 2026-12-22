@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../schema";
 import { playable } from "../media";
-import { photoAt } from "../sound";
+import { photoTimes } from "../sound";
 import { ContourBackdrop, dice, displayType, MapBackdrop, Picture, progress, smooth, Strip, TitleStrips, useStyle, Vignette } from "./shared";
 
 type Data = SceneOf<"photos">;
@@ -161,7 +161,7 @@ export function PhotosScene({ scene }: { scene: Data }) {
   const { t, f } = useStyle();
   const { width: W, height: H } = useVideoConfig();
   const n = scene.items.length;
-  const times = scene.items.map((_, i) => photoAt(i, n, scene.durationInSeconds));
+  const times = photoTimes(scene);
   const Layout = { pile: Pile, board: Board, reel: Reel }[scene.layout];
   return (
     <AbsoluteFill>

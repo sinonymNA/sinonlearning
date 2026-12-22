@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Mic, Square, X } from "lucide-react";
 import { addMedia, refOf } from "../media";
 import { button, iconButton, lime } from "./fields";
+import { fitTake } from "../moments";
+import { landedNote } from "./Timing";
+import { speechIn } from "./listen";
 import { useStudio } from "./store";
 
 export function useRecorder(onDone: (blob: Blob) => void, onError: (text: string) => void) {
@@ -47,17 +50,29 @@ export function useRecorder(onDone: (blob: Blob) => void, onError: (text: string
   return { state, seconds, start, stop };
 }
 
-// Saves a voice for a scene and makes the scene exactly long enough for it.
+// Saves a voice for a scene, makes the scene exactly long enough for it, and
+// lands what it names on the words.
 export function useSceneVoice() {
   const { update, say } = useStudio();
+  const now = useRef(update); // the edits made while a take was being saved are kept
+  useEffect(() => {
+    now.current = update;
+  });
   return async (sceneId: string, blob: Blob, name: string) => {
     try {
       const m = await addMedia(blob, name);
-      const seconds = m.seconds ?? 0;
-      update((sb) => ({
+      const speech = await speechIn(blob);
+      let landed: string[] = [];
+      now.current((sb) => ({
         ...sb,
-        scenes: sb.scenes.map((s) => (s.id === sceneId ? { ...s, voiceUrl: refOf(m), voiceSeconds: seconds || undefined, durationInSeconds: seconds ? Math.min(120, Math.max(1, Math.ceil((seconds + 0.35) * 10) / 10)) : s.durationInSeconds } : s)),
+        scenes: sb.scenes.map((s) => {
+          if (s.id !== sceneId) return s;
+          const taken = fitTake(s, refOf(m), m.seconds ?? 0, speech);
+          landed = taken.landed;
+          return taken.scene;
+        }),
       }));
+      if (landed.length) say(landedNote(landed));
     } catch (e) {
       say((e as Error).message, true);
     }

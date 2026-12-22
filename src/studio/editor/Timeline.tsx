@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
@@ -10,6 +10,7 @@ import { StyleProvider } from "../scenes/shared";
 import { unstar } from "../text";
 import { spoken } from "../type";
 import { creditOf } from "../credits";
+import { storyAt } from "../era";
 import { iconButton, lime } from "./fields";
 import { clock } from "./Recorder";
 import { useFrame, usePlaying, useStudio } from "./store";
@@ -25,22 +26,24 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   timeline: { name: "Timeline", icon: Clock, about: "Dates in a row" },
   versus: { name: "Versus", icon: Swords, about: "Two sides compared" },
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
+  question: { name: "Question", icon: CircleHelp, about: "Stop and think, for class" },
   credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };
 export const titleOf = (s: Scene) =>
-  unstar((s.type === "framedClip" || s.type === "dive" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.headline) || s.narrationText || kinds[s.type].name);
+  unstar((s.type === "framedClip" || s.type === "dive" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.type === "question" ? s.question : s.headline) || s.narrationText || kinds[s.type].name);
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.icon);
 
-function Still({ scene, meta }: { scene: Scene; meta: Meta }) {
+type Where = { lon?: number; lat?: number; year?: number }; // where and when the story is, as plain numbers so that stills are only redrawn when they change
+function Still({ scene, meta, lon, lat, year }: { scene: Scene; meta: Meta } & Where) {
   return (
-    <StyleProvider meta={meta} length={sceneFrames(scene, meta.fps)}>
+    <StyleProvider meta={meta} length={sceneFrames(scene, meta.fps)} story={{ year, place: lon === undefined || lat === undefined ? undefined : [lon, lat] }}>
       <SceneContent scene={scene} previous={null} />
     </StyleProvider>
   );
 }
 // One frame of a scene, late enough that everything has arrived.
-export const SceneStill = memo(function SceneStill({ scene, meta, width }: { scene: Scene; meta: Meta; width: number }) {
-  const props = useMemo(() => ({ scene, meta }), [scene, meta]);
+export const SceneStill = memo(function SceneStill({ scene, meta, width, lon, lat, year }: { scene: Scene; meta: Meta; width: number } & Where) {
+  const props = useMemo(() => ({ scene, meta, lon, lat, year }), [scene, meta, lon, lat, year]);
   const n = sceneFrames(scene, meta.fps);
   return (
     <Thumbnail component={Still} inputProps={props} durationInFrames={n} frameToDisplay={Math.min(n - 1, Math.floor(n * 0.8))} fps={meta.fps} compositionWidth={meta.width} compositionHeight={meta.height}
@@ -93,6 +96,7 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
   const seconds = totalFrames(sb) / fps;
   const px = Math.max(narrow ? 15 : 8, ((room - 60) / seconds) * zoom);
   const later = useDeferredValue(sb); // thumbnails may lag behind typing
+  const stories = useMemo(() => later.scenes.map((_, i) => storyAt(later, i)), [later]);
   const tall = sb.meta.height > sb.meta.width;
   const thumb = (54 * sb.meta.width) / sb.meta.height;
 
@@ -194,7 +198,7 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
               const { icon: Icon } = kinds[x.type];
               const on = x.id === scene.id;
               const lateScene = later.scenes.find((y) => y.id === x.id) ?? x;
-              const w = x.durationInSeconds * px - 4;
+              const w = x.durationInSeconds * px - 4, story = stories[i], where = { lon: story?.place?.[0], lat: story?.place?.[1], year: story?.year };
               return (
                 <li key={x.id} className="absolute top-0 h-[74px]" style={{ left: from * px, width: w, opacity: drag?.kind === "scene" && drag.id === x.id && drag.to !== null ? 0.45 : 1 }}>
                   <button
@@ -210,13 +214,14 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
                     className={`relative block size-full cursor-grab touch-pan-x overflow-hidden rounded-lg border-2 bg-[#2B2119] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${on ? "border-[#B4472E] ring-2 ring-[#F0BE4E]" : "border-transparent"}`}
                   >
                     <span className="absolute left-0 top-0 flex h-[54px] overflow-hidden">
-                      <SceneStill scene={lateScene} meta={later.meta} width={thumb} />
-                      {!tall && w > thumb * 1.9 && <SceneStill scene={lateScene} meta={later.meta} width={thumb} />}
+                      <SceneStill scene={lateScene} meta={later.meta} width={thumb} {...where} />
+                      {!tall && w > thumb * 1.9 && <SceneStill scene={lateScene} meta={later.meta} width={thumb} {...where} />}
                     </span>
                     <span className="absolute inset-x-0 bottom-0 flex h-[18px] items-center gap-1 bg-white px-1.5 text-[11px] font-semibold text-[#1F1A15]">
                       <Icon size={11} className="shrink-0 text-[#9A3B26]" />
                       <span className="truncate">{titleOf(x)}</span>
                       {x.voiceUrl && <Mic size={10} className="shrink-0 text-[#9A3B26]" />}
+                      {x.audience === "class" && <GraduationCap size={12} className="ml-auto shrink-0 text-[#9A3B26]" aria-label="Class version only" />}
                     </span>
                   </button>
                   <span aria-hidden title="Drag to change the length" onPointerDown={(e) => { s.select(x.id, null, false); grab(e, { kind: "length", id: x.id, x: e.clientX, seconds: x.durationInSeconds }); }}

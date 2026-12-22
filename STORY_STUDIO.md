@@ -10,9 +10,10 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 3. **Time it** below: drag scenes to reorder, pull an edge to change length, slide layer bars, split at the playhead.
    Picking an animation or a transition plays it at once.
 4. **Check** the Coach tab: slow openings, dead air, rushed words, missing pictures and sources.
-5. **Record** from the teleprompter. Each scene becomes as long as its take.
+5. **Record** from the teleprompter, or **Film yourself** to hang on the wall or tape to the page. Each scene becomes as long as its take, and what you name appears as you say it. Tap along to place the rest.
+   Choose a **soundtrack** in Sound; one scene can change it, or make it fall silent for the big line. **Close in** on a face or a town with the camera.
 6. **Sign it.** The credits scene says who researched, wrote and told it, and lists every source in the episode. It stays last.
-7. **Export** the video, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
+7. **Export** the video (for everyone, or for class with its question cards), a one-page class sheet, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
@@ -28,6 +29,10 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/story.ts`, `credits.ts` | The five questions; who and what an episode credits. |
 | `src/studio/pack.ts`, `museum.ts`, `lift.ts`, `snip.ts` | The ready-made cut-outs; museum search; the scissors (GrabCut from a loose loop); outlines for Pop it. |
 | `src/studio/text.ts`, `sound.ts` | Captions, counting numbers, subtitles; which sound effect plays when. |
+| `src/studio/moments.ts`, `voice.ts`, `camera.ts` | Everything in a scene that arrives, and moving it to a word, a tap or a second; where the talking is in a recording; camera moves. |
+| `src/studio/music.ts`, `tracks.ts` | Which music plays when, and the silence before a big line. Tracks are synthesised by `scripts/studio-music.mjs`. |
+| `src/studio/era.ts` | Years and places read from the script; countries that did not exist yet. |
+| `src/studio/sheet.ts` | The printable class sheet, made only of the author's own words. |
 | `src/studio/VideoComposition.tsx` | Scenes, transitions, captions, voices, music and effects on one timeline. |
 | `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, collage), `VersusScene` (seven arrangements), `CreditsScene`, `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
 | `src/studio/notes.ts` | The Coach: notes on a draft, by fixed rules. |
@@ -39,7 +44,15 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 
 ## Storyboard
 
-Eleven scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Twelve scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+
+## Moments
+
+Everything that arrives in a scene can carry `at` (seconds into the scene). Without it the scene keeps its own rhythm; the clocks for both are in `sound.ts` (`pinAt`, `eventTimes`, `versusTimes`...), read by the drawing, the sound effects and the Coach alike. `moments.ts` lists them: a new thing that arrives must be added there. `at: 120` (`HIDDEN`) means "not yet" while tapping along. Recording a take runs `speechSpans` on the samples; `wordTimes` lays the words over the talking it found, and captions, subtitles and `landOnWords` all use that one clock. Splitting a scene goes through `shiftMoments`.
+
+`shots` move the camera over the scene and its layers, never over captions, grain or the watermark. Clicks on the stage are turned back through the same camera (`spot` in `Stage.tsx`).
+
+`audience: "class"` keeps a scene out of the video for everyone (`forAudience`).
 
 ## Worlds
 

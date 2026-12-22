@@ -1,7 +1,7 @@
 // The panels on the left: add things, write the script, find pictures, and set
 // the look and sound of the whole episode.
 import { useEffect, useRef, useState } from "react";
-import { ClipboardCopy, Clock, Mic, Music, Search, Trash2, Upload } from "lucide-react";
+import { ClipboardCopy, Clock, Mic, Music, Pause, Play, Search, Trash2, Upload } from "lucide-react";
 import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
 import { fontPairIds, fontPairs, themes, type Theme, type ThemeId } from "../themes";
 import { icons } from "../icons";
@@ -10,6 +10,8 @@ import { fetchPicture, searchCommons, type FreePicture } from "../commons";
 import { searchMuseums } from "../museum";
 import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
+import { hasMusic } from "../music";
+import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt } from "../prompt";
 import { withLook } from "../actions";
 import { readingTime, scriptToScenes } from "../script";
@@ -346,6 +348,40 @@ export function StylePanel() {
   );
 }
 
+// The studio's own tracks. Listen, then choose.
+function Tracks() {
+  const { sb, setMeta, player } = useStudio();
+  const { meta } = sb;
+  const [heard, setHeard] = useState<TrackId | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => audio.current?.pause(), []);
+  function listen(id: TrackId) {
+    audio.current?.pause();
+    if (heard === id) return setHeard(null);
+    player.current?.pause();
+    const a = (audio.current = new Audio(`/studio/music/${id}.mp3`));
+    a.volume = 0.7;
+    a.onended = () => setHeard(null);
+    a.play().then(() => setHeard(id), () => setHeard(null));
+  }
+  return (
+    <ul aria-label="Soundtracks" className="space-y-1">
+      {trackIds.map((id) => {
+        const on = !meta.musicUrl && meta.score === id;
+        return (
+          <li key={id} className={`flex items-center gap-1 rounded-xl border p-1 ${on ? "border-[#2B2119] bg-[#F6EBD0]" : "border-[#E2DACB]"}`}>
+            <button type="button" className={iconButton} aria-label={`${heard === id ? "Stop" : "Listen to"} ${tracks[id].name}`} onClick={() => listen(id)}>{heard === id ? <Pause size={15} /> : <Play size={15} />}</button>
+            <button type="button" aria-pressed={on} className="min-h-10 min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-[#B4472E]" onClick={() => setMeta(on ? { score: "none" } : { score: id, musicUrl: undefined, musicName: undefined })}>
+              <span className="block text-[13px] font-bold">{tracks[id].name}</span>
+              <span className="block text-[11px] leading-snug text-[#6B5F50]">{tracks[id].about}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function SoundPanel() {
   const { sb, setMeta, say, update } = useStudio();
   const { meta } = sb;
@@ -381,19 +417,21 @@ export function SoundPanel() {
           </p>
         )}
       </Section>
-      <Section title="Music">
+      <Section title="Soundtrack">
+        <Tracks />
+        <p className={note}>One scene can change the music, or make it fall silent before a line: see Music here in the scene’s settings.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <FileButton label="Upload music" accept="audio/*" onFiles={(f) => void take(f[0], "music")}><Music size={14} /> {meta.musicUrl ? "Replace music" : "Upload music"}</FileButton>
+          <FileButton label="Upload music" accept="audio/*" onFiles={(f) => void take(f[0], "music")}><Music size={14} /> {meta.musicUrl ? "Replace music" : "Use your own"}</FileButton>
           {meta.musicUrl && <button type="button" className={iconButton} aria-label="Remove music" onClick={() => setMeta({ musicUrl: undefined, musicName: undefined })}><Trash2 size={15} /></button>}
         </div>
-        {meta.musicUrl && (
+        {meta.musicUrl && <p className={isMissing(meta.musicUrl) ? warn : note}>{isMissing(meta.musicUrl) ? `${meta.musicName ?? "The music"} is not in this browser. Add it again.` : meta.musicName}</p>}
+        {hasMusic(sb) && (
           <>
-            <p className={isMissing(meta.musicUrl) ? warn : note}>{isMissing(meta.musicUrl) ? `${meta.musicName ?? "The music"} is not in this browser. Add it again.` : meta.musicName}</p>
             <SliderField label="Volume" min={0} max={1} step={0.05} value={meta.musicVolume} show={(v) => `${Math.round(v * 100)}%`} onChange={(musicVolume) => setMeta({ musicVolume })} />
             <CheckField label="Quieter while someone speaks" checked={meta.duckMusic} onChange={(duckMusic) => setMeta({ duckMusic })} />
           </>
         )}
-        <p className={note}>It loops to fit. Use music you have the right to publish.</p>
+        <p className={note}>These tracks were made for this studio and are yours to publish. With your own, use music you have the right to publish.</p>
       </Section>
       <Section title="Sound effects">
         <CheckField label="Whooshes, pops and pencil scratches" checked={meta.soundEffects} onChange={(soundEffects) => setMeta({ soundEffects })} />

@@ -12,6 +12,7 @@ import { fontPairs, themes, type FontPair, type Theme } from "../themes";
 import { makeProjection, useWorld, viewOf } from "../geo";
 import { simplifyFor } from "../lod";
 import { playable } from "../media";
+import type { Story } from "../era";
 import { starred } from "../text";
 import { fitSize, linesOf } from "../type";
 
@@ -27,15 +28,16 @@ const light = (hex: string) => {
 export const standOut = (on: string, ...colors: string[]) => colors.find((c) => Math.max(light(c), light(on)) / Math.min(light(c), light(on)) >= 1.9) ?? colors[0];
 export const inkOn = (hex: string) => (isDark(hex) ? "#FFFFFF" : "#1D1712");
 
-type Style = { t: Theme; f: FontPair; length: number };
+type Style = { t: Theme; f: FontPair; length: number; story?: Story };
 const StyleContext = createContext<Style>({ t: themes.atlas, f: fontPairs.chunky, length: 1 });
 // `length` is the scene's own length in frames; the sequence around it runs on
 // a little longer while the next scene arrives.
-export function StyleProvider({ meta, length, children }: { meta: Meta; length: number; children: ReactNode }) {
+export function StyleProvider({ meta, length, story, children }: { meta: Meta; length: number; story?: Story; children: ReactNode }) {
+  const { year } = story ?? {}, [lon, lat] = story?.place ?? [];
   const value = useMemo(() => {
     const base: Theme = themes[meta.theme];
-    return { t: meta.accent ? { ...base, accent: meta.accent, onAccent: inkOn(meta.accent) } : base, f: fontPairs[meta.fonts], length };
-  }, [meta.theme, meta.accent, meta.fonts, length]);
+    return { t: meta.accent ? { ...base, accent: meta.accent, onAccent: inkOn(meta.accent) } : base, f: fontPairs[meta.fonts], length, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
+  }, [meta.theme, meta.accent, meta.fonts, length, year, lon, lat]);
   return <StyleContext.Provider value={value}>{children}</StyleContext.Provider>;
 }
 export const useStyle = () => useContext(StyleContext);
@@ -207,13 +209,13 @@ export function ContourBackdrop({ color, line }: { color?: string; line?: string
 // A wide world map, out of focus, so footage of any resolution sits on the same surface.
 export function MapBackdrop() {
   const behind = useContext(BehindWords);
-  const { t } = useStyle();
+  const { t, story } = useStyle();
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const world = useWorld("110m");
   if (t.world) return <WorldBackdrop>{behind}</WorldBackdrop>;
   const zoom = height > width ? 3.4 : height === width ? 2.4 : 1.5;
-  const cam = { lon: 20 + frame * 0.03, lat: 22, zoom };
+  const cam = { lon: (story?.place?.[0] ?? 20) + frame * 0.03, lat: 22, zoom };
   const proj = makeProjection("naturalEarth1", cam, width, height).precision(0);
   const path = geoPath(proj);
   // The blur hides anything finer than a few pixels.

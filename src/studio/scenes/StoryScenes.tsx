@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../schema";
 import { playable } from "../media";
-import { timelineAt } from "../sound";
+import { eventTimes } from "../sound";
 import { linesOf, spoken } from "../type";
 import { ContourBackdrop, displayType, fitLine, fitSize, MapBackdrop, MovingType, Paper, PaperBackdrop, Picture, PictureBackdrop, progress, smooth, Strip, usePop, usePortrait, useShape, useStyle, Vignette } from "./shared";
 import { useWorld, makeProjection } from "../geo";
@@ -11,9 +11,10 @@ import { geoGraticule10, geoPath } from "d3-geo";
 
 const graticule = geoGraticule10();
 
-// A slowly turning globe, half off the screen; in the museum, on its stand.
-function TurningGlobe({ centered }: { centered: boolean }) {
-  const { t } = useStyle();
+// A globe that turns to where the story happens, half off the screen; in the museum, on its stand.
+function TurningGlobe({ centered, place }: { centered: boolean; place?: [number, number] }) {
+  const { t, story } = useStyle();
+  const [lon, lat] = place ?? story?.place ?? [30, 18];
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const world = useWorld("110m");
@@ -24,7 +25,7 @@ function TurningGlobe({ centered }: { centered: boolean }) {
   const at: [number, number] = centered ? [0.5, 0.5] : stand ? (tall ? [0.5, 0.64] : [0.79, 0.45]) : drawn ? (tall ? [0.5, 0.71] : [0.77, 0.5]) : tall ? [0.64, 0.95] : [0.87, 0.62];
   const rise = stand || drawn ? 1 : progress(frame, 0, 26);
   const [cx, cy, r] = [width * at[0], height * at[1], size * 0.42 * zoom], floor = height * (tall ? 0.915 : 0.93);
-  const proj = makeProjection("orthographic", { lon: 30 + frame * 0.22, lat: 18, zoom }, width, height, at);
+  const proj = makeProjection("orthographic", { lon: lon - 75 * (1 - progress(frame, 0, 75)) + frame * 0.05, lat: Math.min(48, Math.max(-48, lat * 0.85)), zoom }, width, height, at);
   const path = geoPath(proj);
   const land = world ? (geoPath(proj.precision(0.2))({ type: "MultiPolygon", coordinates: world.prepared.polygons.map((rings) => rings.map((r) => r.pts)) }) ?? "") : "";
   return (
@@ -63,7 +64,7 @@ export function TitleScene({ scene }: { scene: SceneOf<"title"> }) {
   return (
     <AbsoluteFill>
       {scene.backdrop === "picture" && scene.mediaUrl ? <PictureBackdrop url={scene.mediaUrl} type={scene.mediaType} /> : <ContourBackdrop />}
-      {scene.backdrop === "map" && !(joined && t.world) && <TurningGlobe centered={mid || square} />}
+      {scene.backdrop === "map" && !(joined && t.world) && <TurningGlobe centered={mid || square} place={scene.globe} />}
       <Vignette />
       <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: above ? "flex-start" : "center", alignItems: mid ? "center" : "flex-start", padding: above ? `${t.world ? 190 : 170}px 80px 0` : portrait ? "0 80px 360px" : square ? "0 80px 110px" : "0 100px 110px" }}>
         {scene.kicker && (
@@ -130,14 +131,14 @@ export function QuoteScene({ scene }: { scene: SceneOf<"quote"> }) {
 }
 
 export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
-  const { t, f, length } = useStyle();
+  const { t, f } = useStyle();
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const portrait = usePortrait();
   const pop = usePop();
   const square = useShape() === "square";
   const n = scene.events.length;
-  const at = (i: number) => timelineAt(i, n, length / fps) * fps;
+  const times = eventTimes(scene), at = (i: number) => times[i] * fps;
   // Position along the line, in events: it glides on as each one arrives.
   let along = 0;
   for (let i = 1; i < n; i++) along += progress(frame, at(i) - 14, at(i) + 8, smooth);

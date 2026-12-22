@@ -31,7 +31,7 @@ const browser = await chromium.launch({
 // Any request that leaves this server is recorded: only Remotion's usage ping
 // and a picture search the user asked for may.
 async function open(viewport = { width: 1440, height: 900 }, more = {}) {
-  const context = await browser.newContext({ viewport, acceptDownloads: true, permissions: ['microphone'], ...more })
+  const context = await browser.newContext({ viewport, acceptDownloads: true, permissions: ['microphone', 'camera'], ...more })
   const page = await context.newPage()
   page.setDefaultTimeout(20000)
   const errors = [], outside = []
@@ -474,12 +474,123 @@ const tests = {
     return `built from questions, seven versus arrangements exported in ${seconds.toFixed(0)} s, signed`
   },
 
+  // Things land when they are named, on a tap, or where the camera is sent.
+  async timing() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Timing' }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 5, headline: 'Two ports', focusCoords: [-40, 45], zoom: 1.6, projection: 'mercator',
+      narrationText: 'Everything came through Boston first. A week later the news had reached Paris.', pins: [{ label: 'Paris', coords: [2.35, 48.86] }, { label: 'Boston', coords: [-71.06, 42.36] }] }] })
+    await page.waitForTimeout(300)
+    const scene = async () => (await board(page)).scenes[0]
+    await button(page, 'When I say it').click()
+    await page.getByText(/now appear as you say them/).waitFor()
+    const said = await scene()
+    assert.ok(said.pins[1].at < 1.8 && said.pins[0].at > 3.2, `Boston ${said.pins[1].at}, Paris ${said.pins[0].at}`)
+    await button(page, 'Undo').first().click()
+    assert.equal((await scene()).pins[0].at, undefined)
+    // A tap puts the next thing there and then; what is not tapped goes back.
+    await button(page, 'Tap along').click()
+    const big = page.getByRole('button', { name: /^Tap when it should appear/ })
+    await page.waitForTimeout(1500)
+    await big.dispatchEvent('pointerdown')
+    await page.waitForTimeout(500)
+    const during = await scene()
+    assert.equal(during.pins.filter((p) => p.at === 120).length, 1, 'the other waits its turn')
+    await button(page, 'Tap along').waitFor()
+    const tapped = (await scene()).pins.filter((p) => p.at !== undefined)
+    assert.equal(tapped.length, 1)
+    assert.ok(tapped[0].at > 0.4 && tapped[0].at < 3.5, `tapped at ${tapped[0].at}`)
+    await button(page, 'Undo').first().click()
+    assert.equal((await scene()).pins.filter((p) => p.at !== undefined).length, 0, 'one step back')
+    // The camera goes where it is pointed, and a click then means the same spot.
+    await page.locator('summary', { hasText: /^Camera/ }).click()
+    await button(page, 'Close in on something').click()
+    await page.mouse.click(...(await stageAt(page, 0.75, 0.3)))
+    await page.getByText(/The camera closes in at/).waitFor()
+    const [shot] = (await scene()).shots
+    near(shot.x, 0.75, 0.01, 'x'); near(shot.y, 0.3, 0.01, 'y')
+    await page.waitForTimeout(3000)
+    assert.deepEqual(errors, [])
+    await close()
+    return `named, tapped (${tapped[0].at} s) and aimed`
+  },
+
+  // The studio's music changes with the scenes and is silent for the big line.
+  async score() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    const quiet = { type: 'canvas', transition: 'cut' }
+    await setBoard(page, { meta: { title: 'Score', soundEffects: false, musicVolume: 0.8 }, scenes: [{ ...quiet, id: 'a', durationInSeconds: 6, hushAt: 3.5 }, { ...quiet, id: 'b', durationInSeconds: 3, score: 'none' }] })
+    await tool(page, 'Sound')
+    await page.getByRole('list', { name: 'Soundtracks' }).getByRole('button', { name: /^Tense/ }).click()
+    assert.equal((await board(page)).meta.score, 'tense')
+    const { path, seconds } = await render(page, 'score')
+    const [on, hush, back, none] = [loudness(path, 1, 2.4), loudness(path, 3, 4.6), loudness(path, 5.2, 5.6), loudness(path, 6.8, 8.8)]
+    assert.ok(on > -40, `music plays: ${on}`)
+    assert.ok(hush < on - 25 && back > hush + 15, `silent for the line: ${on}, ${hush}, ${back}`)
+    assert.ok(none < -70, `no music where it is off: ${none}`)
+    assert.deepEqual(errors, [])
+    await close()
+    return `${on} dB, ${hush} dB at the line, ${back} dB after, in ${seconds.toFixed(0)} s`
+  },
+
+  // Filmed through the camera, hung on the wall, with the voice kept apart.
+  async film() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Me', theme: 'museum', grain: false }, scenes: [{ id: 'a', type: 'canvas', durationInSeconds: 3, narrationText: 'Here is what I found.' }] })
+    await button(page, 'Film yourself').click()
+    const box = page.getByRole('dialog', { name: 'Film yourself' })
+    await box.getByRole('button', { name: 'Start' }).click()
+    await box.getByRole('button', { name: 'Stop' }).waitFor()
+    await page.waitForTimeout(2600)
+    await box.getByRole('button', { name: 'Stop' }).click()
+    await box.getByRole('button', { name: 'Use it' }).click()
+    await box.waitFor({ state: 'hidden' })
+    const [s] = (await board(page)).scenes, [me] = s.layers
+    assert.deepEqual([me.kind, me.style, me.mediaType, me.muted], ['image', 'frame', 'video', true])
+    assert.ok(s.voiceUrl && s.voiceSeconds > 1.5, 'the voice is the voice of the scene')
+    near(s.durationInSeconds, s.voiceSeconds + 0.35, 0.11, 'length')
+    const { path } = await render(page, 'film')
+    // Chrome's pretend camera is green.
+    const c = colour(path, 1.2, 0.35, 0.3, 0.08, 0.08), sound = loudness(path, 0.1, s.voiceSeconds)
+    assert.ok(c[1] > c[0] + 40 && c[1] > c[2] + 40, `the camera picture is in the frame: ${c}`)
+    assert.ok(sound > -50, `the voice is heard: ${sound}`)
+    assert.ok(outside.every((o) => !/blob|video|audio/.test(o.body ?? '')), 'nothing filmed leaves')
+    assert.deepEqual(errors, [])
+    await close()
+    return `${s.voiceSeconds} s filmed, framed and rendered`
+  },
+
+  // One episode, two versions and a sheet.
+  async classroom() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Two versions' }, scenes: [{ id: 'a', type: 'title', durationInSeconds: 2, title: 'One', narrationText: 'Who pays for this?' }, { id: 'q', type: 'question', durationInSeconds: 6, question: 'Who paid?', choices: ['The king', 'The town'], answer: 'The town' }, { id: 'c', type: 'credits', durationInSeconds: 2, sources: ['City archive, 1832'] }] })
+    const all = await render(page, 'everyone')
+    near(Number(probe(all.path).find((s) => s.codec_type === 'video').nb_read_packets), 120, 1, 'frames without the question')
+    await page.getByRole('button', { name: /^For class/ }).click()
+    const cls = await render(page, 'class')
+    near(Number(probe(cls.path).find((s) => s.codec_type === 'video').nb_read_packets), 300, 1, 'frames with it')
+    await page.getByRole('button', { name: /^Class sheet/ }).click()
+    const sheet = page.frameLocator('iframe[title="Source sheet"]')
+    await sheet.getByText('City archive, 1832').waitFor()
+    assert.equal(await sheet.locator('.right').count(), 0, 'no answers on the students\' page')
+    assert.ok(await sheet.locator('.page').evaluate((p) => p.scrollHeight <= 11 * 96 + 1), 'fits one page')
+    await page.getByRole('button', { name: 'With answers' }).click()
+    await sheet.locator('.right').waitFor()
+    await page.getByRole('button', { name: 'Close the sheet' }).click()
+    assert.deepEqual(errors, [])
+    await close()
+    return '4 s for everyone, 10 s for class, and a sheet'
+  },
+
   async demo() {
     const { page, errors, outside, close } = await open({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^See a finished one/ }).click()
     const sb = await board(page)
     for (const s of sb.scenes) s.durationInSeconds = 1.5
-    Object.assign(sb.meta, { aspectRatio: '9:16', width: 1080, height: 1920, soundEffects: false })
+    Object.assign(sb.meta, { aspectRatio: '9:16', width: 1080, height: 1920, soundEffects: false, score: 'none' })
     await setBoard(page, sb)
     const { path, seconds } = await render(page, 'portrait')
     const [video, ...rest] = probe(path)

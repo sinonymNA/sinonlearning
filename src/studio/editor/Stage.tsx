@@ -5,6 +5,7 @@ import { arrivals, VideoComposition } from "../VideoComposition";
 import { mapProjection } from "../scenes/MapScene";
 import { sceneFrames, totalFrames, type Layer, type SceneOf } from "../schema";
 import { sceneAt } from "../actions";
+import { cameraAt, cssOf, type View } from "../camera";
 import { cityNear } from "../places";
 import type { LonLat } from "../geo";
 import { useStudio, usePlaying } from "./store";
@@ -31,6 +32,7 @@ export function Stage() {
   const holder = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const lens = useRef<HTMLDivElement>(null); // the outlines, seen through the scene's camera
   const drag = useRef<Drag | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const stroke = useRef(0); // each drag is its own step to undo
@@ -48,23 +50,32 @@ export function Stage() {
     const previous = arrivals(sb)[at.index] === "flow" && before?.type === "map" ? before : null;
     return { now, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
   }
+  function view(): View {
+    const at = sceneAt(live.current.sb, player.current?.getCurrentFrame() ?? 0);
+    return cameraAt(live.current.sb.scenes[at.index].shots, at.seconds);
+  }
+  // Where on the scene, whatever the camera is closing in on.
   const spot = (e: { clientX: number; clientY: number }) => {
-    const r = overlay.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, scale: r.width / width };
+    const r = overlay.current!.getBoundingClientRect(), v = view();
+    return { x: v.left + (e.clientX - r.left) / r.width / v.zoom, y: v.top + (e.clientY - r.top) / r.height / v.zoom, scale: (r.width / width) * v.zoom };
   };
 
   // The outline follows the layer's real height, which for text only the page
   // itself knows.
-  const live = useRef(layer);
+  const live = useRef({ layer, sb });
   useEffect(() => {
-    live.current = layer;
+    live.current = { layer, sb };
   });
   const selected = layer?.id;
   useEffect(() => {
     if (!selected) return;
     let id = 0;
     const follow = () => {
-      const l = live.current, b = box.current, r = overlay.current;
+      const l = live.current.layer, b = box.current, r = overlay.current;
+      if (lens.current && r) {
+        const at = sceneAt(live.current.sb, player.current?.getCurrentFrame() ?? 0);
+        lens.current.style.transform = cssOf(cameraAt(live.current.sb.scenes[at.index].shots, at.seconds), r.clientWidth, r.clientHeight) ?? "none";
+      }
       if (l && b && r) {
         const scale = r.clientWidth / width;
         const el = holder.current?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(l.id)}"]`);
@@ -75,7 +86,7 @@ export function Stage() {
     };
     follow();
     return () => cancelAnimationFrame(id);
-  }, [selected, width]);
+  }, [selected, width, player]);
 
   // Scrolling over a map zooms it. React listens passively, so this cannot be
   // a prop.
@@ -135,6 +146,20 @@ export function Stage() {
     }
     if (playing) return player.current?.pause();
     const { now, map } = onScreen();
+    if (s.aiming !== null) {
+      const i = s.aiming, at = sceneAt(sb, player.current?.getCurrentFrame() ?? 0);
+      const to = { x: round(clamp(p.x, 0, 1)), y: round(clamp(p.y, 0, 1)) };
+      s.setAiming(null);
+      if (i >= 0 && now.shots[i]) {
+        s.setScene({ shots: now.shots.map((c, k) => (k === i ? { ...c, ...to } : c)) }, "", now.id);
+        return s.peek(now.shots[i].at - 0.4, now.shots[i].glide + 1.4);
+      }
+      const when = round(clamp(at.seconds, 0, Math.max(0, now.durationInSeconds - 1)), 10);
+      s.setScene({ shots: [...now.shots, { at: when, ...to, zoom: 2, glide: 0.9 }] }, "", now.id);
+      s.select(now.id, null, false);
+      s.say(`The camera closes in at ${when} s. Change it under Camera.`);
+      return s.peek(when - 0.5, 2.6);
+    }
     if (s.pinning && map) {
       const c = map.proj.invert?.([p.x * width, p.y * height]);
       s.setPinning(false);
@@ -249,15 +274,16 @@ export function Stage() {
           />
           <div
             ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
-            className={`absolute inset-0 touch-none outline-none ${s.pinning ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            className={`absolute inset-0 touch-none outline-none ${s.pinning || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onDoubleClick={() => layer?.kind === "text" && document.querySelector<HTMLTextAreaElement>("#inspector textarea")?.select()}
           >
+            <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
             {guides.x !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-[#FF5A4E]" style={{ left: `${guides.x * 100}%` }} />}
             {guides.y !== undefined && <div className="pointer-events-none absolute inset-x-0 h-px bg-[#FF5A4E]" style={{ top: `${guides.y * 100}%` }} />}
             {layer && !playing && (
               <>
                 {layer.moveTo && (
-                  <div data-grip="end" className="absolute flex cursor-move items-center justify-center rounded border-2 border-dashed border-[#FF5A4E] text-[11px] font-bold text-white"
+                  <div data-grip="end" className="pointer-events-auto absolute flex cursor-move items-center justify-center rounded border-2 border-dashed border-[#FF5A4E] text-[11px] font-bold text-white"
                     style={{ left: `${layer.moveTo.x * 100}%`, top: `${layer.moveTo.y * 100}%`, width: `${clamp(layer.w * layer.moveTo.scale, 0.05, 0.6) * 100}%`, minHeight: 34, transform: "translate(-50%, -50%)" }}>
                     <span className="pointer-events-none rounded bg-[#FF5A4E] px-1.5">ends here</span>
                   </div>
@@ -271,6 +297,8 @@ export function Stage() {
                 </div>
               </>
             )}
+            </div>
+            {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
       </div>

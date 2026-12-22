@@ -2,38 +2,46 @@
 // no AI: they look at the opening, the pace, the variety and the proof.
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
-import { diveTimes, versusTimes } from "./sound.ts";
+import { creditOf } from "./credits.ts";
+import { oldMap, outOfTime, sceneYears, storyAt, yearsIn } from "./era.ts";
+import { momentsOf } from "./moments.ts";
+import { musicPlan } from "./music.ts";
+import { cutoutOf } from "./pack.ts";
+import { diveTimes, questionTimes, versusTimes } from "./sound.ts";
 import { comparable, todoIn, wanted } from "./type.ts";
 
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits" };
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards" };
 
-function versusBeats(s: Extract<Scene, { type: "versus" }>): number[] {
-  const v = versusTimes(s);
-  return [
-    ...(s.layout === "myth" ? [v.strike, v.truth] : s.layout === "reveal" ? [v.sweep, v.sweep + 1.6] : s.layout === "tape" ? s.rows.map((_, i) => v.row(i)) : []),
-    ...(s.winner !== "none" && s.layout !== "myth" && s.layout !== "reveal" ? [s.durationInSeconds * 0.62] : []), // the loser fades
-  ];
-}
-
-// The moments at which something new appears in a scene, in seconds.
+// The moments at which something new appears in a scene, in seconds. Two
+// exhibits that open a scene are not news, nor is a move of the camera.
 function beats(s: Scene): number[] {
-  const own = s.type === "timeline" ? s.events.map((_, i) => (i * s.durationInSeconds) / s.events.length)
-    : s.type === "photos" ? s.items.map((_, i) => (i * s.durationInSeconds) / s.items.length)
-    : s.type === "dive" ? [diveTimes(s).go, diveTimes(s).clear]
-    : s.type === "versus" ? versusBeats(s)
-    : s.type === "map" ? [Math.min(s.durationInSeconds * 0.45, 2.6)] : [];
-  const layers = s.layers.flatMap((l) => [l.start, ...(l.end === undefined ? [] : [l.end])]);
-  return [0, ...own, ...layers, s.durationInSeconds].sort((a, b) => a - b);
+  const v = s.type === "versus" ? versusTimes(s) : null;
+  const own = momentsOf(s).filter((m) => m.key !== "hushAt" && !(s.type === "versus" && (m.key === "left" || m.key === "right") && m.at < 0.5) && !(m.key === "metricAt" && !m.own)).map((m) => m.at);
+  const more = s.type === "dive" ? [diveTimes(s).clear] : v && s.type === "versus" && s.layout === "reveal" ? [v.sweep + 1.6] : s.type === "map" ? [Math.min(s.durationInSeconds * 0.45, 2.6)] : s.type === "question" ? [questionTimes(s).up, s.durationInSeconds] : [];
+  const ends = s.layers.flatMap((l) => (l.end === undefined ? [] : [l.end]));
+  return [0, ...own, ...more, ...ends, s.durationInSeconds].map((t) => Math.min(t, s.durationInSeconds)).sort((x, y) => x - y);
+}
+// Every picture in a scene, with where it came from.
+function pictures(s: Scene): { name: string; credit: string }[] {
+  const all = [
+    ...("mediaUrl" in s && s.mediaUrl ? [{ url: s.mediaUrl, name: s.mediaName, credit: s.type === "framedClip" || s.type === "dive" ? s.sourceLabel : "" }] : []),
+    ...(s.type === "photos" ? s.items.map((p) => ({ url: p.mediaUrl, name: p.mediaName, credit: p.credit ?? "" })) : []),
+    ...(s.type === "versus" && s.layout !== "reveal" ? [s.left, s.right].map((x) => ({ url: x.mediaUrl, name: x.mediaName, credit: "" })) : []),
+    ...(s.type === "timeline" ? s.events.map((e) => ({ url: e.mediaUrl ?? "", name: "", credit: "" })) : []),
+    ...s.layers.flatMap((l) => (l.kind === "image" ? [{ url: l.mediaUrl, name: l.mediaName, credit: "" }] : [])),
+  ];
+  return all.filter((p) => p.url).map((p) => ({ name: (cutoutOf(p.url)?.name ?? p.name ?? "").replace(/\.\w{2,5}$/, ""), credit: p.credit || (creditOf(p.url) ?? "") }));
 }
 const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video"; // a clip supplies its own change
 
-export function notesFor({ meta, scenes }: Storyboard): Note[] {
+export function notesFor(sb: Storyboard): Note[] {
+  const { meta, scenes } = sb;
   const notes: Note[] = [];
   const add = (scene: Scene | null, kind: Note["kind"], text: string) => notes.push({ scene: scene?.id ?? null, kind, text });
-  const first = scenes[0];
+  const first = scenes[0], music = musicPlan(sb), starts = scenes.map((_, i) => scenes.slice(0, i).reduce((n, s) => n + s.durationInSeconds, 0));
   const words = (s: Scene) => [s.narrationText, s.type === "title" ? s.title : "", "headline" in s ? (s.headline ?? "") : ""].join(" ");
 
   if (first.durationInSeconds > 5.5) add(first, "Hook", `The opening lasts ${first.durationInSeconds} s. People decide in about three. Cut it, or land the surprise sooner.`);
@@ -46,7 +54,7 @@ export function notesFor({ meta, scenes }: Storyboard): Note[] {
     if (s.type === "versus" && s.layout === "tape" && !s.rows.length) add(s, "Missing", "The tale of the tape has no rows yet.");
     const gaps = beats(s);
     const still = Math.max(...gaps.slice(1).map((b, k) => b - gaps[k]));
-    if (still >= 6.5 && !moving(s)) add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
+    if (still >= 6.5 && !moving(s) && s.type !== "question") add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
     if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
     if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
     if ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : "This scene is waiting for a picture or clip.");
@@ -56,6 +64,23 @@ export function notesFor({ meta, scenes }: Storyboard): Note[] {
     if (s.type === "dataCallout") for (const text of [s.sublabel, s.chartLabel]) if (todoIn(text)) add(s, "Proof", `Your note to yourself: “${todoIn(text)}” It stays out of the video. Check it, then say where the figure is from.`);
     if (s.type === "credits" && !s.people.some((p) => p.name.trim())) add(s, "Missing", "Put your name on it.");
     if (s.type === "quote" && !s.speaker.trim()) add(s, "Proof", "Who said this?");
+    if (s.type === "question" && !s.question.trim()) add(s, "Missing", "This card has no question yet.");
+    const late = momentsOf(s).find((m) => m.key.startsWith("layer:") && m.at >= s.durationInSeconds - 0.3);
+    if (late) add(s, "Missing", `${late.name} arrives after the scene is over, so nobody sees it. Bring it forward under “When things land”.`);
+    if (s.hushAt !== undefined && !music.stretches.some((m) => m.from < starts[i] + s.durationInSeconds && m.to > starts[i])) add(s, "Missing", "The music is meant to fall silent here, but none is playing. Pick a soundtrack in Sound.");
+    // History has to hold up.
+    const { year } = storyAt(sb, i);
+    const wrong = s.type === "map" ? s.highlights.map((h) => outOfTime(h.country, year)).find(Boolean) : null;
+    if (wrong) add(s, "Proof", `${wrong} A pin or a label is safer than the colour, or say so out loud.`);
+    if (s.type === "map" && s.borders === "plain" && oldMap(year)) add(s, "Proof", `These borders are today's, and the story is in ${year}. Let the map say so, or leave the borders off.`);
+    const own = sceneYears(s), when = own.length ? [Math.min(...own), Math.max(...own)] : year === undefined ? null : [year, year];
+    if (when) for (const p of pictures(s)) {
+      // The oldest year in a credit is when the thing was made; later ones are scans and gifts.
+      const made = Math.min(...yearsIn(p.credit));
+      if (!Number.isFinite(made)) continue;
+      const by = made > when[1] ? made - when[1] : 0;
+      if (by >= 20) add(s, "Proof", `${p.name || "This picture"} is from about ${made}, ${by} years after the ${when[1]} in this scene. Find one from the time, or say on screen when it was made.`);
+    }
   });
 
   const kinds = new Set(scenes.map((s) => s.type));
@@ -63,7 +88,7 @@ export function notesFor({ meta, scenes }: Storyboard): Note[] {
   if (scenes.length >= 5 && !scenes.some((s) => s.type === "credits")) add(null, "Proof", "Nobody can see who made this or where it comes from. End on a credits card.");
   const dives = scenes.filter((s) => s.type === "dive");
   if (dives.length > 2) add(dives[2], "Variety", "Third dive into a screen. It is a trick that works once or twice.");
-  const total = scenes.reduce((n, s) => n + s.durationInSeconds, 0);
+  const total = scenes.filter((s) => s.audience !== "class").reduce((n, s) => n + s.durationInSeconds, 0);
   if (meta.aspectRatio === "9:16" && total > 90) add(null, "Pace", `A tall video of ${Math.round(total)} s is long. Could the best 60 stand alone?`);
   const order = ["Hook", "Missing", "Pace", "Proof", "Variety"];
   return notes.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));

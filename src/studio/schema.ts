@@ -4,11 +4,15 @@
 // inferred from it and every edit is validated through it.
 import { z } from "zod";
 import { fontPairIds, themeIds } from "./themes.ts";
+import { trackIds } from "./tracks.ts";
 
 const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4F54A");
 // Left out, a colour follows the theme.
 const themed = color.optional();
+// Seconds into the scene at which something lands, set by hand or from the
+// voice. Left out, the scene keeps its own rhythm.
+const when = z.number().min(0).max(120).optional();
 
 export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris", "static", "film", "burn", "ink", "flash", "clock", "blinds", "curtain", "glitch", "page", "walk"] as const;
 export const enters = ["pop", "fade", "up", "down", "left", "right", "stamp", "draw", "type", "none", "bounce", "toss", "swing", "spin", "flip", "unroll", "focus", "neon", "glitch", "letters"] as const;
@@ -63,7 +67,7 @@ export const layerSchema = z.discriminatedUnion("kind", [
     ...crop,
     kind: z.literal("image"),
     aspect: z.number().min(0.05).max(20).default(1), // width / height
-    style: z.enum(["plain", "print", "polaroid", "torn", "circle"]).default("plain"),
+    style: z.enum(["plain", "print", "polaroid", "torn", "circle", "frame"]).default("plain"),
     look: z.enum(looks).default("none"),
     shadow: z.boolean().default(true),
     flip: z.boolean().default(false),
@@ -108,6 +112,13 @@ const base = {
   // This scene's own recording, in place of one voiceover for the whole episode.
   voiceUrl: z.string().optional(),
   voiceSeconds: z.number().min(0).optional(),
+  // Where in the recording somebody is talking, so captions wait in the pauses.
+  speech: z.array(z.tuple([z.number().min(0), z.number().min(0)])).max(600).optional(),
+  // Camera moves: at a moment it glides to a point (0..1 across and down) and closes in.
+  shots: z.array(z.object({ at: z.number().min(0).max(120).default(0), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.5), zoom: z.number().min(1).max(5).default(1.8), glide: z.number().min(0.05).max(20).default(0.9) })).max(20).default([]),
+  score: z.enum(["keep", "none", ...trackIds]).default("keep"), // the music from this scene on
+  hushAt: when, // the big line: the music stops just before it
+  audience: z.enum(["all", "class"]).default("all"), // "class" scenes are only in the classroom version
   transition: z.enum(transitions).optional(), // how the scene arrives; left out: the episode's choice
   effects: z.array(z.enum(effects)).default([]),
   layers: z.array(layerSchema).default([]),
@@ -118,6 +129,7 @@ export const pinSchema = z.object({
   coords: lonLat,
   color: themed,
   style: z.enum(["dot", "flag", "city", "burst"]).default("dot"),
+  at: when,
 });
 
 export const routeSchema = z.object({
@@ -129,6 +141,7 @@ export const routeSchema = z.object({
   arrow: z.boolean().default(true),
   bend: z.number().min(-1).max(1).default(0.22),
   traveller: z.enum(["none", "ship", "train", "plane", "truck", "coins", "wheat", "swords", "scroll"]).default("none"),
+  at: when,
 });
 
 export const mapSceneSchema = z.object({
@@ -141,7 +154,9 @@ export const mapSceneSchema = z.object({
   pins: z.array(pinSchema).default([]),
   routes: z.array(routeSchema).default([]),
   // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
-  highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional() })).default([]),
+  highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when })).default([]),
+  // The land carries today's borders. "auto" says so on a map of an older time; "none" leaves them off.
+  borders: z.enum(["auto", "plain", "none"]).default("auto"),
   headline: z.string().optional(),
   subtitle: z.string().optional(),
 });
@@ -178,6 +193,8 @@ export const dataCalloutSceneSchema = z.object({
   // Shown under the chart. Say where the numbers come from, or that they are illustrative.
   chartLabel: z.string().optional(),
   bulletPoints: z.array(z.string()).optional(),
+  bulletTimes: z.array(z.number().min(0).max(120)).optional(),
+  metricAt: when,
   accentColor: themed,
 });
 
@@ -190,6 +207,7 @@ export const titleSceneSchema = z.object({
   subtitle: z.string().optional(),
   align: z.enum(["left", "center"]).default("left"),
   backdrop: z.enum(["contours", "map", "picture"]).default("map"),
+  globe: lonLat.optional(), // what the globe turns to; left out: the story's first map
 });
 
 export const quoteSceneSchema = z.object({
@@ -205,10 +223,10 @@ export const timelineSceneSchema = z.object({
   ...base,
   type: z.literal("timeline"),
   headline: z.string().optional(),
-  events: z.array(z.object({ date: z.union([z.string(), z.number().transform(String)]), label: z.string().default(""), mediaUrl: z.string().optional() })).min(1).max(12),
+  events: z.array(z.object({ date: z.union([z.string(), z.number().transform(String)]), label: z.string().default(""), mediaUrl: z.string().optional(), at: when })).min(1).max(12),
 });
 
-const side = z.object({ ...media, label: z.string().default(""), value: z.union([z.string(), z.number().transform(String)]).optional(), note: z.string().optional() });
+const side = z.object({ ...media, label: z.string().default(""), value: z.union([z.string(), z.number().transform(String)]).optional(), note: z.string().optional(), at: when });
 // How two sides are set against each other.
 export const versusLayouts = ["split", "pair", "scale", "bars", "tape", "myth", "reveal"] as const;
 export const versusSceneSchema = z.object({
@@ -219,8 +237,9 @@ export const versusSceneSchema = z.object({
   left: side,
   right: side,
   winner: z.enum(["none", "left", "right"]).default("none"),
+  turnAt: when, // the myth is struck out, the scale tips, the loser fades
   // For the tale of the tape: what is compared, and each side's answer.
-  rows: z.array(z.object({ label: z.string().default(""), left: z.union([z.string(), z.number().transform(String)]).default(""), right: z.union([z.string(), z.number().transform(String)]).default("") })).max(5).default([]),
+  rows: z.array(z.object({ label: z.string().default(""), left: z.union([z.string(), z.number().transform(String)]).default(""), right: z.union([z.string(), z.number().transform(String)]).default(""), at: when })).max(5).default([]),
 });
 
 // An empty stage for collages: only its layers.
@@ -257,7 +276,7 @@ export const photosSceneSchema = z.object({
   type: z.literal("photos"),
   layout: z.enum(["pile", "board", "reel"]).default("pile"),
   headline: z.string().optional(),
-  items: z.array(z.object({ ...media, aspect: z.number().min(0.2).max(5).default(1.33), caption: z.string().default(""), credit: z.string().optional() })).max(12).default([]),
+  items: z.array(z.object({ ...media, aspect: z.number().min(0.2).max(5).default(1.33), caption: z.string().default(""), credit: z.string().optional(), at: when })).max(12).default([]),
 });
 
 // Who made it, and where everything came from.
@@ -270,8 +289,19 @@ export const creditsSceneSchema = z.object({
   sources: z.array(z.string()).max(24).default([]),
 });
 
+// Stop and think: a question, time to answer it, and (perhaps) the answer.
+export const questionSceneSchema = z.object({
+  ...base,
+  audience: z.enum(["all", "class"]).default("class"),
+  type: z.literal("question"),
+  kicker: z.string().default("Stop and think"),
+  question: z.string().default(""),
+  choices: z.array(z.string()).max(4).default([]),
+  answer: z.string().default(""), // shown when the time is up; one of the choices, or a sentence
+});
+
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -290,7 +320,8 @@ export const metaSchema = z.object({
   soundEffects: z.boolean().default(true),
   voiceoverUrl: z.string().optional(),
   voiceoverName: z.string().optional(),
-  musicUrl: z.string().optional(),
+  score: z.enum(["none", ...trackIds]).default("none"), // the studio's own music
+  musicUrl: z.string().optional(), // or the owner's, which comes first
   musicName: z.string().optional(),
   musicVolume: z.number().min(0).max(1).default(0.35),
   duckMusic: z.boolean().default(true), // quieter while someone speaks
@@ -319,6 +350,7 @@ export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
 export type VersusLayout = (typeof versusLayouts)[number];
 export type Halo = (typeof halos)[number];
+export type Shot = Scene["shots"][number];
 export type Look = (typeof looks)[number];
 export type Effect = (typeof effects)[number];
 export type Transition = (typeof transitions)[number];
@@ -390,6 +422,7 @@ const starters: Record<SceneType, object> = {
   canvas: { durationInSeconds: 6 },
   dive: { durationInSeconds: 9, label: "CH 3" },
   photos: { durationInSeconds: 8 },
+  question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };
 export const blankScene = (type: SceneType, more: object = {}): Scene => sceneSchema.parse({ id: newId(type), type, ...starters[type], ...more });

@@ -1,6 +1,6 @@
 // The inspector: every setting of the selected scene or layer.
 import { useDeferredValue, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Crosshair, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
@@ -17,6 +17,9 @@ import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
 import { diveTimes } from "../sound";
 import { SceneRecorder, useSceneVoice } from "./Recorder";
+import { CameraForm, ScoreForm, TimingForm } from "./Timing";
+import { Selfie } from "./Selfie";
+import { oldMap, storyAt } from "../era";
 import { keepMakers, useStudio } from "./store";
 
 const opt = (v: string) => v || undefined;
@@ -112,7 +115,8 @@ function Coords({ name, value, onChange }: { name: string; value: [number, numbe
 }
 
 function MapForm({ scene }: { scene: SceneOf<"map"> }) {
-  const { setScene: set, pinning, setPinning } = useStudio();
+  const { setScene: set, pinning, setPinning, sb } = useStudio();
+  const { year } = storyAt(sb, sb.scenes.indexOf(scene));
   const pin = (i: number, p: Partial<Pin>, k = Object.keys(p).join()) => set({ pins: at(scene.pins, i, p) }, `pin${i}${k}`);
   const route = (i: number, p: Partial<Route>, k = Object.keys(p).join()) => set({ routes: at(scene.routes, i, p) }, `route${i}${k}`);
   return (
@@ -125,6 +129,8 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         <SliderField label="Zoom" min={0.8} max={24} step={0.1} value={scene.zoom} show={(v) => `${v.toFixed(1)}×`} onChange={(zoom) => set({ zoom })} />
         <ChoiceField label="Map" value={scene.projection} options={[["orthographic", "Globe"], ["naturalEarth1", "Flat"], ["mercator", "Mercator"]]} onChange={(projection) => set({ projection })} />
         <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"]]} onChange={(camera) => set({ camera })} />
+        <ChoiceField label="Borders" value={scene.borders} options={[["auto", "Say they are modern"], ["none", "Leave them off"], ["plain", "Just draw them"]]} onChange={(borders) => set({ borders })} />
+        {oldMap(year) && scene.borders !== "none" && <p className={note}>This part of the story is about {year}. The map only knows today’s borders, so it says so in the margin.</p>}
       </Section>
       <Section title="Words">
         <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
@@ -381,6 +387,20 @@ function LayoutStill({ scene, layout, width }: { scene: SceneOf<"versus">; layou
   return <span className="block overflow-hidden rounded-lg text-left"><SceneStill scene={own} meta={sb.meta} width={width} /></span>;
 }
 
+function QuestionForm({ scene }: { scene: SceneOf<"question"> }) {
+  const { setScene: set } = useStudio();
+  return (
+    <Section title="Question">
+      <TextField label="What do you ask them?" rows={3} value={scene.question} placeholder="*Star* words to highlight them" onChange={(question) => set({ question })} />
+      <ListField label="Choices, one per line (up to four, or none)" separator={"\n"} value={scene.choices} onChange={(v) => { const choices = v.slice(0, 4); set({ choices }); return choices; }} />
+      {scene.choices.length > 0 && <SelectField label="The right one" value={scene.choices.includes(scene.answer) ? scene.answer : ""} options={[["", "Do not say"], ...scene.choices.map((c) => [c, c] as const)]} onChange={(answer) => set({ answer })} />}
+      {!scene.choices.length && <TextField label="Answer, shown when the time is up" value={scene.answer} placeholder="Leave empty to let the class decide" onChange={(answer) => set({ answer })} />}
+      <TextField label="Above it" value={scene.kicker} onChange={(kicker) => set({ kicker })} />
+      <p className={note}>The time to think is the length of the scene.</p>
+    </Section>
+  );
+}
+
 function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | SceneOf<"timeline"> | SceneOf<"versus"> | SceneOf<"canvas"> }) {
   const { setScene: set, say } = useStudio();
   const upload = async (f: File, done: (url: string, type: "image" | "video") => void) => {
@@ -403,6 +423,8 @@ function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | Sce
         <Section title="Background">
           <ChoiceField label="Behind the title" value={scene.backdrop} options={[["map", "Globe"], ["contours", "Contours"], ["picture", "Picture"]]} onChange={(backdrop) => set({ backdrop })} />
           {scene.backdrop === "picture" && <MainMedia scene={scene} />}
+          {scene.backdrop === "map" && <PlaceFinder label="The globe turns to" onPick={(p) => set({ globe: p.coords }, "")} />}
+          {scene.backdrop === "map" && <p className={note}>{scene.globe ? <>Turning to the place you chose. <button type="button" className="min-h-10 cursor-pointer font-bold underline lg:min-h-0" onClick={() => set({ globe: undefined })}>Follow the story instead</button></> : "It turns to the first place on your maps."}</p>}
         </Section>
       </>
     );
@@ -511,7 +533,8 @@ function CreditsForm({ scene }: { scene: SceneOf<"credits"> }) {
 }
 
 function VoiceForm({ scene }: { scene: Scene }) {
-  const { setScene: set, sb, peek } = useStudio();
+  const { setScene: set, sb, peek, player } = useStudio();
+  const [filming, setFilming] = useState(false);
   const save = useSceneVoice();
   const needs = readingTime(scene.narrationText);
   const rushed = !scene.voiceUrl && scene.narrationText.trim() && needs > scene.durationInSeconds + 0.5;
@@ -519,9 +542,11 @@ function VoiceForm({ scene }: { scene: Scene }) {
     <Section title="Narration">
       <TextField label="What the narrator says" rows={4} value={scene.narrationText} onChange={(narrationText) => set({ narrationText })} />
       <div className="flex flex-wrap gap-2">
+        {filming && <Selfie scene={scene} onClose={() => setFilming(false)} />}
         <SceneRecorder key={scene.id} />
+        <button type="button" className={button} onClick={() => { player.current?.pause(); setFilming(true); }}><Camera size={14} /> Film yourself</button>
         <FileButton label="Upload voice for this scene" accept="audio/*" onFiles={(f) => void save(scene.id, f[0], f[0].name)}><Upload size={14} /> Upload</FileButton>
-        {scene.voiceUrl && <button type="button" className={button} onClick={() => set({ voiceUrl: undefined, voiceSeconds: undefined })}><Trash2 size={14} /> Remove</button>}
+        {scene.voiceUrl && <button type="button" className={button} onClick={() => set({ voiceUrl: undefined, voiceSeconds: undefined, speech: undefined })}><Trash2 size={14} /> Remove</button>}
       </div>
       {isMissing(scene.voiceUrl) && <p className={warn}>This recording is not in this browser. Record it again.</p>}
       {playable(scene.voiceUrl) && <audio controls src={playable(scene.voiceUrl)} className="h-9 w-full" />}
@@ -537,6 +562,7 @@ function VoiceForm({ scene }: { scene: Scene }) {
           <SelectField label="Arrives with" value={scene.transition ?? ("default" as string)} options={[["default", `Default (${transitionNames[sb.meta.transition].toLowerCase()})`], ...transitions.map((t) => [t, transitionNames[t]] as const)]} onChange={(v) => { set({ transition: v === "default" ? undefined : v }); peek(-0.5, 1.6); }} />
         )}
       </div>
+      <CheckField label="Only in the class version" checked={scene.audience === "class"} onChange={(on) => set({ audience: on ? "class" : "all" })} />
     </Section>
   );
 }
@@ -545,9 +571,12 @@ export function SceneInspector() {
   const { scene } = useStudio();
   return (
     <>
-      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
-      <Atmosphere scene={scene} />
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
       <VoiceForm scene={scene} />
+      <TimingForm key={scene.id} scene={scene} />
+      <CameraForm scene={scene} />
+      <ScoreForm scene={scene} />
+      <Atmosphere scene={scene} />
     </>
   );
 }
@@ -637,7 +666,7 @@ export function LayerInspector({ layer: l }: { layer: Layer }) {
         <>
           <Section title="Picture">
             {isMissing(l.mediaUrl) && <p className={warn}>{l.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
-            <ChoiceField label="Frame" value={l.style} options={[["plain", "None"], ["print", "Taped print"], ["polaroid", "Polaroid"], ["torn", "Torn paper"], ["circle", "Circle"]]} onChange={(style) => set({ style, ...(style === "circle" ? { aspect: 1 } : {}) })} />
+            <ChoiceField label="Frame" value={l.style} options={[["plain", "None"], ["print", "Taped print"], ["polaroid", "Polaroid"], ["torn", "Torn paper"], ["frame", "Hung or pinned up"], ["circle", "Circle"]]} onChange={(style) => set({ style, ...(style === "circle" ? { aspect: 1 } : {}) })} />
             <SelectField label="Colour" value={l.look} options={lookOptions} onChange={(look) => set({ look })} />
             <div className="flex gap-4">
               <CheckField label="Flip" checked={l.flip} onChange={(flip) => set({ flip })} />

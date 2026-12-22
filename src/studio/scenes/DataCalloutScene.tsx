@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { DataCalloutScene as DataCalloutData } from "../schema";
+import { bulletTime, metricTime } from "../sound";
 import { drawnTo, metricAt } from "../text";
 import { metricParts, spoken } from "../type";
 import { ContourBackdrop, displayType, fitLine, Lines, MovingType, Paper, progress, smooth, Strip, Tape, usePop, usePortrait, useShape, useStyle } from "./shared";
@@ -84,8 +85,8 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const [figure, unit] = metricParts(metric ?? "");
   const size = fitLine(figure || "0", f, colW, portrait ? (hasSide ? 340 : 480) : (hasSide ? (square ? 210 : 330) : 440) * (unit ? 0.76 : 1));
   const sub = spoken(scene.sublabel);
-  const land = pop(8);
-  const bulletAt = (i: number) => fps * 0.8 + (points ? span * 0.6 : 0) + i * fps * 0.45;
+  const shown = metricTime(scene) * fps, land = pop(shown);
+  const bulletAt = (i: number) => bulletTime(scene, i) * fps;
   const hung = t.world === "museum"; // already on the wall
   const card = hung ? 1 : pop(4);
   const cw = stack ? 920 : 840, ch = portrait ? 640 : square ? (bullets.length ? 300 : 400) : bullets.length ? 440 : 580;
@@ -100,12 +101,12 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
           <MovingType text={scene.headline} w={colW} h={metric ? (portrait ? 260 : square ? 110 : 190) : square && hasSide ? 230 : 460} max={metric ? (portrait ? 104 : 84) : 150} />
           {metric && (
             <div style={{ ...displayType(f, size), lineHeight: 1.02, color: accent, whiteSpace: "nowrap", opacity: Math.min(1, land * 2), transform: `scale(${0.7 + land * 0.3})`, transformOrigin: "0% 60%", margin: `${size * 0.04}px 0` }}>
-              {metricAt(figure, progress(frame, 10, 10 + span))}
-              {unit && <Lines text={unit} w={colW} h={size * 0.75} max={size * 0.5} style={{ marginTop: -size * 0.06, opacity: progress(frame, 16, 28) }} />}
+              {metricAt(figure, progress(frame, shown + 2, shown + 2 + span))}
+              {unit && <Lines text={unit} w={colW} h={size * 0.75} max={size * 0.5} style={{ marginTop: -size * 0.06, opacity: progress(frame, shown + 8, shown + 20) }} />}
             </div>
           )}
           {sub && (
-            <Strip start={24} kind="card" size={portrait ? 48 : 40} style={{ marginTop: 14 }}>
+            <Strip start={shown + 16} kind="card" size={portrait ? 48 : 40} style={{ marginTop: 14 }}>
               {sub}
             </Strip>
           )}

@@ -3,6 +3,7 @@ import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from "@remoti
 import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-renderer";
 import { VideoComposition } from "./VideoComposition";
 import { totalFrames, type Storyboard } from "./schema";
+import { hasMusic } from "./music";
 import { fontPairs, type FontPairId } from "./themes";
 
 export type Format = { container: WebRendererContainer & ("mp4" | "webm"); videoCodec: WebRendererVideoCodec; name: string };
@@ -19,7 +20,7 @@ const formats: Format[] = [
 ];
 
 export const hasSound = ({ meta, scenes }: Storyboard) =>
-  meta.soundEffects || !!meta.voiceoverUrl || !!meta.musicUrl ||
+  meta.soundEffects || !!meta.voiceoverUrl || hasMusic({ meta, scenes }) ||
   scenes.some((s) => !!s.voiceUrl || ((s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" && !s.muted) || s.layers.some((l) => l.kind === "image" && l.mediaType === "video" && !l.muted));
 
 export async function checkSupport(width: number, height: number, scale: number, muted: boolean): Promise<Support> {

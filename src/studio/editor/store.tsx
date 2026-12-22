@@ -16,8 +16,8 @@ function reduce(h: History, a: Action): History {
   if (a.do === "undo") return h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], next: [h.now, ...h.next], key: "", at: 0 } : h;
   if (a.do === "redo") return h.next.length ? { past: [...h.past, h.now], now: h.next[0], next: h.next.slice(1), key: "", at: 0 } : h;
   if (a.sb === h.now) return h;
-  // Typing in one field, or one drag, is one step back.
-  const same = a.key !== "" && a.key === h.key && a.at - h.at < 900;
+  // Typing in one field, one drag, or one go at tapping along, is one step back.
+  const same = a.key !== "" && a.key === h.key && (a.at - h.at < 900 || a.key.startsWith("tap"));
   return { past: same ? h.past : [...h.past.slice(-99), h.now], now: a.sb, next: [], key: a.key, at: a.at };
 }
 
@@ -34,6 +34,8 @@ type Studio = {
   canRedo: boolean;
   pinning: boolean; // the next click on the map drops a pin
   setPinning: (on: boolean) => void;
+  aiming: number | null; // the next click is where the camera goes: a new move (-1) or this one
+  setAiming: (shot: number | null) => void;
   snipping: Snipping | null; // the picture under the scissors
   setSnipping: (s: Snipping | null) => void;
   pop: () => void;
@@ -91,6 +93,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [notice, setNotice] = useState<Notice | null>(null);
   const [savedAs, setSavedAs] = useState<Storyboard>(first);
   const [pinning, setPinning] = useState(false);
+  const [aiming, setAiming] = useState<number | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
   const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
@@ -223,7 +226,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       peeking.current = () => clearTimeout(wait);
     };
     return {
-      sb, scene, layer, player, notice, pinning, setPinning, snipping, setSnipping, peek, hunt, find: (words) => setHunt({ words }),
+      sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, snipping, setSnipping, peek, hunt, find: (words) => setHunt({ words }),
       pop: () => {
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
@@ -241,6 +244,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       select: (sceneId, layerId = null, seek = true) => {
         setPicked({ scene: sceneId, layer: layerId });
         setPinning(false);
+        setAiming(null);
         if (!seek || player.current?.isPlaying()) return;
         const l = sb.scenes.find((s) => s.id === sceneId)?.layers.find((x) => x.id === layerId);
         const now = player.current ? sceneAt(sb, player.current.getCurrentFrame()) : null;
@@ -275,7 +279,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, aiming, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

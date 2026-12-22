@@ -7,7 +7,9 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { MapScene as MapSceneData, Pin } from "../schema";
 import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, viewOf, type LonLat } from "../geo";
 import { simplifyFor, thinLand } from "../lod";
-import { mapArrival } from "../sound";
+import { highlightAt, mapArrival, pinAt, routeAt } from "../sound";
+import { oldMap } from "../era";
+import { cameraAt as closeIn } from "../camera";
 import { icons } from "../icons";
 import { widthOf } from "../type";
 import { BehindWords, displayType, GiltFrame, inkOn, isDark, Neatline, progress, smooth, standOut, TitleStrips, useMount, usePop, usePortrait, useStyle, WorldBackdrop } from "./shared";
@@ -67,14 +69,13 @@ function PinMark({ pin, p, s, frame, i, color, dark }: { pin: Pin; p: P; s: numb
 
 export function MapScene({ scene, previous }: { scene: MapSceneData; previous: MapSceneData | null }) {
   const behind = useContext(BehindWords);
-  const { t, f, length } = useStyle();
+  const { t, f, length, story } = useStyle();
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const portrait = usePortrait();
   const pop = usePop();
   const mount = useMount();
   const world = useWorld(detailFor(scene.zoom));
-  const arrive = mapArrival(scene) * fps;
   const cam = mapCamera(scene, previous, frame, length, fps);
   const globe = scene.projection === "orthographic";
   const spot = focusSpot(scene, portrait);
@@ -91,8 +92,9 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const drawFor = Math.min(fps * 1.4, length * 0.28);
   // On pale land the dark casing carries the line; on land of its own colour it would vanish.
   const route = isDark(t.land) ? standOut(t.land, t.accent, "#FFFFFF") : t.accent;
-  const routeStart = (i: number) => arrive * 0.85 + i * fps * 0.35;
-  const pinStart = (i: number) => arrive * 0.75 + i * fps * 0.2;
+  const routeStart = (i: number) => routeAt(scene, i) * fps;
+  const pinStart = (i: number) => pinAt(scene, i) * fps;
+  const fillStart = (i: number) => highlightAt(scene, i) * fps;
 
   const routes = scene.routes.map((r, i) => {
     const a = at(r.from), b = at(r.to);
@@ -125,11 +127,11 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         <path d={land} fill={t.land} stroke={t.world ? t.landSide : "none"} strokeWidth={2.5} strokeLinejoin="round" />
         {scene.highlights.map((h, i) => {
           const country = world?.countries.get(h.country);
-          const on = progress(frame, arrive * 0.6 + i * 7, arrive * 0.6 + i * 7 + 16);
+          const on = progress(frame, fillStart(i), fillStart(i) + 16);
           if (!country || on <= 0) return null;
           return <path key={i} d={outline(thinLand(country.strands, view)) ?? ""} fill={h.color ?? t.highlight} fillOpacity={on} />;
         })}
-        {shown && <path d={outline(shown.borders) ?? ""} fill="none" stroke={t.border} strokeWidth={2.5} strokeLinejoin="round" />}
+        {shown && scene.borders !== "none" && <path d={outline(shown.borders) ?? ""} fill="none" stroke={t.border} strokeWidth={2.5} strokeLinejoin="round" />}
         {routes.map((x) => {
           if (!x) return null;
           const dashes = x.r.style === "dashed" ? "26 20" : undefined;
@@ -150,10 +152,16 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
       {t.world === "museum" && <div style={{ position: "absolute", left: mount.x, top: mount.y, width: mount.w, height: mount.h }}><GiltFrame w={mount.w} h={mount.h} b={44} lamp={portrait} /></div>}
       {t.world === "journal" && <div style={{ position: "absolute", left: mount.x, top: mount.y }}><Neatline w={mount.w} h={mount.h} /></div>}
       {behind}
+      {/* Said in the margin, as printed maps do. */}
+      {scene.borders === "auto" && oldMap(story?.year) && (
+        <div style={{ position: "absolute", left: mount.x + mount.w - (t.world ? 62 : 52), top: mount.y + mount.h / 2 - 20, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ whiteSpace: "nowrap", transform: "rotate(-90deg)", fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 28 : 24, color: isDark(t.ocean) ? "#FFFFFF" : t.landSide, opacity: 0.8 }}>Borders as they are today</div>
+        </div>
+      )}
       {scene.highlights.map((h, i) => {
         const country = world?.countries.get(h.country);
         const p = country && at(country.center);
-        const on = progress(frame, arrive * 0.6 + i * 7 + 8, arrive * 0.6 + i * 7 + 22);
+        const on = progress(frame, fillStart(i) + 8, fillStart(i) + 22);
         // A country with a pin on it is already named by the pin.
         if (!h.label || !p || on <= 0) return null;
         const ink = inkOn(h.color ?? t.highlight);
@@ -206,7 +214,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           </div>
         );
       })}
-      <TitleStrips headline={scene.headline} subtitle={scene.subtitle} w={portrait ? Math.min(900, mount.w - 80) : 900} style={{ left: mount.x + (t.world ? 40 : portrait ? 70 : 80), top: mount.y + (t.world ? 40 : portrait ? 150 : 76) }} />
+      <TitleStrips headline={scene.headline} subtitle={scene.subtitle} w={portrait ? Math.min(900, mount.w - 80) : 900} style={{ opacity: Math.max(0, 1 - (closeIn(scene.shots, frame / fps).zoom - 1) * 2.5), left: mount.x + (t.world ? 40 : portrait ? 70 : 80), top: mount.y + (t.world ? 40 : portrait ? 150 : 76) }} />
     </AbsoluteFill>
   );
 }

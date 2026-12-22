@@ -88,6 +88,14 @@ function ImageLayer({ l, w, h }: { l: LayerOf<"image">; w: number; h: number }) 
     </div>
   );
   if (l.style === "torn") return <Paper torn w={w} h={h} seed={w} pad={Math.max(8, w * 0.028)}>{picture}</Paper>;
+  // On the wall in the museum; pinned to the page anywhere else.
+  if (l.style === "frame")
+    return (
+      <div style={{ position: "relative", width: w, height: h }}>
+        <Paper w={w} h={h} seed={5} pad={Math.max(10, w * 0.034)} rough={7}>{picture}</Paper>
+        {t.world !== "museum" && <Tape w={Math.min(170, w * 0.36)} style={{ left: w / 2 - Math.min(170, w * 0.36) / 2, top: -20, transform: "rotate(-3deg)" }} />}
+      </div>
+    );
   if (l.style === "print" || l.style === "polaroid") {
     const pad = Math.max(8, w * 0.035);
     const low = l.style === "polaroid" ? pad * 4 : pad;

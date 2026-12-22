@@ -1,6 +1,6 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
-import type { Scene } from "./schema.ts";
+import type { Scene, SceneOf } from "./schema.ts";
 
 export type SoundName = "whoosh" | "pop" | "tick" | "ding" | "thud" | "scratch" | "paper" | "rise" | "static" | "switch" | "dive" | "beep" | "crackle" | "shutter" | "steps";
 export type Cue = { sound: SoundName; at: number; volume: number };
@@ -15,20 +15,19 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
     if (sound && at >= 0 && at < scene.durationInSeconds - 0.1) cues.push({ sound, at, volume });
   };
   add(forTransition[transition], 0, 0.45);
-  const arrive = mapArrival(scene);
   if (scene.type === "map") {
-    scene.pins.forEach((_, i) => add("pop", arrive * 0.75 + i * 0.2, 0.5));
-    scene.routes.forEach((_, i) => add("scratch", arrive * 0.85 + i * 0.35, 0.25));
+    scene.pins.forEach((_, i) => add("pop", pinAt(scene, i), 0.5));
+    scene.routes.forEach((_, i) => add("scratch", routeAt(scene, i), 0.25));
   }
   if (scene.type === "title") add("thud", 0.25, 0.5);
   if (scene.type === "framedClip" && scene.frameStyle !== "fullBleed") add("paper", 0.1, 0.35);
-  if (scene.type === "dataCallout" && scene.metric) add("ding", 0.35 + Math.min(scene.durationInSeconds * 0.35, 1.8), 0.3);
-  if (scene.type === "timeline") scene.events.forEach((_, i) => add("pop", timelineAt(i, scene.events.length, scene.durationInSeconds), 0.4));
+  if (scene.type === "dataCallout" && scene.metric) add("ding", metricTime(scene) + 0.08 + Math.min(scene.durationInSeconds * 0.35, 1.8), 0.3);
+  if (scene.type === "timeline") eventTimes(scene).forEach((at) => add("pop", at, 0.4));
   if (scene.type === "versus") {
     const v = versusTimes(scene);
     if (scene.layout === "split" || scene.layout === "pair") {
-      add("whoosh", 0.1, 0.35);
-      add("thud", 0.75, 0.5);
+      add("whoosh", v.left + 0.1, 0.35);
+      add("thud", Math.max(v.left, v.right) + 0.65, 0.5);
     } else if (scene.layout === "scale") add("thud", v.tip, 0.4);
     else if (scene.layout === "bars") add("rise", v.tip, 0.4);
     else if (scene.layout === "tape") scene.rows.forEach((_, i) => add("pop", v.row(i), 0.35));
@@ -48,7 +47,14 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
     if (scene.ending === "off") add("switch", d.leave, 0.55);
     if (scene.ending === "back") add("whoosh", d.leave, 0.4);
   }
-  if (scene.type === "photos") scene.items.forEach((_, i) => add(scene.layout === "reel" ? "shutter" : "paper", photoAt(i, scene.items.length, scene.durationInSeconds), 0.4));
+  if (scene.type === "photos") photoTimes(scene).forEach((at) => add(scene.layout === "reel" ? "shutter" : "paper", at, 0.4));
+  if (scene.type === "question") {
+    const q = questionTimes(scene);
+    add("pop", 0.2, 0.4);
+    scene.choices.forEach((_, i) => add("tick", q.choice(i), 0.4));
+    [3, 2, 1].forEach((n) => add("tick", q.up - n, 0.45));
+    if (scene.answer.trim()) add("ding", q.up, 0.4);
+  }
   if (scene.type === "credits") add("ding", 0.3, 0.25);
   for (const l of scene.layers) {
     add(forLayer[l.enter], l.start, 0.45);
@@ -70,11 +76,40 @@ export function diveTimes(s: Extract<Scene, { type: "dive" }>) {
   const go = s.diveAt * k, arrive = go + 1.05 * k, clear = arrive + hold * k;
   return { on: Math.min(0.5, go * 0.4), go, arrive, clear, leave: s.ending === "stay" ? s.durationInSeconds : Math.max(clear + 0.2, s.durationInSeconds - (s.ending === "off" ? 0.8 : 1.7)) };
 }
+// When something lands: at the moment chosen for it, always before the scene
+// is over, or else at its usual one. 120 means "not yet", while tapping along.
+export const HIDDEN = 120;
+const land = (at: number | undefined, d: number, usual: number) => (at === undefined ? usual : at >= HIDDEN ? 1e5 : Math.min(at, Math.max(0, d - 0.4)));
 // The beats of a versus, in seconds.
-export function versusTimes(s: Extract<Scene, { type: "versus" }>) {
+export function versusTimes(s: SceneOf<"versus">) {
   const d = s.durationInSeconds;
-  return { tip: 0.8, strike: Math.min(d * 0.32, 2.4), truth: Math.min(d * 0.32, 2.4) + 0.9, sweep: Math.min(d * 0.28, 2), row: (i: number) => 0.9 + (i * Math.max(0.4, Math.min(1.1, (d - 2.4) / Math.max(1, s.rows.length)))) };
+  const left = land(s.left.at, d, 0), right = land(s.right.at, d, 0), turn = (usual: number) => land(s.turnAt, d, usual);
+  const strike = turn(Math.min(d * 0.32, 2.4));
+  return {
+    left, right, strike,
+    tip: turn(Math.max(left, right) + 0.8),
+    truth: s.right.at === undefined ? strike + 0.9 : Math.max(strike + 0.5, right),
+    sweep: turn(s.right.at === undefined ? Math.min(d * 0.28, 2) : right),
+    row: (i: number) => land(s.rows[i]?.at, d, 0.9 + i * Math.max(0.4, Math.min(1.1, (d - 2.4) / Math.max(1, s.rows.length)))),
+    verdict: s.layout === "scale" && s.turnAt !== undefined ? turn(0) + 0.9 : turn(d * 0.62), // the loser fades
+  };
 }
-export const photoAt = (i: number, n: number, seconds: number) => 0.25 + (i * Math.max(0.6, seconds - 1.4)) / Math.max(1, n);
+const photoAt = (i: number, n: number, seconds: number) => 0.25 + (i * Math.max(0.6, seconds - 1.4)) / Math.max(1, n);
+// One after another, whatever was asked for.
+const inOrder = (times: number[]) => times.reduce<number[]>((list, t) => [...list, list.length ? Math.max(t, list[list.length - 1] + 0.15) : t], []);
+export const photoTimes = (s: SceneOf<"photos">) => inOrder(s.items.map((x, i) => land(x.at, s.durationInSeconds, photoAt(i, s.items.length, s.durationInSeconds))));
+export const eventTimes = (s: SceneOf<"timeline">) => inOrder(s.events.map((x, i) => land(x.at, s.durationInSeconds, timelineAt(i, s.events.length, s.durationInSeconds))));
+export const pinAt = (s: SceneOf<"map">, i: number) => land(s.pins[i].at, s.durationInSeconds, mapArrival(s) * 0.75 + i * 0.2);
+export const routeAt = (s: SceneOf<"map">, i: number) => land(s.routes[i].at, s.durationInSeconds, mapArrival(s) * 0.85 + i * 0.35);
+export const highlightAt = (s: SceneOf<"map">, i: number) => land(s.highlights[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.23);
+export const metricTime = (s: SceneOf<"dataCallout">) => land(s.metricAt, s.durationInSeconds, 0.27);
+export const bulletTime = (s: SceneOf<"dataCallout">, i: number) =>
+  land(s.bulletTimes?.[i], s.durationInSeconds, 0.8 + ((s.chartPoints?.length ?? 0) > 1 ? Math.min(s.durationInSeconds * 0.35, 1.8) * 0.6 : 0) + i * 0.45);
+// A question: the choices arrive, the clock runs, and the answer has the last few seconds.
+export function questionTimes(s: SceneOf<"question">) {
+  const d = s.durationInSeconds, choice = (i: number) => 0.9 + i * 0.3;
+  const ready = choice(s.choices.length) + 0.3;
+  return { choice, ready, up: Math.max(ready + 0.5, s.answer.trim() ? d - Math.min(4.5, d * 0.35) : d - 0.3) };
+}
 export const mapArrival = (s: Scene) => (s.type === "map" && s.camera === "still" ? 0.5 : Math.min(s.durationInSeconds * 0.45, 2.6));
-export const timelineAt = (i: number, n: number, seconds: number) => 0.5 + (i * Math.max(0.5, seconds - 1.6)) / n;
+const timelineAt = (i: number, n: number, seconds: number) => 0.5 + (i * Math.max(0.5, seconds - 1.6)) / n;
