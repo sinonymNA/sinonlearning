@@ -72,16 +72,23 @@ export function fieldView(s: Battle, m: Rect, W: number, H: number): FieldView {
   const pts = [...s.units.map((u) => ({ ...u, r: (u.w * FIELD[0]) / 2 })), ...s.phases.flatMap((p) => p.moves.map((v) => ({ ...v, r: ((s.units.find((u) => u.id === v.unit)?.w ?? 0) * FIELD[0]) / 2 })))];
   const head = !!s.headline?.trim(), says = s.phases.some((p) => p.title.trim());
   if (W > H) {
-    const k = Math.min(m.w / FIELD[0], m.h / FIELD[1]), y = m.y + (m.h - FIELD[1] * k) / 2;
+    const full = Math.min(m.w / FIELD[0], m.h / FIELD[1]);
     const ceiling = (x: number) => m.y + H * (x < 0.52 ? (head ? 0.2 : 0.03) + (says ? 0.09 : 0) : x > 0.64 ? 0.14 : 0.03);
-    const need = Math.max(0, ...pts.map((p) => ceiling(p.x) - (y + (p.y * FIELD[1] - p.r) * k))), room = Math.max(0, m.y + m.h - 30 - y - Math.max(0, ...pts.map((p) => p.y * FIELD[1] + p.r)) * k);
-    return { k, x: m.x + (m.w - FIELD[0] * k) / 2, y: y + Math.min(need, room) };
+    // Down as far as leaves room for a name under the lowest unit, then a little smaller.
+    for (let q = 1; ; q -= 0.04) {
+      const k = full * q, y = m.y + (m.h - FIELD[1] * k) / 2, turned = (p: (typeof pts)[number]) => ((p.angle ?? 0) % 180 ? p.r : p.r * 0.45);
+      const need = Math.max(0, ...pts.map((p) => ceiling(p.x) - (y + (p.y * FIELD[1] - turned(p)) * k))), room = Math.max(0, H * 0.865 - 80 - y - Math.max(0, ...pts.map((p) => p.y * FIELD[1] + turned(p))) * k);
+      if (need <= room || q < 0.78) return { k, x: m.x + (m.w - FIELD[0] * k) / 2, y: y + Math.min(need, room) };
+    }
   }
   const xs = pts.map((p) => p.x * FIELD[0]), ys = pts.map((p) => p.y * FIELD[1]), square = H < W * 1.2;
   const [l, r, t, b] = pts.length ? [Math.min(...xs) - 130, Math.max(...xs) + 130, Math.min(...ys) - 110, Math.max(...ys) + 110] : [0, FIELD[0], 0, FIELD[1]];
   const top = m.y + H * ((head ? (square ? 0.2 : 0.14) : 0.03) + (says ? (square ? 0.1 : 0.06) : 0)), low = m.y + m.h * (square ? 0.84 : 0.76), k = Math.min(1.6, m.w / (r - l), (low - top) / (b - t));
   return { k, x: m.x + m.w / 2 - ((l + r) / 2) * k, y: (top + low) / 2 - ((t + b) / 2) * k };
 }
+// Whether a line from a unit to its name runs over somebody else: such a name
+// would seem to belong to them.
+export const passes = ([ax, ay]: P, [bx, by]: P, others: { l: number; r: number; t: number; b: number }[]) => others.some((o) => Array.from({ length: 25 }, (_, i) => [ax + ((bx - ax) * i) / 24, ay + ((by - ay) * i) / 24]).some(([x, y]) => x > o.l && x < o.r && y > o.t && y < o.b));
 export const onField = (v: FieldView, [x, y]: P): P => [v.x + x * FIELD[0] * v.k, v.y + y * FIELD[1] * v.k];
 export const offField = (v: FieldView, [x, y]: P): P => [(x - v.x) / v.k / FIELD[0], (y - v.y) / v.k / FIELD[1]];
 

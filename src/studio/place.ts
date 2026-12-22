@@ -3,7 +3,7 @@
 // the frame, and as near as can be to what it names. Pure.
 export type Box = { l: number; t: number; r: number; b: number };
 // `fixed` stays put. Otherwise the choices are places in order of preference.
-export type Item = { key: string; choices: Box[]; near?: number };
+export type Item = { key: string; choices: Box[]; near?: number; never?: boolean[] }; // never: only when nothing else is left
 export type Places = Map<string, number>; // which choice each item took
 
 const over = (a: Box, b: Box, gap: number) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l) + gap) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t) + gap);
@@ -13,7 +13,7 @@ export function place(items: Item[], fixed: Box[], frame: Box, before?: Places):
   const got: Places = new Map();
   const cost = (it: Item, i: number) => {
     const b = it.choices[i], own = size(b);
-    let bad = 0;
+    let bad = it.never?.[i] ? 200 : 0;
     for (const f of fixed) bad += over(b, f, 12) / Math.min(own, size(f)) * 60;
     for (const o of items) {
       const j = o === it ? undefined : got.get(o.key);

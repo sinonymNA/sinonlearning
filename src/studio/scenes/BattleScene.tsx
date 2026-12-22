@@ -2,7 +2,7 @@
 // phase by phase. The camera can come down to it from the map, and go back up.
 import { useContext, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { DOWN, fieldAt, fieldView, focusAt, leavesAt, onField, opensAt, phaseTimes, restOf, strengths, trailPoints, UP, type Battle, type Now } from "../battle";
+import { DOWN, fieldAt, fieldView, focusAt, leavesAt, onField, opensAt, passes, phaseTimes, restOf, strengths, trailPoints, UP, type Battle, type Now } from "../battle";
 import { playable } from "../media";
 import { mapColors, mix, wordsOn } from "../palette";
 import { aroundPoint, clash, place, type Box, type Places } from "../place";
@@ -67,7 +67,9 @@ function Field({ scene }: { scene: Battle }) {
     const list = [-1, ...times.map((_, i) => i)].map((p) => {
       const here = fieldAt(scene, restOf(scene, p)).filter((n) => n.show > 0 && n.status !== "gone"), boxes = here.map(boxOf);
       ever.push(...boxes);
-      const items = here.flatMap((n, i) => { const g = tags.get(n.unit.id)!; return g.h > 10 ? [{ key: n.unit.id, near: 1.3, choices: aroundPoint(boxes[i], g.w, g.h, n.x < 0.5) }] : []; });
+      const items = here.flatMap((n, i) => { const g = tags.get(n.unit.id)!; if (g.h <= 10) return [];
+        const all = aroundPoint(boxes[i], g.w, g.h, n.x < 0.5), others = boxes.filter((_, j) => j !== i), never = all.map((c) => passes(onField(view, [n.x, n.y]), [(c.l + c.r) / 2, (c.t + c.b) / 2], others));
+        return [{ key: n.unit.id, near: 1.3, choices: all, never }]; });
       before = place(items, [...fixed, ...boxes], edge, before);
       const by = new Map<string, P>(), off = new Set<string>();
       for (const it of items) { const b = it.choices[before.get(it.key)!], n = here.find((x) => x.unit.id === it.key)!, [x, y] = onField(view, [n.x, n.y]); by.set(it.key, [(b.l + b.r) / 2 - x, (b.t + b.b) / 2 - y]);

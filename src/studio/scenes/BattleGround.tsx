@@ -50,7 +50,9 @@ export function BattleGround({ ground, look }: { ground: Battle["ground"]; look:
     const area = g.kind === "hill" || g.kind === "wood" || g.kind === "town" || g.kind === "marsh" || g.kind === "sea", pts = px(g.points as P[]);
     if (area && pts.length < 3) return null;
     if (!area) { const p = pen(onward(pts), false); return { g, d: line(p), marks: g.kind === "wall" ? p.filter((_, k) => k % 3 === 0) : [] }; }
-    const ring = pen(pts, true), d = line(ring, true);
+    // Water drawn to the edge of the field goes on past it.
+    const out = (v: number, long: number) => (v < long * 0.04 ? -long * 0.6 : v > long * 0.96 ? long * 1.6 : v);
+    const ring = pen(g.kind === "sea" ? pts.map(([x, y]): P => [out(x, FIELD[0]), out(y, FIELD[1])]) : pts, true), d = line(ring, true);
     if (g.kind === "hill") return { g, d, extra: hachures([...ring, ring[0]], i + 5), marks: [] };
     if (g.kind === "wood") return { g, d, extra: scatter(ring, 34, i + 9).map(([x, y]) => `M${(x - 10).toFixed(0)} ${y.toFixed(0)}a10 11 0 1 1 20 0a10 7 0 1 1 -20 0ZM${x.toFixed(0)} ${(y + 6).toFixed(0)}v7`).join(""), marks: [] };
     if (g.kind === "town") { const roll = dice(i + 3); return { g, d, extra: scatter(ring, 36, i + 3).map(([x, y]) => { const w = 14 + roll() * 12, h = 10 + roll() * 9; return `M${(x - w / 2).toFixed(0)} ${(y - h / 2).toFixed(0)}h${w.toFixed(0)}v${h.toFixed(0)}h-${w.toFixed(0)}Z`; }).join(""), marks: [] }; }

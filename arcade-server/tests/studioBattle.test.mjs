@@ -2,7 +2,7 @@
 // the edits that change one phase without touching the others.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fieldAt, fieldView, focusAt, leavesAt, offField, onField, opensAt, phaseNow, phaseTimes, planned, plans, restOf, strengths, withMove, withoutPhase, withoutSide, withoutUnit } from '../../src/studio/battle.ts'
+import { fieldAt, fieldView, focusAt, leavesAt, offField, onField, opensAt, passes, phaseNow, phaseTimes, planned, plans, restOf, strengths, withMove, withoutPhase, withoutSide, withoutUnit } from '../../src/studio/battle.ts'
 import { creditsOf } from '../../src/studio/credits.ts'
 import { momentsOf } from '../../src/studio/moments.ts'
 import { mountOf } from '../../src/studio/mount.ts'
@@ -76,6 +76,12 @@ test('the field fits the frame, and a point comes back where it was', () => {
     near(q[0], 0.3); near(q[1], 0.7)
     for (const u of s.units) { const [x, y] = onField(v, [u.x, u.y]); assert.ok(x > m.x && x < m.x + m.w && y > m.y && y < m.y + m.h, `${W}x${H} ${world}`) }
   }
+})
+
+test('a name is never led across somebody else', () => {
+  const roman = { l: 400, r: 600, t: 100, b: 200 }
+  assert.ok(passes([500, 300], [500, 60], [roman]), 'over the Romans')
+  assert.ok(!passes([500, 300], [500, 380], [roman]) && !passes([500, 300], [340, 300], [roman]))
 })
 
 test('focus eases in and out, phases can be tapped in time, sounds and sources follow', () => {
