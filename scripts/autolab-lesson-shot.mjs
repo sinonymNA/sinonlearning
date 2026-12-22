@@ -16,6 +16,8 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(process.env.DPR || 1) })
+  // Full resolution for review shots; the fps readout then shows the worst case.
+  if (process.env.FIXEDRES !== '0') await page.addInitScript(() => (window.__autolabFixedRes = true))
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url, { waitUntil: 'networkidle' })
@@ -39,7 +41,13 @@ try {
   )
   await page.reload({ waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Career', exact: true }).click()
-  await page.getByRole('button', { name: 'Resume lesson', exact: true }).click()
+  // The first lesson goes back through the mentor's intro before resuming.
+  for (let i = 0; i < 6 && !(await page.locator('.ls-scene').isVisible()); i++) {
+    const next = page.getByRole('button', { name: /^(Resume lesson|Next|Tell me more)$/ }).first()
+    await next.waitFor({ timeout: 10000 }).catch(() => {})
+    if (await next.isVisible()) await next.click()
+    await page.waitForTimeout(300)
+  }
   const ready = page.locator('.ls3[data-ready]')
   await ready.waitFor({ timeout: 60000 }).catch(() => console.log('no 3D view (fallback drawing)'))
   for (const act of (process.env.ACT || '').split(';').filter(Boolean)) {
@@ -50,7 +58,18 @@ try {
   }
   await page.waitForTimeout(Number(process.env.WAIT || 1500))
   await page.screenshot({ path: out })
-  console.log(out, errors.length ? errors : 'no page errors')
+  // Frames per second over two seconds plus the renderer's own counts.
+  const perf = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        let n = 0
+        const t0 = performance.now()
+        const step = () => (performance.now() - t0 < 2000 ? (n++, requestAnimationFrame(step)) : done(n / 2))
+        requestAnimationFrame(step)
+      }),
+  )
+  const stage = await page.locator('.ls3-stage').first().evaluate((e) => ({ ...e.dataset })).catch(() => ({}))
+  console.log(out, errors.length ? errors : 'no page errors', '· fps', perf, '· draw calls', stage.calls, '· triangles', stage.tris)
 } finally {
   await browser.close()
 }

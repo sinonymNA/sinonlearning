@@ -464,3 +464,53 @@
   position: absolute;
   inset: 0;
 }
+.ls3-meters {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(24 32 40 / 0.85);
+  color: #e2e8f0;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+  min-width: 150px;
+}
+.ls3-meters span {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.ls3-meters b {
+  display: block;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #facc15 var(--v), #334155 var(--v));
+  transition: --v 0.3s;
+}
+.ls3-chips {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.ls3-chips i {
+  font: 700 11px/1.3 system-ui, sans-serif;
+  font-style: normal;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(24 32 40 / 0.85);
+  color: #e2e8f0;
+}
+.ls3-chips i[data-tone='bad'] {
+  color: #fda4af;
+}
+.ls3-chips i[data-tone='good'] {
+  color: #6ee7b7;
+}

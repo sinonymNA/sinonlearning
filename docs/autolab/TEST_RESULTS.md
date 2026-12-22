@@ -154,3 +154,12 @@ Production build, local server on 127.0.0.1:3160, headless Chromium with SwiftSh
 - `autolab-path-e2e.mjs`: passed from an empty profile; the 3D view became ready in all four cutaway lessons and dragging the piston turned the crank. `CHAPTER=1 autolab-game-e2e.mjs` and `autolab-e2e.mjs`: passed.
 - Screenshots reviewed at 844×390 (DPR 1 and 2) and 667×375: sealed and open fire, crank with trails, the four strokes, every missing-need case.
 - Not run: frame rate on a Chromebook or phone (SwiftShader timing is not representative), screen readers, Safari.
+
+## Checkpoint A52 part 2 · see-through car lessons
+
+Production build, local server on 127.0.0.1:3160, headless Chromium with SwiftShader.
+
+- `node --test scripts/autolab*.test.mjs`: 131/131. ESLint clean on the changed files. `npm run build`: passed.
+- `autolab-path-e2e.mjs`: passed from an empty profile, with a ready 3D view required in all eight lessons. `CHAPTER=1 autolab-game-e2e.mjs` and `autolab-e2e.mjs`: passed.
+- Screenshots reviewed at 844×390 (DPR 1 and 2): painted-to-glass fade, every car-jobs system, clutch pressed and slipping, the bay off/fan/cool/cap frames, steam on a hot cap, cooled bay, both filter paths and a clogged filter.
+- Measured in SwiftShader, 844×390, full resolution: cutaway lessons about 48–53 fps at about 16k triangles; car lessons about 10–17 fps at 122k–135k triangles, pixel-bound. Not representative of a GPU; not measured on a Chromebook or phone.

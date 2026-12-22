@@ -841,6 +841,10 @@ export function createCutaway(host, { reduced = false } = {}) {
     updateGas(c)
     placeCamera()
     renderer.render(scene, camera)
+    if (!host.dataset.calls || Math.round(time * 60) % 120 === 0) {
+      host.dataset.calls = renderer.info.render.calls
+      host.dataset.tris = renderer.info.render.triangles
+    }
     drawLabels()
   }
   requestAnimationFrame(frame)

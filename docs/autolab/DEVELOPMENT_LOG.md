@@ -55,3 +55,10 @@ User testing: "there is no teaching… it's quizzing on random stuff you don't k
 - Scenes.jsx wraps it (`withCutaway`), keeping the SVG drawings as the fallback and every control label the tests use. Push-spin adds dragging the piston by hand.
 - Bugs found by screenshot review: additive fire vanished on the light backdrop, a back-face-culled fire volume, the phase tween wrapping through extra strokes, a point light flooding the engine orange, and React removing the canvas when a status badge appeared (three.js now owns a separate stage node).
 - New `scripts/autolab-lesson-shot.mjs` screenshots any lesson beat directly. The path e2e now waits for the 3D view and drags the piston.
+
+### A52 part 2 · See-through car lessons
+
+- The user asked for the opening modules to be upgraded next. Built `studio.js` (shared studio, labels with insets, adaptive resolution, unlit ghost shader) and `carscene.js`, which builds the real S1 model, drops the engine internals, merges static parts per colour and keeps wheels, clutch, fan, hood and radiator cap live. Car-jobs, power-flow, bay-rules and air-paths now use it; the SVG drawings stay as the fallback with the same control labels.
+- Found by screenshot review: the headlight hid the drivetrain, the tyre hid the brake (wheels now go clear in that view), grey parts competed with the focus (unfocused systems now fade), the clutch and fan were hidden behind the gearbox case and radiator (an X-ray fade), blue + red heat read as pink (heat now tints strongly to red), white steam vanished on the light backdrop (shaded puffs), and the painted intro faded before the model finished loading.
+- Performance: 260k triangles at first. Dropping the hidden engine internals and drawing transparent two-sided shells in one pass brought it to about 135k; a cheaper unlit ghost shader and adaptive resolution followed. The lesson shot script now prints fps, draw calls and triangles.
+- The first-lesson shot path now walks through the mentor intro; the path e2e now requires a ready 3D view in every lesson.

@@ -726,22 +726,27 @@ function withCutaway(Flat, Deep) {
 }
 // Hosts the three.js view. `init` is applied once when it is created, `apply`
 // after every render (it sets view, labels, highlights; never fights a tween).
-function Cutaway3D({ label, cutRef, init, apply, fail, children, ...handlers }) {
+const loaders = {
+  cutaway: () => import('./cutaway.js').then((m) => m.createCutaway),
+  car: () => import('./carscene.js').then((m) => m.createCarScene),
+}
+function Cutaway3D({ label, cutRef, init, apply, fail, onReady, children, kind = 'cutaway', ...handlers }) {
   const host = useRef(null)
   const [ready, setReady] = useState(false)
   useEffect(() => {
     let cut,
       dead = false
-    import('./cutaway.js')
-      .then(({ createCutaway }) => {
+    loaders[kind]()
+      .then((create) => {
         if (dead || !host.current) return
-        cut = createCutaway(host.current, {
+        cut = create(host.current, {
           reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
         })
         if (!cut) return fail?.()
         cut.set(init || {})
         cutRef.current = cut
         setReady(true)
+        onReady?.()
       })
       .catch(() => fail?.())
     return () => {
@@ -1031,13 +1036,345 @@ function Needs3D({ frame, play, note, goal, fail }) {
   )
 }
 
+// ── See-through car scenes (carscene.js) ────────────────────────────────
+const carLook = {
+  engine: { view: 'engine', focus: ['engine'], labels: ['engine'], engineSpin: 0.45, rumble: true },
+  drive: { view: 'drive', focus: ['drive'], labels: ['drive', 'axle'], engineSpin: 0.5, wheel: 0.5, power: true },
+  brakes: { view: 'brakes', focus: ['brakes'], labels: ['brakes'], wheel: 0.7 },
+  steer: { view: 'steer', focus: ['steer'], labels: ['steer'], steerWave: true },
+  battery: { view: 'battery', focus: ['battery'], labels: ['battery'], current: true, lights: true },
+}
+const carRest = {
+  view: 'car', focus: [], labels: [], engineSpin: 0, wheel: 0, power: false, rumble: false, brake: false,
+  steerWave: false, current: false, lights: false, clutch: false, hood: true, hoodOpen: false, heat: 0,
+  pressure: false, fan: false, capOpen: false, air: false, xray: [], insets: {}, clog: { engine: false, cabin: false },
+}
+
+function Car3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [seen, see] = useState([])
+  const [active, set] = useState('')
+  const [braking, brake] = useState(false)
+  const [glass, toGlass] = useState(false)
+  const [loaded, load] = useState(false)
+  useGoal(seen.length === zones.length, () => {
+    note('team')
+    goal()
+  })
+  const pick = (id) => {
+    set(id)
+    note(id)
+    if (!seen.includes(id)) see([...seen, id])
+  }
+  const on = play ? active : frame
+  // The brakes frame repeats: wheels spin, the pads squeeze, they stop.
+  useEffect(() => {
+    if (on !== 'brakes') return
+    const t = setInterval(() => brake((b) => !b), 1800)
+    return () => {
+      clearInterval(t)
+      brake(false)
+    }
+  }, [on])
+  // The hook opens on the painted car, then the body turns to glass.
+  useEffect(() => {
+    if (play || frame || !loaded) return
+    const t = setTimeout(() => toGlass(true), 1400)
+    return () => clearTimeout(t)
+  }, [play, frame, loaded])
+  const look = carLook[on]
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        kind="car"
+        label="See-through car with its five main systems in colour: engine, drivetrain, brakes, steering and battery"
+        cutRef={cut}
+        fail={fail}
+        onReady={() => load(true)}
+        init={{ ...carRest, solid: !play && !frame ? 1 : 0 }}
+        apply={(c) => {
+          c.set(
+            look
+              ? { ...carRest, ...look, brake: on === 'brakes' && braking, solid: 0, insets: { top: on === 'brakes' ? 36 : 4 } }
+              : {
+                  ...carRest,
+                  labels: frame === 'team' || play ? ['engine', 'drive', 'brakes', 'steer', 'battery'] : [],
+                  power: frame === 'team',
+                  engineSpin: frame === 'team' ? 0.4 : 0,
+                  wheel: frame === 'team' ? 0.4 : 0,
+                  solid: !play && !frame && !glass ? 1 : 0,
+                },
+          )
+        }}
+      >
+        {on === 'brakes' && <span className="ls3-badge" data-tone={braking ? 'bad' : undefined}>{braking ? 'Brakes squeezing' : 'Rolling'}</span>}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls ls-grid">
+          {zones.map(([id, name]) => (
+            <button key={id} aria-pressed={active === id} onClick={() => pick(id)}>
+              {seen.includes(id) ? '✓ ' : ''}
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Flow3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [gas, press] = useState(0)
+  const [clutch, hold] = useState(false)
+  const [done, finish] = useState(false)
+  const seen = useRef('')
+  useGoal(done, goal)
+  const preset = {
+    gas: [0.85, false, false],
+    clutch: [0.6, true, false],
+    gearbox: [0.5, false, false],
+    axle: [0.6, false, false],
+    slip: [0.9, false, true],
+  }[frame] || [0.3, false, false]
+  const [g, c, slip] = play ? [gas / 100, clutch, false] : preset
+  const engine = play && gas === 0 ? 0.12 : 0.15 + g * 0.85
+  const wheel = c ? 0 : slip ? engine * 0.3 : play && gas === 0 ? 0 : engine * 0.9
+  function update(nextGas, nextClutch) {
+    press(nextGas)
+    hold(nextClutch)
+    const key = nextClutch ? (nextGas >= 50 ? 'released' : '') : nextGas >= 50 ? 'connected' : ''
+    if (key && key !== seen.current) {
+      seen.current = key
+      note(key)
+      if (key === 'released') finish(true)
+    }
+  }
+  const labels =
+    {
+      gas: ['engine'],
+      clutch: ['clutch'],
+      gearbox: ['gearbox'],
+      axle: ['axle', 'wheel'],
+      slip: ['clutch', 'wheel'],
+    }[frame] || ['engine', 'clutch', 'gearbox', 'axle', 'wheel']
+  const focus = { gas: ['engine'], clutch: ['drive'], gearbox: ['drive'], axle: ['drive'], slip: ['engine', 'drive'] }[frame] || ['engine', 'drive']
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        kind="car"
+        label="Power path inside the car: engine, clutch, gearbox, axle and wheel, with gold arrows showing the spin travelling to the wheel"
+        cutRef={cut}
+        fail={fail}
+        init={{ ...carRest, view: 'drive' }}
+        apply={(cs) =>
+          cs.set({
+            ...carRest,
+            view: (frame === 'clutch' || frame === 'slip') && !play ? 'clutch' : 'drive',
+            focus: play ? ['engine', 'drive'] : focus,
+            labels: play ? ['engine', 'clutch', 'gearbox', 'axle', 'wheel'] : labels,
+            engineSpin: engine,
+            wheel,
+            clutch: c,
+            xray: play || frame === 'clutch' || frame === 'slip' ? ['gearbox'] : [],
+            power: true,
+            rumble: engine > 0.6,
+            insets: { top: slip || (play && clutch) ? 36 : 4, bottom: 56 },
+          })
+        }
+      >
+        <div className="ls3-meters">
+          <span>
+            Engine speed <b style={{ '--v': Math.round(engine * 100) + '%' }} />
+          </span>
+          <span>
+            Wheel speed <b style={{ '--v': Math.round(Math.min(1, wheel) * 100) + '%' }} />
+          </span>
+        </div>
+        {(slip || (play && clutch)) && (
+          <span className="ls3-badge" data-tone="bad">
+            {slip ? 'Clutch slipping' : 'Clutch pressed · disconnected'}
+          </span>
+        )}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls">
+          <label>
+            Gas pedal · {gas}%
+            <input type="range" min="0" max="100" value={gas} aria-label="Gas pedal" onChange={(e) => update(+e.target.value, clutch)} />
+          </label>
+          <button aria-pressed={clutch} onClick={() => update(gas, !clutch)}>
+            {clutch ? 'Release clutch' : 'Press clutch'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Bay3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [st, set] = useState({ running: true, key: true, hot: true, open: false })
+  useGoal(st.open, goal)
+  function act(k) {
+    if (k === 'stop') {
+      set({ ...st, running: false })
+      note('stopped')
+    } else if (k === 'key') {
+      if (st.running) return note('early')
+      set({ ...st, key: false })
+      note('key')
+    } else if (k === 'cool') {
+      if (st.running || st.key) return note('early')
+      set({ ...st, hot: false })
+      note('cooled')
+    } else if (st.hot) {
+      cut.current?.burstSteam()
+      note('danger')
+    } else {
+      set({ ...st, open: true })
+      note('opened')
+    }
+  }
+  // The cap frame repeats its warning: steam bursts out of a hot cap.
+  useEffect(() => {
+    if (play || frame !== 'cap') return
+    const go = () => cut.current?.burstSteam()
+    const first = setTimeout(go, 700)
+    const t = setInterval(go, 2600)
+    return () => {
+      clearTimeout(first)
+      clearInterval(t)
+    }
+  }, [play, frame])
+  const view = play
+    ? st
+    : { running: frame === 'off' || !frame, key: true, hot: frame !== 'fan' ? frame === 'cool' || frame === 'cap' || !frame : true, open: false }
+  const fanOn = view.running || (!play && frame === 'fan') || (play && st.hot && !st.running)
+  const camera = play ? (st.hot && !st.running && !st.key ? 'cap' : 'bay') : { fan: 'fan', cool: 'cap', cap: 'cap' }[frame] || 'bay'
+  const labels = play
+    ? ['fan', 'radiator', 'cap']
+    : { off: ['engine', 'fan'], fan: ['fan'], cool: ['radiator', 'cap'], cap: ['cap'] }[frame] || ['engine', 'fan', 'cap']
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        kind="car"
+        label="Open engine bay with the electric fan, the radiator and its cap. Hot coolant is under pressure"
+        cutRef={cut}
+        fail={fail}
+        init={{ ...carRest, view: 'bay', hoodOpen: true }}
+        apply={(c) =>
+          c.set({
+            ...carRest,
+            view: camera,
+            hoodOpen: true,
+            focus: ['engine', 'cooling'],
+            labels,
+            engineSpin: view.running ? 0.35 : 0,
+            rumble: view.running,
+            fan: fanOn,
+            heat: view.hot ? 1 : 0,
+            pressure: view.hot && !view.running,
+            capOpen: view.open,
+            xray: camera === 'fan' ? ['radiator'] : [],
+            insets: { bottom: 64 },
+          })
+        }
+      >
+        <div className="ls3-chips">
+          <i data-tone={view.running ? 'bad' : 'good'}>{view.running ? 'Engine running' : 'Engine off'}</i>
+          <i data-tone={view.key ? 'bad' : 'good'}>{view.key ? 'Key in' : 'Key out'}</i>
+          <i data-tone={view.hot ? 'bad' : 'good'}>{view.hot ? 'Coolant hot · under pressure' : 'Coolant cool'}</i>
+          {fanOn && <i data-tone="bad">Fan spinning</i>}
+        </div>
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls ls-grid">
+          {bayOrder.map((k) => (
+            <button
+              key={k}
+              disabled={(k === 'stop' && !st.running) || (k === 'key' && !st.key) || (k === 'cool' && !st.hot) || st.open}
+              onClick={() => act(k)}
+            >
+              {bayNames[k]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Filters3D({ frame, play, note, goal, fail }) {
+  const cut = useRef(null)
+  const [clog, set] = useState({ engine: false, cabin: false })
+  const [tried, tryIt] = useState([])
+  useGoal(tried.length === 2, goal)
+  function toggle(k) {
+    const next = { ...clog, [k]: !clog[k] }
+    set(next)
+    if (next[k]) {
+      note(k + 'Clogged')
+      if (!tried.includes(k)) tryIt([...tried, k])
+    }
+  }
+  const shown = play ? clog : { engine: frame === 'clog', cabin: frame === 'clog' }
+  const flow = { engine: { engine: 1, cabin: 0.15 }, cabin: { engine: 0.15, cabin: 1 } }[frame] || { engine: 1, cabin: 1 }
+  const labels = play
+    ? ['airFilter', 'cabinFilter', 'engine', 'vents']
+    : { engine: ['airFilter', 'engine'], cabin: ['cabinFilter', 'vents'] }[frame] || ['airFilter', 'cabinFilter']
+  const focus = play ? ['air', 'cabin', 'engine'] : { engine: ['air', 'engine'], cabin: ['cabin'] }[frame] || ['air', 'cabin']
+  return (
+    <div className="ls-scene">
+      <Cutaway3D
+        kind="car"
+        label="Two separate air paths in the car: outside air through the engine air filter to the engine, and through the cabin filter to the vents"
+        cutRef={cut}
+        fail={fail}
+        init={{ ...carRest, view: 'filters' }}
+        apply={(c) =>
+          c.set({
+            ...carRest,
+            view: 'filters',
+            air: true,
+            flow: play ? { engine: 1, cabin: 1 } : flow,
+            clog: shown,
+            focus,
+            labels,
+            engineSpin: 0.3,
+            insets: { bottom: play && (clog.engine || clog.cabin) ? 36 : 4 },
+          })
+        }
+      >
+        {play && (clog.engine || clog.cabin) && (
+          <div className="ls3-chips">
+            {clog.engine && <i data-tone="bad">Engine · weak on the gas</i>}
+            {clog.cabin && <i data-tone="bad">Vents · weak and musty</i>}
+            {clog.engine !== clog.cabin && <i data-tone="good">{clog.engine ? 'Vents fine' : 'Engine fine'}</i>}
+          </div>
+        )}
+      </Cutaway3D>
+      {play && (
+        <div className="ls-controls">
+          <button aria-pressed={clog.engine} onClick={() => toggle('engine')}>
+            {clog.engine ? 'Clean the engine air filter' : 'Clog the engine air filter'}
+          </button>
+          <button aria-pressed={clog.cabin} onClick={() => toggle('cabin')}>
+            {clog.cabin ? 'Clean the cabin filter' : 'Clog the cabin filter'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export const scenes = {
-  car: Car,
-  flow: Flow,
-  bay: Bay,
+  car: withCutaway(Car, Car3D),
+  flow: withCutaway(Flow, Flow3D),
+  bay: withCutaway(Bay, Bay3D),
   cylinder: withCutaway(Cylinder, Cylinder3D),
   crank: withCutaway(Crank, Crank3D),
   strokes: withCutaway(Strokes, Strokes3D),
   needs: withCutaway(Needs, Needs3D),
-  filters: Filters,
+  filters: withCutaway(Filters, Filters3D),
 }

@@ -86,7 +86,8 @@ async function lesson(l, i) {
   }
   await shot(i + '-see')
   await tap(card, 'Let me try')
-  if (['cylinder', 'crank', 'strokes', 'needs'].includes(l.scene)) await card.locator('.ls3[data-ready]').waitFor()
+  // Every Chapter 1 lesson explains itself with a 3D scene (VISUALS.md).
+  await card.locator('.ls3[data-ready]').waitFor({ timeout: 60000 })
   assert(await card.getByRole('button', { name: 'Reach the goal to continue' }).isDisabled())
   await plays[l.scene]()
   await shot(i + '-play')

@@ -1,6 +1,10 @@
 # Current development checkpoint
 
-## Latest save · 3D cutaway explainers (A52, part 1)
+## Latest save · See-through car lessons (A52, part 2)
+
+All eight Chapter 1 lessons now teach with 3D scenes. The four remaining flat lessons (car-jobs, power-flow, bay-rules, air-paths) use a see-through version of the real S1 car (`app/autolab/carscene.js` on the shared `studio.js`): the painted car fades to glass, each system lights up in its colour, the drivetrain carries gold power and the clutch really separates, the hot bay glows red with pressure rings and steam, and the two air paths carry dirt that stops at the filters. Flat drawings stay as the no-WebGL fallback with the same controls. **The car scene is about 4–8 times heavier than the cutaway and has not been measured on a Chromebook**; it lowers its resolution automatically when frames are slow.
+
+## Previous save · 3D cutaway explainers (A52, part 1)
 
 The user rejected the flat lesson drawings ("terrible visuals for how a car works") and supplied a style spec plus concept images. Four of the eight path lessons (fire-push, push-spin, four-strokes, four-needs) now use a real-time 3D cutaway engine, `app/autolab/cutaway.js`: a sectioned block and head, piston with rings, connecting rod, an offset crank with counterweights, valves with springs, spark plug and injector, posed by `cycle()` from sim.mjs. Gas particles, fire, spark and gold force arrows follow the visual language in [VISUALS.md](VISUALS.md). The old SVG drawings remain as the no-WebGL fallback. Car-jobs, power-flow, bay-rules and air-paths are still flat (**4 of 8 lessons upgraded**). Not measured on a Chromebook or phone.
 
