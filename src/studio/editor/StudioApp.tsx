@@ -131,7 +131,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       else if (mod && k === "d") x.duplicate();
       else if (mod || (e.altKey && nudge)) return;
       else if (k === " " && !button) p?.toggle();
-      else if (k === "delete" || k === "backspace") x.remove();
+      else if (k === "delete" || k === "backspace") { if (!x.picking) x.remove(); }
       else if (k === "escape") x.select(x.scene.id, null, false);
       else if (k === "s") x.split();
       else if (nudge && x.layer) {

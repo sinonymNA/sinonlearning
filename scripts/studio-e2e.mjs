@@ -698,23 +698,80 @@ const tests = {
     return 'opened, edited and exported with no internet'
   },
 
-  // Old borders drawn by hand, a document read line by line, a look from a picture.
-  async tools() {
+  // Territories from real land: picked, drawn round, named, and changing by year.
+  async lands() {
     const { page, errors, close } = await open()
     await page.getByRole('button', { name: /^Blank/ }).click()
-    await setBoard(page, { meta: { title: 'Borders', soundEffects: false }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 4, camera: 'still', projection: 'mercator', focusCoords: [-85, 40], zoom: 5 }] })
-    await page.waitForTimeout(400)
+    await setBoard(page, { meta: { title: 'Borders', soundEffects: false }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 6, projection: 'mercator', focusCoords: [-85, 40], zoom: 5 }] })
     await page.locator('summary', { hasText: /^Territories/ }).click()
-    await button(page, 'Draw a territory').click()
+    const at = async (x, y) => page.mouse.click(...(await stageAt(page, x, y)))
+    // A rough ring means the land inside it.
+    await button(page, 'Draw round it').first().click()
     const ring = [[0.3, 0.3], [0.6, 0.25], [0.65, 0.55], [0.35, 0.6]]
-    for (const [x, y] of ring) { await page.mouse.click(...(await stageAt(page, x, y))); await page.waitForTimeout(60) }
-    await page.mouse.click(...(await stageAt(page, ...ring[0])))
+    await page.getByText('Click round the edge of the land').waitFor()
+    for (const [x, y] of ring) { await at(x, y); await page.waitForTimeout(60) }
+    await at(...ring[0])
     await page.getByRole('textbox', { name: 'Territory 1' }).fill('New France')
     let s = (await board(page)).scenes[0]
     assert.equal(s.areas.length, 1)
-    assert.equal(s.areas[0].points.length, 4)
     assert.equal(s.areas[0].label, 'New France')
-    assert.ok(s.areas[0].points.every(([lon, lat]) => lon < -50 && lon > -125 && lat > 15 && lat < 62), JSON.stringify(s.areas[0].points))
+    assert.ok(s.areas[0].lands.length > 5 && s.areas[0].lands.every((n) => /United States|Canada/.test(n)), s.areas[0].lands.join())
+    assert.deepEqual([s.areas[0].points, s.focusCoords, s.zoom], [[], [-85, 40], 5], 'and the shot is untouched')
+    // One click takes a province away, another puts it back. A drag only looks round.
+    const lands = s.areas[0].lands
+    await at(0.5, 0.45)
+    s = (await board(page)).scenes[0]
+    assert.equal(s.areas[0].lands.length, lands.length - 1)
+    await at(0.5, 0.45)
+    s = (await board(page)).scenes[0]
+    assert.deepEqual([...s.areas[0].lands].sort(), [...lands].sort())
+    await drag(page, await stageAt(page, 0.5, 0.45), await stageAt(page, 0.6, 0.5))
+    s = (await board(page)).scenes[0]
+    assert.deepEqual([s.areas[0].lands.length, s.focusCoords], [lands.length, [-85, 40]])
+    await page.getByTestId('pickbar').getByRole('button', { name: 'Done' }).click()
+    // By name, and years with changes.
+    await page.getByLabel('Add land by name').fill('iceland')
+    await page.getByRole('button', { name: /^Iceland/ }).click()
+    await page.getByLabel('In the year').fill('1712')
+    await button(page, 'It grows or shrinks').click()
+    await page.getByTestId('pickbar').waitFor()
+    await page.getByRole('textbox', { name: 'Change 1' }).fill('1763')
+    await page.getByTestId('step-0-0').getByLabel('Add land by name').fill('mexico')
+    await page.getByRole('button', { name: /^Mexico\s*\d/ }).click()
+    s = (await board(page)).scenes[0]
+    assert.ok(s.areas[0].lands.includes('Iceland'))
+    assert.deepEqual([s.areas[0].year, s.areas[0].steps[0].year, s.areas[0].steps[0].add, s.camera], [1712, 1763, ['Mexico'], 'follow'])
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getByTestId('pickbar').count(), 0)
+    assert.deepEqual(errors, [])
+    await close()
+    // On a phone, with a finger, by country; and picking nothing leaves nothing.
+    const phone = await open({ width: 390, height: 844 }, { hasTouch: true, isMobile: true })
+    await phone.page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(phone.page, { meta: { title: 'Borders', aspectRatio: '9:16' }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 4, projection: 'mercator', focusCoords: [2.5, 46.5], zoom: 9 }] })
+    await tool(phone.page, 'Edit')
+    await phone.page.locator('summary', { hasText: /^Territories/ }).click()
+    await button(phone.page, 'New territory').click()
+    await phone.page.getByTestId('pickbar').getByRole('button', { name: 'Done' }).click()
+    assert.equal((await board(phone.page)).scenes[0].areas.length, 0)
+    await tool(phone.page, 'Edit')
+    const open1 = phone.page.locator('summary', { hasText: /^Territories/ })
+    if (!(await button(phone.page, 'New territory').isVisible())) await open1.click()
+    await button(phone.page, 'New territory').click()
+    await button(phone.page, 'Whole countries').click()
+    await phone.page.touchscreen.tap(...(await stageAt(phone.page, 0.5, 0.5)))
+    assert.deepEqual((await board(phone.page)).scenes[0].areas[0].lands, ['France'])
+    const bar = await phone.page.getByTestId('pickbar').boundingBox()
+    assert.ok(bar.x >= 0 && bar.x + bar.width <= 390, JSON.stringify(bar))
+    assert.deepEqual(phone.errors, [])
+    await phone.close()
+    return 'drawn round, tapped, named and dated'
+  },
+
+  // A document read line by line, a look from a picture.
+  async tools() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
     // The document: a picture, then a box dragged round a line.
     await setBoard(page, { meta: { title: 'Doc', soundEffects: false }, scenes: [{ id: 'd', type: 'document', durationInSeconds: 4, caption: 'The deed' }] })
     await page.getByLabel('Upload clip or picture').setInputFiles(join(dir, 'square.png'))
@@ -725,7 +782,7 @@ const tests = {
     await button(page, 'Mark it').click()
     await page.getByLabel('Line 1, as written').fill('all goods *shall pay*')
     await page.getByLabel('In plain English').fill('You owe tax.')
-    s = (await board(page)).scenes[0]
+    let s = (await board(page)).scenes[0]
     near(s.spots[0].x, 0.2, 0.01, 'x'); near(s.spots[0].w, 0.6, 0.01, 'w'); near(s.spots[0].h, 0.1, 0.01, 'h')
     assert.equal(s.spots[0].plain, 'You owe tax.')
     assert.ok(s.durationInSeconds >= 5)
@@ -738,7 +795,7 @@ const tests = {
     assert.ok(r > g + 80, `the red of the picture leads: ${own.accent}`)
     assert.deepEqual(errors, [])
     await close()
-    return `a territory, a marked line, a look led by ${own.accent}`
+    return `a marked line, a look led by ${own.accent}`
   },
 
   // One story: a poster, slides with notes, and a vertical short.

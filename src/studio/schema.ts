@@ -144,12 +144,19 @@ export const routeSchema = z.object({
   at: when,
 });
 
-// Land that somebody held, sketched by the author: today's borders are not
-// those of the story. The coast trims it, so the sea side can be rough.
+// Land that somebody held. It is made of real provinces by name ("Virginia,
+// United States of America", or a whole "France"), or drawn by hand as a ring
+// of points that the coast trims. It can change in dated steps.
+const lands = z.array(z.string().max(120)).max(600).default([]);
+const year = z.number().int().min(-5000).max(2100).optional(); // below 0: BCE
 export const areaSchema = z.object({
   label: z.string().default(""),
   color: themed,
-  points: z.array(lonLat).min(3).max(80),
+  lands,
+  points: z.array(lonLat).max(80).default([]),
+  year, // when it looked like this: the clock on the map reads it
+  steps: z.array(z.object({ year, at: when, add: lands, drop: lands })).max(24).default([]),
+  style: z.enum(["held", "occupied", "claimed"]).default("held"), // solid, striped, or an open outline
   overSea: z.boolean().default(false),
   at: when,
   until: when, // when it is lost; left out: until the scene ends
@@ -161,10 +168,12 @@ export const mapSceneSchema = z.object({
   projection: z.enum(["naturalEarth1", "orthographic", "mercator"]).default("naturalEarth1"),
   focusCoords: lonLat,
   zoom: z.number().min(0.5).max(40).default(3),
-  camera: z.enum(["fly", "push", "still"]).default("fly"),
+  camera: z.enum(["fly", "push", "still", "follow"]).default("fly"), // "follow" keeps the territories in frame as they change
   pins: z.array(pinSchema).default([]),
   routes: z.array(routeSchema).default([]),
   areas: z.array(areaSchema).max(12).default([]),
+  clock: z.boolean().default(true), // the year on the map, when its land has years
+  water: z.boolean().default(false), // rivers and lakes
   // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
   highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when })).default([]),
   // The land carries today's borders. "auto" says so on a map of an older time; "none" leaves them off.
@@ -448,7 +457,7 @@ export const newId = (name: string) => `${name}-${Math.random().toString(36).sli
 
 const starters: Record<SceneType, object> = {
   title: { durationInSeconds: 4, title: "Your *big* title", kicker: "Chapter one" },
-  map: { durationInSeconds: 6, focusCoords: [15, 25], zoom: 1.4, headline: "Where it happened" },
+  map: { durationInSeconds: 6, focusCoords: [15, 25], zoom: 1.4, headline: "Where it happened", water: true },
   framedClip: { durationInSeconds: 6 },
   dataCallout: { durationInSeconds: 6, headline: "The number that matters", metric: "100" },
   quote: { durationInSeconds: 6, quote: "Type the quote, and star the *words that matter*.", speaker: "Who said it" },

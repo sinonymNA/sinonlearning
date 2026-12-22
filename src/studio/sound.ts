@@ -19,7 +19,10 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
   if (scene.type === "map") {
     scene.pins.forEach((_, i) => add("pop", pinAt(scene, i), 0.5));
     scene.routes.forEach((r, i) => add(r.style === "army" ? "steps" : "scratch", routeAt(scene, i), 0.25));
-    scene.areas.forEach((_, i) => add("scratch", areaAt(scene, i), 0.35));
+    scene.areas.forEach((_, i) => {
+      add("scratch", areaAt(scene, i), 0.35);
+      stepTimes(scene, i).forEach((at) => add("scratch", at, 0.28));
+    });
   }
   if (scene.type === "title") add("thud", 0.25, 0.5);
   if (scene.type === "framedClip" && scene.frameStyle !== "fullBleed") add("paper", 0.1, 0.35);
@@ -117,6 +120,35 @@ export const pinAt = (s: SceneOf<"map">, i: number) => land(s.pins[i].at, s.dura
 export const routeAt = (s: SceneOf<"map">, i: number) => land(s.routes[i].at, s.durationInSeconds, mapArrival(s) * 0.85 + i * 0.35);
 export const highlightAt = (s: SceneOf<"map">, i: number) => land(s.highlights[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.23);
 export const areaAt = (s: SceneOf<"map">, i: number) => land(s.areas[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.5);
+// When a territory changes. Left alone, its steps share the time that is left.
+export function stepTimes(s: SceneOf<"map">, i: number): number[] {
+  const a = s.areas[i], d = s.durationInSeconds, first = areaAt(s, i) + Math.min(1.8, d * 0.18), last = Math.max(first, Math.min(d, a.until ?? d) - 1.8);
+  let before = 0;
+  return a.steps.map((x, k) => (before = Math.max(before, land(x.at, d, a.steps.length > 1 ? first + ((last - first) * k) / (a.steps.length - 1) : (first + last) / 2))));
+}
+// How long the change takes: never so long that the next one catches it.
+export const stepSpan = (times: number[], k: number) => Math.min(1.7, Math.max(0.35, ((times[k + 1] ?? Infinity) - times[k]) * 0.85));
+// The year on the map at a moment. It runs from one dated change to the next.
+export function yearAt(s: SceneOf<"map">, at: number): number | null {
+  const keys = s.areas.flatMap((a, i) => { const t = stepTimes(s, i); return [[areaAt(s, i), a.year] as const, ...a.steps.map((x, k) => [t[k], x.year] as const)]; })
+    .filter((k): k is readonly [number, number] => k[1] !== undefined && k[0] < HIDDEN).sort((a, b) => a[0] - b[0]);
+  if (!keys.length) return null;
+  const next = keys.findIndex((k) => k[0] > at);
+  if (next === 0) return keys[0][1];
+  if (next < 0) return keys[keys.length - 1][1];
+  const [t0, y0] = keys[next - 1], [t1, y1] = keys[next];
+  return Math.round(y0 + (y1 - y0) * ((at - t0) / Math.max(0.01, t1 - t0)));
+}
+// "1206", "44 BC", "-44", "476 AD". Empty clears it; anything else is not a year yet.
+export function readYear(text: string): number | undefined | null {
+  const t = text.trim();
+  if (!t) return undefined;
+  const m = /^(?:ad|ce)?\s*(-?\d{1,4})\s*(bce?|ad|ce)?\.?$/i.exec(t);
+  if (!m) return null;
+  const y = Number(m[1]) * (/^b/i.test(m[2] ?? "") ? -1 : 1);
+  return y >= -5000 && y <= 2100 ? y : null;
+}
+export const yearName = (y: number) => (y <= 0 ? `${Math.max(1, -y)} BCE` : y < 500 ? `${y} CE` : String(y));
 // The page is seen whole first; then each marked line has an even share.
 export const spotTimes = (s: SceneOf<"document">) => {
   const d = s.durationInSeconds, first = Math.min(1.5, d * 0.2);

@@ -1,40 +1,45 @@
 // Animated atlas map: the camera flies to the focus, highlighted countries
 // fill in, routes draw themselves with something travelling along them, then
 // pins and labels land.
-import { geoGraticule10, geoPath } from "d3-geo";
+import { geoGraticule10, geoPath, type GeoPath } from "d3-geo";
 import { useContext, useId, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { MapScene as MapSceneData, Pin } from "../schema";
-import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, viewOf, type LonLat } from "../geo";
-import { ringOf, roomIn } from "../land";
-import { simplifyFor, thinLand } from "../lod";
-import { areaAt, highlightAt, mapArrival, pinAt, routeAt } from "../sound";
+import { cameraAt, detailFor, landsNow, makeProjection, screenPoint, settled, useLands, useWater, useWorld, viewOf, type LonLat, type Water } from "../geo";
+import { simplifyFor, thinLand, thinLines, type View } from "../lod";
+import { highlightAt, mapArrival, pinAt, routeAt, yearAt, yearName } from "../sound";
 import { oldMap } from "../era";
 import { cameraAt as closeIn } from "../camera";
 import { icons } from "../icons";
 import { widthOf } from "../type";
 import { contrast } from "../tidy";
+import { followed } from "./follow";
+import { nameSpot, TerritoryLand, useTerritories } from "./Territories";
 import { BehindWords, displayType, inkOn, isDark, MapBed, MapRim, progress, smooth, standOut, TitleStrips, useMount, usePop, usePortrait, useStyle, WorldBackdrop } from "./shared";
 
 const graticule = geoGraticule10();
 
 // Where the camera's target sits on screen, clear of the title block.
 export const focusSpot = (scene: MapSceneData, portrait: boolean): LonLat => {
+  // Following, it has framed the land itself: only room for the title is left.
+  if (scene.camera === "follow" && scene.areas.length) return [0.5, scene.headline || scene.subtitle ? 0.56 : 0.5];
   const wide = scene.projection !== "orthographic" && scene.zoom < 2;
   if (!(scene.headline || scene.subtitle) || wide) return [0.5, 0.47];
   return portrait ? [0.5, 0.52] : [0.58, 0.47];
 };
 
-export function mapCamera(scene: MapSceneData, previous: MapSceneData | null, frame: number, length: number, fps: number) {
+export function mapCamera(scene: MapSceneData, previous: MapSceneData | null, frame: number, length: number, fps: number, width: number, height: number) {
   const drift = frame / length;
+  const chase = followed(scene, landsNow(), frame / fps, width, height);
+  if (chase) return chase;
   if (scene.camera === "still") return settled(scene);
-  if (scene.camera === "push" && !previous) return { ...settled(scene), zoom: scene.zoom * (0.82 + 0.23 * smooth(Math.min(1, drift))) };
+  if ((scene.camera === "push" || scene.camera === "follow") && !previous) return { ...settled(scene), zoom: scene.zoom * (0.82 + 0.23 * smooth(Math.min(1, drift))) };
   return cameraAt(scene, previous, progress(frame, 0, mapArrival(scene) * fps, smooth), drift);
 }
 
 // The projection on screen at a frame, for clicks and drags on the map.
 export function mapProjection(scene: MapSceneData, previous: MapSceneData | null, frame: number, length: number, fps: number, width: number, height: number) {
-  const cam = mapCamera(scene, previous, frame, length, fps);
+  const cam = mapCamera(scene, previous, frame, length, fps, width, height);
   const proj = makeProjection(scene.projection, cam, width, height, focusSpot(scene, height > width));
   return { proj, toScreen: (c: LonLat) => screenPoint(scene.projection, proj, cam, c) };
 }
@@ -88,6 +93,27 @@ function marchPath(a: P, c: P, b: P, go: number): string {
   return "M" + [...left, [nx - dy * k, ny + dx * k], tip, [nx + dy * k, ny - dx * k], ...right].map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L") + "Z";
 }
 
+function Waters({ water, path, view, zoom, sea, line }: { water: Water; path: GeoPath; view: View; zoom: number; sea: string; line: string }) {
+  // Only the great rivers from afar; the rest as the camera comes closer.
+  const rank = zoom < 1.8 ? 2 : zoom < 3.2 ? 4 : 6;
+  return (
+    <>
+      {water.rivers.filter((r) => r.rank <= rank).map((r) => <path key={r.rank} d={path(thinLines(r.lines, view)) ?? ""} fill="none" stroke={line} strokeWidth={Math.max(2, 5.5 - r.rank * 0.6)} strokeLinecap="round" strokeLinejoin="round" />)}
+      <path d={path(thinLand(water.lakes, view)) ?? ""} fill={sea} stroke={line} strokeWidth={2.5} strokeLinejoin="round" />
+    </>
+  );
+}
+
+// The year, turning over as the borders move.
+function Clock({ year, right, top, low, on }: { year: number; right: number; top: number; low: number | null; on: number }) {
+  const { t, f } = useStyle(), text = yearName(year), size = low ? 104 : 92;
+  // Figures of different widths must not make it shiver.
+  const wide = Math.max(widthOf(text.replace(/\d/g, "0"), f, size), widthOf(text, f, size)) + size * 0.7;
+  return (
+    <div style={{ position: "absolute", ...(low ? { left: "50%", marginLeft: -wide / 2, top: low } : { right, top }), width: wide, textAlign: "center", opacity: on, backgroundColor: t.card, color: t.onCard, boxShadow: `0 10px 0 ${t.accent}`, padding: "6px 0 14px", whiteSpace: "nowrap", ...displayType(f, size) }}>{text}</div>
+  );
+}
+
 export function MapScene({ scene, previous }: { scene: MapSceneData; previous: MapSceneData | null }) {
   const behind = useContext(BehindWords);
   const { t, f, length, story } = useStyle();
@@ -96,8 +122,10 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const portrait = usePortrait();
   const pop = usePop();
   const mount = useMount();
-  const world = useWorld(detailFor(scene.zoom));
-  const cam = mapCamera(scene, previous, frame, length, fps);
+  const lands = useLands(scene.areas.some((a) => a.lands.length > 0 || a.steps.length > 0) || scene.camera === "follow"), water = useWater(scene.water);
+  const cam = mapCamera(scene, previous, frame, length, fps, width, height);
+  // A camera that moves a lot changes maps on the way only if it must.
+  const world = useWorld(detailFor(scene.camera === "follow" ? cam.zoom : scene.zoom));
   const globe = scene.projection === "orthographic";
   const spot = focusSpot(scene, portrait);
   const proj = makeProjection(scene.projection, cam, width, height, spot);
@@ -118,7 +146,6 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const fillStart = (i: number) => highlightAt(scene, i) * fps;
 
   const coast = "coast" + useId().replace(/\W/g, "");
-  const rings = useMemo(() => scene.areas.map((x) => ringOf(x.points)), [scene.areas]);
   // Colours that stand out from the land and from each other.
   const landColors = useMemo(() => [t.accent, t.sides?.[0], t.highlight, t.sides?.[1], t.ocean].filter((c, i, all): c is string => !!c && contrast(c, t.land) >= 1.7 && all.slice(0, i).every((o) => !o || contrast(o, t.land) < 1.7 || apart(o, c) > 90)), [t]);
   const pins = scene.pins.map((pin, i) => ({ pin, i, p: at(pin.coords) })).filter((x) => x.p);
@@ -131,18 +158,20 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     return { left, wide, x, y: p[1] + (Math.abs(x - want) > 1 ? -78 : flag ? -62 : 0) };
   };
   const tags = pins.map(({ pin, p }) => { const g = tagOf(pin, p!); return { l: Math.min(g.x, p![0] - 24), r: Math.max(g.x + (pin.label ? g.wide : 0), p![0] + 24), t: Math.min(g.y - letters * 0.8, p![1] - 24), b: Math.max(g.y + letters * 0.8, p![1] + 24) }; });
-  const areas = scene.areas.map((x, i) => {
-    const from = areaAt(scene, i) * fps, gone = x.until === undefined ? 0 : progress(frame, x.until * fps, x.until * fps + 20);
-    return { x, i, d: path(rings[i]) ?? "", mid: path.centroid(rings[i]) as P, room: roomIn(x.points.map(at).filter((c): c is P => !!c), (path.centroid(rings[i]) as P)[1]), edge: progress(frame, from, from + 30, smooth), fill: progress(frame, from + 14, from + 36), on: 1 - gone, color: x.color ?? landColors[i % landColors.length] };
-  }).map((a) => {
-    if (!a.x.label || !a.mid.every(Number.isFinite)) return { ...a, name: null };
+  const year = scene.clock ? yearAt(scene, frame / fps) : null;
+  const territories = useTerritories(scene, lands, frame, fps, landColors), draw = { path: outline, proj, view, land: t.land, dark, coast, width, height, toScreen: at };
+  const names: { l: number; r: number; t: number; b: number }[] = []; // taken by the names before
+  const areas = territories.map((x) => ({ x, spot: x.area.label && x.on > 0 ? nameSpot(x, draw, ([a, b]) => a > mount.x + 90 && a < mount.x + mount.w - 90 && b > mount.y + 60 && b < mount.y + mount.h - 60) : null, color: x.color }))
+  .map((a) => {
+    if (!a.spot) return { ...a, name: null };
     // As large as its land allows, as a mapmaker letters it, and never past the map.
-    const [l, r] = a.room ?? [a.mid[0], a.mid[0]], unit = widthOf(a.x.label, f, 1.02) + a.x.label.length * 0.04;
-    const size = Math.min(Math.max(portrait ? 38 : 32, Math.min(76, ((r - l) * 0.84) / unit)), (mount.w - 48) / unit), wide = unit * size;
-    const x = Math.min(mount.x + mount.w - wide - 20, Math.max(mount.x + 20, (l + r - wide) / 2)), y = Math.min(mount.y + mount.h - 90, Math.max(mount.y + 20, a.mid[1] - size * 0.67));
+    const [l, r] = a.spot.room.map((v) => Math.min(mount.x + mount.w, Math.max(mount.x, v))), label = a.x.area.label, unit = widthOf(label, f, 1.02) + label.length * 0.04;
+    const size = Math.min(Math.max(portrait ? 38 : 32, Math.min(96, ((r - l) * 0.84) / unit)), (mount.w - 48) / unit), wide = unit * size;
+    const x = Math.min(mount.x + mount.w - wide - 20, Math.max(mount.x + 20, (l + r - wide) / 2)), y = Math.min(mount.y + mount.h - 90, Math.max(mount.y + 20, a.spot.mid[1] - size * 0.67));
     // Clear of the pins and their labels, if there is room above or below.
-    const clear = [0, 1.7, -1.7, 2.8, -2.8, 4, -4].map((n) => y + n * size).find((top) => top > mount.y + 10 && top + size * 1.4 < mount.y + mount.h - 10 && tags.every((g) => x + wide + 14 < g.l || x - 14 > g.r || top + size * 1.5 < g.t || top - 8 > g.b)) ?? y;
-    return { ...a, name: { size, wide, spills: wide > (r - l) * 0.86 || clear !== y, x, y: clear } };
+    const clear = [0, 1.7, -1.7, 2.8, -2.8, 4, -4].map((n) => y + n * size).find((top) => top > mount.y + 10 && top + size * 1.4 < mount.y + mount.h - 10 && [...tags, ...names].every((g) => x + wide + 14 < g.l || x - 14 > g.r || top + size * 1.5 < g.t || top - 8 > g.b)) ?? y;
+    names.push({ l: x, r: x + wide, t: clear, b: clear + size * 1.4 });
+    return { ...a, name: { size, wide, spills: a.x.area.style !== "held" || wide > (r - l) * 0.86 || clear !== y, x, y: clear } };
   });
   // Is there a territory's name where this label would go?
   const taken = (x: number, top: number, wide: number) => areas.some(({ name }) => name && x + wide / 2 > name.x - 14 && x - wide / 2 < name.x + name.wide + 14 && top + 62 > name.y && top < name.y + name.size * 1.4);
@@ -168,6 +197,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
       {/* In a world the map is a piece of its own: on the page, or in a frame. */}
       <svg width={width} height={height} style={{ position: "absolute", inset: 0, ...(t.world ? { clipPath: `inset(${mount.y}px ${width - mount.x - mount.w}px ${height - mount.y - mount.h}px ${mount.x}px)` } : {}) }}>
         {globe && cam.zoom < 2.2 && !t.world && <circle cx={width * spot[0]} cy={height * spot[1]} r={proj.scale() + 26} fill={t.contour} fillOpacity={0.55} />}
+        {/* Close up, a flat map has no end: the sea goes on past the pole. */}
+        {!globe && cam.zoom > 1.3 && <path d={`M0 0H${width}V${height}H0Z${path({ type: "Sphere" }) ?? ""}`} fillRule="evenodd" fill={t.ocean} fillOpacity={(t.world === "journal" ? 0.4 : 1) * progress(cam.zoom, 1.3, 1.8)} />}
         <path d={path({ type: "Sphere" }) ?? ""} fill={t.ocean} fillOpacity={t.world === "journal" ? 0.4 : 1} stroke={t.world && globe ? t.landSide : "none"} strokeWidth={4} />
         <path d={path(graticule) ?? ""} fill="none" stroke={t.waterline} strokeOpacity={0.35} strokeWidth={2} />
         {/* Rings of colour around the coast, as on an engraved chart. */}
@@ -181,14 +212,11 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           if (!country || on <= 0) return null;
           return <path key={i} d={outline(thinLand(country.strands, view)) ?? ""} fill={h.color ?? t.highlight} fillOpacity={on} />;
         })}
-        {areas.some((x) => x.edge > 0 && x.on > 0 && !x.x.overSea) && <defs><clipPath id={coast}><path d={land} /></clipPath></defs>}
-        {areas.map(({ x, i, d, edge, fill, on, color }) => edge > 0 && on > 0 && (
-          <g key={i} opacity={on} clipPath={x.overSea ? undefined : `url(#${coast})`}>
-            <path d={d} fill={color} fillOpacity={fill * 0.72} />
-            <path d={d} fill="none" stroke={dark} strokeWidth={x.overSea ? 9 : 16} strokeLinejoin="round" strokeLinecap="round" pathLength={100} strokeDasharray={edge < 1 ? "100 100" : undefined} strokeDashoffset={edge < 1 ? 100 - edge * 100 : undefined} />
-          </g>
-        ))}
         {shown && scene.borders !== "none" && <path d={outline(shown.borders) ?? ""} fill="none" stroke={t.border} strokeWidth={2.5} strokeLinejoin="round" />}
+        {territories.some((x) => x.on > 0) && <defs><clipPath id={coast}><path d={land} /></clipPath></defs>}
+        <TerritoryLand list={territories} d={draw} />
+        {water && <Waters water={water} path={outline} view={view} zoom={cam.zoom} sea={t.ocean} line={t.waterline} />}
+        {territories.some((x) => x.on > 0) && t.world && <path d={land} fill="none" stroke={t.landSide} strokeWidth={2.5} strokeLinejoin="round" />}
         {routes.map((x) => {
           if (!x) return null;
           if (x.march) return <path key={x.i} d={x.march} fill={x.color} stroke={dark} strokeWidth={9} strokeLinejoin="round" paintOrder="stroke" />;
@@ -228,10 +256,11 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           </div>
         );
       })}
-      {areas.map(({ x, i, name, fill, on, color }) => {
-        if (!name || fill <= 0 || on <= 0) return null;
+      {areas.map(({ x, name, color }) => {
+        const seen = x.on * (x.now > 0 ? 1 : progress(x.go, 0.25, 0.7));
+        if (!name || seen <= 0) return null;
         return (
-          <div key={i} style={{ position: "absolute", left: name.x, top: name.y, width: name.wide, textAlign: "center", whiteSpace: "nowrap", opacity: fill * on, color: color === t.accent ? t.onAccent : inkOn(color), ...displayType(f, name.size), letterSpacing: name.size * 0.035, ...(name.spills ? { backgroundColor: color, boxShadow: `0 0 0 ${name.size * 0.2}px ${color}` } : {}) }}>{x.label}</div>
+          <div key={x.i} style={{ position: "absolute", left: name.x, top: name.y, width: name.wide, textAlign: "center", whiteSpace: "nowrap", opacity: seen, color: color === t.accent ? t.onAccent : inkOn(color), ...displayType(f, name.size), letterSpacing: name.size * 0.035, ...(name.spills ? { backgroundColor: color, boxShadow: `0 0 0 ${name.size * 0.2}px ${color}` } : {}) }}>{x.area.label}</div>
         );
       })}
       {routes.map((x) => {
@@ -273,6 +302,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           </div>
         );
       })}
+      {year !== null && <Clock year={year} right={width - mount.x - mount.w + (t.world ? 40 : 70)} top={mount.y + (t.world ? 40 : 76)} low={portrait ? mount.y + mount.h * 0.86 : null} on={progress(frame, 6, 18)} />}
       <TitleStrips headline={scene.headline} subtitle={scene.subtitle} w={portrait ? Math.min(900, mount.w - 80) : 900} style={{ opacity: Math.max(0, 1 - (closeIn(scene.shots, frame / fps).zoom - 1) * 2.5), left: mount.x + (t.world ? 40 : portrait ? 70 : 80), top: mount.y + (t.world ? 40 : portrait ? 150 : 76) }} />
     </AbsoluteFill>
   );

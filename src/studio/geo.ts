@@ -1,14 +1,15 @@
 // World geometry and the map camera. Land comes from the bundled Natural Earth
 // data in world-atlas (public domain): no tiles, no API keys. Wide shots use
 // the 1:110m set, close shots the 1:50m set.
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDelayRender } from "remotion";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import type { MultiPolygon } from "geojson";
 import type { GeoProjection } from "d3-geo";
 import { geoDistance, geoMercator, geoNaturalEarth1, geoOrthographic } from "d3-geo";
-import { prepare, prepareLand, type Prepared, type Strand, type View } from "./lod";
+import { readLands, type Lands } from "./lands";
+import { prepare, prepareLand, prepareLines, type Prepared, type Strand, type View } from "./lod";
 import type { CountryInfo } from "./places";
 import type { MapScene } from "./schema";
 
@@ -63,27 +64,52 @@ export const detailFor = (zoom: number): Detail => (zoom >= 3 ? "50m" : "110m");
 // Returns the world once loaded. An export waits on the delayRender handle, so
 // no exported frame is ever missing its land.
 export function useWorld(detail: Detail): World | null {
+  return useLoaded(loaded.get(detail) ?? null, () => loadWorld(detail), detail);
+}
+function useLoaded<T>(have: T | null, load: () => Promise<unknown>, what: string): T | null {
   const { delayRender, continueRender } = useDelayRender();
   const [, refresh] = useState(0);
-  const world = loaded.get(detail) ?? null;
-  const ready = world !== null;
+  const ready = have !== null, go = useRef(load);
+  useLayoutEffect(() => {
+    go.current = load;
+  });
   useLayoutEffect(() => {
     if (ready) return;
-    const handle = delayRender("Loading map data " + detail);
+    const handle = delayRender("Loading map data " + what);
     return () => continueRender(handle);
-  }, [ready, detail, delayRender, continueRender]);
+  }, [ready, what, delayRender, continueRender]);
   useEffect(() => {
     if (ready) return;
     let live = true;
-    loadWorld(detail)
+    go.current()
       .then(() => live && refresh((n) => n + 1))
       .catch((e) => console.error("Map data failed to load", e));
     return () => {
       live = false;
     };
-  }, [ready, detail]);
-  return world;
+  }, [ready, what]);
+  return have;
 }
+
+// Provinces for territories, and rivers and lakes: fetched only by a map that uses them.
+export type Water = { lakes: Strand[][]; rivers: { rank: number; lines: Strand[] }[] };
+const got: { lands: Lands | null; water: Water | null } = { lands: null, water: null }, asked: { lands?: Promise<Lands>; water?: Promise<Water> } = {};
+const json = (file: string) => fetch(`/studio/map/${file}.json`).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json() as Promise<Topology>; });
+export const landsNow = () => got.lands;
+export const loadLands = (): Promise<Lands> =>
+  (asked.lands ??= json("lands").then((t) => (got.lands = readLands(t))).catch((e) => { asked.lands = undefined; throw e; }));
+const loadWater = (): Promise<Water> =>
+  (asked.water ??= json("water").then((t) => {
+    const { lakes, rivers } = t.objects as { lakes: GeometryCollection; rivers: GeometryCollection<{ scalerank: number }> };
+    const ranks = [...new Set(rivers.geometries.map((g) => (g.properties as { scalerank: number }).scalerank))];
+    return (got.water = {
+      lakes: feature(t, lakes).features.flatMap((f) => (f.geometry.type === "Polygon" ? prepareLand({ type: "MultiPolygon", coordinates: [f.geometry.coordinates] }) : prepareLand(f.geometry as MultiPolygon))),
+      rivers: ranks.map((rank) => ({ rank, lines: prepareLines({ type: "MultiLineString", coordinates: feature(t, { ...rivers, geometries: rivers.geometries.filter((g) => (g.properties as { scalerank: number }).scalerank === rank) }).features.flatMap((f) => (f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [])) }) })),
+    });
+  }).catch((e) => { asked.water = undefined; throw e; }));
+const none = {} as never;
+export const useLands = (wanted: boolean): Lands | null => { const l = useLoaded(wanted ? got.lands : none, loadLands, "lands"); return wanted ? l : null; };
+export const useWater = (wanted: boolean): Water | null => { const w = useLoaded(wanted ? got.water : none, loadWater, "water"); return wanted ? w : null; };
 
 export type LonLat = [number, number];
 export type Camera = { lon: number; lat: number; zoom: number };

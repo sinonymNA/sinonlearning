@@ -1,6 +1,6 @@
 // The inspector: every setting of the selected scene or layer.
 import { useDeferredValue, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
@@ -13,6 +13,7 @@ import { SceneStill } from "./Timeline";
 import { haloColors } from "../scenes/Layers";
 import { moveLayer } from "../actions";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, lime, ListField, note, NumberField, primary, Section, SelectField, SliderField, TextField, warn } from "./fields";
+import { TerritoriesForm } from "./Territories";
 import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
 import { diveTimes, spotTimes } from "../sound";
@@ -117,7 +118,7 @@ function Coords({ name, value, onChange }: { name: string; value: [number, numbe
 }
 
 function MapForm({ scene }: { scene: SceneOf<"map"> }) {
-  const { setScene: set, pinning, setPinning, outline, setOutline, closeOutline, player, sb } = useStudio();
+  const { setScene: set, pinning, setPinning, sb } = useStudio();
   const { year } = storyAt(sb, sb.scenes.indexOf(scene));
   const pin = (i: number, p: Partial<Pin>, k = Object.keys(p).join()) => set({ pins: at(scene.pins, i, p) }, `pin${i}${k}`);
   const route = (i: number, p: Partial<Route>, k = Object.keys(p).join()) => set({ routes: at(scene.routes, i, p) }, `route${i}${k}`);
@@ -130,7 +131,9 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         <p className={note}>On the video: drag the map to move it, scroll to zoom, drag a pin to move it.</p>
         <SliderField label="Zoom" min={0.8} max={24} step={0.1} value={scene.zoom} show={(v) => `${v.toFixed(1)}×`} onChange={(zoom) => set({ zoom })} />
         <ChoiceField label="Map" value={scene.projection} options={[["orthographic", "Globe"], ["naturalEarth1", "Flat"], ["mercator", "Mercator"]]} onChange={(projection) => set({ projection })} />
-        <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"]]} onChange={(camera) => set({ camera })} />
+        <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"], ["follow", "Follow the land"]]} onChange={(camera) => set({ camera })} />
+        {scene.camera === "follow" && <p className={note}>{scene.areas.length ? "The camera frames the territories and moves as they change." : "Add a territory for it to follow."}</p>}
+        <CheckField label="Rivers and lakes" checked={scene.water} onChange={(water) => set({ water })} />
         <ChoiceField label="Borders" value={scene.borders} options={[["auto", "Say they are modern"], ["none", "Leave them off"], ["plain", "Just draw them"]]} onChange={(borders) => set({ borders })} />
         {oldMap(year) && scene.borders !== "none" && <p className={note}>This part of the story is about {year}. The map only knows today’s borders, so it says so in the margin.</p>}
       </Section>
@@ -149,23 +152,7 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         ))}
         {scene.highlights.length > 0 && <p className={note}>These are today&apos;s borders. Say so if the story is older than they are.</p>}
       </Section>
-      <Section title={`Territories (${scene.areas.length})`} open={scene.areas.length > 0}>
-        <button type="button" aria-pressed={!!outline} className={button + (outline ? " !bg-[#F0BE4E]" : "")} onClick={() => { player.current?.pause(); if (outline) closeOutline(); else setOutline([]); }}><PenLine size={14} /> {outline ? "Done" : "Draw a territory"}</button>
-        <p className={note}>For borders as they were. Click round the land on the video. Go straight over the sea: the coast trims it.</p>
-        {scene.areas.map((a, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
-            <div className="flex items-end gap-1">
-              <TextField label={`Territory ${i + 1}`} value={a.label} placeholder="New France" onChange={(label) => set({ areas: at(scene.areas, i, { label }) }, `al${i}`)} />
-              <button type="button" className={iconButton} aria-label={`Remove territory ${i + 1}`} onClick={() => set({ areas: without(scene.areas, i) }, "")}><Trash2 size={15} /></button>
-            </div>
-            <div className="flex gap-2">
-              <ColorField label="Colour" value={a.color} onChange={(color) => set({ areas: at(scene.areas, i, { color }) }, `ac${i}`)} />
-              <NumberField label="Gone after (seconds)" min={0} max={120} step={0.5} value={a.until ?? scene.durationInSeconds} onChange={(v) => set({ areas: at(scene.areas, i, { until: v >= scene.durationInSeconds ? undefined : v }) }, `au${i}`)} />
-            </div>
-            <CheckField label="Colour the sea too" checked={a.overSea} onChange={(overSea) => set({ areas: at(scene.areas, i, { overSea }) }, "")} />
-          </div>
-        ))}
-      </Section>
+      <TerritoriesForm scene={scene} />
       <Section title={`Pins (${scene.pins.length})`}>
         <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[#F0BE4E]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
         {scene.pins.map((p, i) => (

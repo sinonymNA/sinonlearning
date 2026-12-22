@@ -2,7 +2,7 @@
 // Each can be moved by hand, by tapping along with the recording, or onto the
 // word in the narration that names it. Pure.
 import type { Layer, Scene } from "./schema.ts";
-import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, versusTimes } from "./sound.ts";
+import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, stepTimes, versusTimes, yearName } from "./sound.ts";
 import { unstar, wordTimes } from "./text.ts";
 import { spoken } from "./type.ts";
 
@@ -35,6 +35,11 @@ export function momentsOf(scene: Scene): Moment[] {
     scene.pins.forEach((p, i) => entry("pins", i, p.label || `Pin ${i + 1}`, p.label, pinAt(scene, i), p.at !== undefined));
     scene.routes.forEach((r, i) => entry("routes", i, r.label ? `Route: ${r.label}` : `Route ${i + 1}`, r.label ?? "", routeAt(scene, i), r.at !== undefined));
     scene.areas.forEach((r, i) => entry("areas", i, r.label ? `Land: ${r.label}` : `Territory ${i + 1}`, r.label, areaAt(scene, i), r.at !== undefined));
+    scene.areas.forEach((a, i) => {
+      const t = stepTimes(scene, i);
+      a.steps.forEach((x, k) => list.push({ key: `areas:${i}:${k}`, name: short(`${a.label || `Territory ${i + 1}`}, ${x.year === undefined ? `step ${k + 1}` : yearName(x.year)}`), words: x.year === undefined ? "" : String(Math.abs(x.year)), at: t[k], own: x.at !== undefined,
+        put: (s, v) => (s.type !== "map" ? s : { ...s, areas: s.areas.map((b, j) => (j !== i ? b : { ...b, steps: b.steps.map((y, m) => (m === k ? { ...y, at: v } : y)) })) }) }));
+    });
   } else if (scene.type === "document") {
     const t = spotTimes(scene);
     scene.spots.forEach((x, i) => entry("spots", i, x.words || x.plain || `Line ${i + 1}`, `${x.words} ${x.plain}`, t[i], x.at !== undefined));

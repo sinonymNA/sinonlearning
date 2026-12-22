@@ -4,7 +4,11 @@ import { Player } from "@remotion/player";
 import { arrivals, VideoComposition } from "../VideoComposition";
 import { mapProjection } from "../scenes/MapScene";
 import { sceneFrames, totalFrames, type Layer, type SceneOf } from "../schema";
-import { sceneAt } from "../actions";
+import { sceneAt, withScene } from "../actions";
+import { held, landAt, type Land } from "../lands";
+import { geoPath } from "d3-geo";
+import { pickScene } from "./picking";
+import { useLandList } from "./Territories";
 import { cameraAt, cssOf, type View } from "../camera";
 import { cityNear } from "../places";
 import type { LonLat } from "../geo";
@@ -21,7 +25,7 @@ type Drag =
   | { kind: "turn"; layer: Layer; from: number }
   | { kind: "pinch"; layer: Layer; mid: [number, number]; apart: number; angle: number }
   | { kind: "pinchMap"; scene: SceneOf<"map">; apart: number }
-  | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number }
+  | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number; tap?: boolean }
   | { kind: "pin"; scene: SceneOf<"map">; i: number };
 
 export function Stage() {
@@ -38,16 +42,20 @@ export function Stage() {
   const stroke = useRef(0); // each drag is its own step to undo
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
-  const inputProps = useMemo(() => ({ storyboard: sb }), [sb]);
+  const lands = useLandList(), { picking } = s;
+  // While land is picked, the map is a plain working copy of itself.
+  const board = useMemo(() => (picking && lands ? withScene(sb, picking.scene, (x) => (x.type === "map" ? pickScene(x, lands, picking) : x)) : sb), [sb, picking, lands]);
+  const inputProps = useMemo(() => ({ storyboard: board }), [board]);
+  const [over, setOver] = useState<Land | null>(null);
 
   // The scene on screen, and for a map how its coordinates sit there.
   function onScreen() {
     const frame = player.current?.getCurrentFrame() ?? 0;
-    const at = sceneAt(sb, frame);
-    const now = sb.scenes[at.index];
+    const at = sceneAt(board, frame);
+    const now = board.scenes[at.index];
     if (now.type !== "map") return { now, map: null };
-    const before = sb.scenes[at.index - 1];
-    const previous = arrivals(sb)[at.index] === "flow" && before?.type === "map" ? before : null;
+    const before = board.scenes[at.index - 1];
+    const previous = arrivals(board)[at.index] === "flow" && before?.type === "map" ? before : null;
     return { now, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
   }
   function view(): View {
@@ -62,9 +70,9 @@ export function Stage() {
 
   // The outline follows the layer's real height, which for text only the page
   // itself knows.
-  const live = useRef({ layer, sb });
+  const live = useRef({ layer, sb: board });
   useEffect(() => {
-    live.current = { layer, sb };
+    live.current = { layer, sb: board };
   });
   const selected = layer?.id;
   useEffect(() => {
@@ -96,7 +104,9 @@ export function Stage() {
       const { map } = onScreen();
       if (!map || playing) return;
       e.preventDefault();
-      s.setScene({ zoom: round(clamp(map.scene.zoom * Math.exp(-e.deltaY * 0.0014), 0.8, 24), 100) }, "zoom", map.scene.id);
+      const zoom = round(clamp(map.scene.zoom * Math.exp(-e.deltaY * 0.0014), 0.8, 24), 100);
+      if (picking) s.setPicking({ zoom });
+      else s.setScene({ zoom }, "zoom", map.scene.id);
     };
   });
   useEffect(() => {
@@ -169,6 +179,10 @@ export function Stage() {
       if (s.outline.length < 80) s.setOutline([...s.outline, [round(c[0], 100), round(c[1], 100)]]);
       return;
     }
+    if (picking && map) {
+      drag.current = { kind: "map", scene: map.scene, x: p.x, y: p.y, scale: map.proj.scale(), tap: true };
+      return;
+    }
     if (s.pinning && map) {
       const c = map.proj.invert?.([p.x * width, p.y * height]);
       s.setPinning(false);
@@ -198,12 +212,18 @@ export function Stage() {
   function move(e: RPointer<HTMLDivElement>) {
     if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, spot(e));
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      if (picking && !s.outline && e.pointerType === "mouse") setOver(landUnder(e) ?? null);
+      return;
+    }
     const p = spot(e);
     if (d.kind === "pinch" || d.kind === "pinchMap") {
       if (fingers.current.size < 2) return;
       const now = pinch();
-      if (d.kind === "pinchMap") return s.setScene({ zoom: round(clamp((d.scene.zoom * now.apart) / d.apart, 0.8, 24), 100) }, "drag" + stroke.current, d.scene.id);
+      if (d.kind === "pinchMap") {
+        const zoom = round(clamp((d.scene.zoom * now.apart) / d.apart, 0.8, 24), 100);
+        return picking ? s.setPicking({ zoom }) : s.setScene({ zoom }, "drag" + stroke.current, d.scene.id);
+      }
       let turn = d.layer.rotation + ((now.angle - d.angle) * 180) / Math.PI;
       turn = ((((turn + 180) % 360) + 360) % 360) - 180;
       // Level is easy to find again.
@@ -213,11 +233,14 @@ export function Stage() {
     if (d.kind === "map") {
       const deg = 57.3 / d.scale, [lon, lat] = d.scene.focusCoords;
       const dx = (p.x - d.x) * width, dy = (p.y - d.y) * height;
-      if (Math.hypot(dx, dy) < 4) return;
+      if (Math.hypot(dx, dy) < (d.tap ? 12 / p.scale : 4)) return;
+      d.tap = false;
       const cos = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
       const x = lon - (dx * deg) / (d.scene.projection === "orthographic" ? cos : 1);
       const y = lat + dy * deg * (d.scene.projection === "mercator" ? cos : 1);
-      s.setScene({ focusCoords: [round(((((x + 180) % 360) + 360) % 360) - 180, 100), round(clamp(y, -85, 85), 100)] }, "drag" + stroke.current, d.scene.id);
+      const focusCoords: LonLat = [round(((((x + 180) % 360) + 360) % 360) - 180, 100), round(clamp(y, -85, 85), 100)];
+      if (picking) s.setPicking({ focusCoords });
+      else s.setScene({ focusCoords }, "drag" + stroke.current, d.scene.id);
     } else if (d.kind === "pin") {
       const { map } = onScreen();
       const c = map?.proj.invert?.([p.x * width, p.y * height]);
@@ -248,7 +271,26 @@ export function Stage() {
       }
     }
   }
+  // The province under the pointer. A little way off the coast still counts.
+  function landUnder(e: { clientX: number; clientY: number }): Land | undefined {
+    const { map } = onScreen(), p = spot(e);
+    if (!map || !lands) return;
+    for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) {
+      const c = map.proj.invert?.([p.x * width + dx / p.scale, p.y * height + dy / p.scale]);
+      const land = c && c.every(Number.isFinite) ? landAt(lands, c as LonLat) : undefined;
+      if (land) return land;
+    }
+  }
   function up(e: RPointer<HTMLDivElement>) {
+    const d = drag.current;
+    if (d?.kind === "map" && d.tap && e.type === "pointerup" && picking && lands && scene.type === "map") {
+      const land = landUnder(e);
+      if (!land) s.say("That is the sea.");
+      else {
+        const ids = picking.whole ? lands.whole.get(land.country)! : [land.i], now = new Set(held(lands, scene.areas[picking.i])[picking.step + 1]);
+        s.pickLand(ids, !ids.every((i) => now.has(i)));
+      }
+    }
     fingers.current.delete(e.pointerId);
     drag.current = null;
     setGuides({});
@@ -283,7 +325,7 @@ export function Stage() {
           />
           <div
             ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
-            className={`absolute inset-0 touch-none outline-none ${s.pinning || s.outline || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            className={`absolute inset-0 touch-none outline-none ${s.pinning || s.outline || picking || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onDoubleClick={() => layer?.kind === "text" && document.querySelector<HTMLTextAreaElement>("#inspector textarea")?.select()}
           >
             <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
@@ -307,7 +349,8 @@ export function Stage() {
               </>
             )}
             </div>
-            {s.outline && <Sketch points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={s.closeOutline} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
+            {picking && lands && !s.outline && <PickBar over={over} toPath={(l) => { const m = onScreen().map; return m ? geoPath(m.proj)({ type: "MultiPolygon", coordinates: l.shape }) ?? "" : ""; }} width={width} height={height} />}
+            {s.outline && <Sketch points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
             {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
@@ -316,8 +359,38 @@ export function Stage() {
   );
 }
 
+// While land is picked: what is under the pointer, and how to pick.
+function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (l: Land) => string; width: number; height: number }) {
+  const { picking, setPicking, setOutline, stopPicking } = useStudio();
+  const [line, setLine] = useState("");
+  const { focusCoords, zoom } = picking ?? {};
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setLine(over ? toPath(over) : ""));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- redrawn when the land or the view changes
+  }, [over, focusCoords, zoom]);
+  if (!picking) return null;
+  const by = (k: number) => setPicking({ zoom: round(clamp(picking.zoom * k, 0.8, 24), 100) });
+  const chip = "min-h-9 cursor-pointer rounded-lg px-3 text-[13px] font-bold";
+  return (
+    <>
+      {line && <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full"><path d={line} fill="#F0BE4E" fillOpacity={0.3} stroke="#2B2119" strokeWidth={4} strokeLinejoin="round" /></svg>}
+      <div className="pointer-events-none absolute inset-x-1 top-1.5 flex flex-wrap items-start justify-center gap-1.5 lg:top-2" data-testid="pickbar">
+        <span className="hidden max-w-60 truncate rounded-lg bg-[#2B2119] px-3 py-2 text-[13px] font-bold text-white lg:block">{over ? (over.name === over.country ? over.name : over.full) : picking.step < 0 ? "Click land to add it" : "Click land it wins or loses"}</span>
+        <div className="pointer-events-auto flex gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" aria-pressed={picking.whole} className={`${chip} ${picking.whole ? "bg-[#F0BE4E] text-[#1F1A15]" : "bg-white text-[#1F1A15]"}`} onClick={() => setPicking({ whole: !picking.whole })}>Whole countries</button>
+          <button type="button" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => setOutline([])}>Draw round it</button>
+          <button type="button" aria-label="Zoom out" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1 / 1.5)}>−</button>
+          <button type="button" aria-label="Zoom in" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1.5)}>+</button>
+          <button type="button" className={`${chip} bg-[#2B2119] text-white`} onClick={stopPicking}>Done</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 // The territory being sketched, over the map.
-function Sketch({ points, width, height, toScreen, onDone, onBack }: { points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onBack: () => void }) {
+function Sketch({ points, width, height, toScreen, onDone, onKeep, onBack }: { points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onKeep?: () => void; onBack: () => void }) {
   const [line, setLine] = useState<[number, number][]>([]);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -338,6 +411,7 @@ function Sketch({ points, width, height, toScreen, onDone, onBack }: { points: [
         <span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">{points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
         {points.length > 0 && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onBack}>Undo point</button>}
         {points.length > 2 && <button type="button" className="cursor-pointer rounded-lg bg-[#F0BE4E] px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onDone}>Done</button>}
+        {points.length > 2 && onKeep && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onKeep}>Keep my line</button>}
       </div>
     </>
   );

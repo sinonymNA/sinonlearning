@@ -2,10 +2,14 @@
 // selected, and the actions panels and shortcuts have in common.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PlayerRef } from "@remotion/player";
-import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
+import { blankScene, newLayer, sceneFrames, sceneStarts, type Area, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { creditsOf } from "../credits";
 import { remember } from "../versions";
+import { landsNow, loadLands } from "../geo";
+import { landInside, withLand } from "../lands";
+import { followed } from "../scenes/follow";
+import type { Picking } from "./picking";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
 import type { Snipping } from "./Scissors";
@@ -39,7 +43,12 @@ type Studio = {
   setAiming: (shot: number | null) => void;
   outline: [number, number][] | null; // the territory being sketched on the map
   setOutline: (points: [number, number][] | null) => void;
-  closeOutline: () => void;
+  closeOutline: (asDrawn?: boolean) => void; // on to real land, or just as it was drawn
+  picking: Picking | null; // choosing land on the map, for a territory or one of its changes
+  startPicking: (i: number | null, step?: number, draw?: boolean) => void;
+  setPicking: (p: Partial<Picking>) => void;
+  pickLand: (ids: number[], add: boolean, key?: string) => void;
+  stopPicking: () => void;
   snipping: Snipping | null; // the picture under the scissors
   setSnipping: (s: Snipping | null) => void;
   pop: () => void;
@@ -99,6 +108,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [pinning, setPinning] = useState(false);
   const [aiming, setAiming] = useState<number | null>(null);
   const [outline, setOutline] = useState<[number, number][] | null>(null);
+  const [landing, setPickedLand] = useState<Picking | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
   const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
@@ -230,14 +240,45 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       }, 90);
       peeking.current = () => clearTimeout(wait);
     };
+    const picking = landing && scene.id === landing.scene && scene.type === "map" && scene.areas[landing.i] && landing.step < scene.areas[landing.i].steps.length ? landing : null;
+    const editArea = (i: number, f: (a: Area) => Area, key = "") => update((x) => withScene(x, scene.id, (s) => (s.type === "map" ? { ...s, areas: s.areas.map((a, j) => (j === i ? f(a) : a)) } : s)), key);
+    const stopPicking = () => {
+      setPickedLand(null);
+      setOutline(null);
+      // Nothing was picked: there is no territory.
+      if (picking) update((x) => withScene(x, scene.id, (s) => (s.type === "map" && s.areas.some((a) => !a.lands.length && !a.points.length && !a.steps.length) ? { ...s, areas: s.areas.filter((a) => a.lands.length || a.points.length || a.steps.length) } : s)));
+    };
     return {
       sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, outline, setOutline, snipping, setSnipping, peek,
-      closeOutline: () => {
+      closeOutline: (asDrawn) => {
         setOutline(null);
-        if (!outline || scene.type !== "map") return;
-        if (outline.length < 3) return say("A territory needs at least three points.");
-        update((x) => withScene(x, scene.id, (s) => (s.type === "map" ? { ...s, areas: [...s.areas, { label: "", points: outline, overSea: false }] } : s)));
-      }, hunt, find: (words) => setHunt({ words }),
+        const lands = landsNow();
+        if (!outline || !picking || !lands) return;
+        if (outline.length < 3) return say("Draw round it with at least three points.");
+        if (asDrawn) { setPickedLand(null); return editArea(picking.i, (a) => ({ ...a, points: outline, lands: [], steps: [] })); }
+        const ids = landInside(lands, outline);
+        if (!ids.length) return say("There is no land in there.");
+        editArea(picking.i, (a) => withLand(lands, a, picking.step, ids, true));
+      },
+      picking,
+      setPicking: (p) => setPickedLand((x) => x && { ...x, ...p }),
+      startPicking: (i, step = -1, draw = false) => {
+        if (scene.type !== "map") return;
+        const s = scene;
+        player.current?.pause();
+        setPinning(false);
+        loadLands().then((lands) => {
+          const at = s.durationInSeconds * 0.8, view = followed({ ...s, camera: "follow" }, lands, at, sb.meta.width, sb.meta.height);
+          // A new territory starts where the map is; an old one is brought into view.
+          const [focusCoords, zoom]: [[number, number], number] = view && i !== null ? [[view.lon, view.lat], view.zoom * 0.8] : [s.focusCoords, s.zoom];
+          if (i === null) update((x) => withScene(x, s.id, (m) => (m.type === "map" ? { ...m, areas: [...m.areas, { label: "", lands: [], points: [], steps: [], style: "held", overSea: false }] } : m)));
+          setPickedLand({ scene: s.id, i: i ?? s.areas.length, step, whole: false, focusCoords, zoom });
+          setOutline(draw ? [] : null);
+          seekTo(sb, s.id, at);
+        }).catch(() => say("The land did not load. Check the connection and try again.", true));
+      },
+      pickLand: (ids, add, key) => { const lands = landsNow(); if (picking && lands) editArea(picking.i, (a) => withLand(lands, { ...a, points: [] }, picking.step, ids, add), key); },
+      stopPicking, hunt, find: (words) => setHunt({ words }),
       pop: () => {
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
@@ -256,7 +297,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         setPicked({ scene: sceneId, layer: layerId });
         setPinning(false);
         setAiming(null);
-        setOutline(null);
+        stopPicking();
         if (!seek || player.current?.isPlaying()) return;
         const l = sb.scenes.find((s) => s.id === sceneId)?.layers.find((x) => x.id === layerId);
         const now = player.current ? sceneAt(sb, player.current.getCurrentFrame()) : null;
@@ -291,7 +332,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, outline, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, aiming, outline, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

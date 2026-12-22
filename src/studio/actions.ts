@@ -1,6 +1,6 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
 import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type OwnLook, type Scene, type Storyboard } from "./schema.ts";
-import { diveTimes } from "./sound.ts";
+import { diveTimes, stepTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
 import { cameraAt } from "./camera.ts";
 import { shiftMoments } from "./moments.ts";
@@ -78,6 +78,8 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
       .filter((l) => l.end === undefined || l.end > cut)
       .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter, ...(l.kind === "image" && l.mediaType === "video" ? { startFromSeconds: l.startFromSeconds + cut } : {}) })),
   } as Scene;
+  // What the first half never reaches is not in it.
+  if (s.type === "map" && first.type === "map") first.areas = s.areas.map((a, k) => { const t = stepTimes(s, k); return { ...a, steps: a.steps.map((x, j) => ({ ...x, at: t[j] })).filter((x) => x.at < cut) }; });
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
   let rest = second;
   if (s.type === "dive") {

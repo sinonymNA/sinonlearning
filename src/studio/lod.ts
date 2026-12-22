@@ -52,6 +52,7 @@ function strand(pts: Position[]): Strand {
 }
 
 export const prepareLand = (land: MultiPolygon): Strand[][] => land.coordinates.map((rings) => rings.map(strand));
+export const prepareLines = (l: MultiLineString): Strand[] => l.coordinates.filter((p) => p.length > 1).map(strand);
 export const prepare = (land: MultiPolygon, borders: MultiLineString): Prepared => ({
   polygons: prepareLand(land),
   lines: borders.coordinates.map(strand),
@@ -103,10 +104,14 @@ export function thinLand(polygons: Strand[][], view: View): MultiPolygon {
   return { type: "MultiPolygon", coordinates: land };
 }
 
-export function simplifyFor(world: Prepared, view: View): { land: MultiPolygon; borders: MultiLineString } {
+export function thinLines(lines: Strand[], view: View): MultiLineString {
   const c = unit(view.center);
+  return { type: "MultiLineString", coordinates: lines.filter((s) => visible(s, c, view)).map((s) => thin(s, c, view)) };
+}
+
+export function simplifyFor(world: Prepared, view: View): { land: MultiPolygon; borders: MultiLineString } {
   return {
     land: thinLand(world.polygons, view),
-    borders: { type: "MultiLineString", coordinates: world.lines.filter((s) => visible(s, c, view)).map((s) => thin(s, c, view)) },
+    borders: thinLines(world.lines, view),
   };
 }

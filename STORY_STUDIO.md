@@ -72,7 +72,17 @@ Read colours with `themeOf(meta)`, never `themes[...]`: it adds the episode's ac
 
 ## Maps with history on them
 
-`areas` are borders the author draws by clicking on the map. They are clipped to the coast unless `overSea`, and can arrive and leave (`at`, `until`). They are the author's own drawing: the app never claims them as data. A name is as large as its land allows, moves clear of pins, and gets a label of its own when it does not fit. Routes in the `army` style are thick arrows, never the colour of the land they cross.
+**Territories** (`areas`) are made of real land: `lands` is a list of today's countries ("France"), parts ("Scotland") or provinces ("Virginia, United States of America"). `lands.ts` turns names into shapes from `public/studio/map/lands.json` (3,444 provinces, loaded only by a map that needs them), joins them and finds their border: inland edges are drawn, coasts are left to the map. An unknown name is skipped and the form says so. `points` is the older way, a ring drawn by hand; it still works, trimmed by the coast (`overSea` turns that off) and drawn as a pen line (`inked`).
+
+- **Picking.** "New territory" or "Pick land" turns the map into a plain working copy (`editor/picking.ts`): tap land to add it or take it away, drag to look round, scroll or pinch to zoom. The real shot is never changed. "Draw round it" takes the land mostly inside a rough ring; "Keep my line" keeps the ring itself. Land can also be added by name.
+- **Change.** `steps` add and drop land, each with a `year` and a moment (`at`, or shared out by `stepTimes`). New land floods in like ink from the heart of the old; lost land fades. `yearAt` runs the year on the map from one dated change to the next (`clock: false` hides it). Years before 1 CE are negative.
+- **Drawn as** `held`, `occupied` (striped) or `claimed` (an outline).
+- **Follow the land** (`camera: "follow"`, `scenes/follow.ts`) frames the territories and moves as they change.
+- `water` adds rivers and lakes; new maps have it, older ones do not.
+
+They are the author's claim: whole provinces of today are close to an old border, not exact, and the app says so beside the button. A name is as large as its land allows moves clear of pins, and gets a tag when it does not fit.
+
+Routes in the `army` style are thick arrows, never the colour of the land they cross.
 
 ## Documents
 
@@ -117,7 +127,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 ## Sources
 
-- Map data: Natural Earth (public domain) through `world-atlas`. Borders are modern; do not present them as those of the period.
+- Map data: Natural Earth (public domain): countries through `world-atlas`; provinces, rivers and lakes built by `node scripts/studio-lands.mjs <dir>` (needs mapshaper in `<dir>/tool`, see the file). Borders are modern; do not present them as those of the period.
 - Fonts: `public/fonts/studio`, each with its licence file.
 - Sound effects: made by `scripts/studio-sfx.mjs`. Stickers and `rice-ticket.svg`: original drawings, not archival images. `rice-news.mp4`: an original cartoon made by `scripts/studio-newsreel.mjs`. The static was generated from random numbers. Icons: lucide (ISC).
 - Cut-outs in `public/studio/pack`: CC0 works from the Smithsonian, each with its credit in `pack.ts`. World textures: see `public/studio/worlds/CREDITS.md`.

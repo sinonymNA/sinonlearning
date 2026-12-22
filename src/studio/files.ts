@@ -9,7 +9,7 @@ import { trackIds } from "./tracks.ts";
 
 export const ownFiles = (): string[] =>
   [
-    "grain.webp", "static-1.webp", "static-2.webp", "rice-ticket.svg", "rice-news.mp4", "worlds/paper.webp",
+    "grain.webp", "static-1.webp", "static-2.webp", "rice-ticket.svg", "rice-news.mp4", "map/lands.json", "map/water.json", "worlds/paper.webp",
     ...["gold-koban", "kura-warehouse", "rice-bale", "rice-ticket", "trading-ship"].map((n) => `stickers/${n}.svg`),
     ...halos.flatMap((h) => (h === "none" ? [] : [`halo/${h}.webp`])),
     ...soundNames.map((n) => `sfx/${n}.wav`),
