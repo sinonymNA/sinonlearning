@@ -23,6 +23,9 @@ const scenes = [
   { type: 'credits', people: [{ role: 'Researched, written and told by', name: 'Alexandria Featherstonehaugh' }], sources: ['Andrew Jackson, Nathaniel Currier, c. 1840, National Portrait Gallery, Smithsonian, CC0'] },
   vs('split'), vs('pair'), vs('pair', { left: { label: 'Andrew Jackson', ...pic('jacksonbust') } }), vs('scale'), vs('bars', { left: { label: 'Constantinople', value: '1,250,000 people' }, right: { label: 'Massachusetts', value: '90,000 people' } }),
   vs('tape', { rows: [{ label: 'Population', left: '1,250,000', right: '90,000' }, { label: 'Form of government', left: 'Constitutional monarchy', right: 'Commonwealth' }] }), vs('myth', { left: { label: 'Industrialization happened overnight' }, right: { label: 'It took Massachusetts about eighty years', note: 'And it never reached every town.' } }), vs('reveal', { left: { label: 'Constantinople', value: '1453' }, right: { label: 'Istanbul today', value: '2024' } }),
+  ...['fullBleed', 'torn', 'polaroid', 'vintageTV', 'newspaper'].map((frameStyle) => ({ type: 'framedClip', frameStyle, ...pic('biddle'), aspect: 0.8, caption: 'Nicholas Biddle, president of the bank in Philadelphia', sourceLabel: 'National Portrait Gallery, Smithsonian, CC0', highlightQuote: 'Unconstitutional, he said, and everybody believed him.' })),
+  ...['tv', 'computer', 'cinema', 'painting'].map((screen) => ({ type: 'dive', screen, ...pic('biddle'), label: 'Philadelphia 1832', caption: 'The most powerful bank in America, Constantinople included' })),
+  ...['board', 'reel'].map((layout) => ({ type: 'photos', layout, headline: 'Industrialists of Massachusetts', items: ['morgan', 'carnegie', 'sage'].map((n) => ({ ...pic(n), caption: 'Industrialist of Massachusetts' })) })),
 ].map((s, i) => ({ id: `s${i}`, durationInSeconds: 4, ...s }))
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([{ fonts: 'letterpress', theme: 'journal' }, { fonts: 'gallery', theme: 'museum' }])
@@ -40,7 +43,7 @@ await Promise.all((process.argv[3] ?? '9:16,16:9,1:1').split(',').map(async (asp
       await document.fonts.ready
       for (let i = 0; i < n; i++) {
         p.seekTo(i * 120 + 112)
-        await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        await new Promise((r) => setTimeout(r, 30)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
         const box = view.getBoundingClientRect(), k = box.width
         const walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
         for (let t; (t = walk.nextNode()); ) {

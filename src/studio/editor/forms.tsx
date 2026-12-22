@@ -369,6 +369,7 @@ function VersusPicker({ scene }: { scene: SceneOf<"versus"> }) {
           className={`flex cursor-pointer flex-col items-center overflow-hidden rounded-xl border-2 p-1 focus-visible:outline-2 focus-visible:outline-[#B4472E] ${scene.layout === layout ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB] hover:border-[#B4472E]"}`}>
           <LayoutStill scene={shown} layout={layout} width={width} />
           <span className="mt-1 text-center text-[11px] font-bold leading-tight">{layoutNames[layout]}</span>
+          {layout === "bars" && !comparable(scene.left.value, scene.right.value) && <span className="text-center text-[10px] leading-tight text-[#6B5F50]">needs two numbers</span>}
         </button>
       ))}
     </div>
@@ -377,7 +378,7 @@ function VersusPicker({ scene }: { scene: SceneOf<"versus"> }) {
 function LayoutStill({ scene, layout, width }: { scene: SceneOf<"versus">; layout: SceneOf<"versus">["layout"]; width: number }) {
   const { sb } = useStudio();
   const own = useMemo(() => ({ ...scene, layout, layers: [], effects: [] }), [scene, layout]);
-  return <span className="block overflow-hidden rounded-lg"><SceneStill scene={own} meta={sb.meta} width={width} /></span>;
+  return <span className="block overflow-hidden rounded-lg text-left"><SceneStill scene={own} meta={sb.meta} width={width} /></span>;
 }
 
 function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | SceneOf<"timeline"> | SceneOf<"versus"> | SceneOf<"canvas"> }) {

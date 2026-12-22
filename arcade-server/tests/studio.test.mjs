@@ -340,6 +340,12 @@ test("versus: old scenes stay split, and only like is drawn against like", () =>
       }
       assert.ok(versusTimes(s).truth < durationInSeconds);
     }
+  const about = (more) => notesFor(board({ meta: { title: "x" }, scenes: [{ type: "versus", durationInSeconds: 7, left: { label: "a", value: "3 tons" }, right: { label: "b", value: "$4" }, ...more }] })).map((n) => n.text).join(" ");
+  assert.match(about({ layout: "bars" }), /drawn to scale/);
+  assert.match(about({ layout: "reveal" }), /two pictures/);
+  assert.match(about({ layout: "tape" }), /no rows/);
+  assert.match(about({ layout: "pair" }), /Nothing new/);
+  assert.doesNotMatch(about({ layout: "myth" }), /Nothing new/);
 });
 
 test("every sound effect exists and plays inside its scene", () => {

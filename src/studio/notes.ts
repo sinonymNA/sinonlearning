@@ -2,19 +2,28 @@
 // no AI: they look at the opening, the pace, the variety and the proof.
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
-import { diveTimes } from "./sound.ts";
-import { todoIn, wanted } from "./type.ts";
+import { diveTimes, versusTimes } from "./sound.ts";
+import { comparable, todoIn, wanted } from "./type.ts";
 
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
 const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits" };
 
+function versusBeats(s: Extract<Scene, { type: "versus" }>): number[] {
+  const v = versusTimes(s);
+  return [
+    ...(s.layout === "myth" ? [v.strike, v.truth] : s.layout === "reveal" ? [v.sweep, v.sweep + 1.6] : s.layout === "tape" ? s.rows.map((_, i) => v.row(i)) : []),
+    ...(s.winner !== "none" && s.layout !== "myth" && s.layout !== "reveal" ? [s.durationInSeconds * 0.62] : []), // the loser fades
+  ];
+}
+
 // The moments at which something new appears in a scene, in seconds.
 function beats(s: Scene): number[] {
   const own = s.type === "timeline" ? s.events.map((_, i) => (i * s.durationInSeconds) / s.events.length)
     : s.type === "photos" ? s.items.map((_, i) => (i * s.durationInSeconds) / s.items.length)
     : s.type === "dive" ? [diveTimes(s).go, diveTimes(s).clear]
+    : s.type === "versus" ? versusBeats(s)
     : s.type === "map" ? [Math.min(s.durationInSeconds * 0.45, 2.6)] : [];
   const layers = s.layers.flatMap((l) => [l.start, ...(l.end === undefined ? [] : [l.end])]);
   return [0, ...own, ...layers, s.durationInSeconds].sort((a, b) => a - b);
@@ -32,6 +41,9 @@ export function notesFor({ meta, scenes }: Storyboard): Note[] {
   if (scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
 
   scenes.forEach((s, i) => {
+    if (s.type === "versus" && s.layout === "bars" && !comparable(s.left.value, s.right.value)) add(s, "Proof", "These cannot be drawn to scale. Give both sides a number of the same thing, or pick another arrangement.");
+    if (s.type === "versus" && s.layout === "reveal" && !(s.left.mediaUrl && s.right.mediaUrl)) add(s, "Missing", "Then and now needs two pictures, ideally taken from the same spot.");
+    if (s.type === "versus" && s.layout === "tape" && !s.rows.length) add(s, "Missing", "The tale of the tape has no rows yet.");
     const gaps = beats(s);
     const still = Math.max(...gaps.slice(1).map((b, k) => b - gaps[k]));
     if (still >= 6.5 && !moving(s)) add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);

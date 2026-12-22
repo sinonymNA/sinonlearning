@@ -141,8 +141,8 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
         <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(12,8,4,0.1) 0%, rgba(12,8,4,0.1) 45%, rgba(12,8,4,0.82) 100%)" }} />
         <div style={{ position: "absolute", left: portrait ? 70 : 90, right: portrait ? 70 : 90, bottom: portrait ? 420 : 170 }}>
           {quote && (
-            <div style={{ marginBottom: 26, maxWidth: 1350 }}>
-              <MovingType text={quote} w={portrait ? 920 : 1350} h={portrait ? 520 : 330} max={portrait ? 120 : 104} start={12} color="#FFFFFF" />
+            <div style={{ marginBottom: 26, maxWidth: stack ? 920 : 1350 }}>
+              <MovingType text={quote} w={stack ? 920 : 1350} h={portrait ? 520 : 330} max={portrait ? 120 : square ? 92 : 104} start={12} color="#FFFFFF" />
             </div>
           )}
           {caption}
