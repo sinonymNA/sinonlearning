@@ -6,7 +6,7 @@ import test from 'node:test'
 import { splitScene } from '../../src/studio/actions.ts'
 import { plateOf, readAtlas, withCuts, withPlate } from '../../src/studio/atlas.ts'
 import { areaFrom, findBorders, readBorders } from '../../src/studio/borders.ts'
-import { areaAt, dateAt, frontTimes, HIDDEN, pinAt, routeAt, routeSpan, stepTimes } from '../../src/studio/clock.ts'
+import { areaAt, dateAt, frontMoves, frontTimes, HIDDEN, pinAt, routeAt, routeSpan, stepTimes } from '../../src/studio/clock.ts'
 import { creditsOf } from '../../src/studio/credits.ts'
 import { cutWeb, topoOf, webOf } from '../../src/studio/cut.ts'
 import { dateOf, partsOf, readYear, yearName } from '../../src/studio/dates.ts'
@@ -114,7 +114,10 @@ test('a line divides land into two halves that fit exactly', () => {
 
 test('a front moves in order, and each move is a moment', () => {
   const s = map({ fronts: [{ label: 'West', points: [[0, 50], [6, 49]], year: 1914, steps: [{ year: 1916, points: [[1, 50], [7, 49]] }, { year: 1918, points: [[4, 51], [8, 49]] }] }] })
-  const t = frontTimes(s, 0)
+  const t = frontTimes(s, 0), moves = frontMoves(s, 0)
+  moves.forEach(([from, to], k) => { assert.equal(to, t[k], 'it is there on its date'); assert.ok(from < to && from >= (moves[k - 1]?.[1] ?? 0)); assert.equal(Math.round(dateAt(s, to)), s.fronts[0].steps[k].year) })
+  const undated = map({ fronts: [{ label: 'W', points: [[0, 50], [6, 49]], steps: [{ at: 3, points: [[1, 50], [7, 49]] }] }] })
+  assert.equal(frontMoves(undated, 0)[0][0], 3)
   assert.ok(t[0] < t[1] && t[1] < 12)
   assert.equal(momentsOf(s).filter((m) => m.key.startsWith('fronts:')).length, 3)
   const line = evenly([[0, 0], [1, 0], [10, 0]], 11)

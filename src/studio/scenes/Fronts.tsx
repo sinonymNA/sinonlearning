@@ -2,7 +2,7 @@
 // and the ground it has crossed.
 import { useId, useMemo } from "react";
 import type { GeoPath } from "d3-geo";
-import { frontAt, frontTimes, stepSpan } from "../clock";
+import { frontAt, frontMoves } from "../clock";
 import { evenly, penned, ringOf } from "../land";
 import type { LonLat } from "../lands";
 import type { MapScene } from "../schema";
@@ -14,13 +14,13 @@ export type FrontNow = { i: number; color: string; label: string; first: LonLat[
 export type FrontLine = { i: number; places: LonLat[][]; at: number[]; span: number[]; color: string };
 export function useFronts(scene: MapScene, colors: string[]): FrontLine[] {
   return useMemo(() => scene.fronts.map((x, i) => {
-    const list = [x.points, ...x.steps.map((s) => s.points)], times = frontTimes(scene, i);
+    const list = [x.points, ...x.steps.map((s) => s.points)], moves = frontMoves(scene, i);
     // Drawn from either end, it is the same line.
     const places = list.reduce<LonLat[][]>((done, p) => {
       const last = done[done.length - 1], here = evenly(penned(p), N), far = (a: LonLat, b: LonLat) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       return [...done, last && far(last[0], here[0]) + far(last[N - 1], here[N - 1]) > far(last[0], here[N - 1]) + far(last[N - 1], here[0]) ? here.reverse() : here];
     }, []);
-    return { i, places, at: [frontAt(scene, i), ...times], span: times.map((_, k) => stepSpan(times, k)), color: x.color ?? colors[(i + scene.areas.length) % colors.length] };
+    return { i, places, at: [frontAt(scene, i), ...moves.map((m) => m[0])], span: moves.map((m) => m[1] - m[0]), color: x.color ?? colors[(i + scene.areas.length) % colors.length] };
   }), [scene, colors]);
 }
 export function frontNow(x: FrontLine, scene: MapScene, t: number): FrontNow | null {

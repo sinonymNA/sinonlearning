@@ -82,6 +82,15 @@ function march(s: MapScene, year: number): number {
 export const stepTimes = (s: MapScene, i: number) => changes(s, s.areas[i], areaAt(s, i), (y) => march(s, y));
 export const frontAt = (s: MapScene, i: number) => when(s, s.fronts, i, 0.4, mapArrival(s) * 0.8 + i * 0.4);
 export const frontTimes = (s: MapScene, i: number) => changes(s, s.fronts[i], frontAt(s, i), () => 0);
+// When it moves: a line dated 14 September stands there on 14 September, so it
+// sets out before. A move without a date starts at its moment.
+export function frontMoves(s: MapScene, i: number): [from: number, to: number][] {
+  const times = frontTimes(s, i), first = frontAt(s, i);
+  return s.fronts[i].steps.map((x, k) => {
+    const at = times[k], before = k ? times[k - 1] : first + 0.5;
+    return x.year === undefined || at - before < 0.2 ? [at, at + stepSpan(times, k)] : [at - Math.min(2.4, (at - before) * 0.9), at];
+  });
+}
 // How long the change takes: never so long that the next one catches it.
 export const stepSpan = (times: number[], k: number) => Math.min(1.7, Math.max(0.35, ((times[k + 1] ?? Infinity) - times[k]) * 0.85));
 

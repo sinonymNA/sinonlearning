@@ -92,7 +92,7 @@ Routes in the `army` style are thick arrows, never the colour of the land they c
 - **One holder** (`oneHolder`): what one territory wins, the other loses in the same moment. `breakUp` makes successor states out of one territory.
 - **Kinds of hold**: `held`, `occupied`, `claimed`, `disputed`, `vassal`, `uncertain`. `oldBorder` keeps the border that was as a broken line for a while.
 - **Cuts** (`cuts`): a line drawn across a province splits it into two halves with names of their own ("Texas (west), ..."), for treaty lines and partitions.
-- **Front lines** (`fronts`): a line drawn by hand at each date you know. Between two dates it glides, and that glide is a guess: draw another position where it matters.
+- **Front lines** (`fronts`): a line drawn by hand at each date you know. It arrives on its date (`frontMoves`). Between two dates it glides, and that glide is a guess: draw another position where it matters.
 - **Relief** (`relief`): mountains as shade, bent to the projection for each frame.
 - **Numbers** (`figures`): a pasted table of land and value, as tints in even bands or circles by size, with its source.
 - **Labels** are placed once for each stretch of the scene (`labels.ts`, `place.ts`), away from pins, headline, clock and each other, then glide. A tag at the edge is pulled back inside (`keepIn`).

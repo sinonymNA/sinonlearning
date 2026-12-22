@@ -6,7 +6,7 @@ import { makeProjection, type Camera } from "../geo";
 import { holdings } from "../holders";
 import type { Lands, LonLat } from "../lands";
 import type { MapScene } from "../schema";
-import { areaAt, frontAt, frontTimes, mapArrival, pinAt, routeAt, routeSpan } from "../clock";
+import { areaAt, frontAt, frontMoves, mapArrival, pinAt, routeAt, routeSpan } from "../clock";
 import { inked } from "../land";
 
 type Cut = { at: number; glide: number; cam: Camera };
@@ -41,7 +41,7 @@ function cutsOf(s: MapScene, lands: Lands, w: number, h: number): Cut[] {
     ...s.areas.flatMap((a, i): Beat[] => (own[i].length ? own[i].map((h, k) => ({ at: h.at, glide: k ? h.span + 0.5 : 1.6, points: h.ids.length ? lands.shapeOf(h.ids).points : [], area: i, until: a.until })) : [{ at: areaAt(s, i), glide: 1.6, points: a.points.length > 2 ? inked(a.points) : [], area: i, until: a.until }])),
     ...s.pins.map((p, i): Beat => ({ at: pinAt(s, i), glide: 1.4, points: round(p.coords), area: -1 })),
     ...s.routes.map((r, i): Beat => ({ at: routeAt(s, i), glide: Math.max(1.2, Math.min(2, routeSpan(s, i))), points: [r.from, ...r.via, r.to].flatMap(round), area: -1 })),
-    ...s.fronts.flatMap((x, i): Beat[] => { const t = frontTimes(s, i); return [x.points, ...x.steps.map((k) => k.points)].map((points, k) => ({ at: k ? t[k - 1] : frontAt(s, i), glide: 1.6, points: points.flatMap(round), area: 1000 + i, until: x.until })); }),
+    ...s.fronts.flatMap((x, i): Beat[] => { const t = frontMoves(s, i).map((m) => m[0]); return [x.points, ...x.steps.map((k) => k.points)].map((points, k) => ({ at: k ? t[k - 1] : frontAt(s, i), glide: 1.6, points: points.flatMap(round), area: 1000 + i, until: x.until })); }),
   ].filter((b) => b.at < 120).sort((a, b) => a.at - b.at);
   const cuts: Cut[] = [];
   beats.forEach((m, n) => {

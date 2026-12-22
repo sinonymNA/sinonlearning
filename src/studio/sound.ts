@@ -1,6 +1,6 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
-import { areaAt, figuresAt, frontAt, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
+import { areaAt, figuresAt, frontAt, frontMoves, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
 import { leavesAt, phaseSpan, phaseTimes } from "./battle.ts";
 import { readYear, yearName } from "./dates.ts";
 import type { Scene, SceneOf } from "./schema.ts";
@@ -25,7 +25,7 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
     scene.pins.forEach((_, i) => add("pop", pinAt(scene, i), 0.5));
     scene.routes.forEach((r, i) => add(r.style === "army" ? "steps" : "scratch", routeAt(scene, i), 0.25));
     if (scene.figures?.items.length) add("rise", figuresAt(scene), 0.3);
-    scene.fronts.forEach((_, i) => [frontAt(scene, i), ...frontTimes(scene, i)].forEach((at) => add("steps", at, 0.25)));
+    scene.fronts.forEach((_, i) => [frontAt(scene, i), ...frontMoves(scene, i).map((m) => m[0])].forEach((at) => add("steps", at, 0.25)));
     scene.areas.forEach((_, i) => {
       add("scratch", areaAt(scene, i), 0.35);
       stepTimes(scene, i).forEach((at) => add("scratch", at, 0.28));
