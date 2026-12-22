@@ -17,11 +17,21 @@ const ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u < 
 export const opensAt = (s: Battle) => (s.coords ? Math.min(DOWN, s.durationInSeconds * 0.4) : 0);
 export const leavesAt = (s: Battle) => (s.coords && s.back ? Math.max(opensAt(s) + 0.5, s.durationInSeconds - UP) : s.durationInSeconds);
 export function phaseTimes(s: Battle): number[] {
-  const open = opensAt(s), end = leavesAt(s), n = s.phases.length, first = open + Math.min(2, (end - open) * 0.22), last = Math.max(first, end - Math.max(2.6, ((end - first) / Math.max(1, n)) * 0.9));
+  const open = opensAt(s), out = leavesAt(s), told = !!(s.outcome || s.outcomeNote).trim(), end = told ? out - Math.min(4.2, (out - open) * 0.18) : out, n = s.phases.length;
+  // Long enough to read who is fighting and why.
+  const first = open + (s.intro.trim() ? Math.min(1.4 + s.intro.trim().split(/\s+/).length / 3.6, (end - open) * 0.34) : Math.min(2, (end - open) * 0.22)), last = Math.max(first, end - Math.max(2.6, ((end - first) / Math.max(1, n)) * 0.9));
   let before = -Infinity;
   return s.phases.map((p, i) => (before = Math.max(before + 0.3, land(p.at, s.durationInSeconds, n > 1 ? first + ((last - first) * i) / (n - 1) : first))));
 }
-export const phaseSpan = (s: Battle, times: number[], k: number) => Math.min(2.4, Math.max(0.3, ((times[k + 1] ?? leavesAt(s)) - times[k]) * 0.72));
+// When it says who won. After everything else, whatever was asked for.
+export function endsAt(s: Battle): number | null {
+  if (!(s.outcome || s.outcomeNote).trim()) return null;
+  const open = opensAt(s), out = leavesAt(s), last = phaseTimes(s).at(-1);
+  return Math.max(last === undefined ? 0 : last + 0.6, land(s.outcomeAt, s.durationInSeconds, out - Math.min(4.2, (out - open) * 0.18)));
+}
+// Every moment at which the story moves on.
+const beats = (s: Battle) => { const end = endsAt(s); return end === null ? phaseTimes(s) : [...phaseTimes(s), end]; };
+export const phaseSpan = (s: Battle, times: number[], k: number) => Math.min(2.4, Math.max(0.3, ((times[k + 1] ?? endsAt(s) ?? leavesAt(s)) - times[k]) * 0.72));
 // Which phase is on: -1 is how they stood at the start.
 export const phaseNow = (s: Battle, t: number) => phaseTimes(s).findLastIndex((x) => x <= t);
 // A moment at which a phase has come to rest.
@@ -37,7 +47,7 @@ const curve = (a: P, b: P, bend: number, u: number): P => {
 };
 export const trailPoints = (t: NonNullable<Now["trail"]>, n = 24): P[] => Array.from({ length: n + 1 }, (_, i) => curve(t.from, t.to, t.bend, i / n));
 export function fieldAt(s: Battle, t: number): Now[] {
-  const times = phaseTimes(s), open = opensAt(s);
+  const times = phaseTimes(s), open = opensAt(s), end = endsAt(s) ?? Infinity;
   return s.units.map((unit, i) => {
     const enters = unit.enters > 0 ? (times[unit.enters - 1] ?? 1e5) : open + (s.coords ? -0.9 : 0.15) + Math.min(0.09, 1 / s.units.length) * i;
     const now: Now = { unit, x: unit.x, y: unit.y, angle: unit.angle, men: unit.men, status: "stands", was: "stands", turn: 1, show: Math.min(1, Math.max(0, (t - enters) / 0.4)) };
@@ -54,6 +64,7 @@ export function fieldAt(s: Battle, t: number): Now[] {
       if (men !== undefined) now.men = Math.round((now.men ?? men) + (men - (now.men ?? men)) * u);
       if (m.status !== now.status) { now.was = now.status; now.status = m.status; now.turn = Math.min(1, Math.max(0, (raw - 0.55) / 0.45)); } else now.turn = 1;
     });
+    if (now.trail && t > end) now.trail.fade = 1 - Math.min(1, (t - end) / 0.5);
     return now;
   });
 }
@@ -61,7 +72,7 @@ export function fieldAt(s: Battle, t: number): Now[] {
 export const strengths = (s: Battle, now: Now[]) => s.sides.map((_, i) => { const mine = now.filter((n) => n.unit.side === i); return mine.length && mine.every((n) => n.men !== undefined) ? mine.reduce((sum, n) => sum + (n.show > 0 || !n.unit.enters ? n.men! : 0), 0) : null; });
 // Who the eye should be on, and how far the others have stepped back.
 export function focusAt(s: Battle, t: number): { on: Set<string>; back: number } {
-  const times = phaseTimes(s), k = times.findLastIndex((x) => x <= t), on = new Set(s.phases[k]?.focus ?? []), before = new Set(s.phases[k - 1]?.focus ?? []), u = k < 0 ? 1 : Math.min(1, (t - times[k]) / 0.6);
+  const times = beats(s), k = times.findLastIndex((x) => x <= t), on = new Set(s.phases[k]?.focus ?? []), before = new Set(s.phases[k - 1]?.focus ?? []), u = k < 0 ? 1 : Math.min(1, (t - times[k]) / 0.6);
   return on.size ? { on, back: before.size ? 1 : u } : { on: before, back: before.size ? 1 - u : 0 };
 }
 
@@ -70,10 +81,10 @@ export function focusAt(s: Battle, t: number): { on: Set<string>; back: number }
 export type FieldView = { k: number; x: number; y: number };
 export function fieldView(s: Battle, m: Rect, W: number, H: number): FieldView {
   const pts = [...s.units.map((u) => ({ ...u, r: (u.w * FIELD[0]) / 2 })), ...s.phases.flatMap((p) => p.moves.map((v) => ({ ...v, r: ((s.units.find((u) => u.id === v.unit)?.w ?? 0) * FIELD[0]) / 2 })))];
-  const head = !!s.headline?.trim(), says = s.phases.some((p) => p.title.trim());
+  const head = !!s.headline?.trim(), says = !!s.intro.trim() || s.phases.some((p) => p.title.trim());
   if (W > H) {
     const full = Math.min(m.w / FIELD[0], m.h / FIELD[1]);
-    const ceiling = (x: number) => m.y + H * (x < 0.52 ? (head ? 0.2 : 0.03) + (says ? 0.09 : 0) : x > 0.64 ? 0.14 : 0.03);
+    const ceiling = (x: number) => m.y + H * (x < 0.52 ? (head ? 0.2 : 0.03) + (says ? 0.09 : 0) : 0.17);
     // Down as far as leaves room for a name under the lowest unit, then a little smaller.
     for (let q = 1; ; q -= 0.04) {
       const k = full * q, y = m.y + (m.h - FIELD[1] * k) / 2, turned = (p: (typeof pts)[number]) => ((p.angle ?? 0) % 180 ? p.r : p.r * 0.45);
@@ -85,6 +96,30 @@ export function fieldView(s: Battle, m: Rect, W: number, H: number): FieldView {
   const [l, r, t, b] = pts.length ? [Math.min(...xs) - 130, Math.max(...xs) + 130, Math.min(...ys) - 110, Math.max(...ys) + 110] : [0, FIELD[0], 0, FIELD[1]];
   const top = m.y + H * ((head ? (square ? 0.2 : 0.14) : 0.03) + (says ? (square ? 0.1 : 0.06) : 0)), low = m.y + m.h * (square ? 0.84 : 0.76), k = Math.min(1.6, m.w / (r - l), (low - top) / (b - t));
   return { k, x: m.x + m.w / 2 - ((l + r) / 2) * k, y: (top + low) / 2 - ((t + b) / 2) * k };
+}
+// The camera on the field. It opens on both armies, below the words that say
+// who they are. When all eyes are on some units it moves in on them, from where
+// they set out to where they end up, and at the end it shows everybody again.
+function lens(s: Battle, k: number, base: FieldView, m: Rect, W: number, H: number): FieldView {
+  const n = s.phases.length, on = new Set(s.phases[k]?.focus ?? []), whole = k < 0 ? !!s.intro.trim() : k >= n;
+  if (!on.size && !whole) return base;
+  const now = k < 0 ? fieldAt(s, restOf(s, -1)) : k >= n ? fieldAt(s, 1e4) : [...fieldAt(s, phaseTimes(s)[k]), ...fieldAt(s, restOf(s, k))];
+  const seen = now.filter((x) => (whole ? x.show > 0 && x.status !== "gone" : on.has(x.unit.id))), side = whole ? 40 : 130, r = (x: Now) => (x.unit.w * FIELD[0]) / 2, xs = seen.flatMap((x) => [x.x * FIELD[0] - r(x) - side, x.x * FIELD[0] + r(x) + side]), ys = seen.flatMap((x) => [x.y * FIELD[1] - r(x) * 0.7 - 60, x.y * FIELD[1] + r(x) * 0.7 + 50]);
+  if (!seen.length) return base;
+  const [l, right, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], low = W <= H, square = low && H < W * 1.2;
+  const head = whole ? (k < 0 ? (low && !square ? 0.31 : 0.4) : low && !square ? 0.25 : 0.3) : (s.headline?.trim() ? (low && !square ? 0.14 : 0.2) : 0.03) + (s.phases.some((p) => p.title.trim()) ? (low && !square ? 0.06 : 0.09) : 0);
+  const top = m.y + H * head, foot = low ? m.y + m.h * (square ? 0.84 : 0.76) : Math.min(m.y + m.h - 20, H * 0.86), k2 = Math.min(base.k * (whole ? 1 : 1.55), (m.w - 60) / (right - l), (foot - top) / (b - t));
+  if (!whole && k2 < base.k * 1.05) return base;
+  return { k: k2, x: m.x + m.w / 2 - ((l + right) / 2) * k2, y: (top + foot) / 2 - ((t + b) / 2) * k2 };
+}
+export function viewAt(s: Battle, t: number, m: Rect, W: number, H: number, base = fieldView(s, m, W, H)): FieldView {
+  const times = beats(s), k = times.findLastIndex((x) => x <= t), b = lens(s, k, base, m, W, H);
+  if (k < 0) return b;
+  const a = lens(s, k - 1, base, m, W, H), u = ease((t - times[k]) / Math.min(1.5, phaseSpan(s, times, k)));
+  if (u >= 1) return b;
+  // The middle of the picture travels, and the size grows by an even share.
+  const z = a.k * (b.k / a.k) ** u, mid = (v: FieldView): P => [(W / 2 - v.x) / v.k, (H / 2 - v.y) / v.k], [p, q] = [mid(a), mid(b)];
+  return { k: z, x: W / 2 - (p[0] + (q[0] - p[0]) * u) * z, y: H / 2 - (p[1] + (q[1] - p[1]) * u) * z };
 }
 // Whether a line from a unit to its name runs over somebody else: such a name
 // would seem to belong to them.

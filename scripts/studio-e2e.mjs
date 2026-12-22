@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { fieldView, onField } from '../src/studio/battle.ts'
+import { onField, restOf, viewAt } from '../src/studio/battle.ts'
 import { themeOf } from '../src/studio/look.ts'
 import { mountOf } from '../src/studio/mount.ts'
 
@@ -882,9 +882,10 @@ const tests = {
     let s = await it()
     assert.deepEqual([s.units.length, s.phases.length], [6, 3])
     // At the start, dragging a unit places it; a tap only picks it.
-    const phases = page.getByRole('group', { name: 'Phases' }), spot = (x, y) => stageAt(page, ...field(x, y))
-    // A wide journal's field, as the scene lays it out.
-    const v = fieldView(s, mountOf(themeOf((await board(page)).meta).world, 1920, 1080), 1920, 1080), field = (x, y) => { const [a, b] = onField(v, [x, y]); return [a / 1920, b / 1080] }
+    const phases = page.getByRole('group', { name: 'Phases' }), mount = mountOf(themeOf((await board(page)).meta).world, 1920, 1080)
+    // Where a place on the field is, with the camera as it stands in this phase.
+    let on = -1
+    const spot = async (x, y) => { const b = await it(), [p, q] = onField(viewAt(b, restOf(b, on), mount, 1920, 1080), [x, y]); return stageAt(page, p / 1920, q / 1080) }
     await phases.getByRole('button', { name: 'Start' }).click(); await page.waitForTimeout(150)
     await page.mouse.click(...(await spot(0.38, 0.68)))
     assert.deepEqual([(await unit('u1')).x, (await unit('u1')).y], [0.38, 0.68], 'a tap moves nothing')
@@ -895,7 +896,7 @@ const tests = {
     near(u.x, 0.3, 0.01, 'x'); near(u.y, 0.6, 0.01, 'y')
     assert.deepEqual([u.name, u.men], ['Old Guard', 6500])
     // In the second phase it is a move, and the start stays put.
-    await phases.getByRole('button', { name: '2', exact: true }).click(); await page.waitForTimeout(150)
+    await phases.getByRole('button', { name: '2', exact: true }).click(); on = 1; await page.waitForTimeout(150)
     await drag(page, await spot(0.38, 0.5), await spot(0.45, 0.55))
     s = await it(); const m = s.phases[1].moves.find((x) => x.unit === 'u1')
     near(m.x, 0.45, 0.01, 'moved'); assert.equal(m.status, 'fights'); near(s.units[0].x, 0.3, 0.01, 'start kept')
@@ -928,8 +929,18 @@ const tests = {
     assert.equal(await page.getByText('could not be drawn').count(), 0)
     assert.ok(outside.every((x) => /remotion/.test(x.url)), JSON.stringify(outside))
     assert.deepEqual(errors, [])
+    // The finished ones on the first screen open, say who won and play.
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'All episodes' }).click()
+    await page.getByRole('button', { name: /^Cannae, 216 BCE/ }).click()
+    const b = await it()
+    assert.deepEqual([b.type, b.outcome, (await board(page)).scenes.at(-1).type], ['battle', 'Hannibal wins', 'credits'])
+    await openTo(/^How it ended/)
+    await page.getByLabel('Who won').fill('Carthage wins')
+    assert.equal((await it()).outcome, 'Carthage wins')
+    assert.deepEqual(errors, [])
     await close()
-    return 'placed, moved, turned, broken, a river, down from the map'
+    return 'placed, moved, turned, broken, a river, down from the map, an example opened'
   },
 
   // A document read line by line, a look from a picture.

@@ -11,14 +11,21 @@ const bare = (text: string) => text.replace(/\*/g, "");
 // In pixels, at a design size (each face has its own scale on top).
 export function widthOf(text: string, f: FontPair, size: number): number {
   const w = metrics[family(f)];
-  if (!w) return text.length * size * f.scale * f.em;
+  return w ? along(f.upper ? text.toUpperCase() : text, w) * size * f.scale : text.length * size * f.scale * f.em;
+}
+// The same for small words, which have a face of their own: labels and notes.
+export function smallWidth(text: string, f: FontPair, size: number): number {
+  const w = metrics[/"([^"]+)"/.exec(f.text)?.[1] ?? ""];
+  return (w ? along(text, w) : text.length * 0.6) * size * 1.01;
+}
+function along(text: string, w: number[]): number {
   let sum = 0;
-  for (const raw of f.upper ? text.toUpperCase() : text) {
+  for (const raw of text) {
     // An accented letter this face lacks is as wide as the letter under the accent.
     const at = place.get(raw) ?? place.get(raw.normalize("NFD")[0]);
     sum += (at === undefined ? 0 : w[at]) || 1000;
   }
-  return (sum / 1000) * size * f.scale;
+  return sum / 1000;
 }
 
 // Words into lines no wider than `w`. One that is too long has a line to itself.

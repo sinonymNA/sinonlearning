@@ -10,7 +10,7 @@ import { MainMedia, PlaceFinder } from "./forms";
 import { useFrame, useStudio } from "./store";
 
 const kindNames = { foot: "Foot", horse: "Horse", guns: "Guns", tanks: "Tanks", ships: "Ships", planes: "Planes", command: "Command" } as const;
-const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", wood: "Wood", town: "Town", marsh: "Marsh", sea: "Sea or lake" } as const;
+const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", wood: "Wood", town: "Town", marsh: "Marsh", sea: "Sea or lake", island: "Island", chain: "Chain" } as const;
 const states = [["stands", "Stands"], ["fights", "Fights"], ["breaks", "Breaks"], ["gone", "Is destroyed"]] as const;
 const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
 const tab = (on: boolean) => button + (on ? " !border-[#2B2119] !bg-[#F0BE4E]" : "");
@@ -34,6 +34,10 @@ export function BattleForm({ scene }: { scene: Battle }) {
       <Section title="The battle">
         <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => setScene({ headline: v || undefined })} />
         <TextField label="It begins" value={scene.opens} placeholder="Morning, 2 August 216 BCE" onChange={(opens) => setScene({ opens })} />
+        <TextField label="Who is fighting, and why" value={scene.intro} placeholder="Hannibal has invaded Italy. Rome sends a huge army to stop him." onChange={(intro) => setScene({ intro })} />
+        <p className={note}>For somebody who has never heard of this battle. One or two short sentences.</p>
+        <ChoiceField label="They carry" value={scene.dress} options={[["shields", "Shields"], ["muskets", "Muskets"], ["modern", "Modern arms"]] as const} onChange={(dress) => setScene({ dress }, "")} />
+        <ChoiceField label="Drawn as" value={scene.troops} options={[["men", "Men and ships"], ["blocks", "Map maker’s blocks"]] as const} onChange={(troops) => setScene({ troops }, "")} />
         <TextField label="Whose account this follows" value={scene.source} placeholder="Polybius, Histories, book 3" onChange={(source) => setScene({ source })} />
         <p className={note}>{scene.units.length ? "Start again from a plan. It replaces the units, phases and ground:" : "Start from a plan, then pull it about:"}</p>
         <div className="flex flex-wrap gap-1.5">{Object.entries(plans).map(([id, p]) => <button key={id} type="button" className={button} title={p.about} onClick={() => { put(planned(scene, id)); pickUnit(null); say(`${p.about}. Undo brings the old one back.`); }}>{p.name}</button>)}</div>
@@ -64,6 +68,11 @@ export function BattleForm({ scene }: { scene: Battle }) {
             {!phase.focus.length && <p className={note}>The moment that decided it: pick a unit and choose “All eyes on”. The others step back.</p>}
           </>
         )}
+      </Section>
+
+      <Section title="How it ended">
+        <TextField label="Who won" value={scene.outcome} placeholder="Hannibal wins" onChange={(outcome) => setScene({ outcome })} />
+        <TextField label="What it cost, or changed" value={scene.outcomeNote} onChange={(outcomeNote) => setScene({ outcomeNote })} />
       </Section>
 
       <Section title={`Units (${scene.units.length})`}>
@@ -106,11 +115,12 @@ export function BattleForm({ scene }: { scene: Battle }) {
         {scene.sides.map((s, n) => (
           <div key={n} className="flex items-end gap-2">
             <TextField label={`Side ${n + 1}`} value={s.name} onChange={(name) => setScene({ sides: at(scene.sides, n, { name }) }, `s${n}`)} />
+            <TextField label="In a few words" value={s.note} placeholder="About 50,000 soldiers" onChange={(note) => setScene({ sides: at(scene.sides, n, { note }) }, `sn${n}`)} />
             <ColorField label="Colour" value={s.color} onChange={(color) => setScene({ sides: at(scene.sides, n, { color }) }, `sc${n}`)} />
             {scene.sides.length > 1 && <button type="button" className={iconButton} aria-label={`Remove side ${n + 1} and its units`} onClick={() => put(withoutSide(scene, n))}><X size={15} /></button>}
           </div>
         ))}
-        {scene.sides.length < 4 && <button type="button" className={button} onClick={() => setScene({ sides: [...scene.sides, { name: "" }] }, "")}><Plus size={14} /> Another side</button>}
+        {scene.sides.length < 4 && <button type="button" className={button} onClick={() => setScene({ sides: [...scene.sides, { name: "", note: "" }] }, "")}><Plus size={14} /> Another side</button>}
       </Section>
 
       <Section title={`The ground (${scene.ground.length})`} open={scene.ground.length > 0}>

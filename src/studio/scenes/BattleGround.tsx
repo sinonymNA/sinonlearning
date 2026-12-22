@@ -47,11 +47,11 @@ function hachures(ring: P[], seed: number): string {
 export type Look = { land: string; sea: string; shore: string; ink: string };
 export function BattleGround({ ground, look }: { ground: Battle["ground"]; look: Look }) {
   const drawn = useMemo(() => ground.map((g, i) => {
-    const area = g.kind === "hill" || g.kind === "wood" || g.kind === "town" || g.kind === "marsh" || g.kind === "sea", pts = px(g.points as P[]);
+    const area = g.kind === "hill" || g.kind === "wood" || g.kind === "town" || g.kind === "marsh" || g.kind === "sea" || g.kind === "island", pts = px(g.points as P[]);
     if (area && pts.length < 3) return null;
-    if (!area) { const p = pen(onward(pts), false); return { g, d: line(p), marks: g.kind === "wall" ? p.filter((_, k) => k % 3 === 0) : [] }; }
+    if (!area) { const p = pen(onward(pts), false); return { g, d: line(g.kind === "chain" ? pts : p), marks: g.kind === "wall" ? p.filter((_, k) => k % 3 === 0) : [] }; }
     // Water drawn to the edge of the field goes on past it.
-    const out = (v: number, long: number) => (v < long * 0.04 ? -long * 0.6 : v > long * 0.96 ? long * 1.6 : v);
+    const out = (v: number, long: number) => (v < long * 0.04 ? -long * 2 : v > long * 0.96 ? long * 3 : v);
     const ring = pen(g.kind === "sea" ? pts.map(([x, y]): P => [out(x, FIELD[0]), out(y, FIELD[1])]) : pts, true), d = line(ring, true);
     if (g.kind === "hill") return { g, d, extra: hachures([...ring, ring[0]], i + 5), marks: [] };
     if (g.kind === "wood") return { g, d, extra: scatter(ring, 34, i + 9).map(([x, y]) => `M${(x - 10).toFixed(0)} ${y.toFixed(0)}a10 11 0 1 1 20 0a10 7 0 1 1 -20 0ZM${x.toFixed(0)} ${(y + 6).toFixed(0)}v7`).join(""), marks: [] };
@@ -59,24 +59,29 @@ export function BattleGround({ ground, look }: { ground: Battle["ground"]; look:
     if (g.kind === "marsh") return { g, d, extra: scatter(ring, 58, i + 7).map(([x, y]) => `M${(x - 16).toFixed(0)} ${y.toFixed(0)}h32M${x.toFixed(0)} ${(y - 5).toFixed(0)}v-13M${(x - 8).toFixed(0)} ${(y - 5).toFixed(0)}l-5 -10M${(x + 8).toFixed(0)} ${(y - 5).toFixed(0)}l5 -10`).join(""), marks: [] };
     return { g, d, marks: [] };
   }), [ground]);
+  // Tufts of grass, so an open field is a field and not blank paper.
+  const wet = useMemo(() => ground.filter((g) => (g.kind === "sea" || g.kind === "town" || g.kind === "wood") && g.points.length > 2).map((g) => px(g.points as P[])), [ground]);
+  const grass = useMemo(() => scatter([[-500, -400], [2100, -400], [2100, 1300], [-500, 1300]], 78, 21).filter((p) => !wet.some((r) => within(p, r))).map(([x, y], i) => (i % 3 ? `M${(x - 5).toFixed(0)} ${y.toFixed(0)}l-3 -9M${x.toFixed(0)} ${y.toFixed(0)}v-12M${(x + 5).toFixed(0)} ${y.toFixed(0)}l3 -9` : `M${(x - 9).toFixed(0)} ${y.toFixed(0)}h18`)).join(""), [wet]);
   const { land, sea, shore, ink } = look, green = mix(land, "#3F7A44", 0.34), leaf = mix(land, "#2F6236", 0.6);
   // Water first, then what grows and stands on the land.
-  const order = ["sea", "marsh", "wood", "hill", "river", "road", "town", "wall"];
-  return [...drawn].filter((x) => !!x).sort((a, b) => order.indexOf(a.g.kind) - order.indexOf(b.g.kind)).map(({ g, d, extra, marks }, i) => {
+  const order = ["sea", "island", "marsh", "wood", "hill", "river", "road", "chain", "town", "wall"];
+  return [<path key="grass" d={grass} fill="none" stroke={mix(ink, green, 0.4)} strokeOpacity={0.3} strokeWidth={2.4} strokeLinecap="round" />, ...[...drawn].filter((x) => !!x).sort((a, b) => order.indexOf(a.g.kind) - order.indexOf(b.g.kind)).map(({ g, d, extra, marks }, i) => {
     const soft = { fill: "none", strokeLinejoin: "round", strokeLinecap: "round" } as const;
     if (g.kind === "sea") return <g key={i}><path d={d} fill={sea} stroke={shore} strokeOpacity={0.35} strokeWidth={34} strokeLinejoin="round" /><path d={d} fill={sea} stroke={ink} strokeWidth={3.5} strokeLinejoin="round" /></g>;
+    if (g.kind === "island") return <g key={i}><path d={d} fill="none" stroke={shore} strokeOpacity={0.35} strokeWidth={34} strokeLinejoin="round" /><path d={d} fill={land} stroke={ink} strokeWidth={3.5} strokeLinejoin="round" /></g>;
     if (g.kind === "marsh") return <g key={i}><path d={d} fill={mix(land, sea, 0.35)} /><path d={extra} {...soft} stroke={shore} strokeWidth={3} /></g>;
     if (g.kind === "wood") return <g key={i}><path d={d} fill={green} /><path d={extra} fill={leaf} stroke={ink} strokeOpacity={0.55} strokeWidth={2} /></g>;
     if (g.kind === "hill") return <g key={i}><path d={d} fill={ink} fillOpacity={0.06} /><path d={extra} {...soft} stroke={ink} strokeOpacity={0.5} strokeWidth={2.4} /></g>;
     if (g.kind === "river") return <g key={i}><path d={d} {...soft} stroke={ink} strokeOpacity={0.7} strokeWidth={24} /><path d={d} {...soft} stroke={mix(sea, shore, 0.25)} strokeWidth={18} /></g>;
     if (g.kind === "road") return <g key={i}><path d={d} {...soft} stroke={ink} strokeOpacity={0.55} strokeWidth={10} /><path d={d} {...soft} stroke={mix(land, "#C9A56B", 0.5)} strokeWidth={5.5} /></g>;
+    if (g.kind === "chain") return <g key={i}><path d={d} {...soft} stroke={ink} strokeWidth={13} strokeDasharray="13 15" /><path d={d} {...soft} stroke={mix(land, ink, 0.35)} strokeWidth={4} /></g>;
     if (g.kind === "town") return <path key={i} d={extra} fill={ink} fillOpacity={0.72} />;
     return <g key={i}><path d={d} {...soft} stroke={ink} strokeWidth={13} />{marks.map(([x, y], k) => <rect key={k} x={x - 11} y={y - 11} width={22} height={22} fill={land} stroke={ink} strokeWidth={5} />)}</g>;
-  });
+  })];
 }
 // Where its name can go: along a line, or in the middle of an area.
 export const middlesOf = (g: Battle["ground"][number]): P[] => {
   const p = g.points as P[];
-  if (g.kind === "river" || g.kind === "road" || g.kind === "wall") return [0.5, 0.35, 0.65, 0.2, 0.8].map((u) => { const k = u * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)); return [p[i][0] + (p[i + 1][0] - p[i][0]) * (k - i), p[i][1] + (p[i + 1][1] - p[i][1]) * (k - i)]; });
+  if (g.kind === "river" || g.kind === "road" || g.kind === "wall" || g.kind === "chain") return [0.5, 0.35, 0.65, 0.2, 0.8].map((u) => { const k = u * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)); return [p[i][0] + (p[i + 1][0] - p[i][0]) * (k - i), p[i][1] + (p[i + 1][1] - p[i][1]) * (k - i)]; });
   return [[p.reduce((n, q) => n + q[0], 0) / p.length, p.reduce((n, q) => n + q[1], 0) / p.length]];
 };

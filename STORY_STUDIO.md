@@ -100,6 +100,13 @@ Routes in the `army` style are thick arrows, never the colour of the land they c
 
 ## Battles
 
+A battle is told **for somebody who knows nothing about battles**. That is the rule every change is measured against:
+
+- It opens with who is fighting and why (`intro`) and a large label on each army (`sides[].name`, `note`); it ends with who won and what it cost (`outcome`, `outcomeNote`, at `endsAt`).
+- One plain sentence at a time (`phases[].title`). Only the units doing something in that sentence have names (`named` in `BattleScene`), ground is named only when the sentence mentions it, everybody else steps back, and the camera (`viewAt`) moves in on `focus`.
+- People, not symbols: `Troops.tsx` draws soldiers, riders, cannons, tanks, ships and planes standing up, dressed by `dress` (shields, muskets, modern). They march, fight, run with their hands up, and fall. `troops: "blocks"` brings the map maker's blocks back.
+- `battles.ts` holds five finished examples, shown on the first screen. Tests hold them to it: short sentences, no military words, time to read each, everybody talked about inside the picture in every shape. Small words are measured in their own face with `smallWidth` (never `widthOf`, which is for headlines).
+
 A `battle` scene is a field of 1600 by 900 seen from above; places on it are fractions and 0 degrees faces up the screen. `units` say who stood where at the start. Each of the `phases` holds the `moves` made in it, so changing one phase never changes another. `fieldAt(scene, t)` answers where everyone is; the scene, the sounds, the Coach and the stage all read it. `phaseTimes` is the clock, and each phase can be tapped to a word like any other moment.
 
 - Drag a unit on the stage: at Start it is placed, in a phase it moves. The yellow grip turns it. Five `plans` (line, flank, ring, siege, landing) are shapes to start from, not claims about a battle.

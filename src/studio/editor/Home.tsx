@@ -2,10 +2,12 @@
 // an episode.
 import { useDeferredValue, useMemo, useState } from "react";
 import { Clapperboard, FolderOpen, Plus, Trash2 } from "lucide-react";
-import { blankScene, readStoryboard, withAspect, type Meta, type Storyboard } from "../schema";
+import { blankScene, readStoryboard, withAspect, type Meta, type Scene, type Storyboard } from "../schema";
 import { demoStoryboard } from "../demo";
-import { boardFrom, templates } from "../templates";
+import { battles } from "../battles";
+import { boardFrom, credits, templates } from "../templates";
 import { withLook } from "../actions";
+import { creditsOf } from "../credits";
 import { themeIds, type ThemeId } from "../themes";
 import { beats, storyFrom, type Answers } from "../story";
 import { forgetProject } from "../versions";
@@ -68,6 +70,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
   const [answers, setAnswers] = useState<Answers>({});
   const words = mode === "build" ? storyFrom(answers) : script;
   const [look, setLook] = useState<ThemeId>(lastLook);
+  const fights = useMemo(() => battles.map(({ scene, ...b }) => ({ ...b, board: withLook(withAspect(boardFrom(b.name, [scene(), { ...credits(), sources: creditsOf(boardFrom(b.name, [scene()])) } as Scene]), shape), look) })), [shape, look]);
   const pickLook = (id: ThemeId) => {
     setLook(id);
     try {
@@ -189,6 +192,16 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
               <span className="block h-5 rounded-sm bg-[#F0BE4E]" aria-hidden />
               <span className="mt-2 block font-bold">See a finished one</span><span className={note}>The Osaka rice market, ready to pull apart.</span>
             </button>
+          </div>
+          <h2 className="mb-1 mt-8 text-lg font-bold">Example battles</h2>
+          <p className={note + " mb-3"}>Told for somebody who knows nothing about them. Open one, play it, then change anything.</p>
+          <div className="grid grid-cols-2 gap-2.5 lg:gap-3 lg:grid-cols-3">
+            {fights.map(({ id, name, about, board }) => (
+              <button key={id} type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(board)}>
+                <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill scene={board.scenes[0]} meta={board.meta} width={wide ? (shape === "9:16" ? 112 : shape === "1:1" ? 180 : 270) : shape === "9:16" ? 96 : 138} /></span>
+                <span className="mt-2 block font-bold">{name}</span><span className={note}>{about}</span>
+              </button>
+            ))}
           </div>
         </section>
       </div>

@@ -11,7 +11,7 @@ It is a one-person studio, so the test for every idea is: does it help one autho
 - Six worlds, and a look made from any picture.
 - Territories of real provinces that grow and shrink by year, a clock on the map, a camera that follows, rivers and lakes.
 - One clock with real dates for everything on a map; front lines; provinces divided along a line; successor states; six kinds of hold; mountains; numbers on land; your own atlas; borders from a file.
-- Battles from above, phase by phase, down from the map and back, traced over an old plan.
+- Battles told for somebody who knows nothing about them: little soldiers, one plain sentence at a time, a camera that moves in, who won; five finished examples; down from the map and back, traced over an old plan.
 - Army arrows, documents read line by line, two accounts side by side.
 - One story, many forms: video, class version, class sheet, vertical short, poster, thumbnail, slides, subtitles.
 

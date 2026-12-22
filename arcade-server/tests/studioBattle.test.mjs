@@ -2,12 +2,17 @@
 // the edits that change one phase without touching the others.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fieldAt, fieldView, focusAt, leavesAt, offField, onField, opensAt, passes, phaseNow, phaseTimes, planned, plans, restOf, strengths, withMove, withoutPhase, withoutSide, withoutUnit } from '../../src/studio/battle.ts'
+import { endsAt, fieldAt, fieldView, focusAt, leavesAt, offField, onField, opensAt, passes, phaseNow, phaseTimes, planned, plans, restOf, strengths, viewAt, withMove, withoutPhase, withoutSide, withoutUnit } from '../../src/studio/battle.ts'
+import { battles } from '../../src/studio/battles.ts'
 import { creditsOf } from '../../src/studio/credits.ts'
 import { momentsOf } from '../../src/studio/moments.ts'
 import { mountOf } from '../../src/studio/mount.ts'
 import { blankScene, parseStoryboard } from '../../src/studio/schema.ts'
 import { cuesFor } from '../../src/studio/sound.ts'
+import { boardFrom } from '../../src/studio/templates.ts'
+import { fontPairs } from '../../src/studio/themes.ts'
+import { metrics } from '../../src/studio/metrics.ts'
+import { smallWidth, widthOf } from '../../src/studio/type.ts'
 
 const near = (a, b, d = 0.002) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`)
 const board = (s) => { const r = parseStoryboard({ meta: { title: "T" }, scenes: [s] }); assert.ok(r.ok, JSON.stringify(r.errors)); return r.storyboard }
@@ -92,4 +97,53 @@ test('focus eases in and out, phases can be tapped in time, sounds and sources f
   assert.ok(momentsOf(s).filter((m) => /phase|centre|horsemen|ring/i.test(m.label ?? m.name ?? JSON.stringify(m))).length >= 3)
   assert.ok(creditsOf(board(s)).some((c) => c.includes('Polybius')))
   for (const t of times) assert.ok(cuesFor(s, 'cut').some((c) => Math.abs(c.at - t) < 1.5), 'a phase is heard')
+})
+
+// ---- For somebody who knows nothing about battles --------------------------
+test('the examples say who, why and who won, in short plain sentences', () => {
+  assert.ok(battles.length >= 5)
+  for (const b of battles) {
+    const s = board(b.scene()).scenes[0], ids = new Set(s.units.map((u) => u.id))
+    for (const k of ['headline', 'opens', 'intro', 'outcome', 'outcomeNote', 'source', 'place']) assert.ok(s[k].trim(), `${b.id} has ${k}`)
+    assert.ok(s.sides.every((x) => x.name && x.note), `${b.id} says who is who`)
+    for (const p of s.phases) {
+      assert.ok(p.title.length > 20 && p.title.length <= 72, `${b.id}: "${p.title}" is ${p.title.length} long`)
+      assert.ok(!/\b(flank|vanguard|cavalry|infantry|artillery|brigade|division|regiment|corps|envelop|rout|echelon)/i.test(p.title + s.intro), `${b.id}: "${p.title}" needs no dictionary`)
+      for (const x of [...p.moves.map((m) => m.unit), ...p.focus]) assert.ok(ids.has(x), `${b.id}: ${x}`)
+    }
+    // Time to read each: about three words a second.
+    const times = [opensAt(s), ...phaseTimes(s), endsAt(s), s.durationInSeconds]
+    ;[s.intro, ...s.phases.map((p) => p.title), s.outcomeNote].forEach((text, i) => assert.ok(times[i + 1] - times[i] >= text.split(/\s+/).length / 4.2 + 0.4, `${b.id}: ${(times[i + 1] - times[i]).toFixed(1)} s for "${text}"`))
+    assert.ok(creditsOf(boardFrom(b.name, [b.scene()])).some((x) => x.includes(s.source.slice(0, 12))), `${b.id} is credited`)
+  }
+})
+
+test('the camera has everybody it talks about in the picture, in every shape', () => {
+  for (const b of battles) for (const [W, H] of [[1920, 1080], [1080, 1920], [1080, 1080]]) for (const world of ['journal', 'museum', undefined]) {
+    const s = b.scene(), m = mountOf(world, W, H), base = fieldView(s, m, W, H), n = s.phases.length
+    for (let k = -1; k <= n; k++) {
+      const t = k < n ? restOf(s, k) : endsAt(s) + 2, v = viewAt(s, t, m, W, H, base), on = new Set(s.phases[k]?.focus ?? [])
+      for (const u of fieldAt(s, t)) if (u.show > 0 && u.status !== 'gone' && (!on.size || on.has(u.unit.id)) && (on.size || k < 0 || k === n)) {
+        const [x, y] = onField(v, [u.x, u.y])
+        assert.ok(x > m.x && x < m.x + m.w && y > m.y + H * 0.1 && y < m.y + m.h, `${b.id} ${W}x${H} ${world} phase ${k}: ${u.unit.id} at ${x | 0},${y | 0}`)
+      }
+    }
+    // It never jumps.
+    for (let t = opensAt(s), p; t < s.durationInSeconds; t += 1 / 30) { const v = viewAt(s, t, m, W, H, base), c = [(W / 2 - v.x) / v.k, (H / 2 - v.y) / v.k]; if (p) assert.ok(Math.hypot(c[0] - p[0], c[1] - p[1]) < 60, `${b.id} jumps at ${t.toFixed(2)}`); p = c }
+  }
+})
+
+test('who won comes last, can be tapped in time, and clears the arrows away', () => {
+  const s = battles[0].scene(), end = endsAt(s), last = phaseTimes(s).at(-1)
+  assert.ok(end > last + 2 && end < s.durationInSeconds - 2)
+  assert.equal(endsAt({ ...s, outcome: '', outcomeNote: '' }), null)
+  assert.ok(endsAt({ ...s, outcomeAt: 1 }) > last)
+  assert.ok(momentsOf(s).some((m) => m.key === 'outcomeAt'))
+  assert.ok(fieldAt(s, end + 1).every((n) => !n.trail || n.trail.fade === 0))
+  assert.equal(focusAt(s, end + 1).back, 0)
+})
+
+test('small words are measured in their own face', () => {
+  for (const f of Object.values(fontPairs)) assert.ok(metrics[/"([^"]+)"/.exec(f.text)[1]], `${f.text} is measured: run scripts/studio-metrics.mjs`)
+  assert.ok(smallWidth('William’s soldiers', fontPairs.letterpress, 36) > widthOf('William’s soldiers', fontPairs.letterpress, 36))
 })

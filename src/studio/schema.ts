@@ -322,19 +322,25 @@ export const documentSceneSchema = z.object({
 
 // A battle from above. Places are fractions of the field; 0 degrees faces up.
 export const unitKinds = ["foot", "horse", "guns", "tanks", "ships", "planes", "command"] as const;
-export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea"] as const;
+export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea", "island", "chain"] as const;
 const across = z.number().min(-0.5).max(1.5), men = z.number().min(0).max(1e8).optional(), degrees = z.number().min(-360).max(720);
 export const battleSceneSchema = z.object({
   ...base,
   ...media, // an old map of the field, to trace over
   type: z.literal("battle"),
   mapShown: z.number().min(0).max(1).default(0.5), // how strongly that map shows in the video
+  troops: z.enum(["men", "blocks"]).default("men"), // little soldiers, or the map maker's blocks
+  dress: z.enum(["shields", "muskets", "modern"]).default("shields"), // what they carry
+  intro: z.string().default(""), // who is fighting and why, for somebody who has never heard of it
+  outcome: z.string().default(""), // who won
+  outcomeNote: z.string().default(""), // and what it cost, or changed
+  outcomeAt: when,
   headline: z.string().optional(),
   opens: z.string().default(""), // the date or hour at which it begins
   place: z.string().default(""),
   coords: lonLat.optional(), // given: the camera comes down to the field from the map
   back: z.boolean().default(false), // and goes back up at the end
-  sides: z.array(z.object({ name: z.string().default(""), color: themed })).min(1).max(4).default([{ name: "" }, { name: "" }]),
+  sides: z.array(z.object({ name: z.string().default(""), note: z.string().default(""), color: themed })).min(1).max(4).default([{ name: "", note: "" }, { name: "", note: "" }]),
   units: z.array(z.object({
     id: z.string().min(1), side: z.number().int().min(0).max(3).default(0), kind: z.enum(unitKinds).default("foot"),
     name: z.string().default(""), commander: z.string().default(""), men,

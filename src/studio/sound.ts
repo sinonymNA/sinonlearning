@@ -1,7 +1,7 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
 import { areaAt, figuresAt, frontAt, frontMoves, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
-import { leavesAt, phaseSpan, phaseTimes } from "./battle.ts";
+import { endsAt, leavesAt, phaseSpan, phaseTimes } from "./battle.ts";
 import { readYear, yearName } from "./dates.ts";
 import type { Scene, SceneOf } from "./schema.ts";
 
@@ -76,6 +76,8 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
       if (scene.phases[i].moves.length) add("steps", at + 0.1, 0.35);
       if (scene.phases[i].moves.some((m) => m.status === "fights" || m.status === "gone")) add("thud", at + phaseSpan(scene, phaseTimes(scene), i) * 0.8, 0.45);
     });
+    const end = endsAt(scene);
+    if (end !== null) add("rise", end - 0.6, 0.35);
     if (scene.coords && scene.back) add("whoosh", leavesAt(scene), 0.4);
   }
   if (scene.type === "photos") photoTimes(scene).forEach((at) => add(scene.layout === "reel" ? "shutter" : "paper", at, 0.4));

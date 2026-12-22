@@ -2,7 +2,7 @@
 import { blankScene, parseStoryboard, type Scene, type Storyboard } from "./schema.ts";
 
 const title = (kicker: string, text: string, more: object = {}): Scene => blankScene("title", { kicker, title: text, ...more });
-const credits = () => blankScene("credits");
+export const credits = () => blankScene("credits");
 const end = () => title("Next time", "What should we *look at* next?", { align: "center" });
 
 export const templates: { id: string; name: string; about: string; scenes: () => Scene[] }[] = [

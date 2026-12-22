@@ -1,5 +1,5 @@
 // The video, with everything on it movable by hand.
-import { fieldAt, fieldView, offField, onField, phaseNow, restOf, withMove, type Battle, type Now } from "../battle";
+import { fieldAt, offField, onField, phaseNow, restOf, viewAt, withMove, type Battle, type Now } from "../battle";
 import { themeOf } from "../look";
 import { mountOf } from "../mount";
 import type { Theme } from "../themes";
@@ -59,7 +59,7 @@ export function Stage() {
     const frame = player.current?.getCurrentFrame() ?? 0;
     const at = sceneAt(board, frame);
     const now = board.scenes[at.index];
-    if (now.type !== "map") return { now, map: null, field: now.type === "battle" ? fieldView(now, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height) : null, seconds: at.seconds };
+    if (now.type !== "map") return { now, map: null, field: now.type === "battle" ? viewAt(now, at.seconds, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height) : null, seconds: at.seconds };
     const before = board.scenes[at.index - 1];
     const previous = arrivals(board)[at.index] === "flow" && before?.type === "map" ? before : null;
     return { now, field: null, seconds: at.seconds, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
@@ -282,7 +282,11 @@ export function Stage() {
         // A tap picks; only a real drag moves.
         if (!d.far && Math.hypot((p.x - d.x) * width, (p.y - d.y) * height) < 6 / p.scale) return;
         d.far = true;
-        s.setScene({ ...withMove(now, d.id, d.k, { x: round(clamp(at[0] + d.dx, -0.1, 1.1), 1000), y: round(clamp(at[1] + d.dy, -0.1, 1.1), 1000) }) }, "drag" + stroke.current, now.id);
+        // The camera follows who it is on, so the unit is put where the finger will still be over it.
+        const world = mountOf((themeOf(sb.meta) as Theme).world, width, height);
+        let next = now, to = at;
+        for (let i = 0; i < 6; i++) { next = withMove(now, d.id, d.k, { x: round(clamp(to[0] + d.dx, -0.1, 1.1), 1000), y: round(clamp(to[1] + d.dy, -0.1, 1.1), 1000) }); to = offField(viewAt(next, onScreen().seconds, world, width, height), [p.x * width, p.y * height]); }
+        s.setScene({ ...next }, "drag" + stroke.current, now.id);
       } else {
         const n = fieldAt(now, restOf(now, d.k)).find((x) => x.unit.id === d.id), q = n && onField(field, [n.x, n.y]);
         if (!q) return;
@@ -445,7 +449,7 @@ const askFor = { route: ["Click where it starts", "Click each stop, then the end
 function Picked({ scene, id, grip }: { scene: Battle; id: string; grip: string }) {
   const { sb, player } = useStudio(), frame = useFrame(player), { width, height } = sb.meta, at = sceneAt(sb, frame);
   if (sb.scenes[at.index]?.id !== scene.id) return null;
-  const v = fieldView(scene, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height), n = fieldAt(scene, at.seconds).find((x) => x.unit.id === id);
+  const v = viewAt(scene, at.seconds, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height), n = fieldAt(scene, at.seconds).find((x) => x.unit.id === id);
   if (!n) return null;
   const [x, y] = onField(v, [n.x, n.y]), r = Math.max(34, n.unit.w * 800 * v.k + 12), a = (n.angle * Math.PI) / 180, far = r + height * 0.035;
   return (

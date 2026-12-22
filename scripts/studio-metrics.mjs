@@ -1,4 +1,4 @@
-// Measures every display face, so that text can be fitted to a box exactly and
+// Measures every display face, and the faces of labels and notes at their bold, so that text can be fitted to a box exactly and
 // the same way everywhere, before any font has loaded. Writes src/studio/metrics.ts.
 // Run after adding a font: node scripts/studio-metrics.mjs
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { chromium } from 'playwright'
 import { fontPairs } from '../src/studio/themes.ts'
 const css = readFileSync('app/studio/fonts.css', 'utf8')
 const chars = [...Array.from({ length: 95 }, (_, i) => 32 + i), ...Array.from({ length: 96 }, (_, i) => 160 + i), 0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x20ac]
-const faces = Object.values(fontPairs).map((f) => {
+const faces = [...Object.values(fontPairs), ...[...new Set(Object.values(fontPairs).map((f) => f.text))].map((display) => ({ display, weight: 700 }))].map((f) => {
   const family = /"([^"]+)"/.exec(f.display)[1]
   const [, weight, file] = new RegExp(`font-family:"${family}";font-weight:([^;]+);[^}]*url\\("([^"]+-latin\\.woff2)"\\)`).exec(css)
   return { family, use: f.weight, weight, data: readFileSync('public' + file).toString('base64') }
