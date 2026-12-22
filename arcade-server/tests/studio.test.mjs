@@ -6,7 +6,7 @@ import { geoArea } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { prepare, simplifyFor } from "../../src/studio/lod.ts";
 import { blankScene, demoStoryboard, parseStoryboard, readStoryboard, sceneStarts, totalFrames, withAspect } from "../../src/studio/schema.ts";
-import { captionAt, captionChunks, metricAt } from "../../src/studio/text.ts";
+import { captionAt, captionChunks, drawnTo, metricAt } from "../../src/studio/text.ts";
 
 const world50 = JSON.parse(readFileSync(new URL("../../node_modules/world-atlas/countries-50m.json", import.meta.url)));
 
@@ -70,6 +70,14 @@ test("metrics count up in their own format and end exactly as written", () => {
   assert.equal(metricAt("$1730", 0), "$0");
   assert.equal(metricAt("38%", 1), "38%");
   assert.equal(metricAt("No number", 0.2), "No number");
+});
+
+test("chart shading keeps step with the line", () => {
+  const line = [[0, 0], [3, 4], [6, 4]]; // lengths 5 and 3
+  assert.equal(drawnTo(line, 0), 0);
+  assert.equal(drawnTo(line, 5 / 8), 3);
+  assert.equal(drawnTo(line, 2.5 / 8), 1.5);
+  assert.equal(drawnTo(line, 1), 6);
 });
 
 // Point in polygon, on lon/lat, for land that does not cross the antimeridian.

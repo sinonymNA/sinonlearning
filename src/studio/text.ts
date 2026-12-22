@@ -1,4 +1,4 @@
-// Pure text helpers for the scenes (no React), tested in
+// Pure text and number helpers for the scenes (no React), tested in
 // arcade-server/tests/studio.test.mjs.
 
 function wrap(words: string[], width: number): string[] {
@@ -63,4 +63,16 @@ export function metricAt(metric: string, t: number): string {
     }) +
     suffix
   );
+}
+
+// How far right a line has got when `t` of its length is drawn, so the shading
+// under a chart keeps step with the line above it.
+export function drawnTo(points: number[][], t: number): number {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  let left = t * lengths.reduce((a, b) => a + b, 0);
+  for (const [i, n] of lengths.entries()) {
+    if (left <= n) return points[i][0] + (n ? left / n : 0) * (points[i + 1][0] - points[i][0]);
+    left -= n;
+  }
+  return points[points.length - 1][0];
 }

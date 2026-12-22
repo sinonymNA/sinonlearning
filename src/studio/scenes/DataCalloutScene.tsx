@@ -2,7 +2,7 @@
 // bullet points arrive one by one.
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { palette, type DataCalloutScene as DataCalloutData } from "../schema";
-import { metricAt } from "../text";
+import { drawnTo, metricAt } from "../text";
 import { fonts, GridBackdrop, progress, usePortrait } from "./shared";
 
 function LineChart({ points, label, accent, w, h, t }: { points: number[]; label?: string; accent: string; w: number; h: number; t: number }) {
@@ -25,7 +25,7 @@ function LineChart({ points, label, accent, w, h, t }: { points: number[]; label
             <stop offset="1" stopColor={accent} stopOpacity="0" />
           </linearGradient>
           <clipPath id="studio-reveal">
-            <rect width={w * t} height={h} />
+            <rect width={drawnTo(xy, t)} height={h} />
           </clipPath>
         </defs>
         {[0, 1, 2, 3].map((i) => (
