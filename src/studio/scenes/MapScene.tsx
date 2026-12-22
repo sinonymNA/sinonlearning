@@ -18,7 +18,7 @@ import type { FontPair } from "../themes";
 import { fitSize, linesOf, widthOf } from "../type";
 import { contrast } from "../tidy";
 import { cutTimes, followed } from "./follow";
-import { besideLine, drawnLine, lerp, lineOf, lineThrough, marchOf, nameBox, nowAt, routeTag, shotsOf, tagWide, travelled, along, type P, type Shot } from "./labels";
+import { besideLine, drawnLine, keepIn, lerp, lineOf, lineThrough, marchOf, nameBox, nowAt, routeTag, shotsOf, tagWide, travelled, along, type P, type Shot } from "./labels";
 import { FrontLines, frontNow, useFronts, type FrontNow } from "./Fronts";
 import { Relief } from "./Relief";
 import { Circles, Key, keyBox, Tints, useNumbers } from "./Figures";
@@ -104,7 +104,7 @@ function Clock({ date, box, size, on }: { date: number; box: Box; size: number; 
   );
 }
 // The room the title block takes.
-function titleBox(scene: MapSceneData, f: FontPair, x: number, y: number, w: number, tall: boolean): Box | null {
+export function titleBox(scene: Pick<MapSceneData, "headline" | "subtitle">, f: FontPair, x: number, y: number, w: number, tall: boolean): Box | null {
   if (!scene.headline && !scene.subtitle) return null;
   let wide = 0, high = 0;
   if (scene.headline) {
@@ -194,9 +194,9 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     const start = routeAt(scene, i), u = (seconds - start) / routeSpan(scene, i), l = u > 0 ? lineOf(r, at) : null;
     if (!l) return null;
     const go = travelled(l, Math.min(1, u)), { p: tip, dir } = along(l, go), pts = drawnLine(l, go), color = r.color ?? overLand, all = l.long[l.long.length - 1];
-    const spot = r.label ? nowAt(shots, seconds, (s) => s.routes.get(i), mixed) : undefined, size = routeTag(r.label ?? "", f, portrait);
+    const spot = r.label ? nowAt(shots, seconds, (s) => s.routes.get(i), mixed) : undefined, size = routeTag(r.label ?? "", f, portrait), held = spot && keepIn(besideLine(l, spot, size.w, size.h, r.style === "army" ? 34 : 16), size.w, size.h, mount);
     return { r, i, go, color, tip, angle: Math.atan2(dir[1], dir[0]), d: "M" + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L"), march: r.style === "army" ? marchOf(l, go, r.left) : "",
-      stops: r.via.map((v, k) => ({ p: at(v)!, on: go * all >= l.long[l.stops[k]] - 1 })), tag: spot && { ...size, at: besideLine(l, spot, size.w, size.h, r.style === "army" ? 34 : 16), on: progress(u, spot[0] * 0.8, spot[0] * 0.8 + 0.2) } };
+      stops: r.via.map((v, k) => ({ p: at(v)!, on: go * all >= l.long[l.stops[k]] - 1 })), tag: spot && held && { ...size, at: held.at, on: held.seen * progress(u, spot[0] * 0.8, spot[0] * 0.8 + 0.2) } };
   });
 
   const paper: CSSProperties = { position: "absolute", inset: 0, ...(t.world ? { clipPath: `inset(${mount.y}px ${width - mount.x - mount.w}px ${height - mount.y - mount.h}px ${mount.x}px)` } : {}) };
@@ -297,7 +297,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         return (
           <div key={x.i}>
             {x.tag && x.tag.on > 0 && (
-              <div style={{ position: "absolute", left: x.tag.at[0], top: x.tag.at[1], transform: `translate(-50%, -50%) rotate(-2deg) scale(${0.8 + x.tag.on * 0.2})`, opacity: x.tag.on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: wordsOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 40 : 32, lineHeight: 1.2 }}>
+              <div style={{ position: "absolute", left: x.tag.at[0], top: x.tag.at[1], transform: `translate(-50%, -50%) rotate(-2deg) scale(${0.8 + x.tag.on * 0.2})`, opacity: x.tag.on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: wordsOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: x.tag.size, lineHeight: 1.2 }}>
                 {x.r.label}
               </div>
             )}
@@ -310,8 +310,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         );
       })}
       {fronts.map((x) => {
-        const l = x.label ? lineThrough(x.line.map(at)) : null, spot = l && nowAt(shots, seconds, (s) => s.fronts.get(x.i), mixed), size = routeTag(x.label, f, portrait), p = l && spot && besideLine(l, spot, size.w, size.h, 34);
-        return p && <div key={x.i} style={{ position: "absolute", left: p[0], top: p[1], transform: "translate(-50%, -50%)", opacity: x.on * progress(x.draw, 0.5, 1), whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: wordsOn(x.color), border: `4px solid ${dark}`, fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 40 : 32, lineHeight: 1.2 }}>{x.label}</div>;
+        const l = x.label ? lineThrough(x.line.map(at)) : null, spot = l && nowAt(shots, seconds, (s) => s.fronts.get(x.i), mixed), size = routeTag(x.label, f, portrait), p = l && spot && keepIn(besideLine(l, spot, size.w, size.h, 34), size.w, size.h, mount);
+        return p && p.seen > 0 && <div key={x.i} style={{ position: "absolute", left: p.at[0], top: p.at[1], transform: "translate(-50%, -50%)", opacity: p.seen * x.on * progress(x.draw, 0.5, 1), whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: wordsOn(x.color), border: `4px solid ${dark}`, fontFamily: f.text, fontWeight: 700, fontSize: size.size, lineHeight: 1.2 }}>{x.label}</div>;
       })}
       {pins.map(({ pin, i, tag }) => {
         const s = pop(pinStart(i) + 4);

@@ -1,0 +1,137 @@
+// A battle seen from above: who stood where, and how it changed, phase by
+// phase. The field is 1600 by 900 whatever the shape of the video; places on
+// it are fractions. Pure.
+import { land } from "./clock.ts";
+import type { Rect } from "./mount.ts";
+import type { SceneOf } from "./schema.ts";
+
+export type Battle = SceneOf<"battle">;
+export type Unit = Battle["units"][number];
+export type Move = Battle["phases"][number]["moves"][number];
+export type Ground = Battle["ground"][number];
+type P = [number, number];
+export const FIELD: P = [1600, 900];
+export const DOWN = 2.9, UP = 1.7; // the way in from the map, and back out to it
+const ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2; };
+
+export const opensAt = (s: Battle) => (s.coords ? Math.min(DOWN, s.durationInSeconds * 0.4) : 0);
+export const leavesAt = (s: Battle) => (s.coords && s.back ? Math.max(opensAt(s) + 0.5, s.durationInSeconds - UP) : s.durationInSeconds);
+export function phaseTimes(s: Battle): number[] {
+  const open = opensAt(s), end = leavesAt(s), n = s.phases.length, first = open + Math.min(2, (end - open) * 0.22), last = Math.max(first, end - Math.max(2.6, ((end - first) / Math.max(1, n)) * 0.9));
+  let before = -Infinity;
+  return s.phases.map((p, i) => (before = Math.max(before + 0.3, land(p.at, s.durationInSeconds, n > 1 ? first + ((last - first) * i) / (n - 1) : first))));
+}
+export const phaseSpan = (s: Battle, times: number[], k: number) => Math.min(2.4, Math.max(0.3, ((times[k + 1] ?? leavesAt(s)) - times[k]) * 0.72));
+// Which phase is on: -1 is how they stood at the start.
+export const phaseNow = (s: Battle, t: number) => phaseTimes(s).findLastIndex((x) => x <= t);
+// A moment at which a phase has come to rest.
+export function restOf(s: Battle, k: number): number {
+  const times = phaseTimes(s);
+  return Math.min(s.durationInSeconds - 0.05, k < 0 ? Math.max(opensAt(s) + 0.05, (times[0] ?? leavesAt(s)) - 0.1) : times[k] + phaseSpan(s, times, k) + 0.05);
+}
+
+export type Now = { unit: Unit; x: number; y: number; angle: number; men?: number; status: Move["status"]; was: Move["status"]; turn: number; show: number; trail?: { from: P; to: P; bend: number; u: number; fade: number } };
+const curve = (a: P, b: P, bend: number, u: number): P => {
+  const dx = (b[0] - a[0]) * FIELD[0], dy = (b[1] - a[1]) * FIELD[1], c: P = [(a[0] + b[0]) / 2 + (dy * bend) / FIELD[0], (a[1] + b[1]) / 2 - (dx * bend) / FIELD[1]], v = 1 - u;
+  return [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]];
+};
+export const trailPoints = (t: NonNullable<Now["trail"]>, n = 24): P[] => Array.from({ length: n + 1 }, (_, i) => curve(t.from, t.to, t.bend, i / n));
+export function fieldAt(s: Battle, t: number): Now[] {
+  const times = phaseTimes(s), open = opensAt(s);
+  return s.units.map((unit, i) => {
+    const enters = unit.enters > 0 ? (times[unit.enters - 1] ?? 1e5) : open + (s.coords ? -0.9 : 0.15) + Math.min(0.09, 1 / s.units.length) * i;
+    const now: Now = { unit, x: unit.x, y: unit.y, angle: unit.angle, men: unit.men, status: "stands", was: "stands", turn: 1, show: Math.min(1, Math.max(0, (t - enters) / 0.4)) };
+    times.forEach((at, k) => {
+      if (t <= at) return;
+      const m = s.phases[k].moves.find((x) => x.unit === unit.id), raw = (t - at) / phaseSpan(s, times, k), u = ease(raw);
+      if (now.trail) now.trail.fade = 1 - Math.min(1, (t - at) / 0.5);
+      if (!m) return;
+      const from: P = [now.x, now.y], far = Math.hypot((m.x - from[0]) * FIELD[0], (m.y - from[1]) * FIELD[1]);
+      [now.x, now.y] = curve(from, [m.x, m.y], m.bend, u);
+      if (far > 12) now.trail = { from, to: [m.x, m.y], bend: m.bend, u, fade: 1 };
+      if (m.angle !== undefined) now.angle += (((((m.angle - now.angle) % 360) + 540) % 360) - 180) * u;
+      const men = m.men ?? (m.status === "gone" && now.men !== undefined ? 0 : undefined);
+      if (men !== undefined) now.men = Math.round((now.men ?? men) + (men - (now.men ?? men)) * u);
+      if (m.status !== now.status) { now.was = now.status; now.status = m.status; now.turn = Math.min(1, Math.max(0, (raw - 0.55) / 0.45)); } else now.turn = 1;
+    });
+    return now;
+  });
+}
+// How many each side still has, when every one of its units says.
+export const strengths = (s: Battle, now: Now[]) => s.sides.map((_, i) => { const mine = now.filter((n) => n.unit.side === i); return mine.length && mine.every((n) => n.men !== undefined) ? mine.reduce((sum, n) => sum + (n.show > 0 || !n.unit.enters ? n.men! : 0), 0) : null; });
+// Who the eye should be on, and how far the others have stepped back.
+export function focusAt(s: Battle, t: number): { on: Set<string>; back: number } {
+  const times = phaseTimes(s), k = times.findLastIndex((x) => x <= t), on = new Set(s.phases[k]?.focus ?? []), before = new Set(s.phases[k - 1]?.focus ?? []), u = k < 0 ? 1 : Math.min(1, (t - times[k]) / 0.6);
+  return on.size ? { on, back: before.size ? 1 : u } : { on: before, back: before.size ? 1 - u : 0 };
+}
+
+// Where the field lies on screen: clear of the headline above it. A wide video
+// shows all of it; a tall or square one closes in on where the units are.
+export type FieldView = { k: number; x: number; y: number };
+export function fieldView(s: Battle, m: Rect, W: number, H: number): FieldView {
+  const pts = [...s.units.map((u) => ({ ...u, r: (u.w * FIELD[0]) / 2 })), ...s.phases.flatMap((p) => p.moves.map((v) => ({ ...v, r: ((s.units.find((u) => u.id === v.unit)?.w ?? 0) * FIELD[0]) / 2 })))];
+  const head = !!s.headline?.trim(), says = s.phases.some((p) => p.title.trim());
+  if (W > H) {
+    const k = Math.min(m.w / FIELD[0], m.h / FIELD[1]), y = m.y + (m.h - FIELD[1] * k) / 2;
+    const ceiling = (x: number) => m.y + H * (x < 0.52 ? (head ? 0.2 : 0.03) + (says ? 0.09 : 0) : x > 0.64 ? 0.14 : 0.03);
+    const need = Math.max(0, ...pts.map((p) => ceiling(p.x) - (y + (p.y * FIELD[1] - p.r) * k))), room = Math.max(0, m.y + m.h - 30 - y - Math.max(0, ...pts.map((p) => p.y * FIELD[1] + p.r)) * k);
+    return { k, x: m.x + (m.w - FIELD[0] * k) / 2, y: y + Math.min(need, room) };
+  }
+  const xs = pts.map((p) => p.x * FIELD[0]), ys = pts.map((p) => p.y * FIELD[1]), square = H < W * 1.2;
+  const [l, r, t, b] = pts.length ? [Math.min(...xs) - 130, Math.max(...xs) + 130, Math.min(...ys) - 110, Math.max(...ys) + 110] : [0, FIELD[0], 0, FIELD[1]];
+  const top = m.y + H * ((head ? (square ? 0.2 : 0.14) : 0.03) + (says ? (square ? 0.1 : 0.06) : 0)), low = m.y + m.h * (square ? 0.84 : 0.76), k = Math.min(1.6, m.w / (r - l), (low - top) / (b - t));
+  return { k, x: m.x + m.w / 2 - ((l + r) / 2) * k, y: (top + low) / 2 - ((t + b) / 2) * k };
+}
+export const onField = (v: FieldView, [x, y]: P): P => [v.x + x * FIELD[0] * v.k, v.y + y * FIELD[1] * v.k];
+export const offField = (v: FieldView, [x, y]: P): P => [(x - v.x) / v.k / FIELD[0], (y - v.y) / v.k / FIELD[1]];
+
+// ---- Editing ---------------------------------------------------------------
+// Puts a unit somewhere in a phase: at the start, or as a move.
+export function withMove(s: Battle, id: string, k: number, p: Partial<Omit<Move, "unit">>): Battle {
+  if (k < 0) { const { x, y, angle, men } = p; return { ...s, units: s.units.map((u) => (u.id === id ? { ...u, ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }), ...(angle === undefined ? {} : { angle }), ...("men" in p ? { men } : {}) } : u)) }; }
+  const now = fieldAt(s, restOf(s, k)).find((n) => n.unit.id === id);
+  if (!now) return s;
+  return { ...s, phases: s.phases.map((ph, i) => {
+    if (i !== k) return ph;
+    const had = ph.moves.find((m) => m.unit === id);
+    return { ...ph, moves: had ? ph.moves.map((m) => (m === had ? { ...m, ...p } : m)) : [...ph.moves, { unit: id, x: now.x, y: now.y, bend: 0, status: now.status, ...p }] };
+  }) };
+}
+export const withoutUnit = (s: Battle, id: string): Battle => ({ ...s, units: s.units.filter((u) => u.id !== id), phases: s.phases.map((p) => ({ ...p, moves: p.moves.filter((m) => m.unit !== id), focus: p.focus.filter((f) => f !== id) })) });
+export function withoutPhase(s: Battle, k: number): Battle {
+  return { ...s, phases: s.phases.filter((_, i) => i !== k), units: s.units.map((u) => (u.enters > k + 1 ? { ...u, enters: u.enters - 1 } : u.enters === k + 1 ? { ...u, enters: 0 } : u)) };
+}
+export function withoutSide(s: Battle, i: number): Battle {
+  const gone = s.units.filter((u) => u.side === i).reduce((b, u) => withoutUnit(b, u.id), s);
+  return { ...gone, sides: s.sides.filter((_, k) => k !== i), units: gone.units.map((u) => (u.side > i ? { ...u, side: u.side - 1 } : u)) };
+}
+
+// The classic shapes of a battle, to start from and pull about.
+type Plan = { name: string; about: string; units: [side: number, kind: Unit["kind"], x: number, y: number, angle: number, w?: number][]; phases: { title: string; moves: [unit: number, x: number, y: number, more?: Partial<Move>][]; focus?: number[] }[]; ground?: Partial<Ground>[] };
+export const plans: Record<string, Plan> = {
+  line: { name: "Line against line", about: "One side attacks, and is thrown back or breaks through",
+    units: [[0, "foot", 0.32, 0.7, 0], [0, "foot", 0.5, 0.7, 0], [0, "foot", 0.68, 0.7, 0], [0, "guns", 0.5, 0.85, 0, 0.07], [1, "foot", 0.32, 0.33, 180], [1, "foot", 0.5, 0.33, 180], [1, "foot", 0.68, 0.33, 180]],
+    phases: [{ title: "The attack", moves: [[0, 0.32, 0.44, { status: "fights" }], [1, 0.5, 0.44, { status: "fights" }], [2, 0.68, 0.44, { status: "fights" }]] }, { title: "The line breaks", moves: [[1, 0.5, 0.3, { status: "fights" }], [5, 0.53, 0.21, { status: "breaks" }]], focus: [1, 5] }] },
+  flank: { name: "Round the flank", about: "Held in front, struck from the side",
+    units: [[0, "foot", 0.38, 0.68, 0], [0, "foot", 0.56, 0.68, 0], [0, "horse", 0.2, 0.74, 0, 0.09], [1, "foot", 0.38, 0.38, 180], [1, "foot", 0.56, 0.38, 180], [1, "horse", 0.74, 0.4, 180, 0.09]],
+    phases: [{ title: "Pinned in front", moves: [[0, 0.38, 0.5, { status: "fights" }], [1, 0.56, 0.5, { status: "fights" }]] }, { title: "Round the side", moves: [[2, 0.27, 0.37, { angle: 90, bend: -0.4, status: "fights" }]], focus: [2, 3] }, { title: "The rout", moves: [[3, 0.52, 0.27, { status: "breaks" }], [4, 0.72, 0.25, { status: "breaks" }]] }] },
+  ring: { name: "Encirclement", about: "The centre gives way, the wings close",
+    units: [[0, "foot", 0.5, 0.64, 0, 0.16], [0, "foot", 0.33, 0.7, 0], [0, "foot", 0.67, 0.7, 0], [0, "horse", 0.2, 0.66, 0, 0.09], [0, "horse", 0.8, 0.66, 0, 0.09], [1, "foot", 0.5, 0.36, 180, 0.24], [1, "horse", 0.27, 0.41, 180, 0.09], [1, "horse", 0.73, 0.41, 180, 0.09]],
+    phases: [{ title: "The centre gives way", moves: [[5, 0.5, 0.52, { status: "fights" }], [0, 0.5, 0.72, { status: "fights" }]] }, { title: "The horsemen win the wings", moves: [[3, 0.27, 0.46, { status: "fights" }], [4, 0.73, 0.46, { status: "fights" }], [6, 0.11, 0.47, { status: "breaks", angle: 270 }], [7, 0.88, 0.3, { status: "breaks", angle: 90 }]] }, { title: "The ring closes", moves: [[1, 0.31, 0.56, { angle: 90, status: "fights" }], [2, 0.69, 0.56, { angle: 270, status: "fights" }], [3, 0.42, 0.36, { angle: 180, bend: 0.4, status: "fights" }], [4, 0.58, 0.36, { angle: 180, bend: -0.4, status: "fights" }]], focus: [0, 1, 2, 3, 4, 5] }] },
+  siege: { name: "Siege", about: "Walls, guns and a breach",
+    units: [[1, "foot", 0.5, 0.3, 180], [0, "guns", 0.35, 0.72, 0, 0.07], [0, "guns", 0.65, 0.72, 0, 0.07], [0, "foot", 0.42, 0.84, 0], [0, "foot", 0.58, 0.84, 0]],
+    phases: [{ title: "The guns open", moves: [[1, 0.35, 0.72, { status: "fights" }], [2, 0.65, 0.72, { status: "fights" }]] }, { title: "Through the breach", moves: [[3, 0.43, 0.56, { status: "fights" }], [4, 0.57, 0.56, { status: "fights" }]] }, { title: "The city falls", moves: [[0, 0.5, 0.24, { status: "breaks" }], [3, 0.43, 0.38], [4, 0.57, 0.38]] }],
+    ground: [{ kind: "wall", points: [[0.2, 0.18], [0.24, 0.44], [0.5, 0.48], [0.76, 0.44], [0.8, 0.18]] }, { kind: "town", points: [[0.36, 0.1], [0.64, 0.1], [0.66, 0.2], [0.34, 0.2]] }] },
+  landing: { name: "Landing", about: "From the sea, onto a defended shore",
+    units: [[0, "ships", 0.3, 0.84, 0, 0.09], [0, "ships", 0.5, 0.86, 0, 0.09], [0, "ships", 0.7, 0.84, 0, 0.09], [0, "foot", 0.4, 0.74, 0, 0.09], [0, "foot", 0.6, 0.74, 0, 0.09], [1, "foot", 0.36, 0.36, 180], [1, "foot", 0.6, 0.36, 180], [1, "guns", 0.48, 0.24, 180, 0.07]],
+    phases: [{ title: "The beaches", moves: [[3, 0.4, 0.56, { status: "fights" }], [4, 0.6, 0.56, { status: "fights" }]] }, { title: "Off the beaches", moves: [[4, 0.62, 0.42, { status: "fights" }], [6, 0.68, 0.24, { status: "breaks" }]], focus: [4, 6] }],
+    ground: [{ kind: "sea", points: [[-0.2, 0.66], [0.2, 0.62], [0.5, 0.65], [0.8, 0.62], [1.2, 0.66], [1.2, 1.3], [-0.2, 1.3]] }] },
+};
+export function planned(s: Battle, id: string): Battle {
+  const p = plans[id], ids = p.units.map((_, i) => `u${i + 1}`);
+  return { ...s,
+    units: p.units.map(([side, kind, x, y, angle, w = 0.12], i) => ({ id: ids[i], side, kind, name: "", commander: "", x, y, angle, w, sure: true, enters: 0 })),
+    phases: p.phases.map((ph) => ({ time: "", title: ph.title, focus: (ph.focus ?? []).map((i) => ids[i]), moves: ph.moves.map(([u, x, y, more]) => ({ unit: ids[u], x, y, bend: 0, status: "stands", ...more })) })),
+    ground: (p.ground ?? []).map((g) => ({ kind: "hill", label: "", points: [], ...g })),
+  };
+}

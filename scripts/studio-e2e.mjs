@@ -9,6 +9,9 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { fieldView, onField } from '../src/studio/battle.ts'
+import { themeOf } from '../src/studio/look.ts'
+import { mountOf } from '../src/studio/mount.ts'
 
 const url = process.argv[2] || 'http://localhost:3000/studio'
 const dir = process.argv[3] || mkdtempSync(join(tmpdir(), 'studio-'))
@@ -866,6 +869,67 @@ const tests = {
     assert.deepEqual(errors, [])
     await close()
     return 'route, front, cut, numbers, atlas and border file'
+  },
+
+  // A battle: a plan pulled about by hand, one phase at a time.
+  async battle() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Battle', soundEffects: false }, scenes: [{ id: 'b', type: 'battle', durationInSeconds: 9 }] })
+    const it = async () => (await board(page)).scenes[0], unit = async (id) => (await it()).units.find((u) => u.id === id)
+    const openTo = async (name) => { const d = page.locator('details', { has: page.locator('summary', { hasText: name }) }).last(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').first().click() }
+    await button(page, 'Round the flank').click()
+    let s = await it()
+    assert.deepEqual([s.units.length, s.phases.length], [6, 3])
+    // At the start, dragging a unit places it; a tap only picks it.
+    const phases = page.getByRole('group', { name: 'Phases' }), spot = (x, y) => stageAt(page, ...field(x, y))
+    // A wide journal's field, as the scene lays it out.
+    const v = fieldView(s, mountOf(themeOf((await board(page)).meta).world, 1920, 1080), 1920, 1080), field = (x, y) => { const [a, b] = onField(v, [x, y]); return [a / 1920, b / 1080] }
+    await phases.getByRole('button', { name: 'Start' }).click(); await page.waitForTimeout(150)
+    await page.mouse.click(...(await spot(0.38, 0.68)))
+    assert.deepEqual([(await unit('u1')).x, (await unit('u1')).y], [0.38, 0.68], 'a tap moves nothing')
+    await page.getByTestId('unit').getByRole('textbox', { name: 'Name' }).fill('Old Guard')
+    await page.getByLabel('How many').fill('6,500')
+    await drag(page, await spot(0.38, 0.68), await spot(0.3, 0.6))
+    let u = await unit('u1')
+    near(u.x, 0.3, 0.01, 'x'); near(u.y, 0.6, 0.01, 'y')
+    assert.deepEqual([u.name, u.men], ['Old Guard', 6500])
+    // In the second phase it is a move, and the start stays put.
+    await phases.getByRole('button', { name: '2', exact: true }).click(); await page.waitForTimeout(150)
+    await drag(page, await spot(0.38, 0.5), await spot(0.45, 0.55))
+    s = await it(); const m = s.phases[1].moves.find((x) => x.unit === 'u1')
+    near(m.x, 0.45, 0.01, 'moved'); assert.equal(m.status, 'fights'); near(s.units[0].x, 0.3, 0.01, 'start kept')
+    await page.getByRole('group', { name: 'How it fares' }).getByRole('button', { name: 'Breaks' }).click()
+    assert.equal((await it()).phases[1].moves.find((x) => x.unit === 'u1').status, 'breaks')
+    // Turned with the grip.
+    const grip = await page.getByTestId('turn-unit').boundingBox(), middle = await spot(0.45, 0.55)
+    await drag(page, [grip.x + grip.width / 2, grip.y + grip.height / 2], [middle[0] + 90, middle[1]])
+    near((await it()).phases[1].moves.find((x) => x.unit === 'u1').angle, 90, 4, 'faces right')
+    await button(page, 'All eyes on Old Guard').click()
+    assert.ok((await it()).phases[1].focus.includes('u1'))
+    // The ground is drawn on the field.
+    await openTo(/^The ground/)
+    await button(page, 'River').click()
+    await page.getByText('Click where it begins').waitFor()
+    for (const p of [[0.15, 0.9], [0.18, 0.5], [0.15, 0.3], [0.15, 0.3]]) { await page.mouse.click(...(await spot(...p))); await page.waitForTimeout(80) }
+    s = await it()
+    assert.deepEqual([s.ground.length, s.ground[0].kind, s.ground[0].points.length], [1, 'river', 3])
+    near(s.ground[0].points[1][0], 0.18, 0.01, 'river')
+    // Added in a phase, a unit arrives in it. A place brings the camera down to it.
+    await page.locator('details', { has: page.locator('summary', { hasText: /^Units/ }) }).getByRole('button', { name: 'Guns' }).click()
+    assert.ok((await it()).units.at(-1).enters >= 1)
+    await openTo(/^Down from the map/)
+    await page.getByLabel('Where it was fought').fill('Brussels')
+    await page.getByRole('button', { name: /^Brussels/ }).first().click()
+    s = await it(); near(s.coords[1], 50.8, 0.3, 'Brussels')
+    await page.keyboard.press('Control+z'); assert.equal((await it()).coords, undefined); await page.keyboard.press('Control+Shift+z')
+    const { path } = await render(page, 'battle')
+    assert.ok(Number(probe(path)[0].nb_read_packets) >= 200)
+    assert.equal(await page.getByText('could not be drawn').count(), 0)
+    assert.ok(outside.every((x) => /remotion/.test(x.url)), JSON.stringify(outside))
+    assert.deepEqual(errors, [])
+    await close()
+    return 'placed, moved, turned, broken, a river, down from the map'
   },
 
   // A document read line by line, a look from a picture.

@@ -1,4 +1,8 @@
 // The video, with everything on it movable by hand.
+import { fieldAt, fieldView, offField, onField, phaseNow, restOf, withMove, type Battle, type Now } from "../battle";
+import { themeOf } from "../look";
+import { mountOf } from "../mount";
+import type { Theme } from "../themes";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Player } from "@remotion/player";
 import { arrivals, VideoComposition } from "../VideoComposition";
@@ -12,7 +16,7 @@ import { useLandList } from "./Territories";
 import { cameraAt, cssOf, type View } from "../camera";
 import { cityNear } from "../places";
 import type { LonLat } from "../geo";
-import { useStudio, usePlaying } from "./store";
+import { useFrame, useStudio, usePlaying } from "./store";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const round = (v: number, n = 1000) => Math.round(v * n) / n;
@@ -26,6 +30,8 @@ type Drag =
   | { kind: "pinch"; layer: Layer; mid: [number, number]; apart: number; angle: number }
   | { kind: "pinchMap"; scene: SceneOf<"map">; apart: number }
   | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number; tap?: boolean }
+  | { kind: "unit"; scene: Battle; id: string; k: number; dx: number; dy: number; x: number; y: number; far?: boolean }
+  | { kind: "unitTurn"; scene: Battle; id: string; k: number }
   | { kind: "pin"; scene: SceneOf<"map">; i: number };
 
 export function Stage() {
@@ -53,10 +59,10 @@ export function Stage() {
     const frame = player.current?.getCurrentFrame() ?? 0;
     const at = sceneAt(board, frame);
     const now = board.scenes[at.index];
-    if (now.type !== "map") return { now, map: null };
+    if (now.type !== "map") return { now, map: null, field: now.type === "battle" ? fieldView(now, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height) : null, seconds: at.seconds };
     const before = board.scenes[at.index - 1];
     const previous = arrivals(board)[at.index] === "flow" && before?.type === "map" ? before : null;
-    return { now, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
+    return { now, field: null, seconds: at.seconds, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
   }
   function view(): View {
     const at = sceneAt(live.current.sb, player.current?.getCurrentFrame() ?? 0);
@@ -74,7 +80,7 @@ export function Stage() {
   useEffect(() => {
     live.current = { layer, sb: board };
   });
-  const selected = layer?.id;
+  const selected = layer?.id ?? s.unit;
   useEffect(() => {
     if (!selected) return;
     let id = 0;
@@ -155,7 +161,13 @@ export function Stage() {
       return;
     }
     if (playing) return player.current?.pause();
-    const { now, map } = onScreen();
+    const { now, map, field, seconds } = onScreen();
+    if (role === "unitTurn" && now.type === "battle" && s.unit) {
+      const k = phaseNow(now, seconds);
+      s.showPhase(k);
+      drag.current = { kind: "unitTurn", scene: now, id: s.unit, k };
+      return;
+    }
     if (s.aiming !== null) {
       const i = s.aiming, at = sceneAt(sb, player.current?.getCurrentFrame() ?? 0);
       const to = { x: round(clamp(p.x, 0, 1)), y: round(clamp(p.y, 0, 1)) };
@@ -170,18 +182,19 @@ export function Stage() {
       s.say(`The camera closes in at ${when} s. Change it under Camera.`);
       return s.peek(when - 0.5, 2.6);
     }
-    if (s.outline && map) {
-      const c = map.proj.invert?.([p.x * width, p.y * height]);
+    if (s.outline && (map || field)) {
+      const spotOn = [p.x * width, p.y * height] as [number, number], c = map ? map.proj.invert?.(spotOn) : offField(field!, spotOn);
       if (!c || !c.every(Number.isFinite)) return s.say("That spot is off the map.");
-      const reach = 24 / p.scale, near = (q: LonLat | undefined) => { const at = q && map.toScreen(q); return !!at && Math.hypot(at[0] - p.x * width, at[1] - p.y * height) < reach; };
+      const to = (q: LonLat) => (map ? map.toScreen(q) : onField(field!, q)), fine = map ? 100 : 1000;
+      const reach = 24 / p.scale, near = (q: LonLat | undefined) => { const at = q && to(q); return !!at && Math.hypot(at[0] - p.x * width, at[1] - p.y * height) < reach; };
       if (s.sketch) {
         // The last point again: that is the end of the line. A pin nearby means the pin.
         if (s.outline.length > 1 && near(s.outline[s.outline.length - 1])) return s.closeOutline();
-        const pin = s.sketch.what === "route" ? map.scene.pins.find((x) => near(x.coords)) : undefined;
-        if (s.outline.length < (s.sketch.what === "route" ? 26 : 80)) s.setOutline([...s.outline, pin?.coords ?? [round(c[0], 100), round(c[1], 100)]]);
+        const pin = s.sketch.what === "route" ? map?.scene.pins.find((x) => near(x.coords)) : undefined;
+        if (s.outline.length < (s.sketch.what === "route" ? 26 : 80)) s.setOutline([...s.outline, pin?.coords ?? (map ? [round(c[0], fine), round(c[1], fine)] : [round(clamp(c[0], -0.5, 1.5), fine), round(clamp(c[1], -0.5, 1.5), fine)])]);
         return;
       }
-      const start = s.outline[0] && map.toScreen(s.outline[0]);
+      const start = s.outline[0] && to(s.outline[0]);
       // Back at the first point: the ring is closed.
       if (start && s.outline.length > 2 && Math.hypot(start[0] - p.x * width, start[1] - p.y * height) < 24 / p.scale) return s.closeOutline();
       if (s.outline.length < 80) s.setOutline([...s.outline, [round(c[0], 100), round(c[1], 100)]]);
@@ -208,6 +221,18 @@ export function Stage() {
       return;
     }
     if (scene.id !== now.id || layer) s.select(now.id, null, false);
+    if (now.type === "battle" && field) {
+      // The nearest unit under the finger. It is moved in the phase that is on.
+      const spotOn = [p.x * width, p.y * height] as [number, number], k = phaseNow(now, seconds);
+      const far = (n: Now) => { const q = onField(field, [n.x, n.y]); return Math.hypot(q[0] - spotOn[0], q[1] - spotOn[1]) - Math.max(20 / p.scale, n.unit.w * 700 * field.k); };
+      const hit = fieldAt(now, seconds).filter((n) => n.show > 0 && far(n) < 0).sort((a, b) => far(a) - far(b))[0];
+      s.pickUnit(hit?.unit.id ?? null);
+      if (!hit) return;
+      s.showPhase(k);
+      const at = offField(field, spotOn), rest = fieldAt(now, restOf(now, k)).find((n) => n.unit.id === hit.unit.id)!;
+      drag.current = { kind: "unit", scene: now, id: hit.unit.id, k, dx: rest.x - at[0], dy: rest.y - at[1], x: p.x, y: p.y };
+      return;
+    }
     if (!map) return;
     const reach = 26 / p.scale;
     const i = map.scene.pins.findIndex((pin) => {
@@ -249,6 +274,21 @@ export function Stage() {
       const focusCoords: LonLat = [round(((((x + 180) % 360) + 360) % 360) - 180, 100), round(clamp(y, -85, 85), 100)];
       if (picking) s.setPicking({ focusCoords });
       else s.setScene({ focusCoords }, "drag" + stroke.current, d.scene.id);
+    } else if (d.kind === "unit" || d.kind === "unitTurn") {
+      const { field, now } = onScreen();
+      if (!field || now.type !== "battle") return;
+      const at = offField(field, [p.x * width, p.y * height]);
+      if (d.kind === "unit") {
+        // A tap picks; only a real drag moves.
+        if (!d.far && Math.hypot((p.x - d.x) * width, (p.y - d.y) * height) < 6 / p.scale) return;
+        d.far = true;
+        s.setScene({ ...withMove(now, d.id, d.k, { x: round(clamp(at[0] + d.dx, -0.1, 1.1), 1000), y: round(clamp(at[1] + d.dy, -0.1, 1.1), 1000) }) }, "drag" + stroke.current, now.id);
+      } else {
+        const n = fieldAt(now, restOf(now, d.k)).find((x) => x.unit.id === d.id), q = n && onField(field, [n.x, n.y]);
+        if (!q) return;
+        const turn = Math.round((Math.atan2(p.x * width - q[0], q[1] - p.y * height) * 180) / Math.PI), near = Math.round(turn / 15) * 15;
+        s.setScene({ ...withMove(now, d.id, d.k, { angle: Math.abs(turn - near) < 4 && !e.altKey ? near : turn }) }, "drag" + stroke.current, now.id);
+      }
     } else if (d.kind === "pin") {
       const { map } = onScreen();
       const c = map?.proj.invert?.([p.x * width, p.y * height]);
@@ -257,7 +297,7 @@ export function Stage() {
       const was = map!.scene.pins[d.i].coords;
       const same = (q: LonLat) => q[0] === was[0] && q[1] === was[1];
       // Routes that start or end at the pin go with it.
-      s.setScene({ pins: map!.scene.pins.map((x, j) => (j === d.i ? { ...x, coords: to } : x)), routes: map!.scene.routes.map((r) => ({ ...r, from: same(r.from) ? to : r.from, to: same(r.to) ? to : r.to })) }, "drag" + stroke.current, d.scene.id);
+      s.setScene({ pins: map!.scene.pins.map((x, j) => (j === d.i ? { ...x, coords: to } : x)), routes: map!.scene.routes.map((r) => ({ ...r, via: r.via.map((v) => (same(v) ? to : v)), from: same(r.from) ? to : r.from, to: same(r.to) ? to : r.to })) }, "drag" + stroke.current, d.scene.id);
     } else if (d.kind === "move" || d.kind === "end") {
       const from = d.kind === "end" ? d.layer.moveTo! : d.layer;
       let x = from.x + p.x - d.x, y = from.y + p.y - d.y;
@@ -339,6 +379,7 @@ export function Stage() {
             <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
             {guides.x !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-[#FF5A4E]" style={{ left: `${guides.x * 100}%` }} />}
             {guides.y !== undefined && <div className="pointer-events-none absolute inset-x-0 h-px bg-[#FF5A4E]" style={{ top: `${guides.y * 100}%` }} />}
+            {scene.type === "battle" && s.unit && !playing && !s.outline && <Picked scene={scene} id={s.unit} grip={grip} />}
             {layer && !playing && (
               <>
                 {layer.moveTo && (
@@ -358,7 +399,7 @@ export function Stage() {
             )}
             </div>
             {picking && lands && !s.outline && <PickBar over={over} toPath={(l) => { const m = onScreen().map; return m ? geoPath(m.proj)({ type: "MultiPolygon", coordinates: l.shape }) ?? "" : ""; }} width={width} height={height} />}
-            {s.outline && <Sketch what={s.sketch?.what} onStop={s.dropSketch} points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
+            {s.outline && <Sketch what={s.sketch?.what} onStop={s.dropSketch} points={s.outline} width={width} height={height} toScreen={() => { const { map, field } = onScreen(); return map?.toScreen ?? (field ? (q: LonLat) => onField(field, q) : undefined); }} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
             {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
@@ -399,7 +440,25 @@ function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (
 }
 
 // The territory being sketched, over the map.
-const askFor = { route: ["Click where it starts", "Click each stop, then the end twice"], front: ["Click one end of the front", "Click along it, then the end twice"], cut: ["Click one side of the land, outside it", "Click across it, then the far side twice"] };
+const askFor = { route: ["Click where it starts", "Click each stop, then the end twice"], front: ["Click one end of the front", "Click along it, then the end twice"], cut: ["Click one side of the land, outside it", "Click across it, then the far side twice"], ground: ["Click where it begins", "Click along or round it, then the last point twice"] };
+// The unit in hand, with a grip in front of it to turn it.
+function Picked({ scene, id, grip }: { scene: Battle; id: string; grip: string }) {
+  const { sb, player } = useStudio(), frame = useFrame(player), { width, height } = sb.meta, at = sceneAt(sb, frame);
+  if (sb.scenes[at.index]?.id !== scene.id) return null;
+  const v = fieldView(scene, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height), n = fieldAt(scene, at.seconds).find((x) => x.unit.id === id);
+  if (!n) return null;
+  const [x, y] = onField(v, [n.x, n.y]), r = Math.max(34, n.unit.w * 800 * v.k + 12), a = (n.angle * Math.PI) / 180, far = r + height * 0.035;
+  return (
+    <>
+      <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
+        <circle cx={x} cy={y} r={r} fill="none" stroke="#FFFFFF" strokeWidth={7} />
+        <circle cx={x} cy={y} r={r} fill="none" stroke="#2B2119" strokeWidth={4} strokeDasharray="14 10" />
+        <path d={`M${x + Math.sin(a) * r} ${y - Math.cos(a) * r}L${x + Math.sin(a) * far} ${y - Math.cos(a) * far}`} stroke="#2B2119" strokeWidth={4} />
+      </svg>
+      <span data-grip="unitTurn" data-testid="turn-unit" className={`pointer-events-auto ${grip} -translate-x-1/2 -translate-y-1/2 cursor-grab !bg-[#F0BE4E]`} style={{ left: `${((x + Math.sin(a) * far) / width) * 100}%`, top: `${((y - Math.cos(a) * far) / height) * 100}%` }} />
+    </>
+  );
+}
 function Sketch({ what, onStop, points, width, height, toScreen, onDone, onKeep, onBack }: { what?: keyof typeof askFor; onStop: () => void; points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onKeep?: () => void; onBack: () => void }) {
   const [line, setLine] = useState<[number, number][]>([]);
   useEffect(() => {

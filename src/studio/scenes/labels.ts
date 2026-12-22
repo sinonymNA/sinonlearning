@@ -52,7 +52,15 @@ export function nameBox(label: string, spot: Spot, f: FontPair, m: Frame, tall: 
   return { size, wide, x: Math.min(m.x + m.w - wide - 20, Math.max(m.x + 20, (l + r - wide) / 2)), y: Math.min(m.y + m.h - 90, Math.max(m.y + 20, spot.mid[1] - size * 0.67)), over: wide > (r - l) * 0.86 };
 }
 export const tagWide = (text: string, f: FontPair, size: number) => widthOf(text, f, size) + 48;
-export const routeTag = (text: string, f: FontPair, tall: boolean) => ({ w: widthOf(text, f, tall ? 40 : 32) + 40, h: tall ? 64 : 54 });
+export function routeTag(text: string, f: FontPair, tall: boolean) {
+  const size = Math.min(tall ? 40 : 32, 760 / Math.max(1, widthOf(text, f, 1)));
+  return { size, w: widthOf(text, f, size) + 40, h: tall ? 64 : 54 };
+}
+// A tag near the edge of the map is pulled inside it; one whose place has left the map fades.
+export function keepIn([x, y]: P, w: number, h: number, m: { x: number; y: number; w: number; h: number }): { at: P; seen: number } {
+  const over = Math.max(m.x - x, x - m.x - m.w, m.y - y, y - m.y - m.h);
+  return { at: [Math.min(m.x + m.w - w / 2 - 12, Math.max(m.x + w / 2 + 12, x)), Math.min(m.y + m.h - h / 2 - 12, Math.max(m.y + h / 2 + 12, y))], seen: 1 - Math.min(1, Math.max(0, over / 60)) };
+}
 
 const shifts: P[] = [[0, 0], [0, 1.7], [0, -1.7], [0, 2.8], [0, -2.8], [0, 4], [0, -4], [0.6, 1.4], [-0.6, 1.4], [0.6, -1.4], [-0.6, -1.4], [1.1, 0], [-1.1, 0], [0.8, 3], [-0.8, 3], [0.8, -3], [-0.8, -3]];
 const sides = [0.5, 0.38, 0.62, 0.26, 0.74].flatMap((u) => [[u, -1], [u, 1]] as P[]).concat([0.5, 0.3, 0.7].flatMap((u) => [[u, -2.2], [u, 2.2]] as P[]));
@@ -129,7 +137,7 @@ export function shotsOf(o: { scene: MapScene; domains: Domain[]; fronts: { i: nu
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 // The place of one label now: where this shot puts it, gliding there from the last.
-export function nowAt<T>(shots: Shot[], t: number, get: (s: Shot) => T | undefined, between: (a: T, b: T, u: number) => T): T | undefined {
+export function nowAt<T, S extends { from: number } = Shot>(shots: S[], t: number, get: (s: S) => T | undefined, between: (a: T, b: T, u: number) => T): T | undefined {
   let k = 0;
   shots.forEach((s, i) => { if (t >= s.from) k = i; });
   const b = shots[k] && get(shots[k]), a = k ? get(shots[k - 1]) : undefined, u = k ? Math.min(1, (t - shots[k].from) / 0.7) : 1;

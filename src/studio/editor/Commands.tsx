@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { withLook, withScene } from "../actions";
 import { score, wishes } from "../ask";
+import { plans, planned } from "../battle";
 import { mapFor } from "../script";
 import { pack, packUrl } from "../pack";
-import { effects, iconNames, marks, newLayer, transitions, withAspect, type Scene, type SceneType } from "../schema";
+import { effects, groundKinds, iconNames, marks, newLayer, transitions, withAspect, type Scene, type SceneType } from "../schema";
 import { fontPairIds, fontPairs, themeIds, themes, type Theme } from "../themes";
 import { trackIds, tracks } from "../tracks";
 import { iconButton } from "./fields";
@@ -50,6 +51,7 @@ export function Commands({ outside, onClose }: { outside: Outside; onClose: () =
         ...(layer?.kind === "image" ? [{ name: "Pop it", also: "sticker outline cartoon", run: s.pop }] : []),
         { name: sb.meta.captions === "off" ? "Turn captions on" : "Turn captions off", also: "subtitles words", run: () => s.setMeta({ captions: sb.meta.captions === "off" ? "pop" : "off" }) },
         ...(scene.type === "map" ? [{ name: "New territory", also: "borders empire kingdom land country colony pick", run: () => s.startPicking(null) }, { name: "Draw round a territory", also: "borders outline", run: () => s.startPicking(null, -1, true) }, { name: "Draw a route", also: "journey march army trade stops path arrow", run: () => s.startSketch("route") }, { name: "Draw a front line", also: "war trench battle line army", run: () => s.startSketch("front") }, { name: "Divide land along a line", also: "cut partition treaty parallel split border", run: () => s.startSketch("cut") }] : []),
+        ...(scene.type === "battle" ? [...Object.entries(plans).map(([id, p]) => ({ name: `Battle plan: ${p.name}`, also: `${p.about} war army`, run: () => s.setScene({ units: planned(scene, id).units, phases: planned(scene, id).phases, ground: planned(scene, id).ground }, "") })), ...groundKinds.map((g, i) => ({ name: `Draw a ${g} on the field`, also: "ground terrain land battle", run: () => s.startSketch("ground", null, i) }))] : []),
         ...(["16:9", "9:16", "1:1"] as const).filter((a) => a !== sb.meta.aspectRatio).map((a) => ({ name: { "16:9": "Make it wide", "9:16": "Make it tall", "1:1": "Make it square" }[a], also: { "16:9": "16:9 youtube landscape", "9:16": "9:16 vertical short reel tiktok phone portrait", "1:1": "1:1 instagram" }[a], run: () => s.update((x) => withAspect(x, a)) })),
         ...outside,
       ]),

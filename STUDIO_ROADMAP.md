@@ -10,6 +10,8 @@ It is a one-person studio, so the test for every idea is: does it help one autho
 - Tidy: a messy scene put straight.
 - Six worlds, and a look made from any picture.
 - Territories of real provinces that grow and shrink by year, a clock on the map, a camera that follows, rivers and lakes.
+- One clock with real dates for everything on a map; front lines; provinces divided along a line; successor states; six kinds of hold; mountains; numbers on land; your own atlas; borders from a file.
+- Battles from above, phase by phase, down from the map and back, traced over an old plan.
 - Army arrows, documents read line by line, two accounts side by side.
 - One story, many forms: video, class version, class sheet, vertical short, poster, thumbnail, slides, subtitles.
 
@@ -27,17 +29,17 @@ It is a one-person studio, so the test for every idea is: does it help one autho
 
 What "the most advanced" should mean here is not the longest list of features. It is this: **you know what happened, and a true, beautiful, moving map of it takes minutes.** Three tests for every idea: is it faster than doing it by hand, does it show cause (why the border moved) and not only change, and could you defend it in class?
 
+Built: the atlas, one clock, cause (land waits for its army), front lines, cuts, relief, numbers, border files, battles.
+
 Next, best first:
 
-1. **Your own atlas.** Save a territory with its years and its source once ("Ottoman Empire, 1299 to 1922") and drop it on any map in any episode. After ten videos you own a dataset nobody else has, checked by a historian.
-2. **One clock.** Give pins, battles, routes and arrows years too, and one ruler of years above the timeline. Drag the year, and everything on the map follows.
-3. **Cause.** Growth that starts where the army arrives: an arrow lands, and the land floods from its head. Then moving front lines, sieges, and an empire that breaks into its successors, each keeping its piece.
-4. **Relief.** Mountains and deserts under the borders. Natural Earth has public domain shaded relief. It explains more history than any label.
-5. **Numbers on land.** Paste a small table (country, value) and get tinted land, circles or flows as wide as their number, with the source on screen.
-6. **Two maps at once.** 1914 beside 1919, a wipe between them, and a small globe in the corner that says where we are.
-7. **Borders for any year, ready made.** Possible only with a dataset whose licence allows it and whose name goes on screen. It must be a starting point you correct, never the final word. The licence has to be checked first.
+1. **Two maps at once.** 1914 beside 1919, a wipe between them, and a small globe in the corner that says where we are.
+2. **Flows.** Arrows as wide as their number: silver, grain, people, with the source on screen.
+3. **A ruler of years** above the timeline. Drag the year, and everything on the map follows.
+4. **Battles you keep.** Save a battlefield to the atlas like a territory, to come back to it from another side in another episode.
+5. **Through a commander's eyes.** The same battle again, showing only what one side could know.
 
-Not worth it: borders drawn by a chatbot (they look certain and are wrong), simulated spread of plagues or ideas (invented data that looks measured), a dozen more map styles (six worlds restyle every map already), 8K and ProRes, an API, separate modes for beginners and professionals.
+Not worth it: borders drawn by a chatbot (they look certain and are wrong), simulated spread of plagues or ideas (invented data that looks measured), borders worked out from old maps by a machine, a tilted 3D camera (labels get harder to read and nothing is explained better), a dozen more map styles (six worlds restyle every map already), 8K and ProRes, an API, separate modes for beginners and professionals.
 
 ## Decided against
 

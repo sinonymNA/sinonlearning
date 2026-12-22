@@ -15,6 +15,7 @@ import { playable } from "./media";
 import { MapScene } from "./scenes/MapScene";
 import { FramedClipScene } from "./scenes/FramedClipScene";
 import { DataCalloutScene } from "./scenes/DataCalloutScene";
+import { BattleScene } from "./scenes/BattleScene";
 import { CanvasScene, QuoteScene, TimelineScene, TitleScene } from "./scenes/StoryScenes";
 import { VersusScene } from "./scenes/VersusScene";
 import { DocumentScene } from "./scenes/DocumentScene";
@@ -98,6 +99,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "photos" && <PhotosScene scene={scene} />}
       {scene.type === "credits" && <CreditsScene scene={scene} />}
       {scene.type === "document" && <DocumentScene scene={scene} />}
+      {scene.type === "battle" && <BattleScene scene={scene} />}
       {scene.type === "question" && <QuestionScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>

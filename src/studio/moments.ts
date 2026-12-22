@@ -2,6 +2,7 @@
 // Each can be moved by hand, by tapping along with the recording, or onto the
 // word in the narration that names it. Pure.
 import type { Layer, Scene } from "./schema.ts";
+import { phaseTimes } from "./battle.ts";
 import { figuresAt, frontAt, frontTimes } from "./clock.ts";
 import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, stepTimes, versusTimes, yearName } from "./sound.ts";
 import { unstar, wordTimes } from "./text.ts";
@@ -47,6 +48,9 @@ export function momentsOf(scene: Scene): Moment[] {
   } else if (scene.type === "document") {
     const t = spotTimes(scene);
     scene.spots.forEach((x, i) => entry("spots", i, x.words || x.plain || `Line ${i + 1}`, `${x.words} ${x.plain}`, t[i], x.at !== undefined));
+  } else if (scene.type === "battle") {
+    const t = phaseTimes(scene);
+    scene.phases.forEach((p, i) => entry("phases", i, [p.time, p.title].filter(Boolean).join(": ") || `Phase ${i + 1}`, `${p.time} ${p.title} ${p.focus.map((id) => scene.units.find((u) => u.id === id)?.name ?? "").join(" ")}`, t[i], p.at !== undefined));
   } else if (scene.type === "timeline") {
     const t = eventTimes(scene);
     scene.events.forEach((e, i) => entry("events", i, `${e.date} ${spoken(e.label)}`, `${e.date} ${spoken(e.label)}`, t[i], e.at !== undefined, i === 0));

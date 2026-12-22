@@ -13,6 +13,7 @@ import { SceneStill } from "./Timeline";
 import { haloColors } from "../scenes/Layers";
 import { moveLayer } from "../actions";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, lime, ListField, note, NumberField, primary, Section, SelectField, SliderField, TextField, warn } from "./fields";
+import { BattleForm } from "./Battle";
 import { FiguresForm } from "./Figures";
 import { FrontsForm } from "./Fronts";
 import { TerritoriesForm, YearField } from "./Territories";
@@ -67,7 +68,7 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
 }
 
 // The picture or clip a scene is built around.
-function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
+export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
   const { addMain, setScene } = useMain();
   const { setSnipping, player, find } = useStudio();
   const ask = "caption" in scene && isNote(scene.caption) ? wanted(scene.caption) : "";
@@ -423,7 +424,7 @@ function DocumentForm({ scene }: { scene: SceneOf<"document"> }) {
     <>
       <Section title="The document">
         <MainMedia scene={scene} />
-        <TextField label="What it is" value={scene.caption} placeholder="Jackson\u2019s veto message, 1832" onChange={(caption) => set({ caption })} />
+        <TextField label="What it is" value={scene.caption} placeholder="Jackson’s veto message, 1832" onChange={(caption) => set({ caption })} />
         <TextField label="Source" value={scene.sourceLabel} placeholder="Archive, year, licence" onChange={(sourceLabel) => set({ sourceLabel })} />
       </Section>
       <Section title={`Marked lines (${scene.spots.length})`}>
@@ -635,7 +636,7 @@ export function SceneInspector() {
   const { scene } = useStudio();
   return (
     <>
-      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "battle" ? <BattleForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
       <VoiceForm scene={scene} />
       {scene.narrationText.trim() && <Section title="Cut it by the words" open={false}><Words key={scene.id} scene={scene} /></Section>}
       <TimingForm key={scene.id} scene={scene} />

@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
@@ -24,6 +24,7 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   dataCallout: { name: "Number", icon: ChartLine, about: "Big figure and chart" },
   quote: { name: "Quote", icon: Quote, about: "Words and a portrait" },
   timeline: { name: "Timeline", icon: Clock, about: "Dates in a row" },
+  battle: { name: "Battle", icon: Flag, about: "Units on a field, phase by phase" },
   versus: { name: "Versus", icon: Swords, about: "Two sides compared" },
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
   document: { name: "Document", icon: FileText, about: "Read a letter line by line" },

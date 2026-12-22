@@ -4,6 +4,8 @@
 // node scripts/studio-fit-check.mjs [http://localhost:3161/studio]   (a development server)
 // Add 1:1 (or any shapes, with commas) to check only those.
 import { chromium } from 'playwright'
+import { blankScene } from '../src/studio/schema.ts'
+import { planned } from '../src/studio/battle.ts'
 import { fontPairIds, themes } from '../src/studio/themes.ts'
 const url = process.argv[2] ?? 'http://localhost:3161/studio'
 const pic = (n) => ({ mediaUrl: `/studio/pack/${n}.webp`, mediaType: 'image' })
@@ -30,7 +32,10 @@ const scenes = [
   { type: 'document', ...pic('biddle'), aspect: 0.8, caption: 'The Industrialization Act of Massachusetts, 1765', sourceLabel: 'National Archives, Washington', spots: [{ x: 0.1, y: 0.3, w: 0.8, h: 0.05, words: 'all industrialization *shall pay* unto His Majesty', plain: 'Every business in Massachusetts now owes a tax to a king across the ocean.', at: 0.5 }] },
   { type: 'map', camera: 'still', focusCoords: [-85, 40], zoom: 5, areas: [{ label: 'Massachusetts and Constantinople', points: [[-95, 35], [-80, 35], [-80, 45], [-95, 45]] }], routes: [{ from: [-90, 35], to: [-75, 42], style: 'army', label: 'The industrialization army' }] },
   { type: 'map', camera: 'follow', focusCoords: [-75, 40], zoom: 5, water: true, headline: 'Massachusetts and the industrialization of America', areas: [{ label: 'Commonwealth of Massachusetts', year: -1200, lands: ['Massachusetts, United States of America'], steps: [{ year: 1629, at: 1.4, add: ['Maine, United States of America', 'New York, United States of America'] }] }, { label: 'Lower Constantinople', style: 'occupied', lands: ['Quebec, Canada', 'Québec, Canada'] }, { label: 'Hawaiian Kingdom', style: 'claimed', lands: ['Hawaii, United States of America'] }] },
-].map((s, i) => ({ id: `s${i}`, durationInSeconds: 4, ...s }))
+  // Dated land, a front with a long name, numbers on land with a long unit.
+  { type: 'map', camera: 'still', projection: 'mercator', focusCoords: [10, 50], zoom: 6, water: true, relief: true, headline: 'Industrialization', areas: [{ label: 'The Austro-Hungarian Monarchy', home: true, year: 1900, lands: ['Austria', 'Hungary'], steps: [{ year: 1914.5, add: ['Poland'] }] }], fronts: [{ label: 'The Constantinople front line', year: 1914, points: [[4, 51], [6, 49], [7, 47.6]], steps: [{ year: 1915, points: [[8, 52], [9, 48]] }] }], figures: { label: 'Kilograms of industrial coal burned in 1914', unit: ' tonnes', as: 'circles', items: [{ land: 'Germany', value: 987654321 }, { land: 'France', value: 1250000 }] } },
+  ...['ring', 'landing'].map((id, i) => { const b = planned(blankScene('battle'), id); return { ...b, id: undefined, headline: ['The battle of Constantinople and Massachusetts', 'Constantinople'][i], opens: 'Before sunrise, 29 September 1453', source: 'The Constantinople Gazette', sides: [{ name: 'The Commonwealth of Massachusetts' }, { name: 'Constantinople' }], units: b.units.map((u) => ({ ...u, name: 'Massachusetts industrial infantry', commander: 'General Featherstonehaugh', men: 1250000 })), phases: b.phases.map((p) => ({ ...p, time: 'The following afternoon', title: 'The industrial infantry of Massachusetts gives way' })), ground: [...b.ground, { kind: 'river', label: 'The river of Constantinople', points: [[0.05, 0.1], [0.1, 0.9]] }] } }),
+].map((s, i) => ({ durationInSeconds: 4, ...s, id: `s${i}` }))
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([['letterpress', 'journal'], ['gallery', 'museum'], ...['warroom', 'newsreel', 'comic', 'casefile'].map((w) => [themes[w].fonts ?? 'letterpress', w])].map(([fonts, theme]) => ({ fonts, theme })))
 let bad = 0, seen = 0

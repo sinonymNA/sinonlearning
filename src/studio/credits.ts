@@ -9,12 +9,12 @@ export const creditOf = (url: string | undefined) => itemOf(url)?.credit ?? cuto
 // Every source in an episode, once. `named` puts the file's name before it.
 export function creditsOf(sb: Storyboard, named = false): string[] {
   const all = JSON.stringify(sb.scenes.filter((s) => s.type !== "credits"));
-  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" || s.type === "dive" || s.type === "document" ? [spoken(s.sourceLabel)] : s.type === "photos" ? s.items.map((i) => i.credit ?? "") : s.type === "dataCallout" ? [spoken(s.chartLabel)] : []));
+  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" || s.type === "dive" || s.type === "document" ? [spoken(s.sourceLabel)] : s.type === "photos" ? s.items.map((i) => i.credit ?? "") : s.type === "dataCallout" ? [spoken(s.chartLabel)] : s.type === "battle" ? [s.source.trim() && `The battle: ${s.source.trim()}`] : []));
   const found = [...new Set(all.match(/media:[\w-]+/g) ?? [])].flatMap((u) => {
     const m = itemOf(u);
     return m?.credit && !typed.includes(m.credit) ? [named ? `${m.name}: ${m.credit}` : m.credit] : [];
   });
   const packed = (all.match(/\/studio\/pack\/[\w-]+\.webp/g) ?? []).map((u) => cutoutOf(u)?.credit ?? "");
-  const maps = sb.scenes.flatMap((s) => (s.type !== "map" ? [] : ["Maps: Natural Earth, public domain", ...s.areas.map((a) => a.source.trim() && `Borders: ${a.source.trim()}`), s.figures?.source.trim() ? `Figures: ${s.figures.source.trim()}` : ""]));
+  const maps = sb.scenes.flatMap((s) => (s.type === "battle" && s.coords ? ["Maps: Natural Earth, public domain"] : s.type !== "map" ? [] : ["Maps: Natural Earth, public domain", ...s.areas.map((a) => a.source.trim() && `Borders: ${a.source.trim()}`), s.figures?.source.trim() ? `Figures: ${s.figures.source.trim()}` : ""]));
   return [...new Set([...typed, ...found, ...packed, ...maps].map((s) => s.trim()))].filter(Boolean);
 }

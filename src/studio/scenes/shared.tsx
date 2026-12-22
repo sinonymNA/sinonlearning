@@ -3,6 +3,7 @@
 //
 // The MP4 exporter redraws the DOM on a canvas, so keep to what it supports:
 // one gradient per element, and SVG (never tiled CSS gradients) for patterns.
+import { mountOf } from "../mount";
 import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Video } from "@remotion/media";
@@ -74,24 +75,10 @@ export const useShape = () => {
   const { width, height } = useVideoConfig();
   return height > width ? "tall" : height === width ? "square" : "wide";
 };
-// The part of the frame a full-size piece takes up: the page inside its torn
-// edge, or the picture inside its gilt frame, clear of the floor and captions.
 export function useMount() {
   const { t } = useStyle();
-  const { width: W, height: H } = useVideoConfig();
-  const tall = H > W;
-  if (t.world === "museum") return tall ? { x: 84, y: 150, w: W - 168, h: H - 150 - 440 } : { x: 150, y: 108, w: W - 300, h: H - 108 - 226 };
-  if (t.world === "journal") {
-    const m = Math.min(W, H) * 0.066;
-    return { x: m, y: m, w: W - m * 2, h: H - m * 2 };
-  }
-  // A sheet on the table or the board, or a panel on the page.
-  if (t.world === "warroom" || t.world === "casefile") return tall ? { x: 70, y: 110, w: W - 140, h: H - 110 - 330 } : { x: W * 0.07, y: H * 0.065, w: W * 0.86, h: H * 0.82 };
-  if (t.world === "newsreel" || t.world === "comic") {
-    const m = Math.min(W, H) * (t.world === "comic" ? 0.045 : 0.078);
-    return { x: m, y: m, w: W - m * 2, h: H - m * 2 };
-  }
-  return { x: 0, y: 0, w: W, h: H };
+  const { width, height } = useVideoConfig();
+  return mountOf(t.world, width, height);
 }
 
 // The journal page or the gallery wall. The camera is always moving a little:

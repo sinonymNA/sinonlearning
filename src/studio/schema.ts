@@ -320,6 +320,37 @@ export const documentSceneSchema = z.object({
   spots: z.array(z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.01).max(1), h: z.number().min(0.005).max(1), words: z.string().default(""), plain: z.string().default(""), at: when })).max(8).default([]),
 });
 
+// A battle from above. Places are fractions of the field; 0 degrees faces up.
+export const unitKinds = ["foot", "horse", "guns", "tanks", "ships", "planes", "command"] as const;
+export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea"] as const;
+const across = z.number().min(-0.5).max(1.5), men = z.number().min(0).max(1e8).optional(), degrees = z.number().min(-360).max(720);
+export const battleSceneSchema = z.object({
+  ...base,
+  ...media, // an old map of the field, to trace over
+  type: z.literal("battle"),
+  mapShown: z.number().min(0).max(1).default(0.5), // how strongly that map shows in the video
+  headline: z.string().optional(),
+  opens: z.string().default(""), // the date or hour at which it begins
+  place: z.string().default(""),
+  coords: lonLat.optional(), // given: the camera comes down to the field from the map
+  back: z.boolean().default(false), // and goes back up at the end
+  sides: z.array(z.object({ name: z.string().default(""), color: themed })).min(1).max(4).default([{ name: "" }, { name: "" }]),
+  units: z.array(z.object({
+    id: z.string().min(1), side: z.number().int().min(0).max(3).default(0), kind: z.enum(unitKinds).default("foot"),
+    name: z.string().default(""), commander: z.string().default(""), men,
+    x: across, y: across, angle: degrees.default(0), w: z.number().min(0.02).max(0.6).default(0.12),
+    sure: z.boolean().default(true), // false: nobody knows exactly where, and it is drawn so
+    enters: z.number().int().min(0).max(12).default(0), // the phase in which it arrives; 0: there from the start
+  })).max(40).default([]),
+  phases: z.array(z.object({
+    time: z.string().default(""), title: z.string().default(""), at: when,
+    moves: z.array(z.object({ unit: z.string(), x: across, y: across, angle: degrees.optional(), men, bend: z.number().min(-1).max(1).default(0), status: z.enum(["stands", "fights", "breaks", "gone"]).default("stands") })).max(40).default([]),
+    focus: z.array(z.string()).max(40).default([]), // the turning point: the others step back
+  })).max(12).default([]),
+  ground: z.array(z.object({ kind: z.enum(groundKinds), label: z.string().default(""), points: z.array(z.tuple([across, across])).min(2).max(80) })).max(40).default([]),
+  source: z.string().default(""),
+});
+
 // An empty stage for collages: only its layers.
 export const canvasSceneSchema = z.object({
   ...base,
@@ -379,7 +410,7 @@ export const questionSceneSchema = z.object({
 });
 
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -521,6 +552,7 @@ const starters: Record<SceneType, object> = {
   dive: { durationInSeconds: 9, label: "CH 3" },
   photos: { durationInSeconds: 8 },
   document: { durationInSeconds: 8 },
+  battle: { durationInSeconds: 12, headline: "The battle", sides: [{ name: "Attackers" }, { name: "Defenders" }] },
   question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };

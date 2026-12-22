@@ -2,7 +2,8 @@
 // selected, and the actions panels and shortcuts have in common.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PlayerRef } from "@remotion/player";
-import { blankScene, newLayer, sceneFrames, sceneStarts, type Area, type Layer, type Meta, type Scene, type SceneOf, type SceneType, type Storyboard } from "../schema";
+import { groundKinds, blankScene, newLayer, sceneFrames, sceneStarts, type Area, type Layer, type Meta, type Scene, type SceneOf, type SceneType, type Storyboard } from "../schema";
+import { phaseNow, planned, restOf } from "../battle";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { creditsOf } from "../credits";
 import { remember } from "../versions";
@@ -28,7 +29,7 @@ function reduce(h: History, a: Action): History {
 
 export type Media = { url: string; type: "image" | "video"; name: string; aspect?: number; credit?: string; seconds?: number };
 // A line drawn on the map: a journey, a front line or one of its moves, a cut.
-export type Sketched = { what: "route" | "front" | "cut"; i: number | null; step: number };
+export type Sketched = { what: "route" | "front" | "cut" | "ground"; i: number | null; step: number };
 export type Notice = { text: string; bad?: boolean };
 type Studio = {
   sb: Storyboard;
@@ -45,6 +46,9 @@ type Studio = {
   setAiming: (shot: number | null) => void;
   outline: [number, number][] | null; // the territory being sketched on the map
   setOutline: (points: [number, number][] | null) => void;
+  unit: string | null; // the unit picked on a battlefield
+  pickUnit: (id: string | null) => void;
+  showPhase: (k: number) => void; // the battle at rest in a phase; -1 is the start
   sketch: Sketched | null; // what the outline is for, when it is not land
   startSketch: (what: Sketched["what"], i?: number | null, step?: number) => void;
   dropSketch: () => void;
@@ -113,6 +117,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [pinning, setPinning] = useState(false);
   const [aiming, setAiming] = useState<number | null>(null);
   const [outline, setOutline] = useState<[number, number][] | null>(null);
+  const [unit, setUnit] = useState<string | null>(null);
   const [sketch, setSketch] = useState<Sketched | null>(null);
   const [landing, setPickedLand] = useState<Picking | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
@@ -173,7 +178,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       const main = hasMain(scene);
       if (scene.type === "photos" && !as?.match(/layer|scene/)) return addPhotos([m]);
       // Scenes that are waiting for a picture take it; on the others it is added on top.
-      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "document" || scene.type === "quote" || scene.backdrop === "picture");
+      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "document" || scene.type === "quote" || scene.type === "battle" || scene.backdrop === "picture");
       const kind = as ?? (waiting && !at ? "main" : "layer");
       const source = { mediaUrl: m.url, mediaType: m.type, mediaName: m.name };
       if (kind === "main" && main) {
@@ -260,6 +265,11 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       closeOutline: (asDrawn) => {
         setOutline(null);
         setSketch(null);
+        if (sketch?.what === "ground" && outline && scene.type === "battle") {
+          const kind = groundKinds[sketch.step] ?? "river", area = !["river", "road", "wall"].includes(kind), i = sketch.i;
+          if (outline.length < (area ? 3 : 2)) return say(area ? "An area needs at least three points." : "A line needs at least two points.");
+          return update((x) => withScene(x, scene.id, (s) => (s.type !== "battle" ? s : { ...s, ground: i === null ? [...s.ground, { kind, label: "", points: outline }].slice(0, 40) : s.ground.map((g, k) => (k === i ? { ...g, points: outline } : g)) })));
+        }
         if (sketch && outline && scene.type === "map") {
           if (outline.length < 2) return say("A line needs at least two points.");
           const { what, i, step } = sketch, m = scene, put = (p: Partial<typeof m>) => update((x) => withScene(x, m.id, (s) => ({ ...s, ...p }) as Scene));
@@ -304,10 +314,20 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         }).catch(() => say("The land did not load. Check the connection and try again.", true));
       },
       sketch,
+      unit: scene.type === "battle" && scene.units.some((u) => u.id === unit) ? unit : null,
+      pickUnit: setUnit,
+      showPhase: (k) => { if (scene.type === "battle") { player.current?.pause(); seekTo(sb, scene.id, restOf(scene, k)); } },
       dropSketch: () => { setSketch(null); setOutline(null); },
       startSketch: (what, i = null, step = -1) => {
         player.current?.pause();
         setPinning(false);
+        if (scene.type === "battle") {
+          // On the field as it lies, not on the way down to it.
+          const at = sceneAt(sb, player.current?.getCurrentFrame() ?? 0);
+          seekTo(sb, scene.id, restOf(scene, sb.scenes[at.index].id === scene.id ? phaseNow(scene, at.seconds) : -1));
+          setSketch({ what, i, step });
+          return setOutline([]);
+        }
         loadLands().then(() => { setSketch({ what, i, step }); setOutline([]); }).catch(() => say("The land did not load. Check the connection and try again.", true));
       },
       pickLand: (ids, add, key) => { const lands = landsNow(scene.type === "map" ? scene.cuts : []); if (picking && lands) editArea(picking.i, (a) => withLand(lands, { ...a, points: [] }, picking.step, ids, add), key); },
@@ -341,7 +361,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         } else if (!there) seekTo(sb, sceneId);
       },
       // A new map keeps the lines that land was already cut along.
-      addScene: (type, more) => (type === "credits" ? (added: Scene[]) => apply(insertScenes(sb, null, added), added[0].id) : addScenes)([blankScene(type, more ?? (type === "credits" ? { sources: creditsOf(sb), ...makers() } : type === "map" ? { cuts: sb.scenes.findLast((x): x is SceneOf<"map"> => x.type === "map" && x.cuts.length > 0)?.cuts ?? [] } : {}))]),
+      addScene: (type, more) => (type === "credits" ? (added: Scene[]) => apply(insertScenes(sb, null, added), added[0].id) : addScenes)([blankScene(type, more ?? (type === "credits" ? { sources: creditsOf(sb), ...makers() } : type === "battle" ? planned(blankScene("battle") as SceneOf<"battle">, "flank") : type === "map" ? { cuts: sb.scenes.findLast((x): x is SceneOf<"map"> => x.type === "map" && x.cuts.length > 0)?.cuts ?? [] } : {}))]),
       duplicate: () => {
         if (layer) return addLayer({ ...structuredClone(layer), id: newLayer(layer.kind).id, x: Math.min(1, layer.x + 0.04), y: Math.min(1, layer.y + 0.05) });
         addScenes([copyScene(scene)]);
@@ -366,7 +386,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -47,6 +47,10 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/files.ts`, `editor/offline.ts`, `public/studio-sw.js` | Working offline. `files.ts` lists every file the app owns; a test holds it against the disk. |
 | `src/studio/notes.ts` | The Coach: notes on a draft, by fixed rules. |
 | `src/studio/geo.ts`, `lod.ts` | Projections and camera; level of detail, so a frame only projects what it shows. |
+| `src/studio/dates.ts`, `clock.ts` | A date as one number (1944.43 is 6 June 1944, negative before 1 CE); when each thing on a map arrives, and what the date on screen says. |
+| `src/studio/palette.ts`, `place.ts`, `holders.ts` | Ten territory colours that stay apart; the label solver; who holds which land at a moment. |
+| `src/studio/cut.ts`, `figures.ts`, `borders.ts`, `atlas.ts` | Provinces divided along a line; numbers on land; a GeoJSON border file turned into territories; your saved territories (localStorage `studio:atlas`). |
+| `src/studio/battle.ts`, `mount.ts` | A battle's clock, positions, plans and edits; the part of the frame a map or battlefield fills. |
 | `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. |
 | `src/studio/cutout.ts`, `commons.ts` | Background removal for plain backgrounds; free picture search. |
 | `src/studio/exportVideo.ts` | Codec check, MP4 render, stills, download. |
@@ -54,11 +58,11 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 
 ## Storyboard
 
-Thirteen scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`, `document`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Fourteen scene types: `battle`, `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`, `document`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
 
 ## Moments
 
-Everything that arrives in a scene can carry `at` (seconds into the scene). Without it the scene keeps its own rhythm; the clocks for both are in `sound.ts` (`pinAt`, `eventTimes`, `versusTimes`...), read by the drawing, the sound effects and the Coach alike. `moments.ts` lists them: a new thing that arrives must be added there. `at: 120` (`HIDDEN`) means "not yet" while tapping along. Recording a take runs `speechSpans` on the samples; `wordTimes` lays the words over the talking it found, and captions, subtitles and `landOnWords` all use that one clock. Splitting a scene goes through `shiftMoments`.
+Everything that arrives in a scene can carry `at` (seconds into the scene). Without it the scene keeps its own rhythm; the clocks for both are in `clock.ts` (everything on a map), `battle.ts` (a battle's phases) and `sound.ts` (`eventTimes`, `versusTimes`...), read by the drawing, the sound effects and the Coach alike. `moments.ts` lists them: a new thing that arrives must be added there. `at: 120` (`HIDDEN`) means "not yet" while tapping along. Recording a take runs `speechSpans` on the samples; `wordTimes` lays the words over the talking it found, and captions, subtitles and `landOnWords` all use that one clock. Splitting a scene goes through `shiftMoments`.
 
 `shots` move the camera over the scene and its layers, never over captions, grain or the watermark. Clicks on the stage are turned back through the same camera (`spot` in `Stage.tsx`).
 
@@ -82,7 +86,28 @@ Read colours with `themeOf(meta)`, never `themes[...]`: it adds the episode's ac
 
 They are the author's claim: whole provinces of today are close to an old border, not exact, and the app says so beside the button. A name is as large as its land allows moves clear of pins, and gets a tag when it does not fit.
 
-Routes in the `army` style are thick arrows, never the colour of the land they cross.
+Routes in the `army` style are thick arrows, never the colour of the land they cross. `via` holds the stops: a route pauses at each.
+
+- **One clock.** Pins, routes, front lines and steps can all carry a `year`, with months and days ("6 June 1944"). Everything dated the same day happens together, and land taken by an army waits for its arrow (`march` in `clock.ts`). An army that only passes through takes nothing: gains are always written down as steps.
+- **One holder** (`oneHolder`): what one territory wins, the other loses in the same moment. `breakUp` makes successor states out of one territory.
+- **Kinds of hold**: `held`, `occupied`, `claimed`, `disputed`, `vassal`, `uncertain`. `oldBorder` keeps the border that was as a broken line for a while.
+- **Cuts** (`cuts`): a line drawn across a province splits it into two halves with names of their own ("Texas (west), ..."), for treaty lines and partitions.
+- **Front lines** (`fronts`): a line drawn by hand at each date you know. Between two dates it glides, and that glide is a guess: draw another position where it matters.
+- **Relief** (`relief`): mountains as shade, bent to the projection for each frame.
+- **Numbers** (`figures`): a pasted table of land and value, as tints in even bands or circles by size, with its source.
+- **Labels** are placed once for each stretch of the scene (`labels.ts`, `place.ts`), away from pins, headline, clock and each other, then glide. A tag at the edge is pulled back inside (`keepIn`).
+- **Your atlas** keeps a territory with its years, source and cuts for the next episode. **Borders from a file** reads a GeoJSON you downloaded (names and years from its properties) and finds the provinces inside. The file stays in the browser. Check its licence, and correct what it gives you. `source` on a territory goes into the credits.
+
+## Battles
+
+A `battle` scene is a field of 1600 by 900 seen from above; places on it are fractions and 0 degrees faces up the screen. `units` say who stood where at the start. Each of the `phases` holds the `moves` made in it, so changing one phase never changes another. `fieldAt(scene, t)` answers where everyone is; the scene, the sounds, the Coach and the stage all read it. `phaseTimes` is the clock, and each phase can be tapped to a word like any other moment.
+
+- Drag a unit on the stage: at Start it is placed, in a phase it moves. The yellow grip turns it. Five `plans` (line, flank, ring, siege, landing) are shapes to start from, not claims about a battle.
+- `focus` is the turning point: the named units stay, everyone else steps back.
+- `sure: false` draws a unit with a broken edge. Leave a number empty when nobody knows it: a side's total only shows when every unit of it has one.
+- The ground (river, road, wall, hill, wood, town, marsh, sea) is drawn on the field. An old plan can be laid underneath to trace, then hidden or left showing.
+- `coords` starts the scene on the map and comes down to the field; `back` goes up again at the end.
+- The field moves down to stay clear of the headline, and a tall or square video closes in on the units (`fieldView`).
 
 ## Documents
 
@@ -127,7 +152,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 ## Sources
 
-- Map data: Natural Earth (public domain): countries through `world-atlas`; provinces, rivers and lakes built by `node scripts/studio-lands.mjs <dir>` (needs mapshaper in `<dir>/tool`, see the file). Borders are modern; do not present them as those of the period.
+- Map data: Natural Earth (public domain): countries through `world-atlas`; provinces, rivers and lakes built by `node scripts/studio-lands.mjs <dir>` (needs mapshaper in `<dir>/tool`, see the file). Borders are modern; do not present them as those of the period. The mountains (`public/studio/map/relief.webp`) are Natural Earth's shaded relief (`SR_50M`, public domain), made smaller.
 - Fonts: `public/fonts/studio`, each with its licence file.
 - Sound effects: made by `scripts/studio-sfx.mjs`. Stickers and `rice-ticket.svg`: original drawings, not archival images. `rice-news.mp4`: an original cartoon made by `scripts/studio-newsreel.mjs`. The static was generated from random numbers. Icons: lucide (ISC).
 - Cut-outs in `public/studio/pack`: CC0 works from the Smithsonian, each with its credit in `pack.ts`. World textures: see `public/studio/worlds/CREDITS.md`.
@@ -149,5 +174,5 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 - `node --test arcade-server/tests/studio*.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
 - `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
-- `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,lands,mapping,battle,older,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter, or at given seconds instead of `all`. It stops if the storyboard is refused, so a typing mistake can never show you the sample instead.

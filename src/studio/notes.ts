@@ -13,7 +13,7 @@ import { comparable, todoIn, wanted } from "./type.ts";
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents" };
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles" };
 
 // The moments at which something new appears in a scene, in seconds. Two
 // exhibits that open a scene are not news, nor is a move of the camera.
@@ -70,6 +70,13 @@ export function notesFor(sb: Storyboard): Note[] {
     if (s.hushAt !== undefined && !music.stretches.some((m) => m.from < starts[i] + s.durationInSeconds && m.to > starts[i])) add(s, "Missing", "The music is meant to fall silent here, but none is playing. Pick a soundtrack in Sound.");
     if (s.type === "document" && s.mediaUrl && !s.spots.length) add(s, "Pace", "Mark the line that matters. The camera will go to it.");
     if (s.type === "versus" && s.layout === "accounts") for (const x of [s.left, s.right]) if (!x.label.trim() || !x.value?.trim()) add(s, "Proof", "Say who gives each account, and where they stood when it happened.");
+    if (s.type === "battle") {
+      if (!s.units.length) add(s, "Missing", "Nobody has taken the field yet. Start from a plan, or add units.");
+      else if (!s.phases.length) add(s, "Pace", "Nothing happens in this battle yet. Add a phase and drag the units to where they went.");
+      if (s.units.length && !s.source.trim()) add(s, "Proof", "Say whose account this battle follows. Accounts of battles disagree about nearly everything.");
+      if (s.units.some((u) => u.men !== undefined) && s.units.some((u) => u.men === undefined)) add(s, "Proof", "Some units have numbers and others do not, so the totals are left out. Fill them in, or say on screen that nobody knows.");
+      if (s.phases.length > 1 && !s.phases.some((p) => p.focus.length)) add(s, "Pace", "Which moment decided it? Mark the turning point, and the rest of the field steps back.");
+    }
     // History has to hold up.
     const { year } = storyAt(sb, i);
     const wrong = s.type === "map" ? s.highlights.map((h) => outOfTime(h.country, year)).find(Boolean) : null;
