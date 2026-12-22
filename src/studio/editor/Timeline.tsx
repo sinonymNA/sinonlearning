@@ -2,12 +2,13 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, Clock, Copy, FilePlay, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { withLayer, withScene } from "../actions";
 import { SceneContent } from "../VideoComposition";
 import { StyleProvider } from "../scenes/shared";
 import { unstar } from "../text";
+import { spoken } from "../type";
 import { creditOf } from "../credits";
 import { iconButton, lime } from "./fields";
 import { clock } from "./Recorder";
@@ -24,9 +25,10 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   timeline: { name: "Timeline", icon: Clock, about: "Dates in a row" },
   versus: { name: "Versus", icon: Swords, about: "Two sides compared" },
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
+  credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };
 export const titleOf = (s: Scene) =>
-  unstar((s.type === "framedClip" || s.type === "dive" ? s.caption : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.headline) || s.narrationText || kinds[s.type].name);
+  unstar((s.type === "framedClip" || s.type === "dive" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.headline) || s.narrationText || kinds[s.type].name);
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.icon);
 
 function Still({ scene, meta }: { scene: Scene; meta: Meta }) {
@@ -66,7 +68,7 @@ function Playhead({ px }: { px: number }) {
 function Time() {
   const { player, sb } = useStudio();
   const frame = useFrame(player);
-  return <span className="text-[13px] font-semibold tabular-nums text-[#0B2E21]">{clock(frame / sb.meta.fps)} <span className="text-[#6B8A7C]">/ {clock(totalFrames(sb) / sb.meta.fps)}</span></span>;
+  return <span className="text-[13px] font-semibold tabular-nums text-[#1F1A15]">{clock(frame / sb.meta.fps)} <span className="text-[#7A6D5C]">/ {clock(totalFrames(sb) / sb.meta.fps)}</span></span>;
 }
 
 const tenth = (v: number) => Math.round(v * 10) / 10;
@@ -158,13 +160,13 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
 
   const mark = drag?.kind === "scene" && drag.to !== null ? (places[drag.to]?.from ?? seconds) * px : null;
   return (
-    <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t border-[#D5E8DC] bg-white">
+    <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t border-[#E2DACB] bg-white">
       <div className={`flex items-center px-3 ${narrow ? "gap-0.5 py-1" : "flex-wrap gap-1 py-1.5"}`}>
-        <button type="button" aria-label={playing ? "Pause" : "Play"} title="Play or pause (space)" onClick={() => player.current?.toggle()} className="mr-1 inline-flex size-11 shrink-0 lg:size-9 cursor-pointer items-center justify-center rounded-full bg-[#0B3D2C] text-white hover:bg-[#0F5039] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E9F5E]">
+        <button type="button" aria-label={playing ? "Pause" : "Play"} title="Play or pause (space)" onClick={() => player.current?.toggle()} className="mr-1 inline-flex size-11 shrink-0 lg:size-9 cursor-pointer items-center justify-center rounded-full bg-[#2B2119] text-white hover:bg-[#3D3025] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B4472E]">
           {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
         </button>
         <Time />
-        <span className={narrow ? "flex-1" : "mx-2 h-5 w-px bg-[#D5E8DC]"} />
+        <span className={narrow ? "flex-1" : "mx-2 h-5 w-px bg-[#E2DACB]"} />
         {layer?.kind === "image" && (
           <>
             <button type="button" className={lime + " !px-3"} title="Halftone circle, colour and a springy entrance" onClick={s.pop}><Sparkles size={15} /> Pop it</button>
@@ -175,16 +177,16 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
         <button type="button" className={iconButton} aria-label={layer ? "Duplicate layer" : "Duplicate scene"} title="Duplicate (Ctrl+D)" onClick={s.duplicate}><Copy size={16} /></button>
         <button type="button" className={iconButton} aria-label={layer ? "Delete layer" : "Delete scene"} title="Delete" onClick={s.remove}><Trash2 size={16} /></button>
         {!narrow && <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>}
-        {!narrow && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#4F6F61]">
+        {!narrow && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#6B5F50]">
           Timeline zoom
-          <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#0A7D48]" />
+          <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#9A3B26]" />
         </label>}
       </div>
       {!bare && <div ref={strip} data-strip className="min-h-0 flex-1 overflow-auto px-3 pb-2">
         <div ref={lane} className="relative select-none" onDragStart={(e) => e.preventDefault()} style={{ width: seconds * px + 40 }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
           <div className="relative h-7 cursor-pointer touch-none lg:h-5" onPointerDown={(e) => { grab(e, { kind: "seek" }); seek(timeAt(e)); }}>
             {Array.from({ length: Math.floor(seconds / (px > 26 ? 2 : px > 12 ? 5 : 10)) + 1 }, (_, i) => i * (px > 26 ? 2 : px > 12 ? 5 : 10)).map((t) => (
-              <span key={t} className="pointer-events-none absolute top-0 border-l border-[#CFE3D7] pl-1 text-[11px] tabular-nums text-[#4F6F61]" style={{ left: t * px }}>{clock(t)}</span>
+              <span key={t} className="pointer-events-none absolute top-0 border-l border-[#D8CEBC] pl-1 text-[11px] tabular-nums text-[#6B5F50]" style={{ left: t * px }}>{clock(t)}</span>
             ))}
           </div>
           <ol aria-label="Scenes" className="relative h-[74px]">
@@ -205,26 +207,26 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
                         s.reorder(x.id, e.key === "ArrowLeft" ? i - 1 : i + 2);
                       }
                     }}
-                    className={`relative block size-full cursor-grab touch-pan-x overflow-hidden rounded-lg border-2 bg-[#0B3D2C] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0E9F5E] ${on ? "border-[#0E9F5E] ring-2 ring-[#C4F54A]" : "border-transparent"}`}
+                    className={`relative block size-full cursor-grab touch-pan-x overflow-hidden rounded-lg border-2 bg-[#2B2119] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${on ? "border-[#B4472E] ring-2 ring-[#F0BE4E]" : "border-transparent"}`}
                   >
                     <span className="absolute left-0 top-0 flex h-[54px] overflow-hidden">
                       <SceneStill scene={lateScene} meta={later.meta} width={thumb} />
                       {!tall && w > thumb * 1.9 && <SceneStill scene={lateScene} meta={later.meta} width={thumb} />}
                     </span>
-                    <span className="absolute inset-x-0 bottom-0 flex h-[18px] items-center gap-1 bg-white px-1.5 text-[11px] font-semibold text-[#0B2E21]">
-                      <Icon size={11} className="shrink-0 text-[#0E7A49]" />
+                    <span className="absolute inset-x-0 bottom-0 flex h-[18px] items-center gap-1 bg-white px-1.5 text-[11px] font-semibold text-[#1F1A15]">
+                      <Icon size={11} className="shrink-0 text-[#9A3B26]" />
                       <span className="truncate">{titleOf(x)}</span>
-                      {x.voiceUrl && <Mic size={10} className="shrink-0 text-[#0E7A49]" />}
+                      {x.voiceUrl && <Mic size={10} className="shrink-0 text-[#9A3B26]" />}
                     </span>
                   </button>
                   <span aria-hidden title="Drag to change the length" onPointerDown={(e) => { s.select(x.id, null, false); grab(e, { kind: "length", id: x.id, x: e.clientX, seconds: x.durationInSeconds }); }}
                     className="absolute -right-4 top-0 z-10 flex h-[56px] w-8 cursor-ew-resize touch-none items-center justify-center lg:-right-1.5 lg:w-3 lg:cursor-ew-resize touch-none items-center justify-center">
-                    <span className="h-6 w-1 rounded-full bg-[#C4F54A] shadow-[0_0_0_1px_#0B3D2C]" />
+                    <span className="h-6 w-1 rounded-full bg-[#F0BE4E] shadow-[0_0_0_1px_#2B2119]" />
                   </span>
                 </li>
               );
             })}
-            {mark !== null && <li aria-hidden className="absolute -top-1 bottom-0 z-10 w-1 rounded bg-[#0E9F5E]" style={{ left: mark - 4 }} />}
+            {mark !== null && <li aria-hidden className="absolute -top-1 bottom-0 z-10 w-1 rounded bg-[#B4472E]" style={{ left: mark - 4 }} />}
           </ol>
           <ul aria-label="Layers in this scene" className="relative mt-1 space-y-1">
             {scene.layers.map((l) => {
@@ -232,10 +234,10 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
               const end = Math.min(l.end ?? scene.durationInSeconds, scene.durationInSeconds);
               return (
                 <li key={l.id} className="relative h-9 lg:h-6">
-                  <div className={`absolute flex h-9 items-center lg:h-6 rounded-md border text-[11px] font-semibold ${l.id === layer?.id ? "border-[#0B3D2C] bg-[#C4F54A] text-[#0B2E21]" : "border-[#A9D9BF] bg-[#E3F3EA] text-[#0B2E21]"}`}
+                  <div className={`absolute flex h-9 items-center lg:h-6 rounded-md border text-[11px] font-semibold ${l.id === layer?.id ? "border-[#2B2119] bg-[#F0BE4E] text-[#1F1A15]" : "border-[#DCCDB4] bg-[#F0E8DA] text-[#1F1A15]"}`}
                     style={{ left: (mine.from + Math.min(l.start, scene.durationInSeconds - 0.2)) * px, width: Math.max(22, (end - l.start) * px - 4) }}>
                     <span aria-hidden className="h-full w-3.5 shrink-0 cursor-ew-resize lg:w-2 touch-none" onPointerDown={(e) => grabBar(e, l, "start", end)} />
-                    <button type="button" aria-label={`Layer: ${layerName(l)}`} className="flex h-full min-w-0 flex-1 cursor-grab touch-none items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0E9F5E]" onPointerDown={(e) => grabBar(e, l, "all", end)} onKeyDown={(e) => e.key === "Enter" && s.select(scene.id, l.id)}>
+                    <button type="button" aria-label={`Layer: ${layerName(l)}`} className="flex h-full min-w-0 flex-1 cursor-grab touch-none items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#B4472E]" onPointerDown={(e) => grabBar(e, l, "all", end)} onKeyDown={(e) => e.key === "Enter" && s.select(scene.id, l.id)}>
                       <Icon size={11} className="shrink-0" /> <span className="truncate">{layerName(l)}</span>
                     </button>
                     <span aria-hidden className="h-full w-3.5 shrink-0 cursor-ew-resize lg:w-2 touch-none" onPointerDown={(e) => grabBar(e, l, "end", end)} />

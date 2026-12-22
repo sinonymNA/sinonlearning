@@ -4,7 +4,8 @@ import { useId } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { DataCalloutScene as DataCalloutData } from "../schema";
 import { drawnTo, metricAt } from "../text";
-import { ContourBackdrop, displayType, fitSize, MovingType, Paper, progress, smooth, Strip, Tape, usePop, usePortrait, useStyle } from "./shared";
+import { metricParts, spoken } from "../type";
+import { ContourBackdrop, displayType, fitLine, Lines, MovingType, Paper, progress, smooth, Strip, Tape, usePop, usePortrait, useShape, useStyle } from "./shared";
 
 type ChartProps = { points: number[]; names?: string[]; color: string; ink: string; faint: string; w: number; h: number; t: number };
 
@@ -21,7 +22,10 @@ function Grid({ w, h, pad, foot, faint }: { w: number; h: number; pad: number; f
 function Chart({ kind, points, names, color, ink, faint, w, h, t }: ChartProps & { kind: "line" | "bar" }) {
   const { f } = useStyle();
   const reveal = "reveal" + useId().replace(/\W/g, ""); // the page also shows this chart in the timeline
-  const pad = 26, foot = names?.length ? 62 : 26;
+  const portrait = usePortrait();
+  // As large as the longest name under the chart allows.
+  const nameSize = Math.max(20, Math.min(portrait ? 36 : 28, (w - 52) / points.length / (Math.max(1, ...(names ?? []).map((n) => n.length)) * 0.62)));
+  const pad = 26, foot = names?.length ? nameSize * 1.3 + 26 : 26;
   const lo = kind === "bar" ? Math.min(0, ...points) : Math.min(...points);
   const hi = Math.max(...points);
   const y = (v: number) => pad + (1 - (v - lo) / (hi - lo || 1)) * (h - pad - foot);
@@ -55,7 +59,7 @@ function Chart({ kind, points, names, color, ink, faint, w, h, t }: ChartProps &
         )}
       </svg>
       {names?.slice(0, points.length).map((n, i) => (
-        <div key={i} style={{ position: "absolute", left: x(i) - 100, width: 200, top: h - foot + 12, textAlign: "center", fontFamily: f.text, fontWeight: 700, fontSize: 27, color: ink }}>
+        <div key={i} style={{ position: "absolute", left: x(i) - 100, width: 200, top: h - foot + 12, textAlign: "center", fontFamily: f.text, fontWeight: 700, fontSize: nameSize, color: ink }}>
           {n}
         </div>
       ))}
@@ -68,6 +72,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const portrait = usePortrait();
+  const square = useShape() === "square", stack = portrait || square;
   const pop = usePop();
   const accent = scene.accentColor ?? t.accent;
   const points = scene.chartPoints && scene.chartPoints.length > 1 ? scene.chartPoints : null;
@@ -75,43 +80,47 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const hasSide = !!points || bullets.length > 0;
   const span = Math.min(length * 0.35, fps * 1.8);
   const metric = scene.metric?.trim();
-  const colW = portrait ? 920 : hasSide ? 800 : 1560;
-  const size = metric ? fitSize(metric.replace(/\s/g, "\u00a0"), f, colW, 460, portrait ? 360 : hasSide ? 330 : 420) : 0;
+  const colW = stack ? 920 : hasSide ? 800 : 1560;
+  const [figure, unit] = metricParts(metric ?? "");
+  const size = fitLine(figure || "0", f, colW, portrait ? (hasSide ? 340 : 480) : (hasSide ? (square ? 210 : 330) : 440) * (unit ? 0.76 : 1));
+  const sub = spoken(scene.sublabel);
   const land = pop(8);
   const bulletAt = (i: number) => fps * 0.8 + (points ? span * 0.6 : 0) + i * fps * 0.45;
-  const card = pop(4);
-  const cw = portrait ? 920 : 840, ch = portrait ? 560 : bullets.length ? 440 : 580;
+  const hung = t.world === "museum"; // already on the wall
+  const card = hung ? 1 : pop(4);
+  const cw = stack ? 920 : 840, ch = portrait ? 640 : square ? (bullets.length ? 300 : 400) : bullets.length ? 440 : 580;
   // The chart's own colour has to show on white paper.
-  const ink = "#0B2E21";
+  const ink = t.world ? t.onCard : "#0B2E21";
   const chartColor = scene.accentColor ?? (t.accent === "#C4F54A" ? "#12A15E" : t.accent);
   return (
     <AbsoluteFill>
       <ContourBackdrop />
-      <AbsoluteFill style={{ display: "flex", flexDirection: portrait ? "column" : "row", alignItems: portrait ? "flex-start" : "center", justifyContent: "center", gap: portrait ? 56 : 90, padding: portrait ? "0 80px 330px" : "0 90px 130px" }}>
+      <AbsoluteFill style={{ display: "flex", flexDirection: stack ? "column" : "row", alignItems: stack ? "flex-start" : "center", justifyContent: "center", gap: portrait ? 56 : square ? 36 : 90, padding: portrait ? "0 80px 330px" : square ? "0 80px 110px" : "0 90px 130px" }}>
         <div style={{ width: colW }}>
-          <MovingType text={scene.headline} size={fitSize(scene.headline, f, colW, metric ? 170 : 420, metric ? 70 : 130)} />
+          <MovingType text={scene.headline} w={colW} h={metric ? (portrait ? 260 : square ? 110 : 190) : square && hasSide ? 230 : 460} max={metric ? (portrait ? 104 : 84) : 150} />
           {metric && (
-            <div style={{ ...displayType(f, size), color: accent, whiteSpace: "nowrap", opacity: Math.min(1, land * 2), transform: `scale(${0.7 + land * 0.3})`, transformOrigin: "0% 60%", margin: `${size * 0.04}px 0` }}>
-              {metricAt(metric, progress(frame, 10, 10 + span))}
+            <div style={{ ...displayType(f, size), lineHeight: 1.02, color: accent, whiteSpace: "nowrap", opacity: Math.min(1, land * 2), transform: `scale(${0.7 + land * 0.3})`, transformOrigin: "0% 60%", margin: `${size * 0.04}px 0` }}>
+              {metricAt(figure, progress(frame, 10, 10 + span))}
+              {unit && <Lines text={unit} w={colW} h={size * 0.75} max={size * 0.5} style={{ marginTop: -size * 0.06, opacity: progress(frame, 16, 28) }} />}
             </div>
           )}
-          {scene.sublabel && (
-            <Strip start={24} bg={t.card} color={t.onCard} size={38}>
-              {scene.sublabel}
+          {sub && (
+            <Strip start={24} kind="card" size={portrait ? 48 : 40} style={{ marginTop: 14 }}>
+              {sub}
             </Strip>
           )}
         </div>
         {hasSide && (
           <div style={{ width: cw, display: "flex", flexDirection: "column", gap: 40 }}>
             {points && (
-              <div style={{ position: "relative", opacity: Math.min(1, card * 1.6), transform: `translateY(${(1 - card) * 160}px) rotate(${1.4 + (1 - card) * 6}deg)` }}>
+              <div style={{ position: "relative", opacity: Math.min(1, card * 1.6), transform: `translateY(${(1 - card) * 160}px) rotate(${hung ? 0 : 1.4 + (1 - card) * 6}deg)` }}>
                 <Paper w={cw} h={ch} pad={0} seed={9} rough={8}>
                   <div style={{ padding: "44px 40px 0" }}>
-                    <Chart kind={scene.chartType} points={points} names={scene.chartNames} color={chartColor} ink={ink} faint="#B9D3C5" w={cw - 80} h={ch - (scene.chartLabel ? 140 : 84)} t={progress(frame, 16, 16 + span * 1.3, smooth)} />
-                    {scene.chartLabel && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: 26, color: "#4F6F61", marginTop: 18, paddingLeft: 26 }}>{scene.chartLabel}</div>}
+                    <Chart kind={scene.chartType} points={points} names={scene.chartNames} color={chartColor} ink={ink} faint={t.world ? "#CDBB95" : "#B9D3C5"} w={cw - 80} h={ch - (spoken(scene.chartLabel) ? (portrait ? 168 : 146) : 84)} t={progress(frame, 16, 16 + span * 1.3, smooth)} />
+                    {spoken(scene.chartLabel) && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 38 : 29, lineHeight: 1.2, color: t.world ? t.cardMuted : "#4F6F61", marginTop: 18, paddingLeft: 26 }}>{spoken(scene.chartLabel)}</div>}
                   </div>
                 </Paper>
-                <Tape w={190} style={{ left: cw / 2 - 95, top: -24, transform: "rotate(-2deg)" }} />
+                {!hung && <Tape w={190} style={{ left: cw / 2 - 95, top: -24, transform: "rotate(-2deg)" }} />}
               </div>
             )}
             {bullets.map((b, i) => {
@@ -119,7 +128,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
               return (
                 <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 24, opacity: on, transform: `translateX(${(1 - on) * 90}px)`, marginTop: i ? -14 : 0 }}>
                   <div style={{ width: 52, height: 52, flexShrink: 0, borderRadius: 26, backgroundColor: accent, color: t.onAccent, display: "flex", alignItems: "center", justifyContent: "center", ...displayType(f, 32) }}>{i + 1}</div>
-                  <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: 38, lineHeight: 1.28, color: t.ink }}>{b}</div>
+                  <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 48 : 38, lineHeight: 1.28, color: t.ink }}>{b}</div>
                 </div>
               );
             })}

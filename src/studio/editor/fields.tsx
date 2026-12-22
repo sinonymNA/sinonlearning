@@ -1,21 +1,21 @@
 // Form controls for the editor.
 import { useId, useState, type ReactNode } from "react";
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0E9F5E]";
-const box = `w-full rounded-lg border border-[#CFE3D7] bg-white px-2.5 py-2 text-base text-[#0B2E21] lg:py-1.5 lg:text-[13px] placeholder:text-[#8AA598] focus:border-[#0E9F5E] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/25`;
-export const button = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#CFE3D7] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0B2E21] hover:border-[#0E9F5E] hover:bg-[#EEF8F2] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const primary = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0B3D2C] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#0F5039] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const lime = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#C4F54A] px-3.5 py-2 text-[13px] font-bold text-[#0B2E21] hover:bg-[#D5FA74] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
-export const iconButton = `inline-flex size-11 shrink-0 lg:size-8 cursor-pointer items-center justify-center rounded-lg text-[#4F6F61] hover:bg-[#E3F3EA] hover:text-[#0B2E21] ${focus} disabled:cursor-not-allowed disabled:opacity-30`;
-export const tile = `cursor-pointer rounded-xl border border-[#D5E8DC] bg-white text-left hover:border-[#0E9F5E] hover:bg-[#F3FAF5] ${focus}`;
-export const note = "text-xs leading-relaxed text-[#4F6F61]";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E]";
+const box = `w-full rounded-lg border border-[#D8CEBC] bg-white px-2.5 py-2 text-base text-[#1F1A15] lg:py-1.5 lg:text-[13px] placeholder:text-[#A09381] focus:border-[#B4472E] focus:outline-none focus:ring-2 focus:ring-[#B4472E]/25`;
+export const button = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D8CEBC] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1F1A15] hover:border-[#B4472E] hover:bg-[#F6F1E7] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const primary = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#2B2119] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#3D3025] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const lime = `inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#F0BE4E] px-3.5 py-2 text-[13px] font-bold text-[#1F1A15] hover:bg-[#F7CF72] ${focus} disabled:cursor-not-allowed disabled:opacity-40`;
+export const iconButton = `inline-flex size-11 shrink-0 lg:size-8 cursor-pointer items-center justify-center rounded-lg text-[#6B5F50] hover:bg-[#F0E8DA] hover:text-[#1F1A15] ${focus} disabled:cursor-not-allowed disabled:opacity-30`;
+export const tile = `cursor-pointer rounded-xl border border-[#E2DACB] bg-white text-left hover:border-[#B4472E] hover:bg-[#FAF6EE] ${focus}`;
+export const note = "text-xs leading-relaxed text-[#6B5F50]";
 export const warn = "text-xs leading-relaxed text-[#A8401A]";
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-[#4F6F61]">
+      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-[#6B5F50]">
         {label}
       </label>
       {children(id)}
@@ -25,10 +25,10 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 
 export function Section({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
-    <details open={open} className="group border-t border-[#E3EFE8] py-3 first:border-t-0">
-      <summary className={`flex min-h-10 cursor-pointer lg:min-h-0 list-none items-center justify-between rounded text-[13px] font-bold text-[#0B2E21] ${focus}`}>
+    <details open={open} className="group border-t border-[#EBE4D6] py-3 first:border-t-0">
+      <summary className={`flex min-h-10 cursor-pointer lg:min-h-0 list-none items-center justify-between rounded text-[13px] font-bold text-[#1F1A15] ${focus}`}>
         {title}
-        <span aria-hidden className="text-[#8AA598] transition-transform group-open:rotate-90">›</span>
+        <span aria-hidden className="text-[#A09381] transition-transform group-open:rotate-90">›</span>
       </summary>
       <div className="mt-3 space-y-3">{children}</div>
     </details>
@@ -75,7 +75,7 @@ export function NumberField({ label, value, onChange, min, max, step = 1 }: { la
 export function SliderField({ label, value, onChange, min, max, step, show }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; show?: (v: number) => string }) {
   return (
     <Field label={`${label}${show ? `: ${show(value)}` : ""}`}>
-      {(id) => <input id={id} type="range" className="h-9 w-full cursor-pointer accent-[#0A7D48] lg:h-auto" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
+      {(id) => <input id={id} type="range" className="h-9 w-full cursor-pointer accent-[#9A3B26] lg:h-auto" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />}
     </Field>
   );
 }
@@ -100,11 +100,11 @@ export function SelectField<T extends string>({ label, value, options, onChange 
 export function ChoiceField<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (v: T) => void }) {
   return (
     <div role="group" aria-label={label}>
-      <div className="mb-1 text-xs font-semibold text-[#4F6F61]">{label}</div>
+      <div className="mb-1 text-xs font-semibold text-[#6B5F50]">{label}</div>
       <div className="flex flex-wrap gap-1.5 lg:gap-1">
         {options.map(([v, name]) => (
           <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-            className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${focus} ${v === value ? "border-[#0B3D2C] bg-[#0B3D2C] text-white" : "border-[#CFE3D7] bg-white text-[#0B2E21] hover:bg-[#EEF8F2]"}`}>
+            className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${focus} ${v === value ? "border-[#2B2119] bg-[#2B2119] text-white" : "border-[#D8CEBC] bg-white text-[#1F1A15] hover:bg-[#F6F1E7]"}`}>
             {name}
           </button>
         ))}
@@ -114,16 +114,16 @@ export function ChoiceField<T extends string>({ label, value, options, onChange 
 }
 
 // "Theme" keeps the colour following the episode's theme.
-export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; fallback?: string }) {
+export function ColorField({ label, value, onChange, fallback = "#F0BE4E" }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; fallback?: string }) {
   const hex = value ?? fallback;
   const six = /^#[0-9a-f]{3}$/i.test(hex) ? "#" + [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(0, 7);
   return (
     <Field label={label}>
       {(id) => (
         <div className="flex items-center gap-2">
-          <input id={id} type="color" className="h-11 w-14 shrink-0 lg:h-8 lg:w-12 cursor-pointer rounded-lg border border-[#CFE3D7] bg-white p-1" value={six} onChange={(e) => onChange(e.target.value)} />
+          <input id={id} type="color" className="h-11 w-14 shrink-0 lg:h-8 lg:w-12 cursor-pointer rounded-lg border border-[#D8CEBC] bg-white p-1" value={six} onChange={(e) => onChange(e.target.value)} />
           {value === undefined ? <span className={note}>Theme</span> : (
-            <button type="button" className="cursor-pointer text-xs font-semibold text-[#0E7A49] underline" onClick={() => onChange(undefined)}>Use theme</button>
+            <button type="button" className="cursor-pointer text-xs font-semibold text-[#9A3B26] underline" onClick={() => onChange(undefined)}>Use theme</button>
           )}
         </div>
       )}
@@ -133,8 +133,8 @@ export function ColorField({ label, value, onChange, fallback = "#C4F54A" }: { l
 
 export function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] lg:min-h-0 text-[#0B2E21]">
-      <input type="checkbox" className="size-5 lg:size-4 accent-[#0A7D48]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] lg:min-h-0 text-[#1F1A15]">
+      <input type="checkbox" className="size-5 lg:size-4 accent-[#9A3B26]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
@@ -142,7 +142,7 @@ export function CheckField({ label, checked, onChange }: { label: string; checke
 
 export function FileButton({ label, accept, onFiles, multiple, className = button, children }: { label: string; accept: string; onFiles: (f: File[]) => void; multiple?: boolean; className?: string; children: ReactNode }) {
   return (
-    <label className={className + " relative focus-within:outline-2 focus-within:outline-[#0E9F5E]"}>
+    <label className={className + " relative focus-within:outline-2 focus-within:outline-[#B4472E]"}>
       {children}
       <input
         type="file" className="sr-only" aria-label={label} accept={accept} multiple={multiple}

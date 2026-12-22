@@ -18,6 +18,11 @@ export type Theme = {
   card: string;
   onCard: string;
   cardMuted: string;
+  // A theme with a world of its own: a journal you leaf through, or a museum you walk through.
+  world?: "journal" | "museum";
+  fonts?: string; // the pair that suits it, set along with it
+  about?: string;
+  sides?: [string, string]; // the two halves of a versus
 };
 
 export const themes = {
@@ -41,6 +46,16 @@ export const themes = {
     bg: "#0F172A", contour: "#1D2A44", ocean: "#0F172A", waterline: "#2A3B5A", land: "#E5DEC9", landSide: "#060B17", border: "#A89F86", highlight: "#F59E0B",
     ink: "#F8FAFC", muted: "#A3B1C6", accent: "#F59E0B", onAccent: "#1C1204", alert: "#EF4444", card: "#F8FAFC", onCard: "#0F172A", cardMuted: "#55637A",
   },
+  journal: {
+    name: "Tattered journal", about: "Worn pages, ink, old maps. Turns like a book.", world: "journal", fonts: "letterpress", sides: ["#F3E6C6", "#3A2414"],
+    bg: "#E8D7B2", contour: "#CDB689", ocean: "#DCC89B", waterline: "#8A6A3C", land: "#F7EED6", landSide: "#2E1D10", border: "#A08150", highlight: "#B4503A",
+    ink: "#2A1A0E", muted: "#64492B", accent: "#9B2C22", onAccent: "#FFF4DC", alert: "#B3261E", card: "#FBF3DE", onCard: "#2A1A0E", cardMuted: "#64492B",
+  },
+  museum: {
+    name: "Museum walk", about: "A lit gallery. You walk from piece to piece.", world: "museum", fonts: "gallery", sides: ["#1F4452", "#5C2027"],
+    bg: "#173540", contour: "#24505F", ocean: "#B9CBC4", waterline: "#5F8583", land: "#F3E7C9", landSide: "#10242C", border: "#A58B57", highlight: "#C0582F",
+    ink: "#F8F0DC", muted: "#C6CFC4", accent: "#E2B354", onAccent: "#21170A", alert: "#E4572E", card: "#F8F0DC", onCard: "#1C2A2E", cardMuted: "#55625E",
+  },
 } as const satisfies Record<string, Theme>;
 export type ThemeId = keyof typeof themes;
 export const themeIds = Object.keys(themes) as [ThemeId, ...ThemeId[]];
@@ -50,6 +65,8 @@ export const themeIds = Object.keys(themes) as [ThemeId, ...ThemeId[]];
 export type FontPair = { name: string; era?: string; display: string; weight: number; scale: number; em: number; upper?: boolean; text: string };
 const sans = '"Studio Hanken", system-ui, sans-serif';
 export const fontPairs = {
+  letterpress: { name: "Letterpress", era: "1600s to 1800s", display: '"Studio Fell", serif', weight: 400, scale: 1.14, em: 0.47, text: '"Studio Elite", monospace' },
+  gallery: { name: "Gallery", era: "Museum labels", display: '"Studio DM Serif", serif', weight: 400, scale: 1.06, em: 0.52, text: sans },
   chunky: { name: "Chunky", display: '"Studio Dela", sans-serif', weight: 400, scale: 0.84, em: 0.74, text: sans },
   poster: { name: "Poster", display: '"Studio Anton", sans-serif', weight: 400, scale: 1.12, em: 0.49, upper: true, text: sans },
   bubble: { name: "Bubble", display: '"Studio Fredoka", sans-serif', weight: 700, scale: 1, em: 0.57, text: '"Studio Nunito", sans-serif' },

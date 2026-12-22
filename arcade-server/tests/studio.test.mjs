@@ -5,14 +5,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { geoArea } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { prepare, simplifyFor } from "../../src/studio/lod.ts";
-import { aspects, blankScene, effects, enters, exits, iconNames, marks, motions, newLayer, parseStoryboard, readStoryboard, sceneStarts, totalFrames, transitions, withAspect } from "../../src/studio/schema.ts";
+import { aspects, blankScene, effects, enters, exits, iconNames, marks, motions, newLayer, parseStoryboard, readStoryboard, versusLayouts, sceneStarts, totalFrames, transitions, withAspect } from "../../src/studio/schema.ts";
 import { demoStoryboard } from "../../src/studio/demo.ts";
 import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred, unstar } from "../../src/studio/text.ts";
-import { copyScene, insertScenes, moveLayer, moveScene, popIt, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
+import { copyScene, withLook, insertScenes, moveLayer, moveScene, popIt, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
-import { promptExample, promptFor } from "../../src/studio/prompt.ts";
-import { cuesFor, diveTimes, photoAt } from "../../src/studio/sound.ts";
+import { layoutPrompt, partnerPrompt, promptExample } from "../../src/studio/prompt.ts";
+import { cuesFor, diveTimes, photoAt, versusTimes } from "../../src/studio/sound.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
 import { close, edgeOf, fillLoop, hints, lift } from "../../src/studio/lift.ts";
@@ -21,6 +21,10 @@ import { cutoutOf, pack, packGroups, packUrl } from "../../src/studio/pack.ts";
 import { area, even, outline } from "../../src/studio/snip.ts";
 import { notesFor } from "../../src/studio/notes.ts";
 import { fontPairs, themes } from "../../src/studio/themes.ts";
+import { comparable, fitLine, fitSize, isNote, linesOf, metricParts, spoken, todoIn, widthOf } from "../../src/studio/type.ts";
+import { metrics } from "../../src/studio/metrics.ts";
+import { beats, storyFrom } from "../../src/studio/story.ts";
+import { creditsOf } from "../../src/studio/credits.ts";
 
 const world50 = JSON.parse(readFileSync(new URL("../../node_modules/world-atlas/countries-50m.json", import.meta.url)));
 const types = ["title", "map", "framedClip", "dataCallout", "quote", "timeline", "versus", "canvas", "dive", "photos"];
@@ -250,7 +254,92 @@ Then, one cold morning, nobody came to bid.`;
 test("the chatbot prompt shows a storyboard this page can open", () => {
   const res = parseStoryboard(JSON.parse(JSON.stringify(promptExample)));
   assert.ok(res.ok, res.errors?.join());
-  assert.ok(promptFor("Silk Road").includes("Silk Road"));
+  // The research prompt asks for facts and sources and leaves the writing to the teller.
+  assert.ok(partnerPrompt("Silk Road").includes("Silk Road"));
+  assert.ok(/source/i.test(partnerPrompt("Silk Road")));
+  // The layout prompt carries the script whole.
+  assert.ok(layoutPrompt("My own words.").includes("My own words."));
+  for (const l of versusLayouts) assert.ok(layoutPrompt("x").includes(l), l);
+});
+
+const board = (input) => {
+  const res = parseStoryboard({ ...input, scenes: input.scenes.map((x) => ({ durationInSeconds: 4, headline: "h", ...x })) });
+  assert.ok(res.ok, res.errors?.join());
+  return res.storyboard;
+};
+
+test("type is measured, fits its box and breaks evenly in every font", () => {
+  const texts = ["Industrialization transformed Constantinople", "Antidisestablishmentarianism", "The man who sold the Eiffel Tower", "Café Zürich, 1925", "$1,250,000,000"];
+  for (const [id, f] of Object.entries(fontPairs)) {
+    assert.ok(metrics[/"([^"]+)"/.exec(f.display)[1]], `${id} is measured: run scripts/studio-metrics.mjs`);
+    for (const text of texts)
+      for (const [w, h, max] of [[920, 500, 190], [440, 160, 88], [260, 90, 80]]) {
+        const size = fitSize(text, f, w, h, max), words = text.split(" "), lines = linesOf(text, f, w, size);
+        assert.deepEqual(lines.flat(), words.map((_, i) => i), "no word is lost");
+        for (const l of lines) assert.ok(widthOf(l.map((i) => words[i]).join(" "), f, size) <= w, `${id}: ${text} at ${w}`);
+        assert.ok(size <= max);
+        assert.ok(widthOf(text, f, fitLine(text, f, w, max)) <= w);
+      }
+  }
+  // Even lines: the last is not one stray word.
+  const f = fontPairs.gallery, title = "The man who sold the famous tower", lines = linesOf(title, f, 1100, 160);
+  assert.ok(lines.length > 1 && lines.at(-1).length > 1);
+  assert.deepEqual(metricParts("7,300 tons"), ["7,300", "tons"]);
+  assert.deepEqual(metricParts("95%"), ["95%", undefined]);
+});
+
+test("notes to self are never printed, and the coach passes them on", () => {
+  assert.ok(isNote("Suggested picture: a silver coin"));
+  assert.ok(!isNote("He added: nobody came"));
+  assert.equal(spoken("Find: a silver coin"), "");
+  assert.equal(spoken("Weight of the tower; verify exact figure"), "Weight of the tower");
+  assert.equal(spoken("The bank was in Philadelphia."), "The bank was in Philadelphia.");
+  assert.ok(todoIn("Weight of the tower; verify exact figure"));
+  const sb = board({ meta: { title: "x" }, scenes: [{ type: "dataCallout", durationInSeconds: 4, metric: "7", sublabel: "Tons (verify exact figure)" }] });
+  assert.ok(notesFor(sb).some((n) => n.kind === "Proof"));
+});
+
+test("a look brings its own type, and changing back keeps a chosen font", () => {
+  const sb = withLook(board({ meta: { title: "x", theme: "atlas", fonts: "western" }, scenes: [{ type: "title", title: "x" }] }), "museum");
+  assert.deepEqual([sb.meta.theme, sb.meta.fonts], ["museum", "gallery"]);
+  assert.equal(withLook(sb, "atlas").meta.fonts, "chunky");
+  assert.equal(withLook({ ...sb, meta: { ...sb.meta, fonts: "western" } }, "atlas").meta.fonts, "western");
+  for (const w of ["journal", "museum"]) for (const s of ["wide", "tall", "square"]) assert.ok(inPublic(`/studio/worlds/${w}-${s}.webp`));
+});
+
+test("the story builder keeps every word, in order", () => {
+  const a = Object.fromEntries(beats.map((b) => [b.id, b.example]));
+  assert.equal(storyFrom(a).split("\n\n").length, beats.length);
+  assert.equal(storyFrom({ point: " Last. ", hook: "First.", turn: "  " }), "First.\n\nLast.");
+});
+
+test("credits list each picture once and follow the episode", () => {
+  const url = packUrl(pack[0].id ?? pack[0].name), sb = board({ meta: { title: "x" }, scenes: [{ type: "framedClip", mediaUrl: url }, { type: "framedClip", mediaUrl: url }, { type: "map", focusCoords: [2, 48] }] });
+  const c = creditsOf(sb);
+  assert.equal(new Set(c).size, c.length);
+  assert.ok(c.some((x) => /Natural Earth/.test(x)));
+  assert.ok(blankScene("credits").people);
+  // The card stays last when more scenes are added.
+  const signed = insertScenes(sb, null, [blankScene("credits")]), more = insertScenes(signed, signed.scenes.at(-1).id, [blankScene("quote")]);
+  assert.deepEqual(more.scenes.slice(-2).map((s) => s.type), ["quote", "credits"]);
+});
+
+test("versus: old scenes stay split, and only like is drawn against like", () => {
+  const old = board({ meta: { title: "x" }, scenes: [{ type: "versus", left: { label: "a" }, right: { label: "b" } }] }).scenes[0];
+  assert.equal(old.layout, "split");
+  assert.deepEqual(comparable("22 million", "9 million"), [22e6, 9e6]);
+  assert.deepEqual(comparable("$4.2 billion", "$900 million"), [4.2e9, 9e8]);
+  assert.deepEqual(comparable("1 ship", "40 ships"), [1, 40]);
+  for (const [a, b] of [["7,300 tons", "$20,000"], ["Army", "Navy"], [undefined, "3"], ["-3", "3"], ["0", "0"]]) assert.equal(comparable(a, b), null, `${a} against ${b}`);
+  for (const layout of versusLayouts)
+    for (const durationInSeconds of [2, 6, 12]) {
+      const s = { ...old, layout, durationInSeconds, rows: Array.from({ length: 5 }, () => ({ label: "x", left: "1", right: "2" })) };
+      for (const c of cuesFor(s, "cut")) {
+        assert.ok(inPublic(`/studio/sfx/${c.sound}.wav`), c.sound);
+        assert.ok(c.at >= 0 && c.at < durationInSeconds, `${layout} ${c.sound} at ${c.at} of ${durationInSeconds}`);
+      }
+      assert.ok(versusTimes(s).truth < durationInSeconds);
+    }
 });
 
 test("every sound effect exists and plays inside its scene", () => {

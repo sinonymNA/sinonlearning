@@ -2,14 +2,22 @@
 import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type Scene, type Storyboard } from "./schema.ts";
 import { diveTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
+import { themes, type FontPairId, type Theme, type ThemeId } from "./themes.ts";
 
 export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
+// A look is a theme with the typeface that suits it.
+export function withLook(sb: Storyboard, theme: ThemeId): Storyboard {
+  const suits = (themes[theme] as Theme).fonts as FontPairId | undefined, had = (themes[sb.meta.theme] as Theme).fonts;
+  return withMeta(sb, { theme, accent: undefined, fonts: suits ?? (sb.meta.fonts === had ? "chunky" : sb.meta.fonts) });
+}
 export const withScene = (sb: Storyboard, id: string, f: (s: Scene) => Scene): Storyboard => ({ ...sb, scenes: sb.scenes.map((s) => (s.id === id ? f(s) : s)) });
 export const withLayer = (sb: Storyboard, sceneId: string, id: string, p: Partial<Layer>): Storyboard =>
   withScene(sb, sceneId, (s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...p } as Layer) : l)) }));
 
 export function insertScenes(sb: Storyboard, after: string | null, added: Scene[]): Storyboard {
-  const i = after ? sb.scenes.findIndex((s) => s.id === after) : sb.scenes.length - 1;
+  let i = after ? sb.scenes.findIndex((s) => s.id === after) : sb.scenes.length - 1;
+  // The credits stay last: a new scene goes in front of them.
+  if (i === sb.scenes.length - 1 && sb.scenes[i]?.type === "credits" && added.every((s) => s.type !== "credits")) i--;
   return { ...sb, scenes: [...sb.scenes.slice(0, i + 1), ...added, ...sb.scenes.slice(i + 1)] };
 }
 

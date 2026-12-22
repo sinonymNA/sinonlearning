@@ -10,7 +10,7 @@ const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4
 // Left out, a colour follows the theme.
 const themed = color.optional();
 
-export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris", "static", "film", "burn", "ink", "flash", "clock", "blinds", "curtain", "glitch"] as const;
+export const transitions = ["auto", "cut", "fade", "wipe", "push", "zoom", "paper", "iris", "static", "film", "burn", "ink", "flash", "clock", "blinds", "curtain", "glitch", "page", "walk"] as const;
 export const enters = ["pop", "fade", "up", "down", "left", "right", "stamp", "draw", "type", "none", "bounce", "toss", "swing", "spin", "flip", "unroll", "focus", "neon", "glitch", "letters"] as const;
 export const exits = ["none", "fade", "shrink", "down", "left", "right", "up", "spin", "tear", "burn", "focus", "glitch"] as const;
 export const motions = ["none", "float", "wiggle", "pulse", "grow", "swing", "shake", "spin", "heartbeat", "stopMotion", "flicker"] as const;
@@ -151,6 +151,7 @@ export const framedClipSceneSchema = z.object({
   ...media,
   ...crop,
   type: z.literal("framedClip"),
+  aspect: z.number().min(0.05).max(20).optional(), // of the picture; the frame is cut to suit
   startFromSeconds: z.number().min(0).default(0),
   speed: z.number().min(0.25).max(4).default(1),
   volume: z.number().min(0).max(1).default(1),
@@ -208,13 +209,18 @@ export const timelineSceneSchema = z.object({
 });
 
 const side = z.object({ ...media, label: z.string().default(""), value: z.union([z.string(), z.number().transform(String)]).optional(), note: z.string().optional() });
+// How two sides are set against each other.
+export const versusLayouts = ["split", "pair", "scale", "bars", "tape", "myth", "reveal"] as const;
 export const versusSceneSchema = z.object({
   ...base,
   type: z.literal("versus"),
+  layout: z.enum(versusLayouts).default("split"),
   headline: z.string().optional(),
   left: side,
   right: side,
   winner: z.enum(["none", "left", "right"]).default("none"),
+  // For the tale of the tape: what is compared, and each side's answer.
+  rows: z.array(z.object({ label: z.string().default(""), left: z.union([z.string(), z.number().transform(String)]).default(""), right: z.union([z.string(), z.number().transform(String)]).default("") })).max(5).default([]),
 });
 
 // An empty stage for collages: only its layers.
@@ -254,8 +260,18 @@ export const photosSceneSchema = z.object({
   items: z.array(z.object({ ...media, aspect: z.number().min(0.2).max(5).default(1.33), caption: z.string().default(""), credit: z.string().optional() })).max(12).default([]),
 });
 
+// Who made it, and where everything came from.
+export const creditsSceneSchema = z.object({
+  ...base,
+  type: z.literal("credits"),
+  headline: z.string().default("Made by"),
+  people: z.array(z.object({ role: z.string().default(""), name: z.string().default("") })).max(6).default([]),
+  sourcesTitle: z.string().default("Sources and pictures"),
+  sources: z.array(z.string()).max(24).default([]),
+});
+
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -301,6 +317,7 @@ export type FramedClipScene = SceneOf<"framedClip">;
 export type DataCalloutScene = SceneOf<"dataCallout">;
 export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
+export type VersusLayout = (typeof versusLayouts)[number];
 export type Halo = (typeof halos)[number];
 export type Look = (typeof looks)[number];
 export type Effect = (typeof effects)[number];
@@ -369,10 +386,11 @@ const starters: Record<SceneType, object> = {
   dataCallout: { durationInSeconds: 6, headline: "The number that matters", metric: "100" },
   quote: { durationInSeconds: 6, quote: "Type the quote, and star the *words that matter*.", speaker: "Who said it" },
   timeline: { durationInSeconds: 8, headline: "How it unfolded", events: [{ date: "1700", label: "First event" }, { date: "1750", label: "Second event" }, { date: "1800", label: "Third event" }] },
-  versus: { durationInSeconds: 6, left: { label: "This side" }, right: { label: "That side" } },
+  versus: { durationInSeconds: 6, layout: "pair", left: { label: "This side" }, right: { label: "That side" } },
   canvas: { durationInSeconds: 6 },
   dive: { durationInSeconds: 9, label: "CH 3" },
   photos: { durationInSeconds: 8 },
+  credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };
 export const blankScene = (type: SceneType, more: object = {}): Scene => sceneSchema.parse({ id: newId(type), type, ...starters[type], ...more });
 export const newLayer = (kind: LayerKind, more: object = {}): Layer => layerSchema.parse({ id: newId(kind), kind, ...more });

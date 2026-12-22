@@ -34,6 +34,8 @@ const sounds = {
   beep: make(0.16, (t, p) => Math.sin(TAU * 1000 * t) * Math.min(1, p * 30) * Math.min(1, (1 - p) * 12)),
   crackle: (() => { const air = sweep(0.9, () => 1100, 0.8, (p) => 0.3 * bell(p)); let snap = 0; return make(0.9, (t, p) => { if (rnd() > 0.9985) snap = 1; snap *= 0.985; return air[Math.round(t * RATE)] + snap * rnd() * bell(p) }) })(),
   shutter: mix(sweep(0.05, () => 4200, 1.2, (p) => (1 - p) ** 3), Float64Array.from([...new Float64Array(Math.round(0.07 * RATE)), ...sweep(0.07, () => 2600, 1.2, (p) => 0.8 * (1 - p) ** 3)])),
+  // Two unhurried steps on a wooden floor.
+  steps: (() => { const heel = mix(chirp(0.16, 190, 70, 30), sweep(0.07, () => 900, 1.1, (p) => 0.55 * (1 - p) ** 4)), toe = mix(chirp(0.1, 260, 110, 46), sweep(0.05, () => 1500, 1.2, (p) => 0.35 * (1 - p) ** 4)); const at = (s, x, k) => Float64Array.from([...new Float64Array(Math.round(s * RATE)), ...x.map((v) => v * k)]); return mix(at(0.02, heel, 1), at(0.11, toe, 0.5), at(0.58, heel, 0.85), at(0.67, toe, 0.42), at(1.0, new Float64Array(900), 0)) })(),
 }
 mkdirSync('public/studio/sfx', { recursive: true })
 for (const [name, x] of Object.entries(sounds)) {

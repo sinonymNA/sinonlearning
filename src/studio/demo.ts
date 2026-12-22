@@ -66,6 +66,10 @@ const res = parseStoryboard({
       narrationText: "Rice was the product. Trust was what they traded.",
       layers: [{ kind: "mark", shape: "underline", x: 0.5, y: 0.7, w: 0.42, aspect: 9, start: 1.6, enter: "draw", thickness: 12 }],
     },
+    {
+      id: "credits", type: "credits", durationInSeconds: 4.5, people: [{ role: "Researched, written and drawn by", name: "Sinon Learning" }],
+      sources: ["Animation, tickets, coins and warehouse: Sinon Learning", "Maps: Natural Earth, public domain", "Price chart: illustrative, not historical data"],
+    },
   ],
 });
 if (!res.ok) throw new Error("The demo episode is not valid: " + res.errors.join("; "));

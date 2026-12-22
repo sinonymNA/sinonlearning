@@ -9,7 +9,8 @@ import { cameraAt, detailFor, makeProjection, screenPoint, settled, useWorld, vi
 import { simplifyFor, thinLand } from "../lod";
 import { mapArrival } from "../sound";
 import { icons } from "../icons";
-import { BehindWords, displayType, inkOn, isDark, progress, smooth, standOut, TitleStrips, usePop, usePortrait, useStyle } from "./shared";
+import { widthOf } from "../type";
+import { BehindWords, displayType, GiltFrame, inkOn, isDark, Neatline, progress, smooth, standOut, TitleStrips, useMount, usePop, usePortrait, useStyle, WorldBackdrop } from "./shared";
 
 const graticule = geoGraticule10();
 
@@ -71,6 +72,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const { width, height, fps } = useVideoConfig();
   const portrait = usePortrait();
   const pop = usePop();
+  const mount = useMount();
   const world = useWorld(detailFor(scene.zoom));
   const arrive = mapArrival(scene) * fps;
   const cam = mapCamera(scene, previous, frame, length, fps);
@@ -109,15 +111,18 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
 
   return (
     <AbsoluteFill style={{ backgroundColor: globe ? t.bg : t.ocean }}>
-      <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
-        {globe && cam.zoom < 2.2 && <circle cx={width * spot[0]} cy={height * spot[1]} r={proj.scale() + 26} fill={t.contour} fillOpacity={0.55} />}
-        <path d={path({ type: "Sphere" }) ?? ""} fill={t.ocean} />
+      {t.world && <WorldBackdrop />}
+      {t.world === "museum" && <div style={{ position: "absolute", left: mount.x, top: mount.y, width: mount.w, height: mount.h, backgroundColor: "#D8D2BC", boxShadow: "0 40px 60px rgba(2,8,10,0.6)" }} />}
+      {/* In a world the map is a piece of its own: on the page, or in a frame. */}
+      <svg width={width} height={height} style={{ position: "absolute", inset: 0, ...(t.world ? { clipPath: `inset(${mount.y}px ${width - mount.x - mount.w}px ${height - mount.y - mount.h}px ${mount.x}px)` } : {}) }}>
+        {globe && cam.zoom < 2.2 && !t.world && <circle cx={width * spot[0]} cy={height * spot[1]} r={proj.scale() + 26} fill={t.contour} fillOpacity={0.55} />}
+        <path d={path({ type: "Sphere" }) ?? ""} fill={t.ocean} fillOpacity={t.world === "journal" ? 0.4 : 1} stroke={t.world && globe ? t.landSide : "none"} strokeWidth={4} />
         <path d={path(graticule) ?? ""} fill="none" stroke={t.waterline} strokeOpacity={0.35} strokeWidth={2} />
         {/* Rings of colour around the coast, as on an engraved chart. */}
         <path d={land} fill="none" stroke={t.waterline} strokeOpacity={0.22} strokeWidth={58} strokeLinejoin="round" />
         <path d={land} fill="none" stroke={t.waterline} strokeOpacity={0.4} strokeWidth={26} strokeLinejoin="round" />
-        <path d={land} fill={t.landSide} transform="translate(0 11)" />
-        <path d={land} fill={t.land} />
+        <path d={land} fill={t.landSide} fillOpacity={t.world === "journal" ? 0.55 : 1} transform={`translate(0 ${t.world ? 5 : 11})`} />
+        <path d={land} fill={t.land} stroke={t.world ? t.landSide : "none"} strokeWidth={2.5} strokeLinejoin="round" />
         {scene.highlights.map((h, i) => {
           const country = world?.countries.get(h.country);
           const on = progress(frame, arrive * 0.6 + i * 7, arrive * 0.6 + i * 7 + 16);
@@ -142,6 +147,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           return s > 0.01 && <PinMark key={i} pin={pin} p={p!} s={s} frame={frame} i={i} color={pin.color ?? (pin.style === "burst" ? t.alert : route)} dark={dark} />;
         })}
       </svg>
+      {t.world === "museum" && <div style={{ position: "absolute", left: mount.x, top: mount.y, width: mount.w, height: mount.h }}><GiltFrame w={mount.w} h={mount.h} b={44} lamp={portrait} /></div>}
+      {t.world === "journal" && <div style={{ position: "absolute", left: mount.x, top: mount.y }}><Neatline w={mount.w} h={mount.h} /></div>}
       {behind}
       {scene.highlights.map((h, i) => {
         const country = world?.countries.get(h.country);
@@ -164,7 +171,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         return (
           <div key={x.i}>
             {x.r.label && on > 0 && onScreen && (
-              <div style={{ position: "absolute", left: x.label[0], top: x.label[1] - 78, transform: `translate(-50%, 0) rotate(-2deg) scale(${0.8 + on * 0.2})`, opacity: on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: inkOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: 30, lineHeight: 1.2 }}>
+              <div style={{ position: "absolute", left: x.label[0], top: x.label[1] - 78, transform: `translate(-50%, 0) rotate(-2deg) scale(${0.8 + on * 0.2})`, opacity: on, whiteSpace: "nowrap", padding: "7px 18px 9px", backgroundColor: x.color, color: inkOn(x.color), fontFamily: f.text, fontWeight: 700, fontSize: portrait ? 40 : 32, lineHeight: 1.2 }}>
                 {x.r.label}
               </div>
             )}
@@ -182,9 +189,9 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         const left = pins.length > 1 && p![0] < meanX;
         const flag = pin.style === "flag";
         // Beside the pin, or moved in and above it when the edge is too close.
-        const wide = pin.label.length * 42 * f.scale * f.em + 44;
+        const letters = portrait ? 52 : 44, wide = widthOf(pin.label, f, letters) + 48;
         const want = left ? p![0] - 40 - wide : p![0] + (flag ? 88 : 40);
-        const x = Math.min(width - wide - 24, Math.max(24, want));
+        const x = Math.min(mount.x + mount.w - wide - 24, Math.max(mount.x + 24, want));
         const shift = Math.abs(x - want) > 1 ? -78 : flag ? -62 : 0;
         return (
           <div
@@ -192,14 +199,14 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
             style={{
               position: "absolute", left: x, width: wide, textAlign: "center", top: p![1] + shift, whiteSpace: "nowrap",
               transform: `translateY(-50%) scale(${s})`, transformOrigin: left ? "100% 50%" : "0% 50%",
-              backgroundColor: t.card, color: t.onCard, padding: "8px 0 10px", boxShadow: `0 7px 0 ${dark}`, ...displayType(f, 42),
+              backgroundColor: t.card, color: t.onCard, padding: "8px 0 10px", boxShadow: t.world ? "0 5px 9px rgba(20,8,0,0.45)" : `0 7px 0 ${dark}`, ...displayType(f, letters),
             }}
           >
             {pin.label}
           </div>
         );
       })}
-      <TitleStrips headline={scene.headline} subtitle={scene.subtitle} style={portrait ? { left: 70, right: 70, top: 150 } : { left: 80, top: 76, maxWidth: 900 }} />
+      <TitleStrips headline={scene.headline} subtitle={scene.subtitle} w={portrait ? Math.min(900, mount.w - 80) : 900} style={{ left: mount.x + (t.world ? 40 : portrait ? 70 : 80), top: mount.y + (t.world ? 40 : portrait ? 150 : 76) }} />
     </AbsoluteFill>
   );
 }

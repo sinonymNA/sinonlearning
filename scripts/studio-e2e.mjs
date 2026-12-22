@@ -112,6 +112,7 @@ async function render(page, name, size = 1) {
 const tests = {
   async script() {
     const { page, errors, outside, close } = await open()
+    await button(page, 'I have a script').click()
     await page.getByLabel('Your script').fill('# The tulip craze\n\nThe flowers came to Amsterdam from Constantinople.\n\n1634: Traders arrive\n1637: The crash\n\nPrices had risen 1,100% in a month.')
     await button(page, 'Make my storyboard').click()
     await page.getByTestId('stage').waitFor()
@@ -188,12 +189,12 @@ const tests = {
     assert.ok(map.pins[1].coords.every(Number.isFinite))
     // Every other kind of scene, mark, icon, sticker goes in without an error.
     await tool(page, 'Add')
-    for (const k of ['Clip', 'Number', 'Quote', 'Timeline', 'Versus', 'Into the TV', 'Photos', 'Collage']) await button(page, `Add ${k} scene`).click()
+    for (const k of ['Clip', 'Number', 'Quote', 'Timeline', 'Versus', 'Into the TV', 'Credits', 'Photos', 'Collage']) await button(page, `Add ${k} scene`).click()
     for (const k of ['circle', 'underline', 'arrow', 'curved arrow', 'highlight', 'cross', 'box', 'scribble']) await button(page, `Add ${k}`).click()
     await button(page, 'Add crown icon').click()
     await button(page, 'Add Rice bale').click()
     let sb = await board(page)
-    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'framedClip', 'dataCallout', 'quote', 'timeline', 'versus', 'dive', 'photos', 'canvas'])
+    assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'framedClip', 'dataCallout', 'quote', 'timeline', 'versus', 'dive', 'photos', 'canvas', 'credits'])
     assert.equal(sb.scenes[9].layers.length, 10)
     assert.equal(await page.getByText('This scene could not be drawn').count(), 0)
 
@@ -211,11 +212,11 @@ const tests = {
     assert.deepEqual(sb.scenes.slice(0, 2).map((s) => s.type), ['title', 'title'])
     near(sb.scenes[0].durationInSeconds + sb.scenes[1].durationInSeconds, 8, 0.6, 'split length')
     await button(page, 'Delete scene').click()
-    assert.equal((await board(page)).scenes.length, 10)
+    assert.equal((await board(page)).scenes.length, 11)
 
     // Style.
     await tool(page, 'Style')
-    await button(page, 'White and green theme').click()
+    await button(page, 'White and green look').click()
     await button(page, 'Bubble fonts').click()
     await button(page, 'Tall 9:16').click()
     sb = await board(page)
@@ -411,6 +412,68 @@ const tests = {
     return `recorded voice, music, clip and layers: ${video.codec_name} + ${audio.codec_name} in ${seconds.toFixed(0)} s`
   },
 
+  // The author's way in: questions, a look, a versus that suits the point, a name on it.
+  async author() {
+    const { page, errors, outside, close } = await open()
+    assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1)
+    await button(page, 'Museum walk look').click()
+    const ask = page.locator('#beat')
+    await ask.fill('Who had more railroads in the Civil War?')
+    await page.getByRole('button', { name: /^Next: the/ }).click()
+    await ask.fill('In Philadelphia, everyone expected a short war.')
+    await button(page, 'Make my storyboard').click()
+    await page.getByTestId('stage').waitFor()
+    let sb = await board(page)
+    assert.deepEqual([sb.meta.theme, sb.meta.fonts], ['museum', 'gallery'])
+    const said = sb.scenes.map((s) => s.narrationText).join(' ')
+    for (const w of ['railroads', 'short war']) assert.ok(said.includes(w), w)
+
+    await tool(page, 'Add')
+    await button(page, 'Add Versus scene').click()
+    const pick = page.getByRole('group', { name: 'Arrangement' })
+    await pick.waitFor()
+    assert.equal(await pick.getByRole('button').count(), 7)
+    await page.getByLabel('Name', { exact: true }).nth(0).fill('Union')
+    await page.getByLabel('Number', { exact: true }).nth(0).fill('22,000 miles')
+    await page.getByLabel('Name', { exact: true }).nth(1).fill('Confederacy')
+    await page.getByLabel('Number', { exact: true }).nth(1).fill('$9,000')
+    await pick.getByRole('button', { name: 'To scale' }).click()
+    // Miles against dollars cannot be drawn to scale, and it says so.
+    const refuse = page.getByText('To draw these to scale')
+    await refuse.waitFor()
+    await page.getByLabel('Number', { exact: true }).nth(1).fill('9,000 miles')
+    await refuse.waitFor({ state: 'detached' })
+    await pick.getByRole('button', { name: 'Tale of the tape' }).click()
+    await button(page, 'Add a row').click()
+    await page.getByLabel('Compare 1').fill('Miles of track')
+    await page.getByLabel('Left', { exact: true }).last().fill('22,000')
+    await page.getByLabel('Right', { exact: true }).last().fill('9,000')
+    await page.getByTestId('stage').locator('..').getByText('Miles of track').first().waitFor()
+    sb = await board(page)
+    const v = sb.scenes.find((s) => s.type === 'versus')
+    assert.deepEqual([v.layout, v.left.label, v.right.value, v.rows], ['tape', 'Union', '9,000 miles', [{ label: 'Miles of track', left: '22,000', right: '9,000' }]])
+
+    // A name on it, always last.
+    await tool(page, 'Add')
+    await button(page, 'Add Credits scene').click()
+    await page.getByLabel('Name', { exact: true }).fill('Jordan Example')
+    sb = await board(page)
+    const c = sb.scenes.at(-1)
+    assert.equal(c.type, 'credits')
+    assert.equal(c.people[0].name, 'Jordan Example')
+    assert.ok(c.sources.some((s) => s.includes('Natural Earth')))
+    // Every arrangement exports, and no two look alike.
+    const all = ['split', 'pair', 'scale', 'bars', 'tape', 'myth', 'reveal']
+    await setBoard(page, { ...sb, meta: { ...sb.meta, soundEffects: false, transition: 'cut', captions: 'off' }, scenes: all.map((layout) => ({ ...v, id: layout, layout, durationInSeconds: 4, narrationText: '' })) })
+    const { path, seconds } = await render(page, 'versus', 0)
+    const looks = all.map((_, i) => [0.3, 0.7].flatMap((x) => [0.3, 0.5, 0.7].flatMap((y) => colour(path, i * 4 + 3.6, x - 0.1, y - 0.1, 0.2, 0.2))))
+    looks.forEach((a, i) => looks.slice(i + 1).forEach((b, j) => assert.ok(a.some((n, k) => Math.abs(n - b[k]) > 4), `${all[i]} looks like ${all[i + 1 + j]}`)))
+    assert.deepEqual(errors, [])
+    assert.deepEqual(outside.filter((o) => !o.url.includes('remotion')), [])
+    await close()
+    return `built from questions, seven versus arrangements exported in ${seconds.toFixed(0)} s, signed`
+  },
+
   async demo() {
     const { page, errors, outside, close } = await open({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^See a finished one/ }).click()
@@ -511,6 +574,7 @@ const tests = {
     }
     const small = () => page.evaluate(() => [...document.querySelectorAll('header button, nav button, aside button, [data-strip] ~ button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 36 }).map((e) => e.getAttribute('aria-label') ?? e.textContent))
     await fits('home')
+    await button(page, 'I have a script').click()
     await page.getByLabel('Your script').fill('Why is the president who hated paper money on the twenty-dollar bill?\n\nIn 1832, the most powerful bank in America sat in Philadelphia.\n\nThe boss of the bank fought back by handing out loans to powerful friends.')
     await button(page, 'Make my storyboard').tap()
     await page.getByTestId('stage').waitFor()

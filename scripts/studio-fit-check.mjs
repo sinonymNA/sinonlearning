@@ -1,0 +1,61 @@
+// No words may leave the frame. Loads one board holding every kind of scene
+// with awkward text (long words, big numbers, long labels) and measures each
+// line of type in every font, look and shape.
+// node scripts/studio-fit-check.mjs [http://localhost:3161/studio]   (a development server)
+// Add 1:1 (or any shapes, with commas) to check only those.
+import { chromium } from 'playwright'
+import { fontPairIds } from '../src/studio/themes.ts'
+const url = process.argv[2] ?? 'http://localhost:3161/studio'
+const pic = (n) => ({ mediaUrl: `/studio/pack/${n}.webp`, mediaType: 'image' })
+const long = 'Industrialization transformed Constantinople and Massachusetts forever'
+const vs = (layout, more) => ({ type: 'versus', layout, durationInSeconds: 4, headline: 'Constantinople against Massachusetts', left: { label: 'Constantinople and the empire', value: '1,250,000 soldiers', note: 'Counted by the government in 1914' }, right: { label: 'Massachusetts', value: '$9,875,000,000', note: 'A long note about where this comes from' }, ...more })
+const scenes = [
+  { type: 'title', kicker: 'Constantinople, 1453', title: long, subtitle: 'What everybody gets wrong about the Industrial Revolution', backdrop: 'map' },
+  { type: 'title', title: 'Antidisestablishmentarianism', align: 'center' },
+  { type: 'map', focusCoords: [29, 41], zoom: 5, headline: 'Constantinople, the Ottoman Empire', subtitle: 'After the conquest', pins: [{ label: 'Constantinople', coords: [29, 41] }] },
+  { type: 'dataCallout', headline: 'How much did industrialization cost?', metric: '7,300,000 kilograms', sublabel: 'Of coal burned every single day in the city' },
+  { type: 'dataCallout', headline: 'The price of a tulip', metric: '1,100%', chartPoints: [1, 3, 9, 2], chartNames: ['1634', '1635', '1636', '1637'], chartLabel: 'Guilders for one bulb, by year' },
+  { type: 'dataCallout', headline: 'Three reasons', bulletPoints: ['The harvest failed two years in a row', 'Bread cost more than a day of work', 'Nobody trusted the government'] },
+  { type: 'quote', quote: 'The industrialization of Massachusetts *transformed everything* that we thought we understood about work.', speaker: 'A factory superintendent', role: 'Lowell, Massachusetts', ...pic('barnum') },
+  { type: 'timeline', headline: 'From Constantinople to Massachusetts', events: [{ date: '1453 CE', label: 'Constantinople falls to the Ottomans' }, { date: 'September 1620', label: 'A ship leaves for Massachusetts' }, { date: '1865', label: 'The war ends' }] },
+  { type: 'framedClip', ...pic('jacksonbust'), aspect: 0.9, caption: 'Andrew Jackson at the height of his power', sourceLabel: 'National Portrait Gallery, Smithsonian, CC0', highlightQuote: 'Unconstitutional, he said.' },
+  { type: 'photos', headline: 'Industrialists of Massachusetts', items: [{ ...pic('morgan'), aspect: 0.56, caption: 'Morgan' }] },
+  { type: 'credits', people: [{ role: 'Researched, written and told by', name: 'Alexandria Featherstonehaugh' }], sources: ['Andrew Jackson, Nathaniel Currier, c. 1840, National Portrait Gallery, Smithsonian, CC0'] },
+  vs('split'), vs('pair'), vs('pair', { left: { label: 'Andrew Jackson', ...pic('jacksonbust') } }), vs('scale'), vs('bars', { left: { label: 'Constantinople', value: '1,250,000 people' }, right: { label: 'Massachusetts', value: '90,000 people' } }),
+  vs('tape', { rows: [{ label: 'Population', left: '1,250,000', right: '90,000' }, { label: 'Form of government', left: 'Constitutional monarchy', right: 'Commonwealth' }] }), vs('myth', { left: { label: 'Industrialization happened overnight' }, right: { label: 'It took Massachusetts about eighty years', note: 'And it never reached every town.' } }), vs('reveal', { left: { label: 'Constantinople', value: '1453' }, right: { label: 'Istanbul today', value: '2024' } }),
+].map((s, i) => ({ id: `s${i}`, durationInSeconds: 4, ...s }))
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
+const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([{ fonts: 'letterpress', theme: 'journal' }, { fonts: 'gallery', theme: 'museum' }])
+let bad = 0, seen = 0
+await Promise.all((process.argv[3] ?? '9:16,16:9,1:1').split(',').map(async (aspectRatio) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  await page.goto(url)
+  await page.getByRole('button', { name: /^See a finished one/ }).click()
+  await page.getByRole('button', { name: 'Code', exact: true }).click()
+  for (const look of looks) {
+    await page.getByLabel('Storyboard JSON').fill(JSON.stringify({ meta: { title: 'Fit', aspectRatio, captions: 'off', grain: false, transition: 'cut', ...look }, scenes }))
+    await page.waitForTimeout(500)
+    const out = await page.evaluate(async ({ n }) => {
+      const p = window.__studioPlayer.current, view = p.getContainerNode(), out = []
+      await document.fonts.ready
+      for (let i = 0; i < n; i++) {
+        p.seekTo(i * 120 + 112)
+        await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const box = view.getBoundingClientRect(), k = box.width
+        const walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
+        for (let t; (t = walk.nextNode()); ) {
+          if (!t.data.trim()) continue
+          const r = document.createRange(); r.selectNodeContents(t)
+          // Tall glyph boxes overhang their letters, so only the sides are held to the pixel.
+          for (const q of r.getClientRects()) if (q.left < box.left - k * 0.001 || q.right > box.right + k * 0.001 || q.top + q.height * 0.25 < box.top || q.bottom - q.height * 0.25 > box.bottom) { out.push([i, t.data.slice(0, 40), Math.round(((q.left - box.left) / k) * 1000), Math.round(((q.right - box.left) / k) * 1000), Math.round(((q.top - box.top) / box.height) * 1000), Math.round(((q.bottom - box.top) / box.height) * 1000)]); break }
+        }
+      }
+      return out
+    }, { n: scenes.length })
+    seen += scenes.length
+    for (const [i, text, ...at] of out) { bad++; console.log(aspectRatio, look.theme, look.fonts, scenes[i].type, scenes[i].layout ?? '', JSON.stringify(text), 'left right top bottom in thousandths:', at.join(' ')) }
+  }
+}))
+await browser.close()
+console.log(bad ? `${bad} pieces of text leave the frame` : `All text stays in the frame in ${seen} scenes`)
+process.exitCode = bad ? 1 : 0

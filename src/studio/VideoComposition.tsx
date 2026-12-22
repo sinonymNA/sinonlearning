@@ -5,14 +5,17 @@ import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 
 import { Audio } from "@remotion/media";
 import { sceneFrames, sceneStarts, type MapScene as MapSceneData, type Meta, type Scene, type Storyboard, type Transition } from "./schema";
 import { captionWords } from "./text";
+import { themes, type Theme } from "./themes";
 import { cuesFor } from "./sound";
 import { playable } from "./media";
 import { MapScene } from "./scenes/MapScene";
 import { FramedClipScene } from "./scenes/FramedClipScene";
 import { DataCalloutScene } from "./scenes/DataCalloutScene";
-import { CanvasScene, QuoteScene, TimelineScene, TitleScene, VersusScene } from "./scenes/StoryScenes";
+import { CanvasScene, QuoteScene, TimelineScene, TitleScene } from "./scenes/StoryScenes";
+import { VersusScene } from "./scenes/VersusScene";
 import { DiveScene } from "./scenes/DiveScene";
 import { PhotosScene } from "./scenes/PhotosScene";
+import { CreditsScene } from "./scenes/CreditsScene";
 import { Layers } from "./scenes/Layers";
 import { Effects, useJolt } from "./scenes/Effects";
 import { spanOf, stays, Travel, type Arrival } from "./scenes/Travel";
@@ -21,14 +24,17 @@ import { BehindWords, Grain, progress, StyleProvider, usePortrait, useStyle } fr
 export type VideoProps = { storyboard: Storyboard };
 
 const variety: Arrival[] = ["wipe", "zoom", "paper", "push", "iris", "ink", "film", "flash", "blinds"];
+// A journal turns its pages; in a museum you walk to the next piece.
+const inWorld: Record<"journal" | "museum", Arrival[]> = { journal: ["page", "paper", "page", "ink"], museum: ["walk"] };
 export function arrivals({ meta, scenes }: Storyboard): Arrival[] {
+  const world = (themes[meta.theme] as Theme).world, list = world ? inWorld[world] : variety;
   return scenes.map((s, i) => {
     const before = scenes[i - 1];
     if (!before) return "cut";
     const pick = s.transition ?? meta.transition;
     if (pick !== "auto") return pick;
     if (s.type === "map" && before.type === "map" && s.projection === before.projection) return "flow";
-    return variety[(i - 1) % variety.length];
+    return list[(i - 1) % list.length];
   });
 }
 
@@ -50,12 +56,12 @@ function Captions({ text, seconds, style }: { text: string; seconds?: number; st
     <div style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 210 : 42, display: "flex", justifyContent: "center" }}>
       <div
         style={{
-          maxWidth: portrait ? 960 : 1600, padding: pop ? "10px 26px 14px" : "12px 28px 14px", backgroundColor: t.landSide, color: "#FFFFFF", borderRadius: pop ? 16 : 8,
+          maxWidth: portrait ? 960 : 1600, padding: pop ? "10px 26px 14px" : "12px 28px 14px", backgroundColor: t.landSide, color: "#FFFFFF", borderRadius: t.world ? 4 : pop ? 16 : 8,
           fontFamily: f.text, fontWeight: pop ? 800 : 600, fontSize: size, lineHeight: 1.25, textAlign: "center", transform: pop ? `scale(${0.92 + land * 0.08})` : undefined,
         }}
       >
         {group.map((w, i) => (
-          <span key={i} style={{ color: pop && now >= w.from && now < w.to ? (t.accent === "#0E9F5E" ? "#5BE59B" : t.accent) : undefined }}>{w.text + (i < group.length - 1 ? " " : "")}</span>
+          <span key={i} style={{ color: pop && now >= w.from && now < w.to ? (t.accent === "#0E9F5E" ? "#5BE59B" : t.world === "journal" ? "#F2BE5C" : t.accent) : undefined }}>{w.text + (i < group.length - 1 ? " " : "")}</span>
         ))}
       </div>
     </div>
@@ -63,7 +69,7 @@ function Captions({ text, seconds, style }: { text: string; seconds?: number; st
 }
 
 // Scenes with a backdrop or a map, where banknotes and confetti can fall behind the words.
-const roomBehind = (s: Scene) => s.type !== "dive" && s.type !== "versus" && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
+const roomBehind = (s: Scene) => s.type !== "dive" && !(s.type === "versus" && s.layout === "split") && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
 
 export function SceneContent({ scene, previous }: { scene: Scene; previous: MapSceneData | null }) {
   const jolt = useJolt(scene.effects);
@@ -79,6 +85,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "canvas" && <CanvasScene scene={scene} />}
       {scene.type === "dive" && <DiveScene scene={scene} />}
       {scene.type === "photos" && <PhotosScene scene={scene} />}
+      {scene.type === "credits" && <CreditsScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>
   );
@@ -121,7 +128,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
   const speech = scenes.flatMap((s, i): [number, number][] => (playable(s.voiceUrl) ? [[starts[i], starts[i] + (s.voiceSeconds ?? s.durationInSeconds) * fps]] : []));
   const quiet: [number, number][] = !meta.duckMusic ? [] : voice ? [[0, total]] : speech;
   return (
-    <AbsoluteFill style={{ backgroundColor: "#04140C" }}>
+    <AbsoluteFill style={{ backgroundColor: "#0B0A08" }}>
       {scenes.map((scene, i) => {
         const length = sceneFrames(scene, fps);
         const leave = arrive[i + 1] ?? "cut";

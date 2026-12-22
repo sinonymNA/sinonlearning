@@ -1,13 +1,13 @@
-// The brief to paste into any chatbot so it answers with a storyboard this
-// page can open. Kept next to the schema; arcade-server/tests/studio.test.mjs
-// checks that its example is valid.
+// Two briefs to paste into a chatbot. Neither lets it write the video: the
+// first makes it question the author, the second has it lay out words the
+// author already wrote. arcade-server/tests/studio.test.mjs checks the example.
 export const promptExample = {
-  meta: { title: "Why Rome Ran Out of Money", aspectRatio: "16:9", theme: "atlas" },
+  meta: { title: "Why Rome Ran Out of Money", aspectRatio: "16:9" },
   scenes: [
     { type: "title", durationInSeconds: 4, kicker: "Rome, 274", title: "The empire that *printed itself broke*", narrationText: "Rome did not fall in a day. First, its money died." },
     { type: "map", durationInSeconds: 6, projection: "orthographic", focusCoords: [12.5, 41.9], zoom: 6, headline: "Rome", pins: [{ label: "Rome", coords: [12.5, 41.9] }], highlights: [{ country: "Italy" }], routes: [{ from: [31.2, 30], to: [12.5, 41.9], label: "Grain", traveller: "ship" }], narrationText: "The city lived on grain shipped from Egypt." },
-    { type: "framedClip", durationInSeconds: 5, frameStyle: "torn", caption: "Suggested picture: a silver denarius beside a later bronze one", narrationText: "To pay its soldiers, Rome put less silver in every coin." },
-    { type: "dive", durationInSeconds: 9, screen: "tv", label: "CH 3", caption: "Suggested clip: newsreel of coins being minted", narrationText: "Picture the mint, working day and night." },
+    { type: "framedClip", durationInSeconds: 5, frameStyle: "torn", caption: "Find: a silver denarius beside a later bronze one", narrationText: "To pay its soldiers, Rome put less silver in every coin." },
+    { type: "dive", durationInSeconds: 9, screen: "tv", label: "CH 3", caption: "Find: newsreel of coins being minted", narrationText: "Picture the mint, working day and night." },
     { type: "dataCallout", durationInSeconds: 6, headline: "Silver in a coin", metric: "5%", sublabel: "Check this figure and name its source", narrationText: "In the end there was almost no silver left." },
     { type: "quote", durationInSeconds: 6, quote: "A real quotation, with *key words* starred", speaker: "Who said it", narrationText: "" },
     { type: "timeline", durationInSeconds: 7, headline: "The slide", events: [{ date: "64", label: "Nero cuts the silver" }, { date: "274", label: "Aurelian tries a reform" }], narrationText: "" },
@@ -15,18 +15,38 @@ export const promptExample = {
   ],
 };
 
-export const promptFor = (topic: string) => `You are writing a pop history video for a storyboard app. Topic: ${topic.trim() || "[write your topic here]"}
+// A research partner: it asks, checks and argues, and leaves the writing alone.
+export const partnerPrompt = (topic: string) => `I am making a short history video about: ${topic.trim() || "[write your topic here]"}
+
+I am the author. I write every word of the script myself, so do not write any script, narration, hook or title for me, even if I ask you to later. Be my research partner instead.
+
+Work like this, one step at a time, and wait for my answer each time:
+1. Ask me what I already know about this and what surprised me about it.
+2. Help me find the one question the video will answer. Push back if it is vague or if a textbook answers it in one line.
+3. Tell me which primary sources exist (documents, objects, photographs, speeches, data), who holds them, and what to search for. Say plainly when you are not sure one exists.
+4. Tell me what historians disagree about here, and what is often repeated but wrong.
+5. When I share my own draft, check each fact, date, number and quotation in it. List what is wrong, what needs a source and where I could look. Do not rewrite my sentences.
+
+Never invent a source, a quotation or a figure. Start with step 1.`;
+
+// Lays out a finished script. The words stay the author's.
+export const layoutPrompt = (script: string) => `Turn my finished script into a storyboard for a video app. The script is mine: use my words exactly as they are.
 
 Reply with one JSON object only, in this format:
 ${JSON.stringify(promptExample, null, 1)}
 
 Rules:
-- 8 to 14 scenes, 45 to 90 seconds in total. narrationText is what the narrator says; allow about 2.6 words per second.
-- Open with a question or a surprise, never with background. Each scene should make the viewer need the next one.
-- Never use the same scene type three times in a row.
+- narrationText must hold my script word for word, in order, divided among the scenes. Do not add, cut, correct or improve anything.
+- Titles, headlines and labels must be short phrases taken from my script. Use only facts, figures and quotations that are in it.
+- Use one scene for each thought, usually one or two sentences. Never use the same scene type three times in a row.
+- durationInSeconds is the number of words divided by 2.6, plus a second.
 - Coordinates are [longitude, latitude]. highlights use modern country names.
-- transition can be auto, cut, fade, wipe, push, zoom, paper, iris, static, film, burn, ink, flash, clock, blinds, curtain or glitch. Themes: atlas, daylight, midnight, classic.
-- A dive shows a screen, zooms into it and plays a clip from inside. screen is tv, computer, cinema or painting. Use one at most twice, for the moment that deserves it, and make it 8 seconds or longer.
+- transition can be left out, or be auto, cut, fade, page, walk, wipe, push, zoom, paper, iris, static, film, burn, ink, flash, clock, blinds, curtain or glitch.
+- A dive shows a screen, zooms into it and plays a clip from inside. screen is tv, computer, cinema or painting. Use one at most twice, and make it 8 seconds or longer.
+- A versus takes a layout: split, pair (two exhibits), scale (a balance that tips to the winner), bars (two numbers of the same thing, drawn in proportion), tape (a face-off with up to 5 rows, for example "rows":[{"label":"Soldiers","left":"2,100,000","right":"880,000"}]), myth (left is what people say, right is what is true) or reveal (then and now, two pictures).
 - effects (optional, any scene) sets the mood, for example ["embers","smoke"]. Choose from film, vhs, dust, snow, rain, embers, smoke, confetti, money, spotlight and shake.
-- Leave mediaUrl out. For framedClip and dive, describe the picture or clip to look for in caption.
-- Use only facts and quotations you are sure of. Where a figure needs checking, say so in sublabel.`;
+- Leave mediaUrl out. For framedClip and dive, write "Find: " and the picture or clip to look for in caption. The app keeps these notes out of the video.
+
+My script:
+
+${script.trim() || "[paste your script here]"}`;

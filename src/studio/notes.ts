@@ -3,11 +3,12 @@
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
 import { diveTimes } from "./sound.ts";
+import { todoIn, wanted } from "./type.ts";
 
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes" };
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits" };
 
 // The moments at which something new appears in a scene, in seconds.
 function beats(s: Scene): number[] {
@@ -36,15 +37,18 @@ export function notesFor({ meta, scenes }: Storyboard): Note[] {
     if (still >= 6.5 && !moving(s)) add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
     if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
     if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
-    if ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) add(s, "Missing", s.type === "dive" ? "The screen is waiting for a clip." : "This scene is waiting for a picture or clip.");
+    if ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : "This scene is waiting for a picture or clip.");
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
     if ((s.type === "framedClip" || s.type === "dive") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
     if (s.type === "dataCallout" && s.chartPoints && !s.chartLabel) add(s, "Proof", "This chart has no source.");
+    if (s.type === "dataCallout") for (const text of [s.sublabel, s.chartLabel]) if (todoIn(text)) add(s, "Proof", `Your note to yourself: “${todoIn(text)}” It stays out of the video. Check it, then say where the figure is from.`);
+    if (s.type === "credits" && !s.people.some((p) => p.name.trim())) add(s, "Missing", "Put your name on it.");
     if (s.type === "quote" && !s.speaker.trim()) add(s, "Proof", "Who said this?");
   });
 
   const kinds = new Set(scenes.map((s) => s.type));
   if (scenes.length >= 6 && kinds.size < 4) add(null, "Variety", `Only ${kinds.size} kinds of scene in ${scenes.length}. Try a versus, a timeline, a photo board or a dive into a screen.`);
+  if (scenes.length >= 5 && !scenes.some((s) => s.type === "credits")) add(null, "Proof", "Nobody can see who made this or where it comes from. End on a credits card.");
   const dives = scenes.filter((s) => s.type === "dive");
   if (dives.length > 2) add(dives[2], "Variety", "Third dive into a screen. It is a trick that works once or twice.");
   const total = scenes.reduce((n, s) => n + s.durationInSeconds, 0);

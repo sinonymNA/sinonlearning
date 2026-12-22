@@ -2,26 +2,14 @@
 // credits and the project itself.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Captions, Clapperboard, Download, FileJson, Image as ImageIcon, Package, ScrollText, Share2, X } from "lucide-react";
-import { isMissing, itemOf, packProject } from "../media";
+import { isMissing, packProject } from "../media";
 import { checkSupport, download, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
-import { cutoutOf } from "../pack";
+import { creditsOf } from "../credits";
 import { srt } from "../text";
-import type { Storyboard } from "../schema";
 import { button, iconButton, lime, note, tile, warn } from "./fields";
 import { useStudio } from "./store";
 
 type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string; file: File } | { state: "failed"; note: string };
-
-export function creditsOf(sb: Storyboard): string[] {
-  const urls = JSON.stringify(sb).match(/media:[\w-]+/g) ?? [];
-  const typed = sb.scenes.flatMap((s) => ((s.type === "framedClip" || s.type === "dive") && s.sourceLabel.trim() ? [s.sourceLabel.trim()] : s.type === "photos" ? s.items.flatMap((i) => (i.credit ? [i.credit] : [])) : []));
-  const found = [...new Set(urls)].flatMap((u) => {
-    const m = itemOf(u);
-    return m?.credit && !typed.includes(m.credit) ? [`${m.name}: ${m.credit}`] : [];
-  });
-  const packed = (JSON.stringify(sb).match(/\/studio\/pack\/[\w-]+\.webp/g) ?? []).flatMap((u) => cutoutOf(u)?.credit ?? []);
-  return [...new Set([...typed, ...found, ...packed])];
-}
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { sb, player, say } = useStudio();
@@ -97,39 +85,39 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       return row;
     }));
   };
-  const credits = creditsOf(sb);
+  const credits = creditsOf(sb, true);
   const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
   const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length;
   const short = Math.min(width, height);
   const extra = (icon: ReactNode, name: string, about: string, go: () => void, off = false) => (
     <button type="button" className={tile + " flex items-start gap-2.5 p-3 disabled:cursor-not-allowed disabled:opacity-40"} disabled={rendering || busy || off} onClick={go}>
-      <span className="mt-0.5 text-[#0E7A49]">{icon}</span>
-      <span><span className="block text-[13px] font-bold text-[#0B2E21]">{name}</span><span className="block text-[11px] leading-snug text-[#4F6F61]">{about}</span></span>
+      <span className="mt-0.5 text-[#9A3B26]">{icon}</span>
+      <span><span className="block text-[13px] font-bold text-[#1F1A15]">{name}</span><span className="block text-[11px] leading-snug text-[#6B5F50]">{about}</span></span>
     </button>
   );
   return (
-    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#0B2E21] shadow-2xl backdrop:bg-[#0B2E21]/55">
+    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-[#1F1A15]/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Export</h2>
           <button type="button" className={iconButton} aria-label="Close" disabled={rendering} onClick={() => dialog.current?.close()}><X size={18} /></button>
         </div>
-        <div className="space-y-3 rounded-xl bg-[#0B3D2C] p-4 text-white">
+        <div className="space-y-3 rounded-xl bg-[#2B2119] p-4 text-white">
           <div className="flex flex-wrap items-center gap-2">
             {rendering ? <button type="button" className={button} onClick={() => abort.current?.abort()}><X size={15} /> Cancel</button> : (
               <button type="button" className={lime} disabled={!support?.format} onClick={() => void render()}><Clapperboard size={16} /> {support?.format?.container === "webm" ? "Render WebM" : "Render MP4"}</button>
             )}
-            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer min-h-11 rounded-lg border border-[#2C8461] bg-[#0F5039] px-2 py-2 text-base lg:min-h-0 lg:text-[13px] font-semibold text-white">
+            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer min-h-11 rounded-lg border border-[#6B5540] bg-[#3D3025] px-2 py-2 text-base lg:min-h-0 lg:text-[13px] font-semibold text-white">
               <option value={1}>{short}p</option>
               <option value={2 / 3}>{Math.round((short * 2) / 3)}p, faster</option>
               <option value={4 / 3}>{Math.round((short * 4) / 3)}p, slower</option>
             </select>
-            {support?.format && <span className="text-xs text-[#B9DCCB]">{support.format.name}</span>}
+            {support?.format && <span className="text-xs text-[#DCCDB4]">{support.format.name}</span>}
           </div>
           {rendering && (
             <div className="flex items-center gap-2">
-              <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#175A42]">
-                <div className="h-full bg-[#C4F54A]" style={{ width: `${job.progress * 100}%` }} />
+              <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#4A3A2C]">
+                <div className="h-full bg-[#F0BE4E]" style={{ width: `${job.progress * 100}%` }} />
               </div>
               <span className="w-10 text-right text-sm font-bold tabular-nums">{Math.round(job.progress * 100)}%</span>
             </div>
@@ -137,7 +125,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <div aria-live="polite" className="text-[13px]">
             {job.state === "done" && (
               <>
-                <p className="text-[#C4F54A]">{job.note}</p>
+                <p className="text-[#F0BE4E]">{job.note}</p>
                 {navigator.canShare?.({ files: [job.file] }) && <button type="button" className={button + " mt-2"} onClick={() => navigator.share({ files: [job.file], title }).catch(() => {})}><Share2 size={15} /> Share, or save to Photos</button>}
               </>
             )}
@@ -149,7 +137,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               <p className="mt-1">Save the project file below and open it in an up-to-date Chrome or Edge on a computer. {support.problems[0]}</p>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-[#B9DCCB]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
+          <p className="text-xs leading-relaxed text-[#DCCDB4]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
         </div>
         {(gone > 0 || empty > 0) && (
           <p className={warn}>

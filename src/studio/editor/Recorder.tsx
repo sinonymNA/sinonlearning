@@ -123,10 +123,10 @@ export function Teleprompter({ onClose }: { onClose: () => void }) {
     if (!more) onClose();
   }
   return (
-    <div role="dialog" aria-label="Teleprompter" className="fixed inset-0 z-50 flex flex-col bg-[#0B3D2C] p-6 text-white sm:p-10">
-      <div className="flex items-center justify-between text-sm text-[#B9DCCB]">
+    <div role="dialog" aria-label="Teleprompter" className="fixed inset-0 z-50 flex flex-col bg-[#2B2119] p-6 text-white sm:p-10">
+      <div className="flex items-center justify-between text-sm text-[#DCCDB4]">
         <span>Scene {at + 1} of {list.length}</span>
-        <button type="button" className={iconButton + " !text-white hover:!bg-[#175A42]"} aria-label="Close the teleprompter" onClick={() => { rolling.current = false; r.stop(false); onClose(); }}>
+        <button type="button" className={iconButton + " !text-white hover:!bg-[#4A3A2C]"} aria-label="Close the teleprompter" onClick={() => { rolling.current = false; r.stop(false); onClose(); }}>
           <X size={18} />
         </button>
       </div>

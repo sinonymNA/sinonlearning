@@ -28,11 +28,12 @@ function Shot({ item, whole }: { item: Item; whole?: boolean }) {
 
 // A white-edged print, with room for a handwritten caption.
 function Print({ item, w, h, children }: { item: Item; w: number; h: number; children?: ReactNode }) {
+  const { t } = useStyle();
   const pad = w * 0.032, low = item.caption ? w * 0.115 : pad;
   return (
-    <div style={{ position: "relative", width: w, height: h + pad + low - pad * 2, backgroundColor: "#FFFFFF", boxShadow: "0 24px 54px rgba(0,14,8,0.5)" }}>
-      <div style={{ position: "absolute", left: pad, top: pad, width: w - pad * 2, height: h - pad * 2, overflow: "hidden", backgroundColor: "#06281C" }}><Shot item={item} /></div>
-      {item.caption && <div style={{ position: "absolute", left: pad, right: pad, bottom: w * 0.022, textAlign: "center", fontFamily: '"Studio Hand", cursive', fontSize: w * (item.caption.length > 34 ? 0.05 : 0.068), lineHeight: 1.05, color: "#0B2E21" }}>{item.caption}</div>}
+    <div style={{ position: "relative", width: w, height: h + pad + low - pad * 2, backgroundColor: "#FFFFFF", boxShadow: "0 24px 54px rgba(12,8,4,0.5)" }}>
+      <div style={{ position: "absolute", left: pad, top: pad, width: w - pad * 2, height: h - pad * 2, overflow: "hidden", backgroundColor: t.world ? "#E4D6B4" : "#15120E" }}><Shot item={item} /></div>
+      {item.caption && <div style={{ position: "absolute", left: pad, right: pad, bottom: w * 0.022, textAlign: "center", fontFamily: '"Studio Hand", cursive', fontSize: w * (item.caption.length > 34 ? 0.05 : 0.068), lineHeight: 1.05, color: "#1D1712" }}>{item.caption}</div>}
       {children}
     </div>
   );
@@ -52,7 +53,7 @@ function Pile({ scene, times }: { scene: Data; times: number[] }) {
   return (
     <AbsoluteFill style={{ transform: `scale(${1 + (frame / length) * 0.05})` }}>
       {scene.items.map((item, i) => {
-        const [w, h] = fitted(item.aspect, W * (tall ? 0.76 : 0.46), H * (tall ? 0.42 : 0.6) * area.k);
+        const [w, h] = fitted(item.aspect, W * (tall ? 0.8 : 0.46), H * (tall ? 0.48 : 0.6) * area.k);
         const turn = (roll() - 0.5) * 17, ang = i * 2.4 + 0.6, far = i === scene.items.length - 1 && i > 0 ? 0.25 : 1;
         const x = W * 0.5 + Math.cos(ang) * W * (tall ? 0.08 : 0.15) * far, y = H * area.y + Math.sin(ang) * H * 0.07 * far;
         const p = progress(frame, times[i] * fps, times[i] * fps + 15);
@@ -124,7 +125,6 @@ function Board({ scene, times }: { scene: Data; times: number[] }) {
 }
 
 function Reel({ scene, times }: { scene: Data; times: number[] }) {
-  const { t } = useStyle();
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const tall = H > W, n = scene.items.length, mid = room(scene, tall).y;
@@ -135,7 +135,7 @@ function Reel({ scene, times }: { scene: Data; times: number[] }) {
   const slide = W / 2 - w / 2 - at * step + (1 - progress(frame, 0, 18)) * W;
   return (
     <AbsoluteFill>
-      <div style={{ position: "absolute", left: -W * 0.05, top: H * mid - h / 2 - edge, width: W * 1.1, height: h + edge * 2, backgroundColor: "#0C100E", transform: "rotate(-1.6deg)", overflow: "hidden", boxShadow: "0 26px 60px rgba(0,14,8,0.5)" }}>
+      <div style={{ position: "absolute", left: -W * 0.05, top: H * mid - h / 2 - edge, width: W * 1.1, height: h + edge * 2, backgroundColor: "#0C100E", transform: "rotate(-1.6deg)", overflow: "hidden", boxShadow: "0 26px 60px rgba(12,8,4,0.5)" }}>
         <svg width={W * 1.1} height={h + edge * 2} style={{ position: "absolute", left: 0, top: 0 }}>
           {Array.from({ length: Math.ceil((W * 1.2) / (hole * 1.7)) + 1 }, (_, i) => {
             const pitch = hole * 1.7, x = (i - 1) * pitch + (((slide % pitch) + pitch) % pitch);
@@ -150,7 +150,7 @@ function Reel({ scene, times }: { scene: Data; times: number[] }) {
       </div>
       {scene.items[now]?.caption && Math.abs(at - now) < 0.3 && (
         <div style={{ position: "absolute", left: 0, right: 0, top: H * mid + h / 2 + edge + 8, display: "flex", justifyContent: "center" }}>
-          <Strip key={now} start={(now ? times[now] : 0.3) * fps + 3} bg={t.accent} color={t.onAccent} size={38}>{scene.items[now].caption}</Strip>
+          <Strip key={now} start={(now ? times[now] : 0.3) * fps + 3} kind="accent" size={tall ? 48 : 40}>{scene.items[now].caption}</Strip>
         </div>
       )}
     </AbsoluteFill>

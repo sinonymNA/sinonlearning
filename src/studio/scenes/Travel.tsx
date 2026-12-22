@@ -1,7 +1,7 @@
 // How one scene gives way to the next. The arriving scene is drawn over the
 // leaving one, which stays on, frozen, until the move is over.
 import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Transition } from "../schema";
 import { Static } from "./Effects";
 import { dice, progress, smooth, useStyle } from "./shared";
@@ -9,7 +9,7 @@ import { dice, progress, smooth, useStyle } from "./shared";
 // "flow" is one continuous camera move from map to map.
 export type Arrival = Exclude<Transition, "auto"> | "flow";
 export const stays = (a: Arrival) => a !== "cut" && a !== "flow";
-const lengths: Partial<Record<Arrival, number>> = { static: 0.7, film: 0.75, burn: 1.1, ink: 0.8, flash: 0.45, clock: 0.8, curtain: 1.3, glitch: 0.5 };
+const lengths: Partial<Record<Arrival, number>> = { static: 0.7, film: 0.75, burn: 1.1, ink: 0.8, flash: 0.45, clock: 0.8, curtain: 1.3, glitch: 0.5, page: 0.95, walk: 1.25 };
 export const spanOf = (a: Arrival, fps: number) => Math.round(fps * (lengths[a] ?? 0.6));
 
 // A closed ragged ring around the middle, for burns and ink.
@@ -41,6 +41,27 @@ function Curtain({ w, h, shut }: { w: number; h: number; shut: number }) {
         </g>
       ))}
     </svg>
+  );
+}
+
+const PIER = 0.13; // the pier between two walls, as a part of the frame's width
+function Pier({ x, w, h }: { x: number; w: number; h: number }) {
+  const { t } = useStyle();
+  const foot = h * 0.1, band = (a: number, b: number, fill: string, o = 1) => <rect x={x + w * a} width={w * (b - a)} height={h} fill={fill} fillOpacity={o} />;
+  return (
+    <g>
+      <rect x={x - w * 0.5} width={w * 0.5} height={h} fill="#000000" fillOpacity={0.22} />
+      <rect x={x + w} width={w * 0.5} height={h} fill="#000000" fillOpacity={0.22} />
+      {band(0, 1, t.world === "museum" ? "#1E4350" : t.landSide)}
+      {band(0, 0.1, "#FFFFFF", 0.14)}
+      {band(0.1, 0.2, "#000000", 0.2)}
+      {band(0.2, 0.8, "#FFFFFF", 0.05)}
+      {band(0.8, 0.9, "#FFFFFF", 0.1)}
+      {band(0.9, 1, "#000000", 0.28)}
+      <rect x={x - w * 0.07} y={h - foot} width={w * 1.14} height={foot} fill="#3A2415" />
+      <rect x={x - w * 0.07} y={h - foot} width={w * 1.14} height={foot * 0.14} fill="#7A5232" />
+      <rect x={x - w * 0.05} y={h * 0.03} width={w * 1.1} height={h * 0.012} fill="#C79A46" />
+    </g>
   );
 }
 
@@ -80,7 +101,7 @@ export function Travel({ arrive, leave, length, span, leaveSpan, children }: { a
       const lip = jag.map(([a, b]) => `${a.toFixed(0)} ${(b - 26 - roll() * 22).toFixed(0)}`);
       over = (
         <svg {...full}>
-          <path d={`M${lip.join("L")}L${[...jag].reverse().map(([a, b]) => `${a.toFixed(0)} ${b.toFixed(0)}`).join("L")}Z`} fill="#FFFFFF" />
+          <path d={`M${lip.join("L")}L${[...jag].reverse().map(([a, b]) => `${a.toFixed(0)} ${b.toFixed(0)}`).join("L")}Z`} fill={t.world ? t.card : "#FFFFFF"} />
         </svg>
       );
     }
@@ -130,6 +151,35 @@ export function Travel({ arrive, leave, length, span, leaveSpan, children }: { a
         </svg>
       );
     }
+    if (arrive === "walk") {
+      const x = (1 - inn) * (1 + PIER) * width;
+      style.transform = `translateX(${x}px)`;
+      over = <svg {...full}><Pier x={x - PIER * width} w={PIER * width} h={height} /></svg>;
+    }
+    if (arrive === "page") {
+      // The old page folds over from the right; its back shows as it goes.
+      const lean = height * 0.09 * Math.sin(Math.PI * inn), fold = width - inn * width * 1.08, back = Math.min(width * 0.62, (width - fold) * 0.72);
+      const [top, foot] = [fold + lean, fold - lean];
+      style.clipPath = `polygon(${top.toFixed(0)}px 0,${width + 9}px 0,${width + 9}px ${height}px,${foot.toFixed(0)}px ${height}px)`;
+      const flap = `polygon(${top.toFixed(0)}px 0,${foot.toFixed(0)}px ${height}px,${(foot - back).toFixed(0)}px ${height}px,${(top - back * 1.06).toFixed(0)}px 0)`;
+      const strip = (from: number, to: number) => `M${top + from} 0L${foot + from} ${height}L${foot + to} ${height}L${top + to} 0Z`;
+      over = (
+        <AbsoluteFill>
+          <svg {...full}>
+            {[90, 60, 34, 14].map((d) => <path key={d} d={strip(-2, d)} fill="#1A0D04" fillOpacity={0.13} />)}
+            {[70, 44, 20].map((d) => <path key={d} d={strip(-back - d, -back + 2)} fill="#1A0D04" fillOpacity={0.12} />)}
+          </svg>
+          <AbsoluteFill style={{ clipPath: flap, backgroundColor: "#E3CFA2" }}>
+            <Img src="/studio/worlds/paper.webp" style={{ position: "absolute", left: 0, top: 0, width, height, objectFit: "cover", opacity: 0.8 }} />
+            <svg {...full}>
+              {[0.05, 0.11, 0.19, 0.3].map((k) => <path key={k} d={strip(-back * k, 0)} fill="#2A1606" fillOpacity={0.11} />)}
+              <path d={strip(-back * 0.62, -back * 0.42)} fill="#FFFFFF" fillOpacity={0.16} />
+              <path d={strip(-back * 1.1, -back * 0.9)} fill="#2A1606" fillOpacity={0.1} />
+            </svg>
+          </AbsoluteFill>
+        </AbsoluteFill>
+      );
+    }
     if (arrive === "clock") {
       const r = Math.hypot(width, height), turn = inn * Math.PI * 2, cx = width / 2, cy = height / 2;
       const at = (a: number): [number, number] => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
@@ -165,6 +215,7 @@ export function Travel({ arrive, leave, length, span, leaveSpan, children }: { a
   const leaving: CSSProperties = {};
   if (out > 0) {
     if (leave === "push") leaving.transform = `translateX(${out * -100}%)`;
+    if (leave === "walk") leaving.transform = `translateX(${-out * (1 + PIER) * 100}%)`;
     if (leave === "zoom") leaving.transform = `scale(${1 + out * 0.5})`;
     if (leave === "paper") leaving.transform = `translateY(${out * -12}%)`;
     if (leave === "film") leaving.transform = `translateY(${out * -107}%)`;

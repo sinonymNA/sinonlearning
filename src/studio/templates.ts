@@ -2,6 +2,7 @@
 import { blankScene, parseStoryboard, type Scene, type Storyboard } from "./schema.ts";
 
 const title = (kicker: string, text: string, more: object = {}): Scene => blankScene("title", { kicker, title: text, ...more });
+const credits = () => blankScene("credits");
 const end = () => title("Next time", "What should we *look at* next?", { align: "center" });
 
 export const templates: { id: string; name: string; about: string; scenes: () => Scene[] }[] = [
@@ -12,8 +13,9 @@ export const templates: { id: string; name: string; about: string; scenes: () =>
       blankScene("map", { narrationText: "Where are we, and who is there?" }),
       blankScene("framedClip", { frameStyle: "torn", caption: "What we are looking at", narrationText: "Show the object, document or picture that proves it." }),
       blankScene("dataCallout", { narrationText: "Give the one number that makes people stop." }),
-      blankScene("versus", { headline: "What people thought", left: { label: "They thought" }, right: { label: "It was really" }, winner: "right", narrationText: "Turn the story around." }),
+      blankScene("versus", { layout: "myth", headline: "What people thought", left: { label: "They thought" }, right: { label: "It was really" }, narrationText: "Turn the story around." }),
       end(),
+      credits(),
     ],
   },
   {
@@ -26,6 +28,7 @@ export const templates: { id: string; name: string; about: string; scenes: () =>
       blankScene("quote", { narrationText: "Who saw it coming?" }),
       blankScene("framedClip", { frameStyle: "newspaper", caption: "The day it broke", narrationText: "The crash." }),
       end(),
+      credits(),
     ],
   },
   {
@@ -37,6 +40,7 @@ export const templates: { id: string; name: string; about: string; scenes: () =>
       blankScene("quote", { narrationText: "Let them speak for themselves." }),
       blankScene("timeline", { headline: "A life in three dates", narrationText: "The moments that mattered." }),
       end(),
+      credits(),
     ],
   },
   {
@@ -48,6 +52,7 @@ export const templates: { id: string; name: string; about: string; scenes: () =>
       blankScene("dataCallout", { chartType: "bar", headline: "The cost", narrationText: "Count what it cost." }),
       blankScene("framedClip", { frameStyle: "evidenceCard", caption: "What was left", narrationText: "The aftermath." }),
       end(),
+      credits(),
     ],
   },
 ];

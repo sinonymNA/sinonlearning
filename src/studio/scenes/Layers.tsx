@@ -87,7 +87,7 @@ function ImageLayer({ l, w, h }: { l: LayerOf<"image">; w: number; h: number }) 
       {l.mediaName ? `${l.mediaName} is not in this browser` : "Choose a picture"}
     </div>
   );
-  if (l.style === "torn") return <Paper w={w} h={h} seed={w} pad={Math.max(8, w * 0.028)}>{picture}</Paper>;
+  if (l.style === "torn") return <Paper torn w={w} h={h} seed={w} pad={Math.max(8, w * 0.028)}>{picture}</Paper>;
   if (l.style === "print" || l.style === "polaroid") {
     const pad = Math.max(8, w * 0.035);
     const low = l.style === "polaroid" ? pad * 4 : pad;

@@ -4,7 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { PlayerRef } from "@remotion/player";
 import { blankScene, newLayer, sceneFrames, sceneStarts, type Layer, type Meta, type Scene, type SceneType, type Storyboard } from "../schema";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
+import { creditsOf } from "../credits";
 import { diveTimes } from "../sound";
+import { isNote } from "../type";
 import type { Snipping } from "./Scissors";
 import { addMedia, kindOf, playable, refOf, saveProject, type MediaItem } from "../media";
 
@@ -35,6 +37,8 @@ type Studio = {
   snipping: Snipping | null; // the picture under the scissors
   setSnipping: (s: Snipping | null) => void;
   pop: () => void;
+  hunt: { words: string } | null; // what to look for in the free pictures
+  find: (words: string) => void;
   say: (text: string, bad?: boolean) => void;
   hush: () => void;
   undo: () => void;
@@ -62,6 +66,22 @@ export const useStudio = () => {
   return s;
 };
 
+// The names on the last credits card, so that they are typed once.
+const MAKERS = "studio:makers";
+function makers(): object {
+  try {
+    const people = JSON.parse(localStorage.getItem(MAKERS) ?? "null");
+    return Array.isArray(people) && people.length ? { people } : {};
+  } catch {
+    return {};
+  }
+}
+export function keepMakers(people: { role: string; name: string }[]) {
+  try {
+    localStorage.setItem(MAKERS, JSON.stringify(people));
+  } catch {} // a private window: they are typed again next time
+}
+
 // Scenes with a picture of their own.
 export const hasMain = (s: Scene): s is Extract<Scene, { mediaUrl: string }> => "mediaUrl" in s;
 
@@ -72,6 +92,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const [savedAs, setSavedAs] = useState<Storyboard>(first);
   const [pinning, setPinning] = useState(false);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
+  const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
   const sb = h.now;
   const scene = sb.scenes.find((s) => s.id === picked.scene) ?? sb.scenes[0];
@@ -134,12 +155,12 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       if (kind === "main" && main) {
         // A dive needs time to get in, and then for the clip itself.
         const long = scene.type === "dive" && m.type === "video" && m.seconds ? { durationInSeconds: Math.min(120, Math.max(scene.durationInSeconds, Math.round(diveTimes(scene).clear + Math.min(m.seconds, 10)))) } : {};
-        const more = scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
+        const more = scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...(scene.type === "framedClip" ? { aspect: m.aspect } : {}), ...(isNote(scene.caption) ? { caption: "" } : {}), ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
         return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more }) as Scene), scene.id);
       }
       if (kind === "scene") {
         const seconds = m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds * 2) / 2)) : 5;
-        return addScenes([blankScene("framedClip", { ...source, durationInSeconds: seconds, sourceLabel: m.credit ?? "" })]);
+        return addScenes([blankScene("framedClip", { ...source, aspect: m.aspect, durationInSeconds: seconds, sourceLabel: m.credit ?? "" })]);
       }
       const aspect = m.aspect ?? 1;
       const [fw, fh] = [sb.meta.width, sb.meta.height];
@@ -170,7 +191,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       else if (seen.length === 1) placeMedia(media[0], undefined, at);
       // Several at once become one scene each, in order.
       else if (seen.length > 1)
-        addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
+        addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), aspect: m.aspect, mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
     };
     const peek: Studio["peek"] = (from, seconds) => {
       peeking.current();
@@ -202,7 +223,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       peeking.current = () => clearTimeout(wait);
     };
     return {
-      sb, scene, layer, player, notice, pinning, setPinning, snipping, setSnipping, peek,
+      sb, scene, layer, player, notice, pinning, setPinning, snipping, setSnipping, peek, hunt, find: (words) => setHunt({ words }),
       pop: () => {
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
@@ -229,7 +250,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
           if (!there || now.seconds < l.start + 0.6 || (l.end !== undefined && now.seconds > l.end)) seekTo(sb, sceneId, l.start + 0.8);
         } else if (!there) seekTo(sb, sceneId);
       },
-      addScene: (type, more) => addScenes([blankScene(type, more)]),
+      addScene: (type, more) => (type === "credits" ? (added: Scene[]) => apply(insertScenes(sb, null, added), added[0].id) : addScenes)([blankScene(type, more ?? (type === "credits" ? { sources: creditsOf(sb), ...makers() } : {}))]),
       duplicate: () => {
         if (layer) return addLayer({ ...structuredClone(layer), id: newLayer(layer.kind).id, x: Math.min(1, layer.x + 0.04), y: Math.min(1, layer.y + 0.05) });
         addScenes([copyScene(scene)]);
@@ -254,7 +275,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, snipping, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

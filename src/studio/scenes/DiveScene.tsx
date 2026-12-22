@@ -10,6 +10,7 @@ import type { SceneOf } from "../schema";
 import { playable } from "../media";
 import { diveTimes } from "../sound";
 import { FilmDirt, ScanLines, Static } from "./Effects";
+import { spoken } from "../type";
 import { ContourBackdrop, dice, displayType, fill, Picture, progress, smooth, Strip, usePop, usePortrait, useStyle } from "./shared";
 
 type Data = SceneOf<"dive">;
@@ -174,7 +175,7 @@ function Missing({ scene, w }: { scene: Data; w: number }) {
 }
 
 export function DiveScene({ scene }: { scene: Data }) {
-  const { t, length } = useStyle();
+  const { length } = useStyle();
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const portrait = usePortrait();
@@ -288,7 +289,7 @@ export function DiveScene({ scene }: { scene: Data }) {
         <>
           <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,14,8,0) 0%, rgba(0,14,8,0) 55%, rgba(0,14,8,0.7) 100%)" }} />
           <div style={{ position: "absolute", left: portrait ? 80 : 110, right: portrait ? 80 : 110, bottom: portrait ? 420 : 180 }}>
-            {scene.caption && <Strip start={f(d.clear + 0.35)} bg={t.card} color={t.onCard} size={40} style={{ marginBottom: 12 }}>{scene.caption}</Strip>}
+            {spoken(scene.caption) && <Strip start={f(d.clear + 0.35)} kind="card" size={portrait ? 48 : 40} style={{ marginBottom: 12 }}>{spoken(scene.caption)}</Strip>}
             {scene.sourceLabel && <div style={{ fontFamily: '"Studio Hanken", sans-serif', fontWeight: 600, fontSize: 25, lineHeight: 1.3, color: "#FFFFFF", opacity: progress(frame, f(d.clear + 0.5), f(d.clear + 0.9)) }}>{scene.sourceLabel}</div>}
           </div>
         </>

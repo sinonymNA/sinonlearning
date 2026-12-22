@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardCopy, Clock, Mic, Music, Search, Trash2, Upload } from "lucide-react";
 import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
-import { fontPairIds, fontPairs, themeIds, themes } from "../themes";
+import { fontPairIds, fontPairs, themes, type Theme, type ThemeId } from "../themes";
 import { icons } from "../icons";
 import { addMedia, isMissing, itemOf, playable, refOf, removeMedia, useLibrary } from "../media";
 import { fetchPicture, searchCommons, type FreePicture } from "../commons";
 import { searchMuseums } from "../museum";
 import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
-import { promptFor } from "../prompt";
+import { layoutPrompt, partnerPrompt } from "../prompt";
+import { withLook } from "../actions";
 import { readingTime, scriptToScenes } from "../script";
 import { strokes } from "../scenes/Layers";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, TextField, tile, warn } from "./fields";
@@ -34,11 +35,11 @@ function Pack() {
         {pack.filter((c) => c.group === group).map((c) => {
           const m = { url: packUrl(c), type: "image" as const, name: c.name, aspect: c.aspect };
           return (
-            <button key={c.id} type="button" aria-label={`Add ${c.name}`} title={c.name} draggable className={tile + " flex h-24 flex-col items-center justify-end gap-1 !bg-[#E3F3EA] p-1.5"} onClick={() => place(m, "layer")}
+            <button key={c.id} type="button" aria-label={`Add ${c.name}`} title={c.name} draggable className={tile + " flex h-24 flex-col items-center justify-end gap-1 !bg-[#F0E8DA] p-1.5"} onClick={() => place(m, "layer")}
               onDragStart={(e) => e.dataTransfer.setData("application/x-studio", JSON.stringify(m))}>
               {/* eslint-disable-next-line @next/next/no-img-element -- small local pictures */}
               <img src={`/studio/pack/t/${c.id}.webp`} alt="" loading="lazy" draggable={false} className="min-h-0 max-w-full flex-1 object-contain" />
-              <span className="w-full truncate text-center text-[11px] font-semibold text-[#4F6F61]">{c.name}</span>
+              <span className="w-full truncate text-center text-[11px] font-semibold text-[#6B5F50]">{c.name}</span>
             </button>
           );
         })}
@@ -57,9 +58,9 @@ export function AddPanel() {
             const { icon: Icon, name, about } = kinds[k];
             return (
               <button key={k} type="button" aria-label={`Add ${name} scene`} className={tile + " p-2.5"} onClick={() => addScene(k)}>
-                <Icon size={20} className="text-[#0E7A49]" />
-                <span className="mt-1.5 block text-[13px] font-bold text-[#0B2E21]">{name}</span>
-                <span className="block text-[11px] leading-snug text-[#4F6F61]">{about}</span>
+                <Icon size={20} className="text-[#9A3B26]" />
+                <span className="mt-1.5 block text-[13px] font-bold text-[#1F1A15]">{name}</span>
+                <span className="block text-[11px] leading-snug text-[#6B5F50]">{about}</span>
               </button>
             );
           })}
@@ -75,8 +76,8 @@ export function AddPanel() {
             ["Handwritten", "note", { text: "look at this!", font: "hand", size: 0.075, w: 0.35, rotation: -5, enter: "type" }, '"Studio Hand"'],
           ] as const).map(([name, shown, more, face]) => (
             <button key={name} type="button" aria-label={`Add ${name.toLowerCase()} text`} className={tile + " flex flex-col items-center gap-1 px-1 py-2"} onClick={() => addLayer(newLayer("text", { x: 0.5, y: 0.45, ...more }))}>
-              <span style={{ fontFamily: face }} className="flex h-7 items-center text-lg text-[#0B2E21]">{shown}</span>
-              <span className="text-[11px] font-semibold text-[#4F6F61]">{name}</span>
+              <span style={{ fontFamily: face }} className="flex h-7 items-center text-lg text-[#1F1A15]">{shown}</span>
+              <span className="text-[11px] font-semibold text-[#6B5F50]">{name}</span>
             </button>
           ))}
         </div>
@@ -124,15 +125,48 @@ export function readScript(text: string): { board?: Storyboard; title: string; s
   return scenes.length ? { title, scenes } : { title: "", scenes: [], error: "Write or paste a few sentences first." };
 }
 
-export function CopyPrompt() {
+function Copy({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const [manual, setManual] = useState(false);
+  return (
+    <>
+      <button type="button" className={button} onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(text), () => setManual(true))}><ClipboardCopy size={14} /> {copied === text ? "Copied" : label}</button>
+      {manual && <textarea readOnly rows={5} aria-label="Prompt" className="w-full rounded-lg border border-[#D8CEBC] p-2 text-xs" value={text} onFocus={(e) => e.target.select()} />}
+    </>
+  );
+}
+// Turns any chatbot into someone who asks questions and checks facts.
+export function PartnerPrompt() {
   const [topic, setTopic] = useState("");
-  const [state, setState] = useState<"" | "copied" | "manual">("");
   return (
     <div className="space-y-2">
-      <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={(v) => { setTopic(v); setState(""); }} />
-      <button type="button" className={button} onClick={() => navigator.clipboard.writeText(promptFor(topic)).then(() => setState("copied"), () => setState("manual"))}><ClipboardCopy size={14} /> {state === "copied" ? "Copied" : "Copy the prompt"}</button>
-      {state === "manual" && <textarea readOnly rows={5} aria-label="Prompt" className="w-full rounded-lg border border-[#CFE3D7] p-2 text-xs" value={promptFor(topic)} onFocus={(e) => e.target.select()} />}
-      <p className={note}>Paste it into any chatbot, then paste the answer into the script box. Check every date, number and quote it gives you.</p>
+      <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={setTopic} />
+      <Copy label="Copy: research partner" text={partnerPrompt(topic)} />
+      <p className={note}>Paste it into any chatbot. It will question you, point to sources and check your facts. It is told not to write the script, because that part is yours.</p>
+    </div>
+  );
+}
+
+// The worlds come first: they change how the whole video is staged.
+const looks: ThemeId[] = ["journal", "museum", "atlas", "daylight", "midnight", "classic"];
+export function LookPicker({ value, onPick, dark }: { value: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean }) {
+  return (
+    <div role="group" aria-label="Look" className={dark ? "-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0" : "grid grid-cols-2 gap-2"}>
+      {(dark ? looks.slice(0, 3) : looks).map((id) => {
+        const t: Theme = themes[id], f = fontPairs[(t.fonts ?? "chunky") as keyof typeof fontPairs];
+        return (
+          <button key={id} type="button" aria-pressed={value === id} aria-label={`${t.name} look`} onClick={() => onPick(id)}
+            className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${dark ? "w-40 shrink-0 bg-[#4A3A2C] text-white sm:w-auto" : "bg-white text-[#1F1A15]"} ${t.world && !dark ? "col-span-2" : ""} ${value === id ? (dark ? "border-[#F0BE4E]" : "border-[#B4472E]") : dark ? "border-transparent hover:border-[#6B5540]" : "border-[#E2DACB] hover:border-[#B4472E]"}`}>
+            <span className="flex h-16 w-full shrink-0 items-center justify-center bg-cover bg-center px-2" style={{ backgroundColor: t.bg, backgroundImage: t.world ? `url(/studio/worlds/${t.world}-wide.webp)` : undefined }}>
+              <span className="px-2 py-0.5 leading-tight" style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale, color: t.onAccent, backgroundColor: t.accent }}>1776</span>
+            </span>
+            <span className="block px-2.5 py-1.5">
+              <span className="block text-[13px] font-bold">{t.name}</span>
+              {t.about && <span className={`block text-[11px] leading-snug ${dark ? "text-[#DCCDB4]" : "text-[#6B5F50]"}`}>{t.about}</span>}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -161,14 +195,18 @@ export function ScriptPanel() {
           <button type="button" className={button} disabled={!text.trim()} onClick={() => make(true)}>Replace episode</button>
         </div>
       </Section>
-      <Section title="Get a draft from a chatbot" open={false}><CopyPrompt /></Section>
+      <Section title="Work with a chatbot" open={false}>
+        <PartnerPrompt />
+        <Copy label="Copy: lay out my script" text={layoutPrompt(text || sb.scenes.map((s) => s.narrationText.trim()).filter(Boolean).join("\n\n"))} />
+        <p className={note}>The second one hands over your finished script and asks for scenes, with your words left exactly as they are. Paste the answer above.</p>
+      </Section>
       <Section title="Narration">
         <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>
         <ol className="space-y-2">
           {sb.scenes.map((s, i) => (
-            <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[#0E9F5E] bg-[#F3FAF5]" : "border-[#D5E8DC]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
+            <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
               <TextField label={`${i + 1}. ${titleOf(s).slice(0, 34)}`} rows={2} value={s.narrationText} onChange={(narrationText) => setScene({ narrationText }, "narr", s.id)} />
-              <p className="mt-1 text-[11px] text-[#4F6F61]">{s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
+              <p className="mt-1 text-[11px] text-[#6B5F50]">{s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
             </li>
           ))}
         </ol>
@@ -178,9 +216,9 @@ export function ScriptPanel() {
 }
 
 export function MediaPanel() {
-  const { placeMedia: place, addFiles, say, sb } = useStudio();
+  const { placeMedia: place, addFiles, say, sb, hunt } = useStudio();
   const items = useLibrary();
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(hunt?.words ?? "");
   const [found, setFound] = useState<FreePicture[] | null>(null);
   const results = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -204,6 +242,16 @@ export function MediaPanel() {
       if (search.current === mine) setBusy("");
     }
   }
+  const ready = useRef(go);
+  useEffect(() => {
+    ready.current = go;
+  });
+  // Sent here to find something in particular: the search is already running.
+  useEffect(() => {
+    if (!hunt?.words) return;
+    const t = setTimeout(() => void ready.current(), 0);
+    return () => clearTimeout(t);
+  }, [hunt]);
   async function take(p: FreePicture) {
     setBusy(p.id);
     try {
@@ -256,7 +304,7 @@ export function MediaPanel() {
                 <img src={p.thumb} alt={p.title} loading="lazy" className={"size-full text-[11px] " + (where === "museums" ? "object-contain" : "object-cover")} />
               </button>
               {where === "museums" && <span className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-tight">{p.title}</span>}
-              <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[#0E7A49] underline">{p.licence}</a>
+              <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[#9A3B26] underline">{p.licence}</a>
             </div>
           ))}
         </div>
@@ -270,20 +318,8 @@ export function StylePanel() {
   const { meta } = sb;
   return (
     <>
-      <Section title="Colours">
-        <div className="grid grid-cols-2 gap-2">
-          {themeIds.map((id) => {
-            const t = themes[id];
-            return (
-              <button key={id} type="button" aria-pressed={meta.theme === id} aria-label={`${t.name} theme`} onClick={() => setMeta({ theme: id, accent: undefined })} className={tile + ` overflow-hidden ${meta.theme === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
-                <span className="flex h-12">
-                  {[t.bg, t.land, t.highlight, t.accent].map((c) => <span key={c} className="flex-1" style={{ backgroundColor: c }} />)}
-                </span>
-                <span className="block px-2 py-1.5 text-xs font-semibold text-[#0B2E21]">{t.name}</span>
-              </button>
-            );
-          })}
-        </div>
+      <Section title="Look">
+        <LookPicker value={meta.theme} onPick={(id) => update((x) => withLook(x, id))} />
         <ColorField label="Accent" value={meta.accent} fallback={themes[meta.theme].accent} onChange={(accent) => setMeta({ accent })} />
       </Section>
       <Section title="Fonts">
@@ -291,9 +327,9 @@ export function StylePanel() {
           {fontPairIds.map((id) => {
             const f = fontPairs[id];
             return (
-              <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#0E9F5E] ring-2 ring-[#C4F54A]" : ""}`}>
-                <span className={`block h-8 text-xl leading-8 text-[#0B2E21] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 17 * f.scale }}>{f.name}</span>
-                {"era" in f && <span className="block text-[11px] leading-tight text-[#4F6F61]">{f.era}</span>}
+              <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#B4472E] ring-2 ring-[#F0BE4E]" : ""}`}>
+                <span className={`block h-8 text-xl leading-8 text-[#1F1A15] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 17 * f.scale }}>{f.name}</span>
+                {"era" in f && <span className="block text-[11px] leading-tight text-[#6B5F50]">{f.era}</span>}
               </button>
             );
           })}
@@ -304,7 +340,7 @@ export function StylePanel() {
         <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
         <SelectField label="Between scenes" value={meta.transition} options={transitions.map((t) => [t, transitionNames[t]] as const)} onChange={(transition) => setMeta({ transition })} />
         <TextField label="Corner name" value={meta.watermark ?? ""} placeholder="@yourchannel" onChange={(v) => setMeta({ watermark: v || undefined })} />
-        <CheckField label="Paper grain" checked={meta.grain} onChange={(grain) => setMeta({ grain })} />
+        <CheckField label="Film grain" checked={meta.grain} onChange={(grain) => setMeta({ grain })} />
       </Section>
     </>
   );
@@ -381,13 +417,13 @@ export function CoachPanel() {
           const body = (
             <>
               <span className="flex items-center gap-2 text-[11px] font-bold">
-                <span className={`rounded px-1.5 py-0.5 ${n.kind === "Hook" || n.kind === "Missing" ? "bg-[#C4F54A] text-[#0B2E21]" : "bg-[#E3F3EA] text-[#0B3D2C]"}`}>{n.kind}</span>
-                <span className="truncate text-[#4F6F61]">{i < 0 ? "Whole episode" : `${i + 1}. ${titleOf(sb.scenes[i])}`}</span>
+                <span className={`rounded px-1.5 py-0.5 ${n.kind === "Hook" || n.kind === "Missing" ? "bg-[#F0BE4E] text-[#1F1A15]" : "bg-[#F0E8DA] text-[#2B2119]"}`}>{n.kind}</span>
+                <span className="truncate text-[#6B5F50]">{i < 0 ? "Whole episode" : `${i + 1}. ${titleOf(sb.scenes[i])}`}</span>
               </span>
-              <span className="mt-1.5 block text-[13px] leading-snug text-[#0B2E21]">{n.text}</span>
+              <span className="mt-1.5 block text-[13px] leading-snug text-[#1F1A15]">{n.text}</span>
             </>
           );
-          return <li key={n.kind + n.scene + n.text}>{i < 0 ? <div className="rounded-xl border border-[#D5E8DC] p-2.5">{body}</div> : <button type="button" className={tile + " block w-full p-2.5"} onClick={() => select(n.scene!)}>{body}</button>}</li>;
+          return <li key={n.kind + n.scene + n.text}>{i < 0 ? <div className="rounded-xl border border-[#E2DACB] p-2.5">{body}</div> : <button type="button" className={tile + " block w-full p-2.5"} onClick={() => select(n.scene!)}>{body}</button>}</li>;
         })}
       </ul>
     </Section>
@@ -408,7 +444,7 @@ export function JsonPanel() {
           setErrors(res.ok ? [] : res.errors);
           if (res.ok) update(() => res.storyboard, "json");
         }}
-        className={`min-h-0 flex-1 resize-none rounded-lg border bg-[#F7FBF8] p-2.5 font-mono text-[11px] leading-relaxed text-[#0B2E21] focus:outline-none focus:ring-2 focus:ring-[#0E9F5E]/30 ${errors.length ? "border-[#E5383B]" : "border-[#CFE3D7]"}`}
+        className={`min-h-0 flex-1 resize-none rounded-lg border bg-[#FCF9F3] p-2.5 font-mono text-[11px] leading-relaxed text-[#1F1A15] focus:outline-none focus:ring-2 focus:ring-[#B4472E]/30 ${errors.length ? "border-[#E5383B]" : "border-[#D8CEBC]"}`}
       />
       {errors.length > 0 ? (
         <div role="alert" className="text-xs text-[#A8231D]">

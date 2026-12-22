@@ -1,5 +1,20 @@
-// Where a picture came from, for the clip label and the credits file.
+// Where a picture came from, for the clip label, the credits card and the credits file.
+import type { Storyboard } from "./schema.ts";
 import { itemOf } from "./media.ts";
 import { cutoutOf } from "./pack.ts";
+import { spoken } from "./type.ts";
 
 export const creditOf = (url: string | undefined) => itemOf(url)?.credit ?? cutoutOf(url)?.credit;
+
+// Every source in an episode, once. `named` puts the file's name before it.
+export function creditsOf(sb: Storyboard, named = false): string[] {
+  const all = JSON.stringify(sb.scenes.filter((s) => s.type !== "credits"));
+  const typed = sb.scenes.flatMap((s) => (s.type === "framedClip" || s.type === "dive" ? [spoken(s.sourceLabel)] : s.type === "photos" ? s.items.map((i) => i.credit ?? "") : s.type === "dataCallout" ? [spoken(s.chartLabel)] : []));
+  const found = [...new Set(all.match(/media:[\w-]+/g) ?? [])].flatMap((u) => {
+    const m = itemOf(u);
+    return m?.credit && !typed.includes(m.credit) ? [named ? `${m.name}: ${m.credit}` : m.credit] : [];
+  });
+  const packed = (all.match(/\/studio\/pack\/[\w-]+\.webp/g) ?? []).map((u) => cutoutOf(u)?.credit ?? "");
+  const maps = sb.scenes.some((s) => s.type === "map") ? ["Maps: Natural Earth, public domain"] : [];
+  return [...new Set([...typed, ...found, ...packed, ...maps].map((s) => s.trim()))].filter(Boolean);
+}

@@ -221,7 +221,7 @@ export function Stage() {
   }
 
   // Easier to hit than it looks: the ring around it counts too.
-  const grip = "before:absolute before:-inset-2.5 before:rounded-full before:content-[''] lg:before:-inset-1 absolute size-3.5 rounded-full border-2 border-[#0B3D2C] bg-white shadow";
+  const grip = "before:absolute before:-inset-2.5 before:rounded-full before:content-[''] lg:before:-inset-1 absolute size-3.5 rounded-full border-2 border-[#2B2119] bg-white shadow";
   return (
     <div
       ref={holder} className="relative h-full select-none" onDragStart={(e) => e.preventDefault() /* or the browser drags selected text instead */} style={{ containerType: "size" }}
@@ -245,7 +245,7 @@ export function Stage() {
             ref={player} component={VideoComposition} inputProps={inputProps} durationInFrames={frames} fps={fps} compositionWidth={width} compositionHeight={height}
             clickToPlay={false} doubleClickToFullscreen={false} spaceKeyToPlayOrPause={false} initialFrame={Math.min(frames - 1, Math.floor(sceneFrames(sb.scenes[0], fps) * 0.72))}
             errorFallback={({ error }) => <div style={{ padding: 40, color: "#FFB4AE", fontSize: 32 }}>This scene could not be drawn: {error.message}</div>}
-            style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", boxShadow: "0 12px 34px rgba(11,61,44,0.22)" }}
+            style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", boxShadow: "0 12px 34px rgba(43,33,25,0.22)" }}
           />
           <div
             ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
@@ -262,12 +262,12 @@ export function Stage() {
                     <span className="pointer-events-none rounded bg-[#FF5A4E] px-1.5">ends here</span>
                   </div>
                 )}
-                <div ref={box} data-testid="selection" className="pointer-events-none absolute border-2 border-[#C4F54A] shadow-[0_0_0_1px_#0B3D2C]"
+                <div ref={box} data-testid="selection" className="pointer-events-none absolute border-2 border-[#F0BE4E] shadow-[0_0_0_1px_#2B2119]"
                   style={{ left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)` }}>
                   {["-left-2 -top-2 cursor-nwse-resize", "-right-2 -top-2 cursor-nesw-resize", "-bottom-2 -left-2 cursor-nesw-resize", "-bottom-2 -right-2 cursor-nwse-resize"].map((c) => (
                     <span key={c} data-grip="size" className={`pointer-events-auto ${grip} ${c}`} />
                   ))}
-                  <span data-grip="turn" className={`pointer-events-auto ${grip} -top-8 left-1/2 -translate-x-1/2 cursor-grab !bg-[#C4F54A]`} />
+                  <span data-grip="turn" className={`pointer-events-auto ${grip} -top-8 left-1/2 -translate-x-1/2 cursor-grab !bg-[#F0BE4E]`} />
                 </div>
               </>
             )}

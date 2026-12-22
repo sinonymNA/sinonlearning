@@ -4,13 +4,15 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 
 ## Making an episode
 
-1. **Start** from a script (one paragraph per scene), a template, a project file or the finished example. "Copy the prompt" gives any chatbot the format, and its answer can be pasted into the same box.
+1. **Start** by answering five questions (the question, the world, the evidence, the turn, the point). The answers are the script, word for word. Or paste a script (one paragraph per scene), or pick a template, a project file or the finished example. Pick a look: Tattered journal and Museum walk are whole worlds, the rest are colours.
+   A chatbot can help in two ways, and each has a prompt to copy: a research partner that asks questions and finds sources but does not write the script, and a layout helper that turns your finished script into scenes without changing a word.
 2. **Edit on the video.** Click a layer to move, resize or turn it (hold Alt to stop snapping). Drag a map to move it, scroll to zoom, drag pins. Drop or paste pictures and clips anywhere; several at once become one scene each.
 3. **Time it** below: drag scenes to reorder, pull an edge to change length, slide layer bars, split at the playhead.
    Picking an animation or a transition plays it at once.
 4. **Check** the Coach tab: slow openings, dead air, rushed words, missing pictures and sources.
 5. **Record** from the teleprompter. Each scene becomes as long as its take.
-6. **Export** the video, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
+6. **Sign it.** The credits scene says who researched, wrote and told it, and lists every source in the episode. It stays last.
+7. **Export** the video, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it.
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
@@ -22,9 +24,12 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/themes.ts` | Colour themes and font pairs. |
 | `src/studio/actions.ts` | Every structural edit as a pure function (insert, move, split...). |
 | `src/studio/script.ts`, `places.ts`, `prompt.ts`, `templates.ts` | Script to scenes by rules; the offline gazetteer; the chatbot prompt; templates. |
+| `src/studio/type.ts`, `metrics.ts` | Display type: real letter widths (made by `scripts/studio-metrics.mjs`), the largest size that fits a box, even lines, and which text is a note to self. |
+| `src/studio/story.ts`, `credits.ts` | The five questions; who and what an episode credits. |
+| `src/studio/pack.ts`, `museum.ts`, `lift.ts`, `snip.ts` | The ready-made cut-outs; museum search; the scissors (GrabCut from a loose loop); outlines for Pop it. |
 | `src/studio/text.ts`, `sound.ts` | Captions, counting numbers, subtitles; which sound effect plays when. |
 | `src/studio/VideoComposition.tsx` | Scenes, transitions, captions, voices, music and effects on one timeline. |
-| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, versus, collage), `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
+| `src/studio/scenes/` | `MapScene`, `FramedClipScene`, `DataCalloutScene`, `DiveScene` (into a TV, computer, cinema or painting), `PhotosScene` (pile, evidence board, film strip), `StoryScenes` (title, quote, timeline, collage), `VersusScene` (seven arrangements), `CreditsScene`, `Layers` (and their animations), `Effects` (static, weather, film dirt), `Travel` (transitions), and the look in `shared.tsx`. |
 | `src/studio/notes.ts` | The Coach: notes on a draft, by fixed rules. |
 | `src/studio/geo.ts`, `lod.ts` | Projections and camera; level of detail, so a frame only projects what it shows. |
 | `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. |
@@ -34,7 +39,31 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 
 ## Storyboard
 
-Ten scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Eleven scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+
+## Worlds
+
+A theme with `world: "journal" | "museum"` changes more than colour: the backdrop (`public/studio/worlds`, made by `scripts/studio-worlds.mjs` from credited CC0 textures), how pictures are framed, what labels are made of, the fonts it brings (`withLook`), and the transitions (a page turns, or the camera walks to the next exhibit). `scenes/shared.tsx` holds these parts, so a scene only asks for `Paper`, `Strip` or `ContourBackdrop`.
+
+## Type
+
+Text never leaves the frame. Never set a type size by hand: use `Lines`, `MovingType` or `Strip` with `fit`, or `fitSize`/`fitLine` with the width that is really there. They measure with `metrics.ts`, so **run `node scripts/studio-metrics.mjs` after adding a font**. Notes to self ("Suggested picture: ...", "verify this figure") are never drawn: pass captions and labels through `spoken`. The Coach lists them instead.
+
+## Versus
+
+`layout` picks the arrangement; all seven read the same words and pictures, so switching loses nothing.
+
+| Layout | Good for |
+| --- | --- |
+| `split` | A head to head. What older episodes had. |
+| `pair` | Two people, objects or figures as exhibits. |
+| `scale` | A judgement. Tips to `winner`, or to the larger of two figures that count the same thing. |
+| `bars` | Two amounts, in true proportion. Refused unless `comparable()` says both count the same thing; it is then drawn as a pair, and the form says why. |
+| `tape` | Up to five `rows`, side by side. |
+| `myth` | `left` is what people say and is struck out; `right` is what the evidence shows. |
+| `reveal` | Then and now: one picture wipes to the other. |
+
+`versusTimes` in `sound.ts` is the clock for the drawings and their sounds.
 
 ## The dive
 
@@ -57,6 +86,8 @@ Ten scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline
 - Map data: Natural Earth (public domain) through `world-atlas`. Borders are modern; do not present them as those of the period.
 - Fonts: `public/fonts/studio`, each with its licence file.
 - Sound effects: made by `scripts/studio-sfx.mjs`. Stickers and `rice-ticket.svg`: original drawings, not archival images. `rice-news.mp4`: an original cartoon made by `scripts/studio-newsreel.mjs`. The static was generated from random numbers. Icons: lucide (ISC).
+- Cut-outs in `public/studio/pack`: CC0 works from the Smithsonian, each with its credit in `pack.ts`. World textures: see `public/studio/worlds/CREDITS.md`.
+- Museum search looks through an index of Smithsonian Open Access (CC0) records that ships with the app, so the words stay in the browser; pictures then load from `ids.si.edu`.
 - Free picture search sends the search words, and nothing else, from the browser to Wikimedia Commons. Only public domain, CC0, CC BY and CC BY-SA results are listed, and the credit is stored with the picture. CC BY-SA work asks for the same licence on adaptations.
 
 ## Remotion licence and usage ping
@@ -73,5 +104,6 @@ Ten scene types: `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline
 ## Checks
 
 - `node --test arcade-server/tests/studio.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,demo,limits]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
 - `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter.
