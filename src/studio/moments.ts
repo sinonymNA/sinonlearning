@@ -2,6 +2,7 @@
 // Each can be moved by hand, by tapping along with the recording, or onto the
 // word in the narration that names it. Pure.
 import type { Layer, Scene } from "./schema.ts";
+import { figuresAt, frontAt, frontTimes } from "./clock.ts";
 import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, stepTimes, versusTimes, yearName } from "./sound.ts";
 import { unstar, wordTimes } from "./text.ts";
 import { spoken } from "./type.ts";
@@ -35,11 +36,14 @@ export function momentsOf(scene: Scene): Moment[] {
     scene.pins.forEach((p, i) => entry("pins", i, p.label || `Pin ${i + 1}`, p.label, pinAt(scene, i), p.at !== undefined));
     scene.routes.forEach((r, i) => entry("routes", i, r.label ? `Route: ${r.label}` : `Route ${i + 1}`, r.label ?? "", routeAt(scene, i), r.at !== undefined));
     scene.areas.forEach((r, i) => entry("areas", i, r.label ? `Land: ${r.label}` : `Territory ${i + 1}`, r.label, areaAt(scene, i), r.at !== undefined));
-    scene.areas.forEach((a, i) => {
-      const t = stepTimes(scene, i);
-      a.steps.forEach((x, k) => list.push({ key: `areas:${i}:${k}`, name: short(`${a.label || `Territory ${i + 1}`}, ${x.year === undefined ? `step ${k + 1}` : yearName(x.year)}`), words: x.year === undefined ? "" : String(Math.abs(x.year)), at: t[k], own: x.at !== undefined,
-        put: (s, v) => (s.type !== "map" ? s : { ...s, areas: s.areas.map((b, j) => (j !== i ? b : { ...b, steps: b.steps.map((y, m) => (m === k ? { ...y, at: v } : y)) })) }) }));
-    });
+    scene.fronts.forEach((r, i) => entry("fronts", i, r.label ? `Front: ${r.label}` : `Front line ${i + 1}`, r.label, frontAt(scene, i), r.at !== undefined));
+    if (scene.figures?.items.length) list.push({ key: "figures", name: short(scene.figures.label || "The figures"), words: scene.figures.label, at: figuresAt(scene), own: scene.figures.at !== undefined, put: (s, at) => (s.type === "map" && s.figures ? { ...s, figures: { ...s.figures, at } } : s) });
+    // Each dated change of a territory or a front.
+    const changes = (field: "areas" | "fronts", i: number, name: string, steps: { year?: number; at?: number }[], t: number[]) =>
+      steps.forEach((x, k) => list.push({ key: `${field}:${i}:${k}`, name: short(`${name}, ${x.year === undefined ? `step ${k + 1}` : yearName(x.year)}`), words: x.year === undefined ? "" : String(Math.abs(Math.floor(x.year))), at: t[k], own: x.at !== undefined,
+        put: (s, v) => (s.type !== "map" ? s : { ...s, [field]: s[field].map((b, j) => (j !== i ? b : { ...b, steps: b.steps.map((y, m) => (m === k ? { ...y, at: v } : y)) })) }) as Scene }));
+    scene.areas.forEach((a, i) => changes("areas", i, a.label || `Territory ${i + 1}`, a.steps, stepTimes(scene, i)));
+    scene.fronts.forEach((a, i) => changes("fronts", i, a.label || `Front line ${i + 1}`, a.steps, frontTimes(scene, i)));
   } else if (scene.type === "document") {
     const t = spotTimes(scene);
     scene.spots.forEach((x, i) => entry("spots", i, x.words || x.plain || `Line ${i + 1}`, `${x.words} ${x.plain}`, t[i], x.at !== undefined));
@@ -121,6 +125,13 @@ export function landOnWords(scene: Scene): { scene: Scene; landed: string[] } {
     landed.push(m.name);
   }
   return { scene: landed.length ? retime(scene, times) : scene, landed };
+}
+
+// On a map with dates everything has its time from the clock, and a shorter
+// scene has a faster clock. Before a cut, each time is written down.
+export function fixDates(s: Scene): Scene {
+  if (s.type !== "map" || ![...s.pins, ...s.routes, ...s.areas, ...s.fronts].some((x) => x.year !== undefined)) return s;
+  return retime(s, Object.fromEntries(momentsOf(s).filter((m) => /^(pins|routes|areas|fronts):/.test(m.key)).map((m) => [m.key, m.at])));
 }
 
 // The part of a scene after a cut keeps its moments, that much earlier.

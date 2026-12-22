@@ -1,6 +1,10 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
+import { areaAt, figuresAt, frontAt, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
+import { readYear, yearName } from "./dates.ts";
 import type { Scene, SceneOf } from "./schema.ts";
+
+export { areaAt, frontTimes, HIDDEN, highlightAt, mapArrival, pinAt, readYear, routeAt, stepSpan, stepTimes, yearAt, yearName };
 
 export const soundNames = ["whoosh", "pop", "tick", "ding", "thud", "scratch", "paper", "rise", "static", "switch", "dive", "beep", "crackle", "shutter", "steps"] as const;
 export type SoundName = (typeof soundNames)[number];
@@ -19,6 +23,8 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
   if (scene.type === "map") {
     scene.pins.forEach((_, i) => add("pop", pinAt(scene, i), 0.5));
     scene.routes.forEach((r, i) => add(r.style === "army" ? "steps" : "scratch", routeAt(scene, i), 0.25));
+    if (scene.figures?.items.length) add("rise", figuresAt(scene), 0.3);
+    scene.fronts.forEach((_, i) => [frontAt(scene, i), ...frontTimes(scene, i)].forEach((at) => add("steps", at, 0.25)));
     scene.areas.forEach((_, i) => {
       add("scratch", areaAt(scene, i), 0.35);
       stepTimes(scene, i).forEach((at) => add("scratch", at, 0.28));
@@ -92,10 +98,6 @@ export function diveTimes(s: Extract<Scene, { type: "dive" }>) {
   const go = s.diveAt * k, arrive = go + 1.05 * k, clear = arrive + hold * k;
   return { on: Math.min(0.5, go * 0.4), go, arrive, clear, leave: s.ending === "stay" ? s.durationInSeconds : Math.max(clear + 0.2, s.durationInSeconds - (s.ending === "off" ? 0.8 : 1.7)) };
 }
-// When something lands: at the moment chosen for it, always before the scene
-// is over, or else at its usual one. 120 means "not yet", while tapping along.
-export const HIDDEN = 120;
-const land = (at: number | undefined, d: number, usual: number) => (at === undefined ? usual : at >= HIDDEN ? 1e5 : Math.min(at, Math.max(0, d - 0.4)));
 // The beats of a versus, in seconds.
 export function versusTimes(s: SceneOf<"versus">) {
   const d = s.durationInSeconds;
@@ -116,39 +118,6 @@ const photoAt = (i: number, n: number, seconds: number) => 0.25 + (i * Math.max(
 const inOrder = (times: number[]) => times.reduce<number[]>((list, t) => [...list, list.length ? Math.max(t, list[list.length - 1] + 0.15) : t], []);
 export const photoTimes = (s: SceneOf<"photos">) => inOrder(s.items.map((x, i) => land(x.at, s.durationInSeconds, photoAt(i, s.items.length, s.durationInSeconds))));
 export const eventTimes = (s: SceneOf<"timeline">) => inOrder(s.events.map((x, i) => land(x.at, s.durationInSeconds, timelineAt(i, s.events.length, s.durationInSeconds))));
-export const pinAt = (s: SceneOf<"map">, i: number) => land(s.pins[i].at, s.durationInSeconds, mapArrival(s) * 0.75 + i * 0.2);
-export const routeAt = (s: SceneOf<"map">, i: number) => land(s.routes[i].at, s.durationInSeconds, mapArrival(s) * 0.85 + i * 0.35);
-export const highlightAt = (s: SceneOf<"map">, i: number) => land(s.highlights[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.23);
-export const areaAt = (s: SceneOf<"map">, i: number) => land(s.areas[i].at, s.durationInSeconds, mapArrival(s) * 0.6 + i * 0.5);
-// When a territory changes. Left alone, its steps share the time that is left.
-export function stepTimes(s: SceneOf<"map">, i: number): number[] {
-  const a = s.areas[i], d = s.durationInSeconds, first = areaAt(s, i) + Math.min(1.8, d * 0.18), last = Math.max(first, Math.min(d, a.until ?? d) - 1.8);
-  let before = 0;
-  return a.steps.map((x, k) => (before = Math.max(before, land(x.at, d, a.steps.length > 1 ? first + ((last - first) * k) / (a.steps.length - 1) : (first + last) / 2))));
-}
-// How long the change takes: never so long that the next one catches it.
-export const stepSpan = (times: number[], k: number) => Math.min(1.7, Math.max(0.35, ((times[k + 1] ?? Infinity) - times[k]) * 0.85));
-// The year on the map at a moment. It runs from one dated change to the next.
-export function yearAt(s: SceneOf<"map">, at: number): number | null {
-  const keys = s.areas.flatMap((a, i) => { const t = stepTimes(s, i); return [[areaAt(s, i), a.year] as const, ...a.steps.map((x, k) => [t[k], x.year] as const)]; })
-    .filter((k): k is readonly [number, number] => k[1] !== undefined && k[0] < HIDDEN).sort((a, b) => a[0] - b[0]);
-  if (!keys.length) return null;
-  const next = keys.findIndex((k) => k[0] > at);
-  if (next === 0) return keys[0][1];
-  if (next < 0) return keys[keys.length - 1][1];
-  const [t0, y0] = keys[next - 1], [t1, y1] = keys[next];
-  return Math.round(y0 + (y1 - y0) * ((at - t0) / Math.max(0.01, t1 - t0)));
-}
-// "1206", "44 BC", "-44", "476 AD". Empty clears it; anything else is not a year yet.
-export function readYear(text: string): number | undefined | null {
-  const t = text.trim();
-  if (!t) return undefined;
-  const m = /^(?:ad|ce)?\s*(-?\d{1,4})\s*(bce?|ad|ce)?\.?$/i.exec(t);
-  if (!m) return null;
-  const y = Number(m[1]) * (/^b/i.test(m[2] ?? "") ? -1 : 1);
-  return y >= -5000 && y <= 2100 ? y : null;
-}
-export const yearName = (y: number) => (y <= 0 ? `${Math.max(1, -y)} BCE` : y < 500 ? `${y} CE` : String(y));
 // The page is seen whole first; then each marked line has an even share.
 export const spotTimes = (s: SceneOf<"document">) => {
   const d = s.durationInSeconds, first = Math.min(1.5, d * 0.2);
@@ -163,5 +132,4 @@ export function questionTimes(s: SceneOf<"question">) {
   const ready = choice(s.choices.length) + 0.3;
   return { choice, ready, up: Math.max(ready + 0.5, s.answer.trim() ? d - Math.min(4.5, d * 0.35) : d - 0.3) };
 }
-export const mapArrival = (s: Scene) => (s.type === "map" && s.camera === "still" ? 0.5 : Math.min(s.durationInSeconds * 0.45, 2.6));
 const timelineAt = (i: number, n: number, seconds: number) => 0.5 + (i * Math.max(0.5, seconds - 1.6)) / n;

@@ -25,7 +25,7 @@ export const readable = (a: string, b: string) => (Math.max(shine(a), shine(b)) 
 
 // Lightness, strength and hue, evenly spaced to the eye (Oklab).
 type Tone = { l: number; c: number; h: number };
-function toneOf(r: number, g: number, b: number): Tone {
+export function toneOf(r: number, g: number, b: number): Tone {
   const [x, y, z] = [r, g, b].map((v) => linear(v / 255));
   const l = Math.cbrt(0.4122214708 * x + 0.5363325363 * y + 0.0514459929 * z), m = Math.cbrt(0.2119034982 * x + 0.6806995451 * y + 0.1073969566 * z), s = Math.cbrt(0.0883024619 * x + 0.2817188376 * y + 0.6299787005 * z);
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, k = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;

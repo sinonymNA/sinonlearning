@@ -49,7 +49,7 @@ export function Commands({ outside, onClose }: { outside: Outside; onClose: () =
         { name: "Redo", also: "forward again", run: s.redo },
         ...(layer?.kind === "image" ? [{ name: "Pop it", also: "sticker outline cartoon", run: s.pop }] : []),
         { name: sb.meta.captions === "off" ? "Turn captions on" : "Turn captions off", also: "subtitles words", run: () => s.setMeta({ captions: sb.meta.captions === "off" ? "pop" : "off" }) },
-        ...(scene.type === "map" ? [{ name: "New territory", also: "borders empire kingdom land country colony pick", run: () => s.startPicking(null) }, { name: "Draw round a territory", also: "borders outline", run: () => s.startPicking(null, -1, true) }] : []),
+        ...(scene.type === "map" ? [{ name: "New territory", also: "borders empire kingdom land country colony pick", run: () => s.startPicking(null) }, { name: "Draw round a territory", also: "borders outline", run: () => s.startPicking(null, -1, true) }, { name: "Draw a route", also: "journey march army trade stops path arrow", run: () => s.startSketch("route") }, { name: "Draw a front line", also: "war trench battle line army", run: () => s.startSketch("front") }, { name: "Divide land along a line", also: "cut partition treaty parallel split border", run: () => s.startSketch("cut") }] : []),
         ...(["16:9", "9:16", "1:1"] as const).filter((a) => a !== sb.meta.aspectRatio).map((a) => ({ name: { "16:9": "Make it wide", "9:16": "Make it tall", "1:1": "Make it square" }[a], also: { "16:9": "16:9 youtube landscape", "9:16": "9:16 vertical short reel tiktok phone portrait", "1:1": "1:1 instagram" }[a], run: () => s.update((x) => withAspect(x, a)) })),
         ...outside,
       ]),

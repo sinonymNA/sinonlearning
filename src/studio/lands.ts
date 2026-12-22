@@ -3,12 +3,13 @@
 // America" or a whole "France", so a storyboard stays readable and the shapes
 // follow real coasts, rivers and ridges. Pure.
 import type { MultiPolygon, Position } from "geojson";
+import { geoDistance } from "d3-geo";
 import { feature, merge, mesh } from "topojson-client";
 import type { GeometryCollection, GeometryObject, Topology } from "topojson-specification";
 import { prepareLand, prepareLines, type Strand } from "./lod.ts";
 
 export type LonLat = [number, number];
-type Props = { n: string; c: string; u: string };
+type Props = { n: string; c: string; u: string; was?: string[] }; // `was`: the land it was cut from
 export type Land = { i: number; name: string; country: string; full: string; center: LonLat; box: [number, number, number, number]; shape: Position[][][] };
 export type Shape = {
   fill: Strand[][];
@@ -73,10 +74,28 @@ export function heartOf(polygons: Position[][][]): LonLat {
 }
 
 const heartsOf = (polygons: Position[][][], fill: Strand[][]) => polygons.map((p, i) => ({ p, size: Math.abs(fill[i][0].area) })).sort((a, b) => b.size - a.size).filter((x, _, all) => x.size > all[0].size * 0.12).slice(0, 5).map((x) => heartOf([x.p]));
+// The places for its name, home first: an empire is named where it began, not
+// on its largest colony.
+const homes = new WeakMap<Shape, Map<string, LonLat[]>>();
+export function heartsFrom(s: Shape, home: LonLat | null): LonLat[] {
+  if (!home || s.hearts.length < 1) return s.hearts;
+  const key = home.join(), all = homes.get(s) ?? new Map<string, LonLat[]>(), had = all.get(key);
+  if (had) return had;
+  const mine = s.fill.find((p) => within(home, p[0].pts));
+  let out: LonLat[];
+  if (mine) {
+    const first = s.hearts.find((h) => within(h, mine[0].pts)) ?? heartOf([mine.map((r) => r.pts)]);
+    out = [first, ...s.hearts.filter((h) => h !== first)];
+  } else out = [...s.hearts].sort((a, b) => geoDistance(a, home) - geoDistance(b, home));
+  homes.set(s, all.set(key, out));
+  return out;
+}
 const outlines = (fill: Strand[][]) => {
-  const big = Math.max(...fill.map((p) => Math.abs(p[0].area)));
-  // A far island does not drag the camera away.
-  return fill.filter((p) => Math.abs(p[0].area) > big * 0.03).flatMap(([s]) => s.pts.filter((_, i) => i % Math.ceil(s.pts.length / 90) === 0) as LonLat[]);
+  if (!fill.length) return [];
+  const main = fill.reduce((a, b) => (Math.abs(b[0].area) > Math.abs(a[0].area) ? b : a))[0], big = Math.abs(main.area);
+  // A far island, or French Guiana, does not drag the camera away.
+  const far = (s: Strand) => Math.acos(Math.min(1, s.cap[0] * main.cap[0] + s.cap[1] * main.cap[1] + s.cap[2] * main.cap[2])) > 4 * (main.radius + s.radius);
+  return fill.filter(([s]) => Math.abs(s.area) > big * 0.03 && !(Math.abs(s.area) < big * 0.3 && far(s))).flatMap(([s]) => s.pts.filter((_, i) => i % Math.ceil(s.pts.length / 90) === 0) as LonLat[]);
 };
 
 export function readLands(topo: Topology): Lands {
@@ -84,7 +103,7 @@ export function readLands(topo: Topology): Lands {
   const shapes = feature(topo, set).features, tokens = new Map<string, number[]>(), whole = new Map<string, number[]>();
   const put = (m: Map<string, number[]>, k: string, i: number) => { const had = m.get(k); if (had) { if (!had.includes(i)) had.push(i); } else m.set(k, [i]); };
   const all = geoms.map((g, i): Land => {
-    const { n, c, u } = g.properties as Props, geo = shapes[i].geometry, shape = geo.type === "Polygon" ? [geo.coordinates] : geo.type === "MultiPolygon" ? geo.coordinates : [];
+    const { n, c, u, was } = g.properties as Props, geo = shapes[i].geometry, shape = geo.type === "Polygon" ? [geo.coordinates] : geo.type === "MultiPolygon" ? geo.coordinates : [];
     const box: Land["box"] = [180, 90, -180, -90];
     for (const p of shape) for (const [x, y] of p[0]) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
     const main = shape.length ? shape.reduce((a, b) => (Math.abs(flat(b[0])) > Math.abs(flat(a[0])) ? b : a))[0] : [[0, 0]];
@@ -92,6 +111,7 @@ export function readLands(topo: Topology): Lands {
     put(tokens, plain(c), i);
     if (u) put(tokens, plain(u), i); // Scotland, Wales, Puerto Rico
     put(tokens, plain(`${n}, ${c}`), i);
+    for (const whole of was ?? []) put(tokens, plain(whole), i); // still found by its old name
     return { i, name: n, country: c, full: `${n}, ${c}`, center: middle(main), box, shape };
   });
   const made = new Map<string, Shape>();

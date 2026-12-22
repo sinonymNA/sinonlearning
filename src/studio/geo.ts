@@ -8,6 +8,7 @@ import type { GeometryCollection, Topology } from "topojson-specification";
 import type { MultiPolygon } from "geojson";
 import type { GeoProjection } from "d3-geo";
 import { geoDistance, geoMercator, geoNaturalEarth1, geoOrthographic } from "d3-geo";
+import { cutWeb, topoOf, webOf, type Cut } from "./cut";
 import { readLands, type Lands } from "./lands";
 import { prepare, prepareLand, prepareLines, type Prepared, type Strand, type View } from "./lod";
 import type { CountryInfo } from "./places";
@@ -93,11 +94,21 @@ function useLoaded<T>(have: T | null, load: () => Promise<unknown>, what: string
 
 // Provinces for territories, and rivers and lakes: fetched only by a map that uses them.
 export type Water = { lakes: Strand[][]; rivers: { rank: number; lines: Strand[] }[] };
-const got: { lands: Lands | null; water: Water | null } = { lands: null, water: null }, asked: { lands?: Promise<Lands>; water?: Promise<Water> } = {};
+const got: { web: ReturnType<typeof webOf> | null; lands: Lands | null; water: Water | null } = { web: null, lands: null, water: null }, asked: { lands?: Promise<Lands>; water?: Promise<Water> } = {};
 const json = (file: string) => fetch(`/studio/map/${file}.json`).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json() as Promise<Topology>; });
-export const landsNow = () => got.lands;
+// The land as one map has it: whole, or cut along that map's own lines.
+const cutUp = new Map<string, Lands>();
+export function landsNow(cuts: Cut[] = []): Lands | null {
+  if (!got.lands || !got.web || !cuts.length) return got.lands;
+  const key = JSON.stringify(cuts), had = cutUp.get(key);
+  if (had) return had;
+  const made = readLands(topoOf(cuts.reduce(cutWeb, got.web)));
+  if (cutUp.size > 5) cutUp.delete(cutUp.keys().next().value!);
+  cutUp.set(key, made);
+  return made;
+}
 export const loadLands = (): Promise<Lands> =>
-  (asked.lands ??= json("lands").then((t) => (got.lands = readLands(t))).catch((e) => { asked.lands = undefined; throw e; }));
+  (asked.lands ??= json("lands").then((t) => { got.web = webOf(t); return (got.lands = readLands(t)); }).catch((e) => { asked.lands = undefined; throw e; }));
 const loadWater = (): Promise<Water> =>
   (asked.water ??= json("water").then((t) => {
     const { lakes, rivers } = t.objects as { lakes: GeometryCollection; rivers: GeometryCollection<{ scalerank: number }> };
@@ -107,9 +118,29 @@ const loadWater = (): Promise<Water> =>
       rivers: ranks.map((rank) => ({ rank, lines: prepareLines({ type: "MultiLineString", coordinates: feature(t, { ...rivers, geometries: rivers.geometries.filter((g) => (g.properties as { scalerank: number }).scalerank === rank) }).features.flatMap((f) => (f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [])) }) })),
     });
   }).catch((e) => { asked.water = undefined; throw e; }));
+// The heights of the world as shades of grey, one byte a point.
+export type Relief = { data: Uint8Array; w: number; h: number };
+const heights: { now: Relief | null; asked?: Promise<Relief> } = { now: null };
+const loadRelief = (): Promise<Relief> =>
+  (heights.asked ??= (async () => {
+    const img = new Image();
+    img.src = "/studio/map/relief.webp";
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight, data = new Uint8Array(w * h), rows = 240, c = document.createElement("canvas");
+    [c.width, c.height] = [w, rows];
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    for (let y = 0; y < h; y += rows) { // in strips: a phone has no room for it all at once
+      ctx.drawImage(img, 0, -y);
+      const px = ctx.getImageData(0, 0, w, Math.min(rows, h - y)).data;
+      for (let i = 0; i < px.length; i += 4) data[y * w + i / 4] = px[i];
+    }
+    return (heights.now = { data, w, h });
+  })().catch((e) => { heights.asked = undefined; throw e; }));
 const none = {} as never;
-export const useLands = (wanted: boolean): Lands | null => { const l = useLoaded(wanted ? got.lands : none, loadLands, "lands"); return wanted ? l : null; };
+export const useLands = (wanted: boolean, cuts?: Cut[]): Lands | null => { const l = useLoaded(wanted ? got.lands : none, loadLands, "lands"); return wanted && l ? landsNow(cuts) : null; };
 export const useWater = (wanted: boolean): Water | null => { const w = useLoaded(wanted ? got.water : none, loadWater, "water"); return wanted ? w : null; };
+
+export const useRelief = (): Relief | null => useLoaded(heights.now, loadRelief, "relief");
 
 export type LonLat = [number, number];
 export type Camera = { lon: number; lat: number; zoom: number };

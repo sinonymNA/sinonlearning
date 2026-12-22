@@ -42,7 +42,7 @@ export function Stage() {
   const stroke = useRef(0); // each drag is its own step to undo
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
-  const lands = useLandList(), { picking } = s;
+  const { picking } = s, lands = useLandList(scene.type === "map" ? scene.cuts : undefined);
   // While land is picked, the map is a plain working copy of itself.
   const board = useMemo(() => (picking && lands ? withScene(sb, picking.scene, (x) => (x.type === "map" ? pickScene(x, lands, picking) : x)) : sb), [sb, picking, lands]);
   const inputProps = useMemo(() => ({ storyboard: board }), [board]);
@@ -173,6 +173,14 @@ export function Stage() {
     if (s.outline && map) {
       const c = map.proj.invert?.([p.x * width, p.y * height]);
       if (!c || !c.every(Number.isFinite)) return s.say("That spot is off the map.");
+      const reach = 24 / p.scale, near = (q: LonLat | undefined) => { const at = q && map.toScreen(q); return !!at && Math.hypot(at[0] - p.x * width, at[1] - p.y * height) < reach; };
+      if (s.sketch) {
+        // The last point again: that is the end of the line. A pin nearby means the pin.
+        if (s.outline.length > 1 && near(s.outline[s.outline.length - 1])) return s.closeOutline();
+        const pin = s.sketch.what === "route" ? map.scene.pins.find((x) => near(x.coords)) : undefined;
+        if (s.outline.length < (s.sketch.what === "route" ? 26 : 80)) s.setOutline([...s.outline, pin?.coords ?? [round(c[0], 100), round(c[1], 100)]]);
+        return;
+      }
       const start = s.outline[0] && map.toScreen(s.outline[0]);
       // Back at the first point: the ring is closed.
       if (start && s.outline.length > 2 && Math.hypot(start[0] - p.x * width, start[1] - p.y * height) < 24 / p.scale) return s.closeOutline();
@@ -350,7 +358,7 @@ export function Stage() {
             )}
             </div>
             {picking && lands && !s.outline && <PickBar over={over} toPath={(l) => { const m = onScreen().map; return m ? geoPath(m.proj)({ type: "MultiPolygon", coordinates: l.shape }) ?? "" : ""; }} width={width} height={height} />}
-            {s.outline && <Sketch points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
+            {s.outline && <Sketch what={s.sketch?.what} onStop={s.dropSketch} points={s.outline} width={width} height={height} toScreen={() => onScreen().map?.toScreen} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
             {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
@@ -361,7 +369,7 @@ export function Stage() {
 
 // While land is picked: what is under the pointer, and how to pick.
 function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (l: Land) => string; width: number; height: number }) {
-  const { picking, setPicking, setOutline, stopPicking } = useStudio();
+  const { picking, setPicking, setOutline, startSketch, stopPicking } = useStudio();
   const [line, setLine] = useState("");
   const { focusCoords, zoom } = picking ?? {};
   useEffect(() => {
@@ -380,6 +388,7 @@ function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (
         <div className="pointer-events-auto flex gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" aria-pressed={picking.whole} className={`${chip} ${picking.whole ? "bg-[#F0BE4E] text-[#1F1A15]" : "bg-white text-[#1F1A15]"}`} onClick={() => setPicking({ whole: !picking.whole })}>Whole countries</button>
           <button type="button" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => setOutline([])}>Draw round it</button>
+          <button type="button" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => startSketch("cut")}>Divide</button>
           <button type="button" aria-label="Zoom out" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1 / 1.5)}>−</button>
           <button type="button" aria-label="Zoom in" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1.5)}>+</button>
           <button type="button" className={`${chip} bg-[#2B2119] text-white`} onClick={stopPicking}>Done</button>
@@ -390,7 +399,8 @@ function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (
 }
 
 // The territory being sketched, over the map.
-function Sketch({ points, width, height, toScreen, onDone, onKeep, onBack }: { points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onKeep?: () => void; onBack: () => void }) {
+const askFor = { route: ["Click where it starts", "Click each stop, then the end twice"], front: ["Click one end of the front", "Click along it, then the end twice"], cut: ["Click one side of the land, outside it", "Click across it, then the far side twice"] };
+function Sketch({ what, onStop, points, width, height, toScreen, onDone, onKeep, onBack }: { what?: keyof typeof askFor; onStop: () => void; points: [number, number][]; width: number; height: number; toScreen: () => ((p: LonLat) => [number, number] | null) | undefined; onDone: () => void; onKeep?: () => void; onBack: () => void }) {
   const [line, setLine] = useState<[number, number][]>([]);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -404,14 +414,15 @@ function Sketch({ points, width, height, toScreen, onDone, onKeep, onBack }: { p
   return (
     <>
       <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
-        {line.length > 1 && <path d={"M" + line.map((p) => p.join(" ")).join("L") + (line.length > 2 ? "Z" : "")} fill="#F0BE4E" fillOpacity={0.35} stroke="#2B2119" strokeWidth={5} strokeDasharray="16 12" strokeLinejoin="round" />}
+        {line.length > 1 && <path d={"M" + line.map((p) => p.join(" ")).join("L") + (line.length > 2 && !what ? "Z" : "")} fill={what ? "none" : "#F0BE4E"} fillOpacity={0.35} stroke="#2B2119" strokeWidth={5} strokeDasharray="16 12" strokeLinejoin="round" />}
         {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i ? 9 : 16} fill={i ? "#FFFFFF" : "#F0BE4E"} stroke="#2B2119" strokeWidth={5} />)}
       </svg>
       <div className="absolute inset-x-0 top-2 flex justify-center gap-2" {...stop}>
-        <span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">{points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
+        <span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">{what ? askFor[what][points.length ? 1 : 0] : points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
         {points.length > 0 && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onBack}>Undo point</button>}
-        {points.length > 2 && <button type="button" className="cursor-pointer rounded-lg bg-[#F0BE4E] px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onDone}>Done</button>}
+        {points.length > (what ? 1 : 2) && <button type="button" className="cursor-pointer rounded-lg bg-[#F0BE4E] px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onDone}>Done</button>}
         {points.length > 2 && onKeep && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onKeep}>Keep my line</button>}
+        {what && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onStop}>Cancel</button>}
       </div>
     </>
   );

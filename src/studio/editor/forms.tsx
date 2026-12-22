@@ -1,6 +1,6 @@
 // The inspector: every setting of the selected scene or layer.
 import { useDeferredValue, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
@@ -13,7 +13,9 @@ import { SceneStill } from "./Timeline";
 import { haloColors } from "../scenes/Layers";
 import { moveLayer } from "../actions";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, lime, ListField, note, NumberField, primary, Section, SelectField, SliderField, TextField, warn } from "./fields";
-import { TerritoriesForm } from "./Territories";
+import { FiguresForm } from "./Figures";
+import { FrontsForm } from "./Fronts";
+import { TerritoriesForm, YearField } from "./Territories";
 import { Trim } from "./Trim";
 import { fontPairIds, fontPairs } from "../themes";
 import { diveTimes, spotTimes } from "../sound";
@@ -23,6 +25,7 @@ import { Selfie } from "./Selfie";
 import { Words } from "./Words";
 import { LineMarker } from "./LineMarker";
 import { oldMap, storyAt } from "../era";
+import { routeSpan } from "../clock";
 import { keepMakers, useStudio } from "./store";
 
 const opt = (v: string) => v || undefined;
@@ -118,7 +121,7 @@ function Coords({ name, value, onChange }: { name: string; value: [number, numbe
 }
 
 function MapForm({ scene }: { scene: SceneOf<"map"> }) {
-  const { setScene: set, pinning, setPinning, sb } = useStudio();
+  const { setScene: set, pinning, setPinning, startSketch, sb } = useStudio();
   const { year } = storyAt(sb, sb.scenes.indexOf(scene));
   const pin = (i: number, p: Partial<Pin>, k = Object.keys(p).join()) => set({ pins: at(scene.pins, i, p) }, `pin${i}${k}`);
   const route = (i: number, p: Partial<Route>, k = Object.keys(p).join()) => set({ routes: at(scene.routes, i, p) }, `route${i}${k}`);
@@ -131,8 +134,9 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         <p className={note}>On the video: drag the map to move it, scroll to zoom, drag a pin to move it.</p>
         <SliderField label="Zoom" min={0.8} max={24} step={0.1} value={scene.zoom} show={(v) => `${v.toFixed(1)}×`} onChange={(zoom) => set({ zoom })} />
         <ChoiceField label="Map" value={scene.projection} options={[["orthographic", "Globe"], ["naturalEarth1", "Flat"], ["mercator", "Mercator"]]} onChange={(projection) => set({ projection })} />
-        <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"], ["follow", "Follow the land"]]} onChange={(camera) => set({ camera })} />
-        {scene.camera === "follow" && <p className={note}>{scene.areas.length ? "The camera frames the territories and moves as they change." : "Add a territory for it to follow."}</p>}
+        <ChoiceField label="Camera" value={scene.camera} options={[["fly", "Fly in"], ["push", "Slow push"], ["still", "Still"], ["follow", "Follow the story"]]} onChange={(camera) => set({ camera })} />
+        {scene.camera === "follow" && <p className={note}>{scene.areas.length + scene.pins.length + scene.routes.length + scene.fronts.length ? "The camera keeps everything on the map in view, and moves as more of it comes." : "Add a territory, a pin or a route for it to follow."}</p>}
+        <CheckField label="Mountains" checked={scene.relief} onChange={(relief) => set({ relief })} />
         <CheckField label="Rivers and lakes" checked={scene.water} onChange={(water) => set({ water })} />
         <ChoiceField label="Borders" value={scene.borders} options={[["auto", "Say they are modern"], ["none", "Leave them off"], ["plain", "Just draw them"]]} onChange={(borders) => set({ borders })} />
         {oldMap(year) && scene.borders !== "none" && <p className={note}>This part of the story is about {year}. The map only knows today’s borders, so it says so in the margin.</p>}
@@ -153,12 +157,15 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         {scene.highlights.length > 0 && <p className={note}>These are today&apos;s borders. Say so if the story is older than they are.</p>}
       </Section>
       <TerritoriesForm scene={scene} />
+      <FrontsForm scene={scene} />
+      <FiguresForm scene={scene} />
       <Section title={`Pins (${scene.pins.length})`}>
         <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[#F0BE4E]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
         {scene.pins.map((p, i) => (
           <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label={`Pin ${i + 1}`} value={p.label} onChange={(label) => pin(i, { label })} />
+              <YearField label="Date" hint="7 Dec 1941" value={p.year} onChange={(year) => pin(i, { year })} />
               <button type="button" className={iconButton} aria-label={`Remove pin ${i + 1}`} onClick={() => set({ pins: without(scene.pins, i) }, "")}><Trash2 size={15} /></button>
             </div>
             <div className="flex gap-2">
@@ -169,16 +176,18 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
         ))}
       </Section>
       <Section title={`Routes (${scene.routes.length})`}>
+        <button type="button" className={primary} onClick={() => startSketch("route")}><PenLine size={14} /> Draw a route</button>
         <button type="button" className={button} onClick={() => {
           const [lon, lat] = scene.focusCoords;
           const from = scene.pins[0]?.coords ?? scene.focusCoords;
           const to: [number, number] = scene.pins[1]?.coords ?? [lon > 170 ? lon - 8 : lon + 8, lat];
-          set({ routes: [...scene.routes, { from, to, style: "solid", arrow: true, bend: 0.22, traveller: "none" }] }, "");
-        }}><RouteIcon size={14} /> Add route</button>
+          set({ routes: [...scene.routes, { from, to, style: "solid", arrow: true, bend: 0.22, via: [], traveller: "none" }] }, "");
+        }}><RouteIcon size={14} /> Pin to pin</button>
         {scene.routes.map((r, i) => (
           <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label={`Route ${i + 1}`} value={r.label ?? ""} placeholder="Label" onChange={(v) => route(i, { label: opt(v) })} />
+              <YearField label="Date" hint="Aug 1914" value={r.year} onChange={(year) => route(i, { year })} />
               <button type="button" className={iconButton} aria-label={`Remove route ${i + 1}`} onClick={() => set({ routes: without(scene.routes, i) }, "")}><Trash2 size={15} /></button>
             </div>
             {scene.pins.length > 0 && (
@@ -194,6 +203,18 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
               <SelectField label="Line" value={r.style} options={[["solid", "Solid"], ["dashed", "Dashed"], ["army", "Army on the march"]]} onChange={(style) => route(i, { style })} />
               <ColorField label="Colour" value={r.color} onChange={(color) => route(i, { color })} />
             </div>
+            {r.style === "army" && (
+              <>
+                <CheckField label="It wastes away on the march" checked={r.left !== undefined} onChange={(on) => route(i, { left: on ? 0.4 : undefined })} />
+                {r.left !== undefined && <SliderField label="How much of it arrives" min={0.03} max={1} step={0.01} value={r.left} show={percent} onChange={(left) => route(i, { left })} />}
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={button} onClick={() => startSketch("route", i)}><PenLine size={14} /> Draw it again</button>
+              <span className={note}>{r.via.length ? `${r.via.length} stop${r.via.length > 1 ? "s" : ""} on the way.` : "Straight there."}</span>
+              {r.via.length > 0 && <button type="button" className={button} onClick={() => route(i, { via: [] })}>No stops</button>}
+            </div>
+            <SliderField label="Seconds on the way" min={0.4} max={Math.max(2, Math.floor(scene.durationInSeconds))} step={0.1} value={r.takes ?? Math.round(routeSpan(scene, i) * 10) / 10} show={(v) => `${v.toFixed(1)} s`} onChange={(takes) => route(i, { takes })} />
             <SliderField label="Bend" min={-0.6} max={0.6} step={0.02} value={r.bend} onChange={(bend) => route(i, { bend })} />
             <details>
               <summary className="cursor-pointer text-xs font-semibold text-[#6B5F50]">Coordinates</summary>

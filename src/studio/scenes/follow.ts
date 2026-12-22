@@ -1,16 +1,18 @@
-// The camera that follows a territory: it frames what is held at the start,
-// then moves to each new shape as it comes. Same input, same shot.
+// The camera that follows the story: it frames everything on the map at the
+// start (land, pins, routes), then moves as more of it comes. It stays where
+// it is when what is new is in view already. Same input, same shot.
 import { geoDistance } from "d3-geo";
 import { makeProjection, type Camera } from "../geo";
-import { held, type Lands, type LonLat } from "../lands";
+import { holdings } from "../holders";
+import type { Lands, LonLat } from "../lands";
 import type { MapScene } from "../schema";
-import { areaAt, mapArrival, stepSpan, stepTimes } from "../sound";
+import { areaAt, frontAt, frontTimes, mapArrival, pinAt, routeAt, routeSpan } from "../clock";
 import { inked } from "../land";
 
 type Cut = { at: number; glide: number; cam: Camera };
 const kept = new WeakMap<MapScene, Map<string, Cut[]>>();
 
-function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: number, titled: boolean): Camera {
+function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: number, titled: boolean, cap: number): Camera {
   // The middle, as the middle of the box on this very projection.
   const mean = points.reduce((n, [lon, lat]) => { const c = Math.cos((lat * Math.PI) / 180); return [n[0] + c * Math.cos((lon * Math.PI) / 180), n[1] + c * Math.sin((lon * Math.PI) / 180), n[2] + Math.sin((lat * Math.PI) / 180)]; }, [0, 0, 0]);
   let cam: Camera = { lon: (Math.atan2(mean[1], mean[0]) * 180) / Math.PI, lat: (Math.atan2(mean[2], Math.hypot(mean[0], mean[1])) * 180) / Math.PI, zoom: 1 };
@@ -24,7 +26,7 @@ function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: n
     }
     if (!Number.isFinite(box[0])) return cam;
     const mid = proj.invert?.([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]);
-    const zoom = Math.min(11, Math.max(0.85, cam.zoom * Math.min((w * 0.76) / Math.max(1, box[2] - box[0]), (h * (titled ? 0.56 : 0.64)) / Math.max(1, box[3] - box[1]))));
+    const zoom = Math.min(cap, Math.max(0.85, cam.zoom * Math.min((w * 0.76) / Math.max(1, box[2] - box[0]), (h * (titled ? 0.56 : 0.64)) / Math.max(1, box[3] - box[1]))));
     cam = mid && mid.every(Number.isFinite) ? { lon: mid[0], lat: Math.max(-70, Math.min(72, mid[1])), zoom } : { ...cam, zoom };
   }
   return cam;
@@ -33,19 +35,27 @@ function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: n
 function cutsOf(s: MapScene, lands: Lands, w: number, h: number): Cut[] {
   const key = `${w}x${h}`, had = kept.get(s)?.get(key);
   if (had) return had;
-  const sets = s.areas.map((a) => (a.lands.length || a.steps.length ? held(lands, a) : null)), times = s.areas.map((_, i) => [areaAt(s, i), ...stepTimes(s, i)]);
-  const moments = times.flatMap((t, i) => t.map((at, k) => ({ at, i, k, glide: k ? stepSpan(t.slice(1), k - 1) + 0.5 : 1.6 }))).filter((m) => m.at < 120).sort((a, b) => a.at - b.at);
-  const now = s.areas.map(() => -1), cuts: Cut[] = [];
-  moments.forEach((m, n) => {
-    now[m.i] = m.k;
+  type Beat = { at: number; glide: number; points: LonLat[]; area: number; until?: number };
+  const own = holdings(s, lands), titled = !!(s.headline || s.subtitle), round = ([x, y]: LonLat): LonLat[] => [[x - 1.2, y - 0.9], [x + 1.2, y + 0.9]].map(([a, b]) => [a, Math.max(-85, Math.min(85, b))]);
+  const beats: Beat[] = [
+    ...s.areas.flatMap((a, i): Beat[] => (own[i].length ? own[i].map((h, k) => ({ at: h.at, glide: k ? h.span + 0.5 : 1.6, points: h.ids.length ? lands.shapeOf(h.ids).points : [], area: i, until: a.until })) : [{ at: areaAt(s, i), glide: 1.6, points: a.points.length > 2 ? inked(a.points) : [], area: i, until: a.until }])),
+    ...s.pins.map((p, i): Beat => ({ at: pinAt(s, i), glide: 1.4, points: round(p.coords), area: -1 })),
+    ...s.routes.map((r, i): Beat => ({ at: routeAt(s, i), glide: Math.max(1.2, Math.min(2, routeSpan(s, i))), points: [r.from, ...r.via, r.to].flatMap(round), area: -1 })),
+    ...s.fronts.flatMap((x, i): Beat[] => { const t = frontTimes(s, i); return [x.points, ...x.steps.map((k) => k.points)].map((points, k) => ({ at: k ? t[k - 1] : frontAt(s, i), glide: 1.6, points: points.flatMap(round), area: 1000 + i, until: x.until })); }),
+  ].filter((b) => b.at < 120).sort((a, b) => a.at - b.at);
+  const cuts: Cut[] = [];
+  beats.forEach((m, n) => {
     // Things that change together are one move.
-    if (moments[n + 1] && moments[n + 1].at - m.at < 0.4) return;
-    const points = s.areas.flatMap((a, i) => {
-      if (now[i] < 0 || (a.until !== undefined && a.until <= m.at)) return [];
-      const ids = sets[i]?.[now[i]] ?? [];
-      return ids.length ? lands.shapeOf(ids).points : a.points.length > 2 ? inked(a.points) : [];
-    });
-    if (points.length) cuts.push({ at: m.at, glide: m.glide, cam: frameOf(points, s.projection, w, h, !!(s.headline || s.subtitle)) });
+    if (beats[n + 1] && beats[n + 1].at - m.at < 0.4) return;
+    const past = beats.slice(0, n + 1), shown = past.filter((b, k) => (b.area < 0 || !past.slice(k + 1).some((o) => o.area === b.area)) && !(b.until !== undefined && b.until <= m.at));
+    const points = shown.flatMap((b) => b.points);
+    if (!points.length) return;
+    const cam = frameOf(points, s.projection, w, h, titled, shown.some((b) => b.area >= 0 && b.points.length) ? 30 : 14), last = cuts.at(-1)?.cam;
+    if (last) {
+      const p = makeProjection(s.projection, last, w, h)([cam.lon, cam.lat]);
+      if (p && Math.hypot((p[0] - w / 2) / w, (p[1] - h / 2) / h) < 0.07 && Math.abs(Math.log(cam.zoom / last.zoom)) < 0.2) return;
+    }
+    cuts.push({ at: m.at, glide: m.glide, cam });
   });
   const all = kept.get(s) ?? new Map<string, Cut[]>();
   kept.set(s, all.set(key, cuts));
@@ -68,3 +78,5 @@ export function followed(s: MapScene, lands: Lands | null, seconds: number, w: n
   // Never quite still.
   return { ...cam, zoom: cam.zoom * (1 + 0.035 * (seconds / s.durationInSeconds)) };
 }
+// When it moves on, for whatever has to be laid out again there.
+export const cutTimes = (s: MapScene, lands: Lands | null, w: number, h: number) => (lands && s.camera === "follow" ? cutsOf(s, lands, w, h).slice(1).map((c) => c.at) : []);

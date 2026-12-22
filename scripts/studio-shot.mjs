@@ -19,7 +19,8 @@ try {
   if (sb.meta.aspectRatio) { delete sb.meta.width; delete sb.meta.height }
   await box.fill(JSON.stringify(sb))
   await page.waitForTimeout(1200)
-  for (const text of await page.getByRole('alert').allInnerTexts()) if (text.trim()) console.log(text)
+  const wrong = (await page.getByRole('alert').allInnerTexts()).filter((t) => t.trim())
+  if (wrong.length) throw new Error('That storyboard was refused:\n' + wrong.join('\n'))
   await page.screenshot({ path: `${out}/page.png` })
   let from = 0
   const all = sb.scenes.map((s) => { const t = from + s.durationInSeconds * 0.82; from += s.durationInSeconds; return t })

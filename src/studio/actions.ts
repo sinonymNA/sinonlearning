@@ -1,9 +1,9 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
 import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type OwnLook, type Scene, type Storyboard } from "./schema.ts";
-import { diveTimes, stepTimes } from "./sound.ts";
+import { diveTimes, frontTimes, HIDDEN, stepTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
 import { cameraAt } from "./camera.ts";
-import { shiftMoments } from "./moments.ts";
+import { fixDates, momentsOf, retime, shiftMoments } from "./moments.ts";
 import { themes, type FontPairId, type Theme, type ThemeId } from "./themes.ts";
 
 export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
@@ -54,7 +54,7 @@ export function moveLayer(sb: Storyboard, sceneId: string, id: string, by: 1 | -
 // go to the half they are seen in, and narration divides at a line break.
 export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
   const i = sb.scenes.findIndex((s) => s.id === id);
-  const s = sb.scenes[i];
+  const s = sb.scenes[i] && fixDates(sb.scenes[i]);
   const cut = Math.round(at * 10) / 10;
   if (!s || cut < 1 || s.durationInSeconds - cut < 1) return sb;
   const lines = captionChunks(s.narrationText, 60);
@@ -79,7 +79,13 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
       .map((l) => ({ ...l, start: Math.max(0, l.start - cut), end: l.end === undefined ? undefined : l.end - cut, enter: l.start < cut ? "none" : l.enter, ...(l.kind === "image" && l.mediaType === "video" ? { startFromSeconds: l.startFromSeconds + cut } : {}) })),
   } as Scene;
   // What the first half never reaches is not in it.
-  if (s.type === "map" && first.type === "map") first.areas = s.areas.map((a, k) => { const t = stepTimes(s, k); return { ...a, steps: a.steps.map((x, j) => ({ ...x, at: t[j] })).filter((x) => x.at < cut) }; });
+  if (s.type === "map" && first.type === "map") {
+    const reached = <T extends { at?: number }>(steps: T[], t: number[]) => steps.map((x, j) => ({ ...x, at: t[j] })).filter((x) => x.at < cut);
+    first.areas = s.areas.map((a, k) => ({ ...a, steps: reached(a.steps, stepTimes(s, k)) }));
+    first.fronts = s.fronts.map((a, k) => ({ ...a, steps: reached(a.steps, frontTimes(s, k)) }));
+    // Kept but never shown, so that the others keep their colours.
+    Object.assign(first, retime(first, Object.fromEntries(momentsOf(s).filter((m) => m.own && m.at >= cut && /^(pins|routes|areas|fronts):\d+$/.test(m.key)).map((m) => [m.key, HIDDEN]))));
+  }
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
   let rest = second;
   if (s.type === "dive") {

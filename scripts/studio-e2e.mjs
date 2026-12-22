@@ -791,6 +791,83 @@ const tests = {
     return 'drawn round, tapped, named and dated'
   },
 
+  // The map tools: a route, a front and a cut drawn on the map; numbers; the atlas; a border file.
+  async mapping() {
+    const { page, errors, outside, close } = await open()
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'War', soundEffects: false }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 8, projection: 'mercator', camera: 'still', focusCoords: [10, 48], zoom: 7, pins: [{ label: 'Berlin', coords: [13.4, 52.5] }] }] })
+    const map = async () => (await board(page)).scenes[0]
+    const openTo = async (name) => { const d = page.locator('details', { has: page.locator('summary', { hasText: name }) }).last(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').first().click() }
+    const at = async (x, y) => { await page.mouse.click(...(await stageAt(page, x, y))); await page.waitForTimeout(80) }
+    const draw = async (first, ...points) => { await page.getByText(first).waitFor(); for (const p of points) await at(...p); await at(...points.at(-1)) }
+    // A route with a stop; the last point again ends it.
+    await openTo(/^Routes/)
+    await button(page, 'Draw a route').click()
+    await draw('Click where it starts', [0.3, 0.6], [0.45, 0.5], [0.6, 0.6])
+    let s = await map()
+    assert.deepEqual([s.routes.length, s.routes[0].via.length], [1, 1])
+    assert.ok(s.routes[0].from[0] < s.routes[0].via[0][0] && s.routes[0].via[0][1] > s.routes[0].to[1])
+    // A front line that moves, with days for dates.
+    await openTo(/^Front lines/)
+    await button(page, 'Draw a front line').click()
+    await draw('Click one end of the front', [0.4, 0.3], [0.42, 0.5], [0.4, 0.7])
+    await openTo(/^Front lines/)
+    await page.getByRole('textbox', { name: 'Front line 1' }).fill('West')
+    await page.getByTestId('front-0').getByLabel('On this date').fill('6 June 1944')
+    await button(page, 'It moves: draw it there').click()
+    await draw('Click one end of the front', [0.55, 0.3], [0.56, 0.7])
+    s = await map()
+    assert.deepEqual([s.fronts[0].label, Math.floor(s.fronts[0].year), s.fronts[0].points.length, s.fronts[0].steps.length], ['West', 1944, 3, 1])
+    assert.ok(s.fronts[0].steps[0].year > s.fronts[0].year)
+    // A line in the sea divides nothing; one through France does, and either half can be held.
+    await openTo(/^Territories/)
+    await button(page, 'Divide land along a line').click()
+    await draw('Click one side of the land', [0.02, 0.4], [0.03, 0.45])
+    assert.equal((await map()).cuts.length, 0)
+    await openTo(/^Territories/)
+    await button(page, 'Divide land along a line').click()
+    await draw('Click one side of the land', [0.05, 0.5], [0.7, 0.55])
+    assert.equal((await map()).cuts.length, 1)
+    await openTo(/^Territories/)
+    await button(page, 'New territory').click()
+    await page.getByTestId('pickbar').waitFor()
+    await at(0.45, 0.45)
+    await page.getByTestId('pickbar').getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('textbox', { name: 'Territory 1' }).fill('North')
+    await page.getByLabel('Where its borders come from').fill('Test atlas')
+    await button(page, 'Keep').click()
+    s = await map()
+    assert.deepEqual([s.areas.length, s.areas[0].source], [1, 'Test atlas'])
+    // Out of the atlas, and into its countries.
+    await openTo(/^Territories/)
+    await page.getByRole('group', { name: 'My atlas' }).getByRole('button', { name: /^North/ }).click()
+    assert.equal((await map()).areas.length, 2)
+    // Numbers, with a land that is not there named.
+    await openTo(/^Numbers on land/)
+    await page.getByLabel(/^Paste a table/).fill('France\t38,000\nGermany\t51,000\nAtlantis\t9')
+    await page.getByText(/Not on this map: Atlantis/).waitFor()
+    await page.getByLabel('Who counted it').fill('A yearbook')
+    s = await map()
+    assert.deepEqual([s.figures.items.length, s.figures.source], [3, 'A yearbook'])
+    // A border file read on this device.
+    const ring = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]], f = (FromYear, ToYear, ...r) => ({ type: 'Feature', properties: { Name: 'Test Empire', FromYear, ToYear }, geometry: { type: 'MultiPolygon', coordinates: r } })
+    await openTo(/^Territories/)
+    await page.getByLabel('Open a border file').setInputFiles({ name: 'old.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: [f(1500, 1600, ring(-10, 35.8, 3.4, 43.6)), f(1601, 1700, ring(-10, 35.8, 3.4, 43.6), ring(6, 36, 19, 47))] })) })
+    await page.getByLabel('Find a state').fill('test')
+    await page.getByTestId('border-file').getByRole('button', { name: /^Test Empire/ }).click()
+    s = await map()
+    assert.deepEqual([s.areas[2].label, s.areas[2].year, s.areas[2].steps.length, s.areas[2].source], ['Test Empire', 1500, 1, 'old'])
+    // All of it at once, with mountains, still draws, and comes out as a video.
+    await setBoard(page, { ...(await board(page)), scenes: [{ ...s, relief: true, water: true, durationInSeconds: 3 }] })
+    const { path } = await render(page, 'mapping')
+    assert.ok(Number(probe(path)[0].nb_read_packets) >= 80)
+    assert.equal(await page.getByText('could not be drawn').count(), 0)
+    assert.ok(outside.every((x) => /remotion/.test(x.url)), JSON.stringify(outside))
+    assert.deepEqual(errors, [])
+    await close()
+    return 'route, front, cut, numbers, atlas and border file'
+  },
+
   // A document read line by line, a look from a picture.
   async tools() {
     const { page, errors, close } = await open()

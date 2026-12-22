@@ -1,28 +1,32 @@
 // Territories: which land, in which year, and how it changed.
 import { useEffect, useMemo, useState } from "react";
-import { MousePointerClick, PenLine, Plus, Search, Trash2, X } from "lucide-react";
+import { BookMarked, MousePointerClick, PenLine, Plus, Scissors, Search, Split, Trash2, X } from "lucide-react";
+import type { Cut } from "../cut";
 import { landsNow, loadLands } from "../geo";
+import { breakUp, holdings } from "../holders";
+import { plateOf } from "../atlas";
+import { AtlasShelf, keepPlate } from "./Atlas";
 import { held, landIds, landInside, landNames, searchLands, unknown, withLand, type Lands } from "../lands";
 import type { Area, SceneOf } from "../schema";
-import { readYear, yearName } from "../sound";
+import { readYear, yearName } from "../dates";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, primary, Section, TextField } from "./fields";
 import { useStudio } from "./store";
 
-export function useLandList(): Lands | null {
-  const [lands, setLands] = useState(landsNow);
+export function useLandList(cuts?: Cut[]): Lands | null {
+  const [ready, setReady] = useState(() => !!landsNow());
   useEffect(() => {
     let live = true;
-    if (!lands) loadLands().then((l) => live && setLands(l)).catch(() => undefined);
+    if (!ready) loadLands().then(() => live && setReady(true)).catch(() => undefined);
     return () => { live = false; };
-  }, [lands]);
-  return lands;
+  }, [ready]);
+  return useMemo(() => (ready ? landsNow(cuts) : null), [ready, cuts]);
 }
 
-function YearField({ label, value, onChange }: { label: string; value?: number; onChange: (v: number | undefined) => void }) {
+export function YearField({ label, value, hint = "44 BCE", onChange }: { label: string; value?: number; hint?: string; onChange: (v: number | undefined) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <div className="w-24 shrink-0" onBlur={() => setDraft(null)}>
-      <TextField label={label} value={draft ?? (value === undefined ? "" : yearName(value))} placeholder="44 BCE" onChange={(v) => {
+    <div className="w-28 shrink-0" onBlur={() => setDraft(null)}>
+      <TextField label={label} value={draft ?? (value === undefined ? "" : yearName(value))} placeholder={hint} onChange={(v) => {
         setDraft(v);
         const y = readYear(v);
         if (y !== null) onChange(y);
@@ -59,10 +63,10 @@ const short = (names: string[]) => {
 };
 
 function Territory({ scene, a, i, lands }: { scene: SceneOf<"map">; a: Area; i: number; lands: Lands | null }) {
-  const { setScene, picking, startPicking, stopPicking } = useStudio();
+  const { setScene, picking, startPicking, stopPicking, say } = useStudio();
   const put = (p: Partial<Area>, key = "") => setScene({ areas: scene.areas.map((x, j) => (j === i ? { ...x, ...p } : x)) }, key && `a${i}${key}`);
   const on = picking?.scene === scene.id && picking.i === i ? picking.step : null;
-  const sets = lands ? held(lands, a) : null;
+  const sets = lands ? held(lands, a) : null, final = lands ? holdings(scene, lands)[i]?.at(-1)?.ids ?? [] : [], countries = new Set(final.map((x) => lands!.all[x].country)).size;
   const add = (step: number, token: string) => lands && put(withLand(lands, a, step, landIds(lands, [token]), true));
   const pick = (step: number) => (
     <button type="button" aria-pressed={on === step} className={button + (on === step ? " !bg-[#F0BE4E]" : "")} onClick={() => (on === step ? stopPicking() : startPicking(i, step))}><MousePointerClick size={14} /> {on === step ? "Done" : "Pick land"}</button>
@@ -109,11 +113,23 @@ function Territory({ scene, a, i, lands }: { scene: SceneOf<"map">; a: Area; i: 
             startPicking(i, a.steps.length);
           }}><Plus size={14} /> It grows or shrinks</button>
         )}
+        {!byHand && lands && countries > 1 && scene.areas.length < 24 && (
+          <button type="button" className={button} onClick={() => {
+            const last = [a.year, ...a.steps.map((s) => s.year)].findLast((y) => y !== undefined), when = last === undefined ? { at: Math.round(scene.durationInSeconds * 6) / 10 } : { year: Math.floor(last) + 1 };
+            const parts = breakUp(scene, lands, i, when);
+            setScene({ areas: [...scene.areas, ...parts], oneHolder: true }, "");
+            say(parts.length < countries ? `There was room for the ${parts.length} largest of its ${countries} countries.` : `${parts.length} new territories, one for each country of today. Set the year each one leaves.`);
+          }}><Split size={14} /> Breaks into its countries</button>
+        )}
       </div>
-      <ChoiceField label="Drawn as" value={a.style} options={[["held", "Held"], ["occupied", "Occupied"], ["claimed", "Claimed"]]} onChange={(style) => put({ style })} />
+      <ChoiceField label="Drawn as" value={a.style} options={[["held", "Held"], ["occupied", "Occupied"], ["claimed", "Claimed"], ["disputed", "Disputed"], ["vassal", "Pays tribute"], ["uncertain", "Uncertain"]]} onChange={(style) => put({ style })} />
       <div className="flex gap-2">
         <ColorField label="Colour" value={a.color} onChange={(color) => put({ color }, "c")} />
         <NumberField label="Gone after (seconds)" min={0} max={120} step={0.5} value={a.until ?? scene.durationInSeconds} onChange={(v) => put({ until: v >= scene.durationInSeconds ? undefined : v }, "u")} />
+      </div>
+      <div className="flex items-end gap-2">
+        <TextField label="Where its borders come from" value={a.source} placeholder="Atlas, page" onChange={(source) => put({ source }, "src")} />
+        {a.label.trim() && (a.lands.length > 0 || byHand) && <button type="button" className={button} onClick={() => { keepPlate(plateOf(a, scene.cuts)); say(`${a.label} is in your atlas.`); }}><BookMarked size={14} /> Keep</button>}
       </div>
       {byHand && <CheckField label="Colour the sea too" checked={a.overSea} onChange={(overSea) => put({ overSea })} />}
       {sets && a.steps.length > 0 && <p className={note}>{sets[0].length} land{sets[0].length === 1 ? "" : "s"} at the start, {sets.at(-1)!.length} at the end. Set the moment of each change under Timing.</p>}
@@ -122,8 +138,8 @@ function Territory({ scene, a, i, lands }: { scene: SceneOf<"map">; a: Area; i: 
 }
 
 export function TerritoriesForm({ scene }: { scene: SceneOf<"map"> }) {
-  const { startPicking, picking, setScene } = useStudio(), lands = useLandList();
-  const full = scene.areas.length >= 12, dated = scene.areas.some((a) => a.year !== undefined || a.steps.some((s) => s.year !== undefined));
+  const { startPicking, startSketch, picking, setScene } = useStudio(), lands = useLandList(scene.cuts);
+  const full = scene.areas.length >= 24, dated = scene.areas.some((a) => a.year !== undefined || a.steps.some((s) => s.year !== undefined));
   return (
     <Section title={`Territories (${scene.areas.length})`} open={scene.areas.length > 0}>
       {!picking && !full && (
@@ -132,8 +148,23 @@ export function TerritoriesForm({ scene }: { scene: SceneOf<"map"> }) {
           <button type="button" className={button} onClick={() => startPicking(null, -1, true)}><PenLine size={14} /> Draw round it</button>
         </div>
       )}
-      <p className={note}>Borders as they were, built from real provinces. They are today&apos;s provinces, so an old border is close, not exact. What belonged to whom is your research: name the source in the credits.</p>
+      <p className={note}>Borders as they were, built from real provinces. They are today&apos;s provinces, so an old border is close, not exact. What belonged to whom is your research: note the source under each one, and it goes in the credits.</p>
+      {!full && <AtlasShelf scene={scene} lands={lands} />}
       {scene.areas.map((a, i) => <Territory key={i} scene={scene} a={a} i={i} lands={lands} />)}
+      {scene.areas.length > 0 && (
+        <>
+          <CheckField label="Land has one holder at a time" checked={scene.oneHolder} onChange={(oneHolder) => setScene({ oneHolder })} />
+          <CheckField label="The old border lingers after a change" checked={scene.oldBorder} onChange={(oldBorder) => setScene({ oldBorder })} />
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={button} onClick={() => startSketch("cut")}><Scissors size={14} /> Divide land along a line</button>
+        {scene.cuts.map((_, i) => <button key={i} type="button" className={button} aria-label={`Undo cut ${i + 1}`} onClick={() => {
+          // Halves that are gone become the whole again.
+          const cuts = scene.cuts.filter((_, k) => k !== i), after = landsNow(cuts), whole = (names: string[]) => [...new Set(names.map((n) => (after && unknown(after, [n]).length ? n.replace(/ \([a-z ,]+\)/, "") : n)))];
+          setScene({ cuts, areas: scene.areas.map((a) => ({ ...a, lands: whole(a.lands), steps: a.steps.map((s) => ({ ...s, add: whole(s.add), drop: whole(s.drop) })) })) }, "");
+        }}>Line {i + 1} <X size={13} /></button>)}
+      </div>
       {dated && <CheckField label="Show the year on the map" checked={scene.clock} onChange={(clock) => setScene({ clock })} />}
     </Section>
   );

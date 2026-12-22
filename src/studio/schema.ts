@@ -124,11 +124,16 @@ const base = {
   layers: z.array(layerSchema).default([]),
 };
 
+// A date as one number: 1941 is a year, a fraction of it the month and day
+// (dates.ts reads and writes them). Below 0: BCE.
+const year = z.number().min(-5000).max(2101).optional();
+
 export const pinSchema = z.object({
   label: z.string().default(""),
   coords: lonLat,
   color: themed,
   style: z.enum(["dot", "flag", "city", "burst"]).default("dot"),
+  year, // it appears when the clock on the map gets there
   at: when,
 });
 
@@ -140,15 +145,36 @@ export const routeSchema = z.object({
   style: z.enum(["solid", "dashed", "army"]).default("solid"),
   arrow: z.boolean().default(true),
   bend: z.number().min(-1).max(1).default(0.22),
+  via: z.array(lonLat).max(24).default([]), // stops on the way: it halts at each
+  takes: z.number().min(0.2).max(60).optional(), // seconds from start to end
+  left: z.number().min(0.03).max(1).optional(), // an army: the share of it that arrives, drawn as its width
   traveller: z.enum(["none", "ship", "train", "plane", "truck", "coins", "wheat", "swords", "scroll"]).default("none"),
+  year,
   at: when,
+});
+
+// Solid; striped; an open outline; crossed by rival claims; a pale land that
+// pays tribute; or known only roughly.
+export const areaStyles = ["held", "occupied", "claimed", "disputed", "vassal", "uncertain"] as const;
+
+// A front line: where two armies met, and how it moved. The teeth point at
+// whoever is being pushed back.
+export const frontSchema = z.object({
+  label: z.string().default(""),
+  color: themed,
+  points: z.array(lonLat).min(2).max(80),
+  year,
+  steps: z.array(z.object({ year, at: when, points: z.array(lonLat).min(2).max(80) })).max(24).default([]),
+  flip: z.boolean().default(false), // the teeth on the other side
+  ground: z.boolean().default(true), // the ground it has crossed since the start is marked
+  at: when,
+  until: when,
 });
 
 // Land that somebody held. It is made of real provinces by name ("Virginia,
 // United States of America", or a whole "France"), or drawn by hand as a ring
 // of points that the coast trims. It can change in dated steps.
 const lands = z.array(z.string().max(120)).max(600).default([]);
-const year = z.number().int().min(-5000).max(2100).optional(); // below 0: BCE
 export const areaSchema = z.object({
   label: z.string().default(""),
   color: themed,
@@ -156,11 +182,14 @@ export const areaSchema = z.object({
   points: z.array(lonLat).max(80).default([]),
   year, // when it looked like this: the clock on the map reads it
   steps: z.array(z.object({ year, at: when, add: lands, drop: lands })).max(24).default([]),
-  style: z.enum(["held", "occupied", "claimed"]).default("held"), // solid, striped, or an open outline
+  style: z.enum(areaStyles).default("held"),
   overSea: z.boolean().default(false),
   at: when,
   until: when, // when it is lost; left out: until the scene ends
+  source: z.string().max(200).default(""), // the atlas or book its borders come from
 });
+
+export const cutSchema = z.object({ line: z.array(lonLat).min(2).max(80), lands: z.array(z.string().max(120)).max(600).optional() });
 
 export const mapSceneSchema = z.object({
   ...base,
@@ -171,9 +200,24 @@ export const mapSceneSchema = z.object({
   camera: z.enum(["fly", "push", "still", "follow"]).default("fly"), // "follow" keeps the territories in frame as they change
   pins: z.array(pinSchema).default([]),
   routes: z.array(routeSchema).default([]),
-  areas: z.array(areaSchema).max(12).default([]),
+  areas: z.array(areaSchema).max(24).default([]),
+  fronts: z.array(frontSchema).max(8).default([]),
+  cuts: z.array(cutSchema).max(24).default([]), // provinces divided along a line, in order
+  oldBorder: z.boolean().default(false), // after a change, the border that was stays on as a broken line for a while
+  oneHolder: z.boolean().default(false), // what one territory wins, another loses in the same moment
   clock: z.boolean().default(true), // the year on the map, when its land has years
   water: z.boolean().default(false), // rivers and lakes
+  relief: z.boolean().default(false), // mountains, as shade
+  // Figures by land: as a tint in even bands, or as circles by size.
+  figures: z.object({
+    items: z.array(z.object({ land: z.string().max(120), value: z.number() })).max(250),
+    as: z.enum(["tint", "circles"]).default("tint"),
+    label: z.string().default(""), // what is counted, and when
+    unit: z.string().max(8).default(""), // "%", "$"
+    source: z.string().default(""),
+    color: themed,
+    at: when,
+  }).optional(),
   // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
   highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when })).default([]),
   // The land carries today's borders. "auto" says so on a map of an older time; "none" leaves them off.
@@ -393,6 +437,7 @@ export type Meta = z.infer<typeof metaSchema>;
 export type Storyboard = z.infer<typeof storyboardSchema>;
 export type VersusLayout = (typeof versusLayouts)[number];
 export type Halo = (typeof halos)[number];
+export type Front = z.infer<typeof frontSchema>;
 export type Area = z.infer<typeof areaSchema>;
 export type Shot = Scene["shots"][number];
 export type Look = (typeof looks)[number];
@@ -466,7 +511,7 @@ export const newId = (name: string) => `${name}-${Math.random().toString(36).sli
 
 const starters: Record<SceneType, object> = {
   title: { durationInSeconds: 4, title: "Your *big* title", kicker: "Chapter one" },
-  map: { durationInSeconds: 6, focusCoords: [15, 25], zoom: 1.4, headline: "Where it happened", water: true },
+  map: { durationInSeconds: 6, focusCoords: [15, 25], zoom: 1.4, headline: "Where it happened", water: true, relief: true, oneHolder: true, oldBorder: true },
   framedClip: { durationInSeconds: 6 },
   dataCallout: { durationInSeconds: 6, headline: "The number that matters", metric: "100" },
   quote: { durationInSeconds: 6, quote: "Type the quote, and star the *words that matter*.", speaker: "Who said it" },

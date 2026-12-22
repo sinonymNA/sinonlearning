@@ -74,7 +74,7 @@ export function notesFor(sb: Storyboard): Note[] {
     const { year } = storyAt(sb, i);
     const wrong = s.type === "map" ? s.highlights.map((h) => outOfTime(h.country, year)).find(Boolean) : null;
     if (wrong) add(s, "Proof", `${wrong} A pin or a label is safer than the colour, or say so out loud.`);
-    if (s.type === "map" && s.areas.some((a) => [a.year, ...a.steps.map((x) => x.year)].filter((y) => y !== undefined).some((y, i, all) => i > 0 && y < all[i - 1]))) add(s, "Proof", "The years on this map run backwards. Put its changes in order.");
+    if (s.type === "map" && [...s.areas, ...s.fronts].some((a) => [a.year, ...a.steps.map((x) => x.year)].filter((y) => y !== undefined).some((y, i, all) => i > 0 && y < all[i - 1]))) add(s, "Proof", "The years on this map run backwards. Put its changes in order.");
     if (s.type === "map" && s.borders === "plain" && oldMap(year)) add(s, "Proof", `These borders are today's, and the story is in ${year}. Let the map say so, or leave the borders off.`);
     const own = sceneYears(s), when = own.length ? [Math.min(...own), Math.max(...own)] : year === undefined ? null : [year, year];
     if (when) for (const p of pictures(s)) {
