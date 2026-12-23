@@ -24,7 +24,7 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 | 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Done, see below |
 | 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | Done, see below |
 | 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | Done, see below |
-| 6 | Release checks, guide | Under way |
+| 6 | Release checks, guide | Done, see below |
 
 ### Milestone 1: what was checked
 
@@ -86,6 +86,33 @@ Measured: 35 s of 1080p film exported in 84 s in headless Chromium with software
 - **Accessibility**: axe-core (WCAG 2 A and AA) on the home page, all eight panels with every section open, a thing's inspector, shortcuts and the export window: one contrast fault, fixed. The canvas itself is not covered by it.
 - Tests: `studioStrips.test.mjs`. Browser parts `captions`, `rhythm`, `sounds` (listens to the exported file), `pieces`.
 
+### Milestone 6: release checks
+
+- **Real films, taken apart** (`scripts/econ-exports.mjs`): burger and car in full at 1920x1080, burger in full at 1080x1920, payday with an imported sound, three or four scenes of every other film. Each is H.264, has every frame, lasts as long as it should, can be sought in, and matches the editor at three moments (one in the middle of a change).
+- **What that found:** the exporter cut lines off at the edge of their own drawing, so the string of a price tag was missing from exported films. The same fault touched the borders of old maps and hand-drawn marks on the history side. Fixed with one shared `Sheet`, and `scripts/econ-same.mjs` now compares exporter and editor for every film, every ready-made thing, both shapes, and three films in the nine other looks: 715 pictures, none differ. The two example history episodes differ only by letters a hair apart and the coarser battle preview.
+- **Weakest film:** the product film's map in vertical. It is now two shots: close on where the cloth and soles come from, then the camera pulls back over the long way home.
+- **Slowest interaction:** opening a film. Finding where curves meet is seven times quicker (400 random pairs of lines give the same answers), and a film opens in 0.9 to 1.3 s instead of 1.1 to 1.7 s.
+- **Refusals** (browser part `refuse`): a size the browser cannot make is told apart from no export at all and offers a smaller one; cancelling saves nothing; an encoder that breaks says why.
+- **First-time teacher** (browser part `teacher`): from the first screen, $15 to $16, a later reveal, vertical, and an export under way in seven presses, everything already in view. This is a script, not a real person.
+- **Frame rate:** 24, 25, 30 or 60, with the same picture at the same second (browser part `rate`).
+
+Measured in headless Chromium 158 with software rendering on 4 shared Xeon cores at 2.1 GHz:
+
+| | Asked for | Measured |
+|---|---|---|
+| A jump in time | under 150 ms | 33 ms, the least that can be measured; slowest tenth 66 ms |
+| Playing, preview | 30 a second, 24 when dense | 60; worst second 29, the camera move over the world map |
+| 1080p export | under 90 s for 30 s | 74 s for 35 s, 86 s for 45 s |
+| Typing a number, picking a scene, changing the look | | under 90 ms |
+
+No real laptop, no hardware encoder, and no browser other than Chromium has been tried.
+
+## Known limits
+
+- No "preview quality" control. The preview is drawn by the page itself, not as video, so a smaller one would not be quicker; a control would do nothing.
+- Frame rates other than 30 are offered for economics films only. The history scenes are timed for 30.
+- Copyright, tax rules and prices in the author's own film are the author's to check. Example numbers are invented and say so.
+
 ## Resume here
 
-Milestone 6: release checks. The weakest film is `product` in vertical: the labels on its map crowd each other.
+All six milestones are done. Next would be what the author finds when making a real film with it.
