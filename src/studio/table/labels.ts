@@ -4,7 +4,7 @@ import type { FontPair } from "../themes.ts";
 import type { Meta } from "../schema.ts";
 import { fitSize, linesOf, smallWidth, widthOf } from "../type.ts";
 import { unstar } from "../text.ts";
-import { thingOf } from "./things.ts";
+import { boundsOf, thingOf } from "./things.ts";
 import { camAt, figure, roomFor, seen, spotOf, stageAt, tableTimes, turns, type Label, type Table } from "./acts.ts";
 import type { LookId } from "./schema.ts";
 
@@ -46,6 +46,8 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
     tags.push({ key, w: wide, h: high, big, small, lines, strong, dx: 0, dy: 0, ax, ay, x: ax, y: ay - high / 2 });
   }
   const head = s.headline.trim() || s.number.trim() ? headFor(s, f, W, H).box : null, me = spotOf(s, aspect), host = me && { l: me.x * W - me.tall * H * 0.27, r: me.x * W + me.tall * H * 0.27, t: (me.foot - me.tall) * H, b: me.foot * H }, edge = margin * k, foot = H - (tall ? 345 : 156) * k /* the captions go below */, gap = 12 * k;
+  // The names on a map leave the ship in sight where it ends up, if there is room.
+  const ship = s.act === "voyage" ? stageAt(s, s.durationInSeconds + 2, aspect).pieces.find((p) => p.key === "ride") : undefined, ride = ship && ((): Box => { const cam = camAt(s, s.durationInSeconds, aspect), b = boundsOf(thingOf(s, ship.thing)), [x, y] = seen(cam, ship.at), top = seen(cam, [ship.at[0], ship.at[1] + b.h * ship.size, ship.at[2]])[1], side = Math.abs(seen(cam, [ship.at[0] + (b.w * ship.size * Math.abs(Math.cos(ship.turn))) / 2, ship.at[1], ship.at[2]])[0] - x); return { l: (x - side) * W, r: (x + side) * W, t: top * H, b: y * H }; })();
   const inside = (t: (typeof tags)[number]) => { t.x = Math.min(W - edge - t.w / 2, Math.max(edge + t.w / 2, t.x)); t.y = Math.min(foot - t.h / 2, Math.max(edge + t.h / 2, t.y)); };
   for (let go = 0; go < 320; go++) {
     let still = true;
@@ -56,7 +58,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
       if (go > 70 ? go % 40 < 20 === ox * 0.8 < oy : ox * 0.8 < oy) { const d = (a.x < cx || (a.x === cx && !!other) ? -1 : 1) * ox * part; a.x += d; if (other) other.x -= d; } else { const d = (a.y < cy ? -1 : 1) * oy * part; a.y += d; if (other) other.y -= d; }
     };
     for (let i = 0; i < tags.length; i++) for (let j = i + 1; j < tags.length; j++) { const b = tags[j]; push(tags[i], { l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - b.h / 2, b: b.y + b.h / 2 }, 0.5, b); }
-    for (const t of tags) { if (head) push(t, head, 1); if (host) push(t, host, 1); inside(t); }
+    for (const t of tags) { if (head) push(t, head, 1); if (host) push(t, host, 1); if (ride && go < 200) push(t, ride, 1); inside(t); }
     if (still) { settled = true; break; }
   }
   // In one row, a last sweep from either side settles what pushing did not.
