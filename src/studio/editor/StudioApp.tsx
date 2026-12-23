@@ -357,9 +357,10 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
               {tab === "edit" ? settings : Panel && <Panel key={tab === "media" ? asked : tab} />}
             </Sheet>
           )}
-        <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none lg:gap-3">
-          <div className="relative min-h-0 flex-1 p-2 lg:p-0"><Stage /></div>
-          <div className={typing ? "hidden" : `shrink-0 lg:overflow-hidden lg:rounded-[22px] lg:shadow-[var(--lift)] ${s.clean ? "h-[52px] overflow-hidden" : wide ? (tallest ? "h-[min(420px,48dvh)]" : "h-[228px]") : tab ? "" : side ? "h-[128px]" : "h-[196px]"}`}><Timeline narrow={!wide} bare={(!wide && !!tab) || s.clean} tallest={tallest} onTaller={() => setTallest(!tallest)} onOpen={setTab} onKeys={() => setHelping(true)} /></div>
+        <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none lg:gap-3" style={wide ? { containerType: "inline-size" } : undefined}>
+          {/* The film is as big as the room allows. Height it cannot use goes to the timeline. */}
+          <div className="relative min-h-0 flex-1 p-2 lg:p-0" style={wide && !s.clean ? { flexGrow: 1000, maxHeight: `calc(100cqw * ${(sb.meta.height / sb.meta.width).toFixed(4)} + 12px)` } : undefined}><Stage /></div>
+          <div className={typing ? "hidden" : `shrink-0 lg:overflow-hidden lg:rounded-[22px] lg:shadow-[var(--lift)] ${s.clean ? "h-[52px] overflow-hidden" : wide ? (tallest ? "grow basis-[min(420px,48dvh)]" : "max-h-[min(420px,48dvh)] grow basis-[228px]") : tab ? "" : side ? "h-[128px]" : "h-[196px]"}`}><Timeline narrow={!wide} bare={(!wide && !!tab) || s.clean} tallest={tallest} onTaller={() => setTallest(!tallest)} onOpen={setTab} onKeys={() => setHelping(true)} /></div>
         </div>
         {wide && !s.clean && shown && (
           <aside id="inspector" aria-label="Settings" className="relative flex w-[312px] shrink-0 flex-col overflow-hidden rounded-[22px] bg-[var(--paper)] shadow-[var(--lift)]">
@@ -372,7 +373,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
         )}
       </div>
       {s.notice && (
-        <div role="status" className={`fixed left-1/2 top-16 z-40 w-max lg:bottom-60 lg:top-auto flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[var(--bad)]" : "bg-[var(--strong)]"}`}>
+        <div role="status" className={`fixed left-1/2 top-16 z-40 w-max lg:top-[4.6rem] flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[var(--bad)]" : "bg-[var(--strong)]"}`}>
           {s.notice.text}
           <button type="button" className={iconButton + " !size-6 !text-white hover:!bg-white/20"} aria-label="Dismiss" onClick={s.hush}><X size={14} /></button>
         </div>

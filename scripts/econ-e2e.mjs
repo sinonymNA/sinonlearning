@@ -450,7 +450,7 @@ const tests = {
   async timing() {
     const { page, close } = await open()
     await film(page, 'Where a $15 burger goes')
-    const bar = page.getByRole('button', { name: /^Price tag, comes in/ }), b = await bar.boundingBox(), had = (await board(page)).scenes[0].objects[1].at
+    const bar = page.getByRole('button', { name: /^Price tag, comes in/ }), had = (await board(page)).scenes[0].objects[1].at, b = await bar.boundingBox()
     await drag(page, [b.x + 12, b.y + b.height / 2], [b.x + 30, b.y + b.height / 2])
     const now = (await board(page)).scenes[0].objects[1].at
     assert.ok(now > had + 0.4, `${had} → ${now}`)
@@ -769,7 +769,7 @@ const tests = {
     assert.equal(now.scenes[0].objects.length, had.scenes[0].objects.length + three.objects.length)
     // A new tab still has it.
     await saved(page)
-    const other = await context.newPage(); await other.goto(url + '/economics'); await other.getByRole('button', { name: /^New film from/ }).first().click(); await other.getByTestId('stage').waitFor(); await button(other, 'Add My split').waitFor(); await other.close()
+    const other = await context.newPage(); await other.goto(url + '/economics'); await other.getByRole('button', { name: /^New film from/ }).first().click(); await other.getByTestId('stage').waitFor(); await tool(other, 'Add'); await button(other, 'Add My split').waitFor(); await other.close()
     await close()
     return 'a scene’s things kept with their numbers, put in another film, copied and pasted too'
   },

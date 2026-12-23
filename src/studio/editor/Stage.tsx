@@ -60,6 +60,13 @@ export function Stage() {
   const [net, setNet] = useState<[number, number, number, number] | null>(null); // the box drawn round things to pick them
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
+  // The large Play is for the first look only: moving through the film, or changing it, puts it away.
+  const { fresh, setFresh } = s, [opened] = useState(s.sb);
+  useEffect(() => {
+    const p = player.current; if (!fresh || !p) return;
+    const away = () => setFresh(false); p.addEventListener("seeked", away);
+    return () => p.removeEventListener("seeked", away);
+  }, [fresh, setFresh, player]);
   const { picking } = s, lands = useLandList(scene.type === "map" ? scene.cuts : undefined);
   // While land is picked, the map is a plain working copy of itself.
   const board = useMemo(() => (picking && lands ? withScene(sb, picking.scene, (x) => (x.type === "map" ? pickScene(x, lands, picking) : x)) : sb), [sb, picking, lands]);
@@ -509,7 +516,7 @@ export function Stage() {
               </>
             )}
             </div>
-            {s.fresh && !playing && (
+            {fresh && s.sb === opened && !playing && (
               <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => { s.setFresh(false); player.current?.seekTo(0); player.current?.play(); }}
                 className="absolute bottom-[7%] left-1/2 inline-flex min-h-14 -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full bg-[#172337] px-7 text-lg font-bold text-white shadow-xl hover:bg-[#24344F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244BDA]"><Play size={22} fill="currentColor" /> Play</button>
             )}
