@@ -56,12 +56,12 @@ export function FigureObject({ st, W, H }: Box) {
   const label = books.text(v < 0 && o.lossLabel ? o.lossLabel : o.label, st.to.scenario), long = Math.max(widthOf(a, f, 1), widthOf(b, f, 1)), lines = label ? 2 : 0, small = Math.min(46 * u, H * 0.3);
   const size = Math.min((tall && o.tall?.size ? o.tall.size : o.size) * u, W / Math.max(0.2, long), H - lines * small * 1.12), block = size * 1.1 + lines * small * 1.12, top = (H - block) / 2 + size * 0.55, x = o.align === "left" ? 0 : o.align === "center" ? W / 2 : W;
   const before = o.was === undefined ? null : books.say(o.was, st.to.scenario, { as: o.as === "auto" ? undefined : o.as });
-  const wide = widthOf(b, f, size), left = o.align === "left" ? 0 : o.align === "center" ? W / 2 - wide / 2 : W - wide;
+  const wide = widthOf(b, f, size), then = before ? Math.min(size * 0.62, Math.max(size * 0.44, 48 * u)) : 0, more = before ? widthOf(before, f, then) + 24 * u : 0, left = o.align === "left" ? 0 : o.align === "center" ? (W - wide - more) / 2 : W - wide, nx = o.align === "center" ? left + wide / 2 : x;
   return (
     <>
       {tone === "good" && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${left - 14 * u} ${top + size * 0.12}H${left + wide + 14 * u}V${top + size * 0.46}H${left - 14 * u}Z`} fill={look.good} opacity={0.9} /></svg>}
-      <Flip a={a} b={b} p={st.p} x={x} y={top} size={size} display align={o.align} color={color} />
-      {before && <Words x={o.align === "right" ? left - 24 * u : left + wide + 24 * u} y={top} size={size * 0.44} display align={o.align === "right" ? "right" : "left"} opacity={0.6} style={{ textDecoration: "line-through" }}>{before}</Words>}
+      <Flip a={a} b={b} p={st.p} x={nx} y={top} size={size} display align={o.align} color={color} />
+      {before && <Words x={o.align === "right" ? left - 24 * u : left + wide + 24 * u} y={top} size={then} display align={o.align === "right" ? "right" : "left"} opacity={0.7} style={{ textDecoration: "line-through" }}>{before}</Words>}
       {label && <Words x={x} y={top + size * 0.55 + small * 1.12} size={small} align={o.align} weight={600} room={W} lines={2}>{label}</Words>}
     </>
   );
@@ -126,7 +126,7 @@ export function BarsObject({ st, W, H }: Box) {
       })}
       {gone > 0 && gap && first.y.ok && (
         <>
-          <Words x={size * n + 44 * u} y={zero - ((first.v + last.v) / 2) * k - 24 * u} size={54 * u} display opacity={gone}>{show(gap, first.y.u, { sign: true, code: books.econ.code })}</Words>
+          <Words x={size * n + 44 * u} y={zero - ((first.v + last.v) / 2) * k - 24 * u} size={54 * u} display opacity={gone} room={W - size * n - 44 * u}>{show(gap, first.y.u, { sign: true, code: books.econ.code })}</Words>
           <Words x={size * n + 44 * u} y={zero - ((first.v + last.v) / 2) * k + 44 * u} size={38 * u} weight={600} opacity={gone} room={W - size * n - 44 * u} lines={2}>{cmp(gap, { n: 0n, d: 1n }) === 0 ? "No difference" : o.diffName}</Words>
         </>
       )}

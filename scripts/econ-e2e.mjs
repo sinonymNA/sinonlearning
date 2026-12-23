@@ -204,8 +204,7 @@ const tests = {
   },
   async blank() {
     const { page, close } = await open()
-    await button(page, 'Blank economics film').count().catch(() => 0)
-    await page.getByRole('button', { name: /^Blank economics film/ }).click()
+    await page.getByRole('button', { name: /^New economics film/ }).click()
     await page.getByTestId('stage').waitFor()
     await page.getByLabel('Find something to add').fill('coffee')
     await page.getByRole('button', { name: 'Add Coffee', exact: true }).click()
@@ -242,6 +241,115 @@ const tests = {
     await saved(page)
     await close()
     return 'a scene from nothing: props, a shared price, cutting it loose, a formula, and a circle refused'
+  },
+  async graph() {
+    const { page, close } = await open()
+    await page.getByRole('button', { name: /^New economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    // From nothing to a market, a shortage and a shift, by the buttons alone.
+    await page.getByLabel('Find something to add').fill('demand')
+    await button(page, 'Add Supply and demand').click()
+    const facts = page.getByTestId('market'), works = page.locator('#inspector')
+    await facts.waitFor()
+    assert.match(await facts.innerText(), /80 at \$60/)
+    await button(page, 'The price changes').click()
+    await page.getByLabel('The new price').fill('40')
+    await button(page, 'Make the scene').click()
+    await page.waitForTimeout(500)
+    assert.match((await facts.innerText()).replace(/\s+/g, ' '), /Wanted 120 Offered 60 Actually sold 60 Shortage 60/)
+    await seek(page, 5 + (await board(page)).scenes[0].durationInSeconds)
+    assert.match(await frame(page), /Shortage 60/)
+    await scene(page, 1)
+    await seek(page, 5.8)
+    await page.mouse.click(...(await at(page, 0.5, 0.5)))
+    await button(page, 'A curve shifts').click()
+    await page.getByLabel('Which curve').selectOption({ label: 'Demand' })
+    await page.getByLabel(/^More at every price/).fill('30')
+    await page.getByLabel('Because').fill('It is in a film')
+    await button(page, 'Make the scene').click()
+    await page.waitForTimeout(500)
+    assert.match(await facts.innerText(), /90 at \$70/)
+    let sb = await board(page)
+    assert.deepEqual([sb.scenes.length, sb.scenes[1].headline, sb.econ.scenarios.map((x) => x.name)], [3, 'It is in a film', ['It is in a film']])
+    // Pulled by hand it changes the same number, and only in this version.
+    const from = sb.scenes[0].durationInSeconds
+    await seek(page, from + 5.6)
+    await page.mouse.click(...(await at(page, 0.5, 0.5)))
+    const dot = await page.getByTestId('curve-demand').boundingBox(), p = [dot.x + dot.width / 2, dot.y + dot.height / 2]
+    await drag(page, p, [p[0] + 60, p[1]])
+    const pulled = (await board(page)), shift = Object.values(pulled.econ.scenarios[0].set)[0]
+    assert.ok(shift > 40, `shifted to ${shift}`)
+    assert.equal(pulled.econ.variables.find((v) => v.id === Object.keys(pulled.econ.scenarios[0].set)[0]).value, 0)
+    await button(page, 'Undo').click()
+    assert.equal(Object.values((await board(page)).econ.scenarios[0].set)[0], 30, 'one drag is one step back')
+    // An equation with a mistake says so, and the rest stays.
+    await page.mouse.click(...(await at(page, 0.5, 0.5)))
+    await works.getByRole('button', { name: 'Supply', exact: true }).click()
+    const sum = works.getByPlaceholder('200 - 2 * P'), good = await sum.inputValue()
+    await sum.fill('20 + Q2')
+    await works.getByRole('alert').first().waitFor()
+    assert.match(await works.getByRole('alert').first().innerText(), /Q2/)
+    await sum.fill(good)
+    assert.equal(await works.getByRole('alert').count(), 0)
+    // A table in its place.
+    await works.getByRole('button', { name: 'A table', exact: true }).click()
+    await works.getByLabel(/^Quantity, price/i).fill('20, 0\n120, 100')
+    await page.waitForTimeout(300)
+    assert.deepEqual((await board(page)).scenes[1].objects[0].curves[1].points, [[20, 0], [120, 100]])
+    await saved(page)
+    await page.reload()
+    await page.getByRole('button', { name: /^Open Untitled economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    sb = await board(page)
+    assert.equal(sb.scenes[1].objects[0].curves[1].points.length, 2)
+    await close()
+    return 'supply and demand from a blank film: a price, a shift, a pull on the curve, undo, a wrong equation, a table, saved'
+  },
+  async people() {
+    const { page, close } = await open()
+    await page.getByRole('button', { name: /^New economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    await page.getByLabel('Find something to add').fill('median')
+    await button(page, 'Add Incomes in order').click()
+    assert.match(await page.getByTestId('spread').innerText(), /Mean \$40, median \$30/)
+    for (const [name, says] of [['Shares', /50%/], ['Lorenz curve', /If all were equal/]]) {
+      await button(page, 'Turn into…').click()
+      await button(page, name).click()
+      await page.waitForTimeout(2600)
+      await page.getByTestId('stage').getByRole('button', { name: 'Play' }).waitFor({ timeout: 300 }).catch(() => page.keyboard.press('Space'))
+      const sb = await board(page), s = sb.scenes.at(-1), start = sb.scenes.slice(0, -1).reduce((n, x) => n + x.durationInSeconds, 0)
+      assert.equal(s.objects[0].id, sb.scenes[0].objects[0].id)
+      await seek(page, start + s.durationInSeconds - 0.2)
+      assert.match(await frame(page), says)
+      await page.mouse.click(...(await at(page, 0.5, 0.6)))
+    }
+    // Ten times the top income moves the mean and leaves the median.
+    await amount(page, 'Income of person 5', 1000)
+    await scene(page, 1)
+    await seek(page, 5.8)
+    assert.match(await frame(page), /Mean \$220.*Median \$30|Median \$30.*Mean \$220/)
+    // Causes, with a condition.
+    await tool(page, 'Add')
+    await page.getByLabel('Find something to add').fill('depends')
+    await button(page, 'Add It depends').click()
+    const works = page.locator('#inspector')
+    await works.getByRole('button', { name: 'Something changes', exact: true }).click()
+    await works.getByLabel('What happens').fill('Flour costs more')
+    await works.getByRole('button', { name: /^Flour costs more → One answer/ }).click()
+    await works.getByLabel('Only if').fill('the shop can raise its price')
+    await works.getByLabel('After how long').fill('weeks')
+    await seek(page, 5.9)
+    assert.match(await frame(page), /Flour costs more/); assert.match(await frame(page), /If the shop can raise its price/)
+    // A chart typed by hand, then with a line that cannot be read.
+    await tool(page, 'Add')
+    await page.getByLabel('Find something to add').fill('time series')
+    await button(page, 'Add Lines over time').click()
+    await works.getByRole('button', { name: 'First line', exact: true }).click()
+    const table = works.getByLabel(/^One line each/)
+    await table.fill('2001, 5\n2002, 1,250\n2003,\n2004, 7')
+    assert.deepEqual((await board(page)).scenes[0].objects.at(-1).series[0].rows, [[2001, 5], [2002, 1250], [2003, null], [2004, 7]])
+    await close()
+    return 'incomes in order, shares, Lorenz; a causal fork; a chart from typed rows with a gap'
   },
   async product() {
     const { page, close } = await open()

@@ -4,6 +4,7 @@
 import type { Layer, Scene } from "./schema.ts";
 import { thingName } from "./econ/names.ts";
 import type { Obj } from "./econ/schema.ts";
+import { arriving, withPartAt } from "./econ/parts.ts";
 import { arrivesAt, has, partTimes } from "./econ/stage.ts";
 import { endsAt, phaseTimes } from "./battle.ts";
 import { figuresAt, frontAt, frontTimes } from "./clock.ts";
@@ -82,11 +83,8 @@ export function momentsOf(scene: Scene, previous: Scene | null = null): Moment[]
     for (const o of scene.objects) {
       const had = !!back && has(back, o.id), put = (f: (x: Obj) => Obj) => (s: Scene) => (s.type === "econ" ? { ...s, objects: s.objects.map((x) => (x.id === o.id ? f(x) : x)) } : s);
       list.push({ key: `object:${o.id}`, name: short(`${thingName(o)}${had ? " changes" : ""}`), words: thingName(o), at: arrivesAt(scene, back, o), own: o.at !== undefined, put: (s, at) => put((x) => ({ ...x, at }))(s) });
-      const parts = o.kind === "breakdown" ? o.lines : o.kind === "bars" ? o.items : null;
-      if (parts && !had && o.kind !== "breakdown" || (o.kind === "breakdown" && parts && o.view !== "receipt" && !(back?.objects.some((x) => x.id === o.id && x.kind === "breakdown" && x.view === o.view)))) {
-        const t = partTimes(scene, back, o, parts!);
-        parts!.forEach((l, i) => list.push({ key: `part:${o.id}:${l.id}`, name: short(l.name.replace(/\{[^}]*\}/g, "").trim() || `Part ${i + 1}`), words: l.name.replace(/\{[^}]*\}/g, ""), at: t[i], own: l.at !== undefined, put: (s, at) => put((x) => ("lines" in x ? { ...x, lines: x.lines.map((y) => (y.id === l.id ? { ...y, at } : y)) } : "items" in x ? { ...x, items: x.items.map((y) => (y.id === l.id ? { ...y, at } : y)) } as Obj : x))(s) }));
-      }
+      const parts = arriving(o, back?.objects.find((x) => x.id === o.id)), t = partTimes(scene, back, o, parts);
+      parts.forEach((l, i) => list.push({ key: `part:${o.id}:${l.id}`, name: short(l.name.replace(/\{[^}]*\}/g, "").trim() || `Part ${i + 1}`), words: l.name.replace(/\{[^}]*\}/g, ""), at: t[i], own: l.at !== undefined, put: (s, at) => put((x) => withPartAt(x, l.id, at))(s) }));
       o.keys.forEach((k, i) => list.push({ key: `move:${o.id}:${i}`, name: short(`${thingName(o)} moves`), words: "", at: k.at, own: true, put: (s, at) => (at === undefined ? s : put((x) => ({ ...x, keys: x.keys.map((y, n) => (n === i ? { ...y, at } : y)) }))(s)) }));
     }
   } else if (scene.type === "dive") field("diveAt", "Into the screen", "", diveTimes(scene).go, true);

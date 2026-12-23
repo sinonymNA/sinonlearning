@@ -98,7 +98,77 @@ const bars = z.object({
   sideways: z.boolean().default(false), diff: z.boolean().default(false), diffName: words(80).default("Difference"), max: bind.optional(), title: words(100).default(""),
 });
 
-export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars]);
+// ---- Graphs -----------------------------------------------------------------
+const real = z.number().finite();
+const axis = z.object({ name: words(60).default(""), lo: real.default(0), hi: real.default(100), unit: z.enum(["number", "money", "percent"]).default("number"), ticks: z.boolean().default(true), step: z.number().positive().optional() });
+export type Axis = z.infer<typeof axis>;
+// A curve is one side worked out from the other: `of: "y"` is a quantity at
+// each price ("200 - 2*P"), `of: "x"` a height at each distance. Or a table.
+const curveSchema = z.object({
+  id: words(60), name: words(80).default(""), of: z.enum(["x", "y"]).default("y"), formula: words(300).default(""), points: z.array(z.tuple([real, real])).max(300).optional(),
+  shift: bind.default(0), color: color.optional(), dash: z.boolean().default(false), hidden: z.boolean().default(false), at: z.number().min(0).max(600).optional(),
+});
+export type Curve = z.infer<typeof curveSchema>;
+export const markKinds = ["cross", "on", "spot"] as const;
+const markSchema = z.object({
+  id: words(60), name: words(80).default(""), kind: z.enum(markKinds).default("cross"), a: words(60).default(""), b: words(60).default(""), px: bind.optional(), py: bind.optional(),
+  drop: z.boolean().default(true), values: z.boolean().default(true), stretch: z.boolean().default(false), at: z.number().min(0).max(600).optional(), // stretch: name the elasticity there
+});
+export type Mark = z.infer<typeof markSchema>;
+export const shadeKinds = ["consumer", "producer", "loss", "tax", "receipts", "between", "under"] as const;
+const shadeSchema = z.object({ id: words(60), kind: z.enum(shadeKinds).default("consumer"), name: words(80).default(""), a: words(60).default(""), b: words(60).default(""), start: bind.optional(), stop: bind.optional(), color: color.optional(), at: z.number().min(0).max(600).optional() });
+export type Shade = z.infer<typeof shadeSchema>;
+export const priceRules = ["none", "price", "ceiling", "floor"] as const;
+const graph = z.object({
+  ...common, kind: z.literal("graph"), title: words(100).default(""), 
+  across: axis.prefault({}), up: axis.prefault({}), curves: z.array(curveSchema).max(12).default([]), marks: z.array(markSchema).max(20).default([]), shades: z.array(shadeSchema).max(12).default([]),
+  demand: words(60).default(""), supply: words(60).default(""), // which curves are the two sides of a market
+  rule: z.enum(priceRules).default("none"), price: bind.optional(), priceName: words(60).default(""), priceAt: z.number().min(0).max(600).optional(),
+  tax: bind.optional(), // for each unit; below zero it is a subsidy
+  best: z.boolean().default(false), // the author states that whoever values it most, or makes it for least, comes first
+  ghost: words(41).optional(), arrows: z.boolean().default(true), measured: z.boolean().default(false),
+});
+
+// ---- People -----------------------------------------------------------------
+export const peopleViews = ["queue", "schedule", "ranked", "share", "lorenz"] as const;
+export type PeopleView = (typeof peopleViews)[number];
+const people = z.object({
+  ...common, kind: z.literal("people"), view: z.enum(peopleViews).default("queue"), title: words(100).default(""), unit: words(40).default(""),
+  list: z.array(z.object({ id: words(60), name: words(60).default(""), value: bind.default(0), color: color.optional(), at: z.number().min(0).max(600).optional() })).max(40).default([]),
+  price: bind.optional(), // who would buy at this price
+  mean: z.boolean().default(false), median: z.boolean().default(false), meanAt: z.number().min(0).max(600).optional(), medianAt: z.number().min(0).max(600).optional(), top: z.number().min(0).max(1).default(0), focus: z.array(words(60)).max(40).default([]), numbers: z.boolean().default(true),
+});
+
+// ---- Causes -----------------------------------------------------------------
+export const proofIds = ["shown", "argued", "disputed", "assumed"] as const;
+const causes = z.object({
+  ...common, kind: z.literal("causes"),
+  nodes: z.array(z.object({ id: words(60), name: words(80).default(""), says: words(120).default(""), prop: words(40).optional(), px: z.number().min(0).max(1).default(0.5), py: z.number().min(0).max(1).default(0.5), tallAt: z.tuple([real, real]).optional(), at: z.number().min(0).max(600).optional() })).max(20).default([]),
+  links: z.array(z.object({ id: words(60), from: words(60), to: words(60), how: words(120).default(""), only: words(120).default(""), later: words(60).default(""), proof: z.enum(proofIds).default("argued"), way: z.enum(["", "more", "less"]).default(""), at: z.number().min(0).max(600).optional() })).max(30).default([]),
+  focus: z.array(words(60)).max(50).default([]),
+});
+export type CauseNode = z.infer<typeof causes>["nodes"][number];
+export type CauseLink = z.infer<typeof causes>["links"][number];
+
+// ---- Charts of data ----------------------------------------------------------
+export const chartForms = ["line", "step", "area", "bars", "stacked", "dots", "slope", "small"] as const;
+export type ChartForm = (typeof chartForms)[number];
+const seriesSchema = z.object({
+  id: words(60), name: words(80).default(""), color: color.optional(), at: z.number().min(0).max(600).optional(), dash: z.boolean().default(false),
+  rows: z.array(z.tuple([z.union([real, words(40)]), real.nullable()])).max(2000).optional(), // typed or pasted here
+  data: words(60).optional(), xs: words(41).optional(), ys: words(41).optional(), // or two columns of a dataset
+  scenario: words(41).optional(), ahead: real.optional(), // from here on it is a projection
+});
+export type Series = z.infer<typeof seriesSchema>;
+const free = axis.extend({ lo: real.optional(), hi: real.optional() }); // a chart finds its own limits, unless they are set
+const chart = z.object({
+  ...common, kind: z.literal("chart"), form: z.enum(chartForms).default("line"), title: words(100).default(""), across: free.prefault({}), up: free.prefault({}),
+  series: z.array(seriesSchema).max(12).default([]), events: z.array(z.object({ id: words(60), px: z.number(), name: words(80).default(""), at: z.number().min(0).max(600).optional() })).max(20).default([]),
+  cursor: bind.optional(), upTo: z.boolean().default(false), // a date marker, and whether the lines stop at it
+  focus: z.array(words(60)).max(12).default([]), ends: z.boolean().default(true), zero: z.boolean().default(true), evidence: z.enum(evidenceIds).default("illustrative"),
+});
+
+export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars, graph, people, causes, chart]);
 export type Obj = z.infer<typeof objectSchema>;
 export type ObjKind = Obj["kind"];
 export type ObjOf<K extends ObjKind> = Extract<Obj, { kind: K }>;

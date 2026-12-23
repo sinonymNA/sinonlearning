@@ -8,11 +8,13 @@ import { addMove, aligned, before, econOf, everywhere, grouped, mates, placed, r
 import { BASE, booksOf } from "../../econ/model";
 import { easeNames, thingName, viewNames } from "../../econ/names";
 import { eases, enters, exits, views, type Bind, type Key, type Obj, type ObjOf } from "../../econ/schema";
+import { arriving, withPartAt } from "../../econ/parts";
 import { arrivesAt, ENTER, partTimes } from "../../econ/stage";
 import { sceneAt } from "../../actions";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, Section, SelectField, SliderField, TextField, warn } from "../fields";
 import { useFrame, useStudio } from "../store";
 import { Actions } from "./Actions";
+import { CausesForm, ChartForm, GraphForm, GraphMoves, PeopleForm } from "./MoreForms";
 import { ScenarioPicker } from "./NumbersPanel";
 import { Amount, BindField, small } from "./values";
 
@@ -147,6 +149,10 @@ function Content({ o, scenario }: { o: Obj; scenario: string }) {
         <SliderField label="Size" min={28} max={220} step={2} value={o.size} show={(v) => String(v)} onChange={(size) => set({ size })} />
       </>
     );
+    case "graph": return <GraphForm o={o} scenario={scenario} />;
+    case "people": return <PeopleForm o={o} scenario={scenario} />;
+    case "causes": return <CausesForm o={o} />;
+    case "chart": return <ChartForm o={o} scenario={scenario} />;
     case "breakdown": return <BreakdownForm o={o} scenario={scenario} />;
     case "bars": return (
       <>
@@ -175,7 +181,7 @@ function When({ o, scene }: { o: Obj; scene: EScene }) {
   const fps = sb.meta.fps, long = o.over ?? (had ? 1.1 : ENTER), max = scene.durationInSeconds, e = econOf(sb), tall = sb.meta.height > sb.meta.width;
   const key = (i: number, p: Partial<Key>) => set({ keys: o.keys.map((k, n) => (n === i ? { ...k, ...p } : k)) }, `key${i}${Object.keys(p).join()}`);
   const frames = (name: string, v: number, put: (v: number) => void) => <NumberField label={`${name} (frame)`} min={0} max={Math.round(max * fps)} value={Math.round(v * fps)} onChange={(f) => put(Math.round((f / fps) * 1000) / 1000)} />;
-  const parts = o.kind === "breakdown" ? o.lines : o.kind === "bars" ? o.items : [], times = parts.length ? partTimes(scene, prev, o, parts) : [];
+  const parts = arriving(o, prev?.objects.find((x) => x.id === o.id)), times = parts.length ? partTimes(scene, prev, o, parts) : [];
   return (
     <Section title={had ? "When it changes" : "When it comes"}>
       {had && <p className={note}>It was in the scene before, so it carries on from there. This is when it starts to change.</p>}
@@ -199,7 +205,7 @@ function When({ o, scene }: { o: Obj; scene: EScene }) {
         <div className="space-y-3 rounded-lg bg-[#F6F1E8] p-2.5" data-testid="frames">
           <div className="flex gap-2">{frames(had ? "Change starts" : "Comes in", at, (v) => set({ at: v }))}{frames("Takes", long, (v) => set({ over: Math.max(0.05, v) }))}</div>
           <SelectField label="Easing" value={o.ease} options={eases.map((x) => [x, easeNames[x]] as const)} onChange={(ease) => set({ ease })} />
-          {parts.map((p, i) => <div key={p.id} className="flex items-end gap-2">{frames(p.name.replace(/\{[^}]*\}/g, "…"), times[i], (v) => set((x) => ("lines" in x ? { ...x, lines: x.lines.map((l) => (l.id === p.id ? { ...l, at: v } : l)) } : "items" in x ? ({ ...x, items: x.items.map((l) => (l.id === p.id ? { ...l, at: v } : l)) } as Obj) : x), "part" + p.id))}</div>)}
+          {parts.map((p, i) => <div key={p.id} className="flex items-end gap-2">{frames(p.name.replace(/\{[^}]*\}/g, "…"), times[i], (v) => set((x) => withPartAt(x, p.id, v)))}</div>)}
           {o.keys.map((k, i) => {
             const spot = tall ? k.tall : k;
             return (
@@ -242,6 +248,7 @@ export function ThingInspector({ scene }: { scene: EScene }) {
       {back}
       <h2 className="mb-1 text-[15px] font-bold">{thingName(o)}</h2>
       <Tools scene={scene} ids={[o.id]} />
+      {o.kind === "graph" && <GraphMoves o={o} scene={scene} />}
       <Actions scene={scene} o={o} />
       <Section title="What it says"><Content o={o} scenario={scenario} />{(o.kind !== "prop" && e.scenarios.length > 0) && <ScenarioPicker econ={e} label="Reads its numbers from" value={scenario} onChange={(s) => set({ scenario: s === scene.scenario ? undefined : s })} />}</Section>
       <When o={o} scene={scene} />

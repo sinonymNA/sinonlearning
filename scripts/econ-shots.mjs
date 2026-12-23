@@ -6,12 +6,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { films } from '../src/studio/econ/films.ts'
+import { made } from './econ-films.mjs'
 import { setNumber } from '../src/studio/econ/model.ts'
 import { withAspect } from '../src/studio/schema.ts'
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args.splice(i, 2)[1] }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1) }
 const times = take('at'), theme = take('theme'), set = take('set'), width = Number(take('width') ?? 0), cols = take('cols'), tall = flag('tall'), [url, id, out] = args
-const sb = withAspect(films.find((f) => f.id === id).make(), tall ? '9:16' : '16:9')
+const sb = withAspect(made(id), tall ? '9:16' : '16:9')
 if (theme) sb.meta.theme = theme
 for (const s of set?.split(',') ?? []) { const [k, v] = s.split('='); sb.econ = setNumber(sb.econ, k, v === '-' ? null : Number(v)) }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
@@ -23,7 +23,7 @@ await page.getByRole('button', { name: 'Code', exact: true }).click()
 await page.getByLabel('Storyboard JSON').fill(JSON.stringify(sb))
 await page.waitForTimeout(1200)
 let from = 0
-const list = times ? times.split(',').map(Number) : sb.scenes.flatMap((s) => { const l = [0.22, 0.55, 0.97].map((k) => from + s.durationInSeconds * k); from += s.durationInSeconds; return l })
+const list = times ? times.split(',').map(Number) : sb.scenes.flatMap((s) => { const l = (id.startsWith('presets:') ? [0.97] : [0.22, 0.55, 0.97]).map((k) => from + s.durationInSeconds * k); from += s.durationInSeconds; return l })
 const dir = mkdtempSync(join(tmpdir(), 'econ-')), shots = []
 for (const t of list) {
   await page.evaluate((f) => window.__studioPlayer.current.seekTo(f), Math.round(t * sb.meta.fps))

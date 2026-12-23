@@ -64,9 +64,87 @@ export function burgerFilm(): Storyboard {
   ]);
 }
 
+const count = (id: string, name: string, value: number, more: Loose = {}) => ({ id, name, value, start: value, unit: "count", min: 0, ...more });
+const note = (id: string, text: string, place: Loose, more: Loose = {}) => ({ id, kind: "note", text, size: 44, ...place, ...more });
+
+export function sneakerFilm(): Storyboard {
+  const graph = (more: Loose) => ({
+    id: "market", kind: "graph", name: "The market", across: { name: "Pairs", lo: 0, hi: 200, step: 40 }, up: { name: "Price", lo: 0, hi: 120, unit: "money", step: 20 }, demand: "demand", supply: "supply",
+    curves: [{ id: "demand", name: "Demand", formula: "d0 - d_step * P", at: 1.2 }, { id: "supply", name: "Supply", formula: "s0 + s_step * P", at: 2.5 }], marks: [{ id: "settles", kind: "cross", a: "demand", b: "supply", at: 4 }], ...more,
+  });
+  const shoe = (more: Loose) => ({ id: "shoe", kind: "prop", name: "Product", art: "sneaker", ...more }), tag = (value: string, more: Loose) => ({ id: "tag", kind: "tag", name: "Price tag", value, ...more });
+  const side = at(0.845, 0.76, 0.24, 0.28, [0.26, 0.82, 0.38, 0.16]), price = at(0.86, 0.5, 0.17, 0.2, [0.72, 0.82, 0.32, 0.12]), room = at(0.36, 0.54, 0.66, 0.88, [0.5, 0.445, 0.94, 0.56]);
+  return film("A sneaker sells out", {
+    variables: [
+      count("d0", "Pairs wanted if they were free", 200), { id: "d_step", name: "Fewer wanted for each $1", value: 2, start: 2, unit: "number", min: 0 }, { id: "s0", name: "Pairs offered at a price of zero", value: 20, start: 20, unit: "number" }, { id: "s_step", name: "More offered for each $1", value: 1, start: 1, unit: "number", min: 0 },
+      { id: "price", name: "Price where the market settles", unit: "money", formula: "$1 * (d0 - s0) / (d_step + s_step)" }, { id: "pairs", name: "Pairs sold there", unit: "count", formula: "s0 + s_step * bare(price)" }, money("asked", "Price asked on release day", 40, { min: 0 }),
+    ],
+    scenarios: [{ id: "hype", name: "More people want them", set: { d0: 230 } }],
+  }, [
+    { headline: "The sneaker and its price", durationInSeconds: 4, ground: "counter", objects: [
+      shoe({ ...at(0.4, 0.56, 0.52, 0.6, [0.48, 0.54, 0.86, 0.36]), at: 0.1, enter: "rise" }), tag("price", { ...at(0.79, 0.36, 0.28, 0.32, [0.68, 0.27, 0.48, 0.18]), rotation: 5, at: 0.9, over: 0.9 }),
+    ] },
+    { headline: "Wanted and offered", durationInSeconds: 6.5, objects: [graph({ ...room, at: 0.4 }), shoe({ ...side }), tag("price", { ...price, rotation: 5 })] },
+    { headline: "The price is set lower", durationInSeconds: 6.5, objects: [
+      graph({ ...room, rule: "price", price: "asked", at: 1.1, over: 1.7 }), shoe({ ...side }), tag("asked", { ...price, rotation: 5, at: 1.1, over: 0.9 }),
+      note("why", "The price changes, and the curves stay where they are", at(0.845, 0.2, 0.26, 0.26, [0.5, 0.125, 0.9, 0.07]), { at: 3.2 }),
+    ] },
+    { headline: "Back to where it settles", durationInSeconds: 3, objects: [graph({ ...room, at: 0.3, over: 1.3 }), shoe({ ...side }), tag("price", { ...price, rotation: 5, at: 0.3, over: 0.9 })] },
+    { headline: "More people want them", durationInSeconds: 6.5, scenario: "hype", objects: [
+      graph({ ...room, ghost: "base", at: 1.1, over: 1.8 }), shoe({ ...side }), tag("price", { ...price, rotation: 5, at: 1.4, over: 1.2 }),
+      note("why", "More are wanted at every price, so the whole curve moves", at(0.845, 0.2, 0.26, 0.26, [0.5, 0.125, 0.9, 0.07]), { at: 3 }),
+    ] },
+    { headline: "Two different changes", durationInSeconds: 3.5, scenario: "hype", objects: [
+      graph({ ...room, ghost: "base" }), shoe({ ...at(0.845, 0.8, 0.2, 0.22, [0.2, 0.82, 0.3, 0.13]) }), tag("price", { ...at(0.86, 0.6, 0.13, 0.15, [0.2, 0.93, 0.22, 0.08]), rotation: 0 }),
+      { id: "up", kind: "figure", value: "price", was: "price@base", label: "price", size: 84, ...at(0.845, 0.17, 0.27, 0.16, [0.68, 0.79, 0.54, 0.08]), at: 0.4 }, { id: "sold", kind: "figure", value: "pairs", was: "pairs@base", label: "pairs sold", size: 84, ...at(0.845, 0.37, 0.27, 0.16, [0.68, 0.91, 0.54, 0.08]), at: 0.9 },
+    ] },
+  ]);
+}
+
+export function basketFilm(): Storyboard {
+  const lines = [{ id: "bread", name: "Bread", qty: "breads", each: "bread", value: "breads * bread", prop: "bread" }, { id: "milk", name: "Milk", qty: "milks", each: "milk", value: "milks * milk", prop: "milk" }];
+  const basket = (more: Loose) => ({ id: "basket", kind: "breakdown", view: "basket", name: "The basket", totalName: "Same basket", total: "basket", lines, rest: false, ...more });
+  return film("The same basket, a year later", {
+    variables: [
+      count("breads", "Loaves of bread", 2), money("bread", "Price of a loaf", 3, { min: 0 }), count("milks", "Cartons of milk", 1), money("milk", "Price of a carton", 4, { min: 0 }), money("wage", "Pay for an hour of work", 15, { min: 0, per: "hour" }),
+      { id: "basket", name: "The basket", unit: "money", formula: "breads * bread + milks * milk" }, { id: "minutes", name: "Work to pay for it", unit: "minutes", formula: "basket / wage" },
+      { id: "loaf_up", name: "Rise in the price of a loaf", unit: "percent", formula: "bread / bread@base - 1", round: 4 }, { id: "basket_up", name: "Rise in the cost of the basket", unit: "percent", formula: "basket / basket@base - 1", round: 4 },
+    ],
+    scenarios: [{ id: "later", name: "A year later", set: { bread: 4 } }],
+  }, [
+    { headline: "What is bought", durationInSeconds: 4, ground: "counter", objects: [
+      { id: "bag", kind: "prop", name: "Basket", art: "basket", ...at(0.4, 0.55, 0.46, 0.66, [0.5, 0.56, 0.8, 0.36]), enter: "rise" }, { id: "cost", kind: "tag", name: "Cost", value: "basket", ...at(0.77, 0.38, 0.28, 0.32, [0.68, 0.27, 0.48, 0.18]), rotation: 5, at: 0.9 },
+    ] },
+    { headline: "Count it up", durationInSeconds: 7, objects: [basket({ ...at(0.5, 0.47, 0.84, 0.78, [0.5, 0.45, 0.9, 0.62]), at: 0.3 })] },
+    { headline: "One price goes up", durationInSeconds: 7, scenario: "later", objects: [basket({ ...at(0.5, 0.47, 0.84, 0.78, [0.5, 0.45, 0.9, 0.62]), at: 1.4, over: 1.6 }), note("same", "Exactly the same things in the basket", at(0.5, 0.925, 0.8, 0.09, [0.5, 0.83, 0.86, 0.06]), { at: 0.9 })] },
+    { headline: "One price and the whole basket", durationInSeconds: 6, scenario: "later", objects: [
+      { id: "rises", kind: "bars", title: "How much more, in percent", items: [{ id: "a", name: "A loaf", value: "loaf_up", color: "#CA4C2C" }, { id: "b", name: "The basket", value: "basket_up", color: "#244BDA" }], ...at(0.42, 0.5, 0.58, 0.82, [0.5, 0.42, 0.88, 0.58]) },
+      note("not", "One basket. It is not an official price index.", at(0.84, 0.5, 0.25, 0.3, [0.5, 0.82, 0.86, 0.09]), { at: 2.2 }),
+    ] },
+    { headline: "Paid for in minutes", durationInSeconds: 6, scenario: "later", objects: [
+      { id: "work", kind: "bars", title: "Work to pay for the basket", diff: true, diffName: "of work", items: [{ id: "a", name: "Before", value: "minutes@base", color: "#83C9AC" }, { id: "b", name: "A year later", value: "minutes", color: "#E7B74A" }], ...at(0.42, 0.5, 0.58, 0.82, [0.5, 0.42, 0.88, 0.58]) },
+      { id: "job", kind: "prop", name: "Worker", art: "worker", ...at(0.85, 0.62, 0.17, 0.44, [0.26, 0.83, 0.26, 0.17]) }, note("pay", "At {wage}, before and after", at(0.85, 0.27, 0.25, 0.16, [0.68, 0.83, 0.5, 0.09]), { at: 1 }),
+    ] },
+  ]);
+}
+
+export function incomeFilm(): Storyboard {
+  const who = ["Ana", "Ben", "Cleo", "Dev", "Eve"], pay = [10, 20, 30, 40, 100];
+  const people = (view: string, more: Loose) => ({ id: "five", kind: "people", name: "Five people", view, list: who.map((name) => ({ id: name.toLowerCase(), name, value: name.toLowerCase() })), ...more }), room = at(0.5, 0.52, 0.84, 0.84, [0.5, 0.46, 0.92, 0.6]);
+  return film("Five people, one average", { variables: who.map((name, i) => money(name.toLowerCase(), `What ${name} makes in an hour`, pay[i])) }, [
+    { headline: "Five people", durationInSeconds: 4.5, ground: "street", objects: [people("queue", { ...room, at: 0.2, title: "What each makes in an hour" })] },
+    { headline: "In order", durationInSeconds: 8, objects: [people("ranked", { ...room, mean: true, meanAt: 2.6, median: true, medianAt: 4.8, title: "What each makes in an hour" })] },
+    { headline: "Shares of the whole", durationInSeconds: 5.5, objects: [people("share", { ...room, top: 0.2, title: "Shares of all they make" })] },
+    { headline: "The Lorenz curve", durationInSeconds: 7, objects: [people("lorenz", { ...at(0.38, 0.52, 0.6, 0.92, [0.5, 0.42, 0.9, 0.56]) }), note("read", "The first four people, 80%, make half of it", at(0.84, 0.4, 0.27, 0.3, [0.5, 0.8, 0.86, 0.1]), { at: 2.6 })] },
+  ]);
+}
+
 export const blankEcon = (): Storyboard => film("Untitled economics film", {}, [{ headline: "First scene", durationInSeconds: 6, ground: "counter" }]);
 
 export type Film = { id: string; name: string; about: string; seconds: number; make: () => Storyboard };
 export const films: Film[] = [
   { id: "burger", name: "Where a $15 burger goes", about: "One sale, its costs, and what a dearer ingredient does", seconds: 35, make: burgerFilm },
+  { id: "sneaker", name: "A sneaker sells out", about: "A price set too low, then more people who want it", seconds: 30, make: sneakerFilm },
+  { id: "basket", name: "The same basket, a year later", about: "One price goes up: the basket, and the work to pay for it", seconds: 30, make: basketFilm },
+  { id: "income", name: "Five people, one average", about: "Mean, median, shares and the Lorenz curve", seconds: 25, make: incomeFilm },
 ];

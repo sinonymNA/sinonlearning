@@ -9,22 +9,27 @@ import { onStage, scenariosOf, type State } from "../../econ/stage";
 import { mixed } from "../../econ/look";
 import { useStyle } from "../shared";
 import { BreakdownObject } from "./Breakdown";
+import { CausesObject } from "./Causes";
+import { ChartObject } from "./Chart";
 import { EconContext } from "./context";
+import { GraphObject } from "./Graph";
+import { PeopleObject } from "./People";
 import { BarsObject, FigureObject, NoteObject, PropObject, TagObject } from "./things";
 import { useEcon, WorldContext, type World } from "./bits";
 
 type Scene = SceneOf<"econ">;
 const draw: { [K in Obj["kind"]]: (p: { st: State; W: number; H: number; enter: number }) => React.ReactNode } = {
-  prop: PropObject, tag: TagObject, figure: FigureObject, note: NoteObject, breakdown: BreakdownObject, bars: BarsObject,
+  prop: PropObject, tag: TagObject, figure: FigureObject, note: NoteObject, breakdown: BreakdownObject, bars: BarsObject, graph: GraphObject, people: PeopleObject, causes: CausesObject, chart: ChartObject,
 };
-const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw" };
+const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw", graph: "draw", people: "draw", causes: "draw", chart: "draw" };
 
 // What the audience is told about these numbers, unless the author says it better.
 const basisWords: Record<Evidence, string> = { observed: "", estimate: "Estimate", projection: "Projection", illustrative: "Illustrative example", unknown: "Source not checked" };
 export function basisOf(econ: Econ | undefined, scene: Scene): Evidence | null {
-  const books = booksOf(econ), used = [...namesIn(scene.objects)];
+  const books = booksOf(econ), used = [...namesIn(scene.objects)].filter((id) => scene.objects.every((o) => o.kind !== "graph") || econ?.variables.some((v) => v.id === id)); // P and x belong to the curves
   const list = used.flatMap((id) => scenariosOf(scene).map((s) => books.get(id, s).evidence)), typed = scene.objects.some((o) => ("value" in o && plainIn(o.value)) || (o.kind === "breakdown" && (plainIn(o.total)?.n ?? 0) !== 0) || (o.kind === "bars" && o.items.some((i) => plainIn(i.value))));
-  if (typed) list.push("illustrative");
+  if (typed || scene.objects.some((o) => (o.kind === "graph" && !o.measured) || (o.kind === "people" && o.list.some((x) => plainIn(x.value))))) list.push("illustrative");
+  for (const o of scene.objects) if (o.kind === "chart") for (const s of o.series) list.push(s.data ? (econ?.datasets.find((d) => d.id === s.data)?.evidence ?? "unknown") : o.evidence);
   return list.length ? list.reduce((a, b) => (evidenceIds.indexOf(a) > evidenceIds.indexOf(b) ? a : b)) : null;
 }
 

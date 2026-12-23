@@ -47,6 +47,8 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
   );
   // A part of a waterfall has a sign of its own.
   const lossRest = pb.rest < -1e-9 && (b.view === "waterfall");
+  // "Bread, 2 × $3": how many, and the price of each.
+  const each = (key: string, sc: string) => { const l = b.lines.find((x) => x.id === key), name = nameOf(key); return l?.each === undefined ? name : `${name}, ${books.say(l.qty ?? 1, sc)} × ${books.say(l.each, sc)}`; };
   const nameOf = (key: string) => (key === REST ? (pb.rest < -1e-9 ? b.lossName : b.restName) : key === "total" ? b.totalName : (pb.lines.find((l) => l.id === key)?.name ?? pa.lines.find((l) => l.id === key)?.name ?? ""));
   const amountOf = (parts: typeof pb, key: string): string => {
     if (key === "total") return money(parts.totalQ, 2);
@@ -134,8 +136,8 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
         );
         if (d.two) return (
           <Fragment key={key}>
-            <Words x={x} y={y} size={nameSize} align={d.align} room={d.room} weight={600} opacity={o} lines={2} color={tone}>{nameOf(key)}</Words>
-            <Flip a={value[0]} b={value[1]} p={p} x={x} y={y + 58 * u} size={42 * u} align={d.align} room={d.room} weight={800} opacity={o} color={tone} />
+            {b.view === "basket" ? <Flip a={each(key, st.from.scenario)} b={each(key, st.to.scenario)} p={p} x={x} y={y} size={42 * u} align={d.align} room={d.room} weight={600} opacity={o} /> : <Words x={x} y={y} size={nameSize} align={d.align} room={d.room} weight={600} opacity={o} lines={2} color={tone}>{nameOf(key)}</Words>}
+            <Flip a={value[0]} b={value[1]} p={p} x={x} y={y + 58 * u} size={b.view === "basket" ? 54 * u : 42 * u} align={d.align} room={d.room} weight={800} opacity={o} color={tone} />
           </Fragment>
         );
         const sideways = lb.sideways && db, m = lb.marks.get(key);
@@ -147,6 +149,16 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
           </Fragment>
         ) : <Pair key={key} small={nameSize} x={x} y={y} room={d.room} size={size} name={nameOf(key)} a={value[0]} b={value[1]} p={p} o={o} color={tone} />;
       })}
+      {b.view === "basket" && b.numbers && (() => {
+        const on = kept || both ? 1 : Math.min(1, ...pb.lines.map((l) => seen(l.id))), text = b.totalName, size = 72 * u, w = Math.max(...[pa, pb].map((q) => q ? amountOf(q, "total").length : 0)) * size * 0.62, wide = Math.min(W * 0.55, smallWidth(text, f, 44 * u) * 1.04), x0 = (W - wide - 28 * u - w) / 2;
+        return (
+          <>
+            <svg width={W} height={8} style={{ position: "absolute", left: 0, top: H - 112 * u, overflow: "visible" }}><path d={`M${W * 0.12} 0H${lerp(W * 0.12, W * 0.88, on)}`} stroke={theme.ink} strokeWidth={lineOf(u) * 1.2} strokeLinecap="round" /></svg>
+            <Words x={x0} y={H - 48 * u} size={44 * u} weight={700} room={W * 0.55} opacity={on}>{text}</Words>
+            <Flip a={amountOf(pa, "total")} b={amountOf(pb, "total")} p={p} x={x0 + wide + 28 * u} y={H - 50 * u} size={size} display opacity={on} />
+          </>
+        );
+      })()}
       {bar && (open || b.view === "stack" || b.view === "house") && b.numbers && (
         <TotalLine bar={bar} from={wasReceipt && both} p={p} name={b.totalName} a={amountOf(pa, "total")} b={amountOf(pb, "total")} W={W} beside={b.view !== "split"} />
       )}

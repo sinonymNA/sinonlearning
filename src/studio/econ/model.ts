@@ -109,11 +109,11 @@ export function booksOf(econ: Econ = noEcon): Books {
 const holes = (text: string) => [...text.matchAll(/\{([^{}|]+)/g)].map((m) => m[1].trim());
 const names = (text: string) => { try { return refs(read(text)); } catch { return []; } };
 // Fields that hold a value rather than words. No other field may have these names.
-export const bindKeys = new Set(["value", "total", "qty", "each", "was", "repeat", "max"]);
-export function eachBind(o: unknown, see: (text: string, put: (next: string | number) => void, template: boolean) => void, key = "", put: (v: string | number) => void = () => {}) {
+export const bindKeys = new Set(["value", "total", "qty", "each", "was", "repeat", "max", "formula", "shift", "price", "tax", "px", "py", "start", "stop", "cursor"]);
+export function eachBind(o: unknown, see: (text: string, put: (next: string | number) => void, template: boolean, key: string) => void, key = "", put: (v: string | number) => void = () => {}) {
   if (typeof o === "string") {
-    if (bindKeys.has(key)) see(o, put, false);
-    else if (o.includes("{")) see(o, put, true);
+    if (bindKeys.has(key)) see(o, put, false, key);
+    else if (o.includes("{")) see(o, put, true, key);
   } else if (Array.isArray(o)) o.forEach((x, i) => eachBind(x, see, key, (v) => { o[i] = v; }));
   else if (o && typeof o === "object") for (const [k, x] of Object.entries(o)) eachBind(x, see, k, (v) => { (o as Record<string, unknown>)[k] = v; });
 }

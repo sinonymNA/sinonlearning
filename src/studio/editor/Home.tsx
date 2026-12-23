@@ -70,7 +70,7 @@ function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew:
       <h2 className="text-lg font-bold">Everyday Economics</h2>
       <p className={note + " mb-3"}>Follow the money. Start from an example, change one number, and every scene follows. All of these use invented numbers and say so.</p>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
-        <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withAspect(blankEcon(), shape))}><Plus size={20} className="text-[#9A3B26]" /><span className="mt-2 block font-bold">Blank economics film</span><span className={note}>An empty table and your own numbers.</span></button>
+        <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withAspect(blankEcon(), shape))}><Plus size={20} className="text-[#9A3B26]" /><span className="mt-2 block font-bold">New economics film</span><span className={note}>An empty table and your own numbers.</span></button>
         {boards.map((f) => (
           <button key={f.id} type="button" aria-label={`New film from ${f.name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(f.board)}>
             <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={f.board.econ} scene={f.board.scenes[0]} meta={f.board.meta} width={w} /></span>

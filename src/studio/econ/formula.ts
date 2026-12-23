@@ -15,7 +15,7 @@ export type Node =
 
 export const functions = {
   min: { args: [1, 20], about: "The smallest" }, max: { args: [1, 20], about: "The largest" }, sum: { args: [1, 40], about: "All of them together" }, avg: { args: [1, 40], about: "The average" },
-  abs: { args: [1, 1], about: "Without its minus sign" }, round: { args: [1, 2], about: "round(amount, 2) keeps two places" }, if: { args: [3, 3], about: "if(a > b, then, otherwise)" },
+  abs: { args: [1, 1], about: "Without its minus sign" }, bare: { args: [1, 1], about: "bare(price): the number alone, without its dollars" }, round: { args: [1, 2], about: "round(amount, 2) keeps two places" }, if: { args: [3, 3], about: "if(a > b, then, otherwise)" },
   payment: { args: [3, 4], about: "payment(borrowed, yearly rate, months): the level monthly payment" },
   interest: { args: [3, 4], about: "interest(borrowed, yearly rate, months, extra a month): all the interest paid" },
   grow: { args: [3, 3], about: "grow(amount, rate each period, periods)" },
@@ -126,6 +126,7 @@ export function work(n: Node, look: (id: string, at?: string) => Got, code = "US
     if (x.f === "max") return { v: best(1), u: all() };
     if (x.f === "sum" || x.f === "avg") { const v = args.reduce((s, a) => add(s, a.v), zero); return { v: x.f === "avg" ? div(v, of(args.length)) : v, u: all() }; }
     if (x.f === "abs") return { v: args[0].v.n < 0n ? neg(args[0].v) : args[0].v, u: args[0].u };
+    if (x.f === "bare") return { v: args[0].v, u: bareUnit };
     if (x.f === "round") {
       // Rounded as it is read: a percentage to places of a percent.
       const k = args[0].u.kind === "percent" || args[0].u.kind === "points" ? of(100) : one;
@@ -140,6 +141,32 @@ export function work(n: Node, look: (id: string, at?: string) => Got, code = "US
     return { v: x.f === "payment" ? s.payment : s.interest, u: amount.u };
   };
   return go(n);
+}
+// The same sums in ordinary floating point, for the hundreds of points a curve
+// is drawn through. `null` where there is no value. Curves are plain numbers.
+export function plot(n: Node, look: (id: string, at?: string) => number | null): number | null {
+  const go = (x: Node): number => {
+    if (x.t === "num") return num(x.v);
+    if (x.t === "ref") return look(x.id, x.at) ?? NaN;
+    if (x.t === "neg") return -go(x.a);
+    if (x.t === "op") {
+      const a = go(x.a), b = go(x.b);
+      return x.op === "+" ? a + b : x.op === "-" ? a - b : x.op === "*" ? a * b : x.op === "/" ? a / b : x.op === "^" ? a ** b : Number(x.op === "<" ? a < b : x.op === ">" ? a > b : x.op === "<=" ? a <= b : x.op === ">=" ? a >= b : a === b);
+    }
+    if (x.f === "if") return go(x.args[0]) ? go(x.args[1]) : go(x.args[2]);
+    const v = x.args.map(go), total = () => v.reduce((a, b) => a + b, 0);
+    if (x.f === "min") return Math.min(...v);
+    if (x.f === "max") return Math.max(...v);
+    if (x.f === "sum") return total();
+    if (x.f === "avg") return total() / v.length;
+    if (x.f === "abs") return Math.abs(v[0]);
+    if (x.f === "bare") return v[0];
+    if (x.f === "round") { const k = 10 ** (v[1] ?? 0); return Math.round(v[0] * k) / k; }
+    if (x.f === "grow") return v[0] * (1 + v[1]) ** v[2];
+    throw new BadFormula(`A curve cannot use ${x.f}.`);
+  };
+  const v = go(n);
+  return Number.isFinite(v) ? v : null;
 }
 export const whyNot = (e: unknown): string | null =>
   e instanceof NoValue || e instanceof WrongUnits || e instanceof BadFormula ? e.message : e instanceof TooLarge ? "This number is too large to work out." : e instanceof RangeError ? cap(e.message) + "." : null;

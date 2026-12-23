@@ -117,12 +117,12 @@ export function layout(o: Breakdown, view: BreakdownView, p: Parts, rivals: Part
     return out;
   }
   // A basket: each thing bought in its own place, as many times as it was bought.
-  const n = Math.max(1, p.lines.length), cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * W) / H)))), rows = Math.ceil(n / cols), cw = W / cols, ch = all.h / rows;
+  const n = Math.max(1, p.lines.length), cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * W) / H)))), rows = Math.ceil(n / cols), cw = W / cols, ch = (all.h - 120 * u) / rows; // the total stands underneath
   p.lines.forEach((l, i) => {
     const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
     out.marks.set(l.id, { x: x + cw * 0.04, y: y + ch * 0.04, w: cw * 0.92, h: ch * 0.92, o: 0 });
-    out.labels.set(l.id, { x: x + cw / 2, y: y + ch * 0.86, align: "center", room: cw * 0.9, two: true });
-    out.icons.set(l.id, { x: x + cw / 2, y: y + ch * 0.4, s: Math.min(cw * 0.8, ch * 0.62) });
+    out.labels.set(l.id, { x: x + cw / 2, y: y + ch - 100 * u, align: "center", room: cw * 0.94, two: true });
+    out.icons.set(l.id, { x: x + cw / 2, y: y + (ch - 150 * u) / 2, s: Math.max(40 * u, Math.min(cw * 0.6, ch - 170 * u)) });
   });
   return out;
 }

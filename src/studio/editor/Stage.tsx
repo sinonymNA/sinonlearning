@@ -16,9 +16,11 @@ import { useLandList } from "./Territories";
 import { cameraAt, cssOf, type View } from "../camera";
 import { cityNear } from "../places";
 import type { LonLat } from "../geo";
-import { before as sceneBefore, isEcon, mates, placed, restTime, whereNow, withObject, type EScene } from "../econ/edit";
+import { before as sceneBefore, econOf, isEcon, mates, placed, restTime, whereNow, withObject, type EScene } from "../econ/edit";
 import type { Place } from "../econ/stage";
-import { StageThings } from "./econ/StageThings";
+import { booksOf, setNumber } from "../econ/model";
+import { homeOf } from "./econ/values";
+import { graphSpace, StageThings } from "./econ/StageThings";
 import { Play } from "lucide-react";
 import { useFrame, useStudio, usePlaying } from "./store";
 
@@ -38,6 +40,7 @@ type Drag =
   | { kind: "unitTurn"; scene: Battle; id: string; k: number }
   | { kind: "things"; scene: EScene; ids: string[]; id: string; from: Map<string, Place>; t: number; x: number; y: number; far?: boolean }
   | { kind: "thingSize"; scene: EScene; id: string; from: Place; t: number; way: "both" | "w" | "h"; apart: number }
+  | { kind: "curve"; scene: EScene; id: string; curve: string; from: number; per: number; x: number; y: number }
   | { kind: "thingTurn"; scene: EScene; id: string; from: Place; t: number; angle: number }
   | { kind: "marquee"; x: number; y: number }
   | { kind: "pin"; scene: SceneOf<"map">; i: number };
@@ -173,6 +176,12 @@ export function Stage() {
     }
     if (role?.startsWith("thing") && s.thing && isEcon(scene)) {
       const t = sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds, from = whereNow(sb, scene, s.thing, t), dx = (p.x - from.x) * width, dy = (p.y - from.y) * height;
+      const g = s.thing, c = g.kind === "graph" && role.startsWith("thing-curve:") ? g.curves.find((q) => q.id === role.slice(12)) : undefined;
+      if (g.kind === "graph" && c) {
+        const sp = graphSpace(g, from, sb.meta), a = booksOf(econOf(sb)).value(c.shift, g.scenario ?? scene.scenario);
+        drag.current = { kind: "curve", scene, id: g.id, curve: c.id, from: a.ok ? a.n : 0, per: c.of === "y" ? sp.perX * width : -sp.perY * height, x: p.x, y: p.y };
+        return;
+      }
       drag.current = role === "thingTurn" ? { kind: "thingTurn", scene, id: s.thing.id, from, t, angle: Math.atan2(dy, dx) } : { kind: "thingSize", scene, id: s.thing.id, from, t, way: role === "thing-w" ? "w" : role === "thing-h" ? "h" : "both", apart: Math.hypot(dx, dy) };
       return;
     }
@@ -353,6 +362,15 @@ export function Stage() {
       dx += gx?.[0] ?? 0; dy += gy?.[0] ?? 0;
       setGuides({ x: gx?.[1], y: gy?.[1] });
       s.update((x) => d.ids.reduce((y, id) => { const q = d.from.get(id)!; return withObject(y, d.scene.id, id, (o) => placed(o, d.t, tall, { x: q.x + dx, y: q.y + dy })); }, x), "drag" + stroke.current);
+    } else if (d.kind === "curve") {
+      s.update((x) => {
+        const live = x.scenes.find((y) => y.id === d.scene.id), g = isEcon(live) && live.objects.find((o) => o.id === d.id), c = g && g.kind === "graph" && g.curves.find((q) => q.id === d.curve);
+        if (!isEcon(live) || !g || g.kind !== "graph" || !c) return x;
+        const axis = c.of === "y" ? g.across : g.up, step = 10 ** Math.floor(Math.log10((axis.hi - axis.lo) / 50)), raw = d.from + (c.of === "y" ? p.x - d.x : p.y - d.y) * d.per, to = Number((Math.round(raw / step) * step).toPrecision(10)), e = econOf(x), v = typeof c.shift === "string" ? e.variables.find((q) => q.id === (c.shift as string).trim()) : undefined;
+        // A shift that is a shared number changes there, and so everywhere it is used.
+        if (v && !v.formula) return { ...x, econ: setNumber(e, v.id, axis.unit === "percent" ? to * 100 : to, homeOf(e, v.id, g.scenario ?? live.scenario)) };
+        return withObject(x, live.id, g.id, (o) => (o.kind === "graph" ? { ...o, curves: o.curves.map((q) => (q.id === c.id ? { ...q, shift: to } : q)) } : o));
+      }, "drag" + stroke.current);
     } else if (d.kind === "thingSize" || d.kind === "thingTurn") {
       const q = d.from, dx = (p.x - q.x) * width, dy = (p.y - q.y) * height, tall = height > width;
       if (d.kind === "thingTurn") {

@@ -2,8 +2,10 @@
 // function on the episode, so each is one step to undo and can be tested.
 import type { Scene, SceneOf, Storyboard } from "../schema.ts";
 import { withScene } from "../actions.ts";
-import { econSceneFields, noEcon, objectSchema, type Bind, type Econ, type Key, type Obj, type ObjKind } from "./schema.ts";
-import { addScenario, addVariable, BASE, booksOf, namesIn, ownNumbers } from "./model.ts";
+import { noEcon, objectSchema, type Bind, type Econ, type Key, type Obj, type ObjKind } from "./schema.ts";
+import { addScenario, addVariable, BASE, booksOf, ownNumbers } from "./model.ts";
+import { withPartsMoved } from "./parts.ts";
+import { applyPreset } from "./presets.ts";
 import { arrivesAt, placeOf, stateAt, type EconScene, type Place } from "./stage.ts";
 
 export type EScene = SceneOf<"econ">;
@@ -21,7 +23,7 @@ export const before = (sb: Storyboard, scene: string): EScene | null => { const 
 
 // ---- Adding -----------------------------------------------------------------
 const usual: { [K in ObjKind]: Partial<Obj> } = {
-  prop: { w: 0.3, h: 0.45 }, tag: { w: 0.24, h: 0.26 }, figure: { w: 0.4, h: 0.26 }, note: { w: 0.36, h: 0.12 }, breakdown: { w: 0.7, h: 0.82 }, bars: { w: 0.5, h: 0.64 },
+  prop: { w: 0.3, h: 0.45 }, tag: { w: 0.24, h: 0.26 }, figure: { w: 0.4, h: 0.26 }, note: { w: 0.36, h: 0.12 }, breakdown: { w: 0.7, h: 0.82 }, bars: { w: 0.5, h: 0.64 }, graph: { y: 0.54, w: 0.66, h: 0.84 }, people: { w: 0.8, h: 0.8 }, causes: { w: 0.88, h: 0.8 }, chart: { w: 0.76, h: 0.8 },
 } as { [K in ObjKind]: Partial<Obj> };
 export const make = (o: Record<string, unknown> & { kind: ObjKind; id: string }): Obj => objectSchema.parse({ ...usual[o.kind], ...o });
 
@@ -38,6 +40,11 @@ export function starter(sb: Storyboard, kind: ObjKind, more: Record<string, unkn
     return made;
   };
   let own: Record<string, unknown> = {};
+  if (kind === "graph" || kind === "people" || kind === "causes" || kind === "chart") {
+    const { preset, ...rest } = more;
+    [e, own] = applyPreset(e, kind, typeof preset === "string" ? preset : undefined);
+    more = rest;
+  }
   if (kind === "tag") own = { value: number("Price", 10) };
   if (kind === "figure") own = { value: number("Price", 10), label: "Say what this is" };
   if (kind === "breakdown") {
@@ -54,7 +61,9 @@ export function starter(sb: Storyboard, kind: ObjKind, more: Record<string, unkn
 }
 export function addObject(sb: Storyboard, scene: string, kind: ObjKind, more: Record<string, unknown> = {}): [Storyboard, string] {
   const [next, o] = starter(sb, kind, more);
-  return [withObjects(next, scene, (l) => [...l, o]), o.id];
+  // A graph over a shop counter cannot be read: with no props there, it brings plain paper.
+  const drawn = !["prop", "tag", "note", "figure"].includes(kind) && !(o.kind === "breakdown" && o.view === "receipt");
+  return [withScene(next, scene, (s) => (isEcon(s) ? { ...s, objects: [...s.objects, o], ground: drawn && !s.objects.some((x) => x.kind === "prop") ? "paper" : s.ground } : s)), o.id];
 }
 export function duplicateObjects(sb: Storyboard, scene: string, ids: string[]): [Storyboard, string[]] {
   const taken = new Set(idsIn(sb)), made: string[] = [], groups = new Map<string, string>();
@@ -128,22 +137,22 @@ export function hold(s: EScene, t: number, by: number, previous: EScene | null):
   return {
     ...s, durationInSeconds: round(clamp(s.durationInSeconds + by, 1, 120), 100), shots: s.shots.map((c) => ({ ...c, at: later(c.at) })), layers: s.layers.map((l) => ({ ...l, start: later(l.start), end: opt(l.end) })),
     objects: s.objects.map((o) => {
-      const at = o.at ?? (arrivesAt(s, previous, o) >= t ? arrivesAt(s, previous, o) : undefined), parts = <T extends { at?: number }>(l: T[]) => l.map((x) => (x.at === undefined ? x : { ...x, at: later(x.at) }));
-      return { ...o, at: opt(at), until: opt(o.until), keys: o.keys.map((k) => ({ ...k, at: later(k.at) })), ...("lines" in o ? { lines: parts(o.lines) } : {}), ...("items" in o ? { items: parts(o.items as { at?: number }[]) } : {}) } as Obj;
+      const at = o.at ?? (arrivesAt(s, previous, o) >= t ? arrivesAt(s, previous, o) : undefined);
+      return { ...withPartsMoved(o, later), at: opt(at), until: opt(o.until), keys: o.keys.map((k) => ({ ...k, at: later(k.at) })) } as Obj;
     }),
   };
 }
 // Taking hold of an object in the timeline: its own times go with it.
 export const shifted = (o: Obj, from: number, to: number): Obj => {
-  const by = to - from, go = (v: number) => round(Math.max(0, v + by), 100), parts = <T extends { at?: number }>(l: T[]) => l.map((x) => (x.at === undefined ? x : { ...x, at: go(x.at) }));
-  return { ...o, at: round(Math.max(0, to), 100), keys: o.keys.map((k) => ({ ...k, at: go(k.at) })), ...("lines" in o ? { lines: parts(o.lines) } : {}), ...("items" in o ? { items: parts(o.items as { at?: number }[]) } : {}) } as Obj;
+  const by = to - from, go = (v: number) => round(Math.max(0, v + by), 100);
+  return { ...withPartsMoved(o, go), at: round(Math.max(0, to), 100), keys: o.keys.map((k) => ({ ...k, at: go(k.at) })) } as Obj;
 };
 
 // ---- What a teacher asks for ------------------------------------------------
 const nextScene = (sb: Storyboard, s: EScene, more: Partial<EScene>, objects: Obj[]): [Storyboard, string] => {
   const id = freeId("scene", sb.scenes.map((x) => x.id)), i = sb.scenes.indexOf(s);
   // The same things in the same places: only what is said to change will move.
-  const calm = objects.map((o) => ({ ...o, enter: "auto", at: undefined, until: undefined, keys: [], ...("lines" in o ? { lines: o.lines.map((l) => ({ ...l, at: undefined })) } : {}), ...("items" in o ? { items: o.items.map((x) => ({ ...x, at: undefined })) } : {}) })) as Obj[];
+  const calm = objects.map((o) => ({ ...withPartsMoved(o, () => undefined), enter: "auto", at: undefined, until: undefined, keys: [] })) as Obj[];
   const made = { ...s, id, narrationText: "", voiceUrl: undefined, voiceBy: undefined, voiceSeconds: undefined, speech: undefined, hushAt: undefined, layers: [], shots: [], effects: s.effects, transition: undefined, durationInSeconds: 6, objects: calm, ...more } as EScene;
   return [{ ...sb, scenes: [...sb.scenes.slice(0, i + 1), made, ...sb.scenes.slice(i + 1)] }, id];
 };
@@ -162,7 +171,7 @@ export function changeOne(sb: Storyboard, scene: string, variable: string, value
   const s = sb.scenes.find((x) => x.id === scene);
   if (!isEcon(s)) return [sb, scene, BASE];
   const [e, made] = addScenario(econOf(sb), name, s.scenario), set = { ...e, scenarios: e.scenarios.map((x) => (x.id === made ? { ...x, set: { ...x.set, [variable]: value } } : x)) };
-  const objects = atEnd(sb, s).map((o) => ({ ...o, ...(o.kind === "breakdown" ? { ghost: s.scenario } : {}) }) as Obj);
+  const objects = atEnd(sb, s).map((o) => ({ ...o, ...(o.kind === "breakdown" || o.kind === "graph" ? { ghost: s.scenario } : {}) }) as Obj);
   const [next, id] = nextScene({ ...sb, econ: set }, s, { scenario: made, headline: name }, objects);
   // A beat to look at the original before anything moves.
   return [withObjects(next, id, (l) => l.map((o) => (o.kind === "prop" || o.kind === "note" ? o : { ...o, at: CHANGE_AT, over: 1.6 }))), id, made];
@@ -177,6 +186,28 @@ export function turnInto(sb: Storyboard, scene: string, id: string, view: string
   const s = sb.scenes.find((x) => x.id === scene);
   if (!isEcon(s)) return [sb, scene];
   return nextScene(sb, s, { headline: "The same numbers, drawn another way" }, atEnd(sb, s).map((x) => (x.id === id && "view" in x ? ({ ...x, view } as Obj) : x)));
+}
+// A movement along the curves: the price changes, and neither curve does.
+export function moveAlong(sb: Storyboard, scene: string, id: string, price: number): [Storyboard, string] {
+  const s = sb.scenes.find((x) => x.id === scene), g = isEcon(s) && s.objects.find((x) => x.id === id);
+  if (!isEcon(s) || !g || g.kind !== "graph") return [sb, scene];
+  const had = g.rule !== "none" && typeof g.price === "string" && econOf(sb).variables.find((v) => v.id === (g.price as string).trim() && !v.formula);
+  if (had) return changeOne(sb, scene, had.id, price, "The price changes").slice(0, 2) as [Storyboard, string];
+  const [e, made] = addVariable(econOf(sb), { name: "Price charged", unit: g.up.unit === "money" ? "money" : g.up.unit === "percent" ? "percent" : "number", value: g.up.unit === "percent" ? price * 100 : price, start: price });
+  return nextScene({ ...sb, econ: e }, s, { headline: "The price changes" }, atEnd(sb, s).map((o) => (o.id === id ? ({ ...o, rule: g.rule === "none" ? "price" : g.rule, price: made, at: CHANGE_AT, over: 1.6 } as Obj) : o)));
+}
+// A shift: everybody would buy, or offer, more or less at every price.
+export function shiftCurve(sb: Storyboard, scene: string, id: string, curve: string, by: number, name: string): [Storyboard, string] {
+  const s = sb.scenes.find((x) => x.id === scene), g = isEcon(s) && s.objects.find((x) => x.id === id), c = g && g.kind === "graph" && g.curves.find((x) => x.id === curve);
+  if (!isEcon(s) || !g || g.kind !== "graph" || !c) return [sb, scene];
+  const own = typeof c.shift === "string" && econOf(sb).variables.find((v) => v.id === (c.shift as string).trim() && !v.formula), now = booksOf(econOf(sb)).n(c.shift, s.scenario), axis = c.of === "y" ? g.across : g.up;
+  let next = sb, key = own ? own.id : "";
+  if (!own) {
+    const [e, made] = addVariable(econOf(sb), { name: `Shift of ${(c.name || "the curve").toLowerCase()}`, unit: axis.unit === "money" ? "money" : axis.unit === "percent" ? "percent" : "number", value: axis.unit === "percent" ? now * 100 : now, start: now });
+    key = made;
+    next = everywhere({ ...sb, econ: e }, id, (o) => (o.kind === "graph" ? { ...o, curves: o.curves.map((x) => (x.id === curve ? { ...x, shift: made } : x)) } : o));
+  }
+  return changeOne(next, scene, key, (now + by) * (axis.unit === "percent" ? 100 : 1), name).slice(0, 2) as [Storyboard, string];
 }
 // Two results from one number, side by side.
 export function beforeAfter(sb: Storyboard, scene: string, value: Bind, from: string, to: string, names: [string, string] = ["Before", "After"]): [Storyboard, string] {
@@ -193,8 +224,6 @@ export function copyWithOwnNumbers(sb: Storyboard, scene: string): [Storyboard, 
   const [econ, objects] = ownNumbers(econOf(sb), s.objects), [next, id] = nextScene(sb, s, {}, []);
   return [{ ...withScene(next, id, (x) => (isEcon(x) ? { ...structuredClone(s), id, voiceUrl: undefined, voiceSeconds: undefined, speech: undefined, voiceBy: undefined, objects } : x)), econ }, id];
 }
-export const usesOf = (s: Scene): string[] => (isEcon(s) ? [...namesIn(s.objects)] : []);
-export const emptyFields = Object.keys(econSceneFields);
 
 // The first moment from `t` on when this thing is fully here and standing still.
 export function restTime(sb: Storyboard, s: EScene, o: Obj, t: number): number {
@@ -218,20 +247,19 @@ export function swapProduct(sb: Storyboard, id: string, art: string, was: string
 // Cutting a scene in two: the second half opens exactly as the first one stood.
 export function splitObjects(sb: Storyboard, s: EScene, cut: number): [Obj[], Obj[]] {
   const prev = before(sb, s.id), first: Obj[] = [], second: Obj[] = [], late = (v: number | undefined) => (v === undefined ? undefined : round(Math.max(0, v - cut), 100));
-  const parts = (o: Obj, f: (at: number | undefined) => number | undefined) => ({ ...("lines" in o ? { lines: o.lines.map((l) => ({ ...l, at: f(l.at) })) } : {}), ...("items" in o ? { items: (o.items as { at?: number }[]).map((l) => ({ ...l, at: f(l.at) })) } : {}) });
   for (const o of s.objects) {
     const at = arrivesAt(s, prev, o), had = prev?.objects.find((x) => x.id === o.id);
     if (at >= cut) {
       // It has not come yet, or not changed yet.
       if (had) first.push(...atEnd({ ...sb, scenes: [prev!] }, { ...prev!, objects: [had] }).map((x) => ({ ...x, at: undefined, enter: "auto" as const, keys: [], until: undefined })));
-      second.push({ ...o, at: late(at), until: late(o.until), keys: o.keys.map((k) => ({ ...k, at: late(k.at)! })), ...parts(o, late) } as Obj);
+      second.push({ ...withPartsMoved(o, late), at: late(at), until: late(o.until), keys: o.keys.map((k) => ({ ...k, at: late(k.at)! })) } as Obj);
       continue;
     }
     const done = { ...o, at: o.at ?? round(at, 100), keys: o.keys.filter((k) => k.at < cut), until: o.until !== undefined && o.until < cut ? o.until : undefined } as Obj;
     first.push(done);
     if (o.until !== undefined && o.until <= cut) continue;
     const [stood] = atEnd(sb, { ...s, durationInSeconds: cut, objects: [done] });
-    second.push({ ...(stood ?? o), at: undefined, enter: "auto", until: late(o.until), keys: o.keys.filter((k) => k.at >= cut).map((k) => ({ ...k, at: late(k.at)! })), ...parts(o, () => undefined) } as Obj);
+    second.push({ ...withPartsMoved(stood ?? o, () => undefined), at: undefined, enter: "auto", until: late(o.until), keys: o.keys.filter((k) => k.at >= cut).map((k) => ({ ...k, at: late(k.at)! })) } as Obj);
   }
   return [first, second];
 }

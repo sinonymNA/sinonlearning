@@ -1,5 +1,6 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
+import { arriving } from "./econ/parts.ts";
 import { arrivesAt, partTimes } from "./econ/stage.ts";
 import { areaAt, figuresAt, frontAt, frontMoves, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
 import { endsAt, leavesAt, phaseSpan, phaseTimes } from "./battle.ts";
@@ -87,8 +88,8 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition, pr
     for (const o of scene.objects) {
       const had = !!back?.objects.find((x) => x.id === o.id), at = arrivesAt(scene, back, o);
       if (!had && o.enter !== "none") add(o.kind === "tag" || o.kind === "breakdown" ? "paper" : o.kind === "prop" ? "pop" : null, at, 0.35);
-      if (o.kind === "breakdown" && o.view !== "receipt" && !(had && back?.objects.some((x) => x.id === o.id && x.kind === "breakdown" && x.view === o.view))) partTimes(scene, back, o, o.lines).forEach((t) => add("tick", t, 0.3));
-      if (o.kind === "bars" && !had) partTimes(scene, back, o, o.items).forEach((t) => add("rise", t, 0.22));
+      const parts = arriving(o, back?.objects.find((x) => x.id === o.id));
+      partTimes(scene, back, o, parts).forEach((t) => add(o.kind === "bars" || o.kind === "people" ? "rise" : o.kind === "graph" || o.kind === "chart" ? "pop" : "tick", t, o.kind === "breakdown" ? 0.3 : 0.2));
       o.keys.forEach((k) => add(k.x !== undefined || k.y !== undefined ? "whoosh" : null, k.at, 0.22));
     }
   }

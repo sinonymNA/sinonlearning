@@ -20,8 +20,8 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 | | What | State |
 |---|---|---|
 | 1 | One film, fully editable: format, sums, bindings, editor, save, export, the burger | Done, see below |
-| 2 | Economics in motion: graph editor, causes, objects into charts; sneaker, basket, income | Next |
-| 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | |
+| 2 | Economics in motion: graph editor, causes, objects into charts; sneaker, basket, income | Done, see below |
+| 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Next |
 | 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | |
 | 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | |
 | 6 | Release checks, guide | |
@@ -41,8 +41,17 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
   - `offline` edit, save, reopen and export a 1080p MP4 with the network off
 - Contact sheets in both shapes: `node scripts/econ-shots.mjs <dev>/studio burger out.png [--tall] [--set price=12]`.
 
+### Milestone 2: what was built and checked
+
+- **Graphs** (`graph.ts`, `scenes/econ/Graph.tsx`): curves from equations or tables; crossings found, with none, several, the same line and off the picture told apart; price, ceiling, floor, tax or subsidy; wanted, offered and actually sold kept apart; elasticity; shaded areas; old lines kept. 18 ready-made graphs. Consumer surplus under a shortage is refused until the author says who buys first.
+- **"The price changes" and "A curve shifts"** are separate buttons that make separate scenes. A curve can be pulled on the picture; the pull changes one shared number.
+- **People** (queue, demand steps, incomes in order, shares, Lorenz), **causes** (how, only if, after how long, how sure) and **charts of data** (eight forms; gaps stay gaps; a scale that does not start at zero says so).
+- **Films:** sneaker (30 s), basket (30 s), income (25 s). Bread, milk, eggs, basket, car, house, factory, bank, government office, container, truck, ship, piggy bank, shoebox and calendar were drawn.
+- Tests: `studioGraph.test.mjs`, `studioMotion.test.mjs` (answers worked out by hand). Browser parts `graph` and `people` build new scenes from a blank film with the editor's own controls.
+- `node scripts/econ-fit-check.mjs <dev>/studio`: every film in both shapes, also with money 12,345 times larger, and every ready-made thing: 206 pictures, nothing leaves the frame or overlaps. `econ-shots.mjs <dev>/studio presets:graph out.png` shows them all.
+
 Measured: 35 s of 1080p film exported in 84 s in headless Chromium with software rendering on 4 shared cores. A laptop with a hardware encoder has not been measured.
 
 ## Resume here
 
-Milestone 2: `graph` and `causes` objects, then the sneaker, basket and income films.
+Milestone 3: cash calendar, loans, ownership, saving and comparisons, then the payday, car and saving films. `loan.ts` already has the schedules.

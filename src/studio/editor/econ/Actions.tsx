@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ArrowRightLeft, Eye, Hourglass, Route, Shuffle, SplitSquareHorizontal } from "lucide-react";
 import { beforeAfter, before, changeOne, econOf, follow, hold, turnInto, whereNow, withEcon, type EScene } from "../../econ/edit";
 import { BASE, booksOf, dependsOn, namesIn } from "../../econ/model";
-import { thingName, viewNames } from "../../econ/names";
-import { views, type Obj } from "../../econ/schema";
+import { peopleNames, thingName, viewNames } from "../../econ/names";
+import { peopleViews, views, type Obj } from "../../econ/schema";
 import { withScene } from "../../actions";
 import type { Scene } from "../../schema";
 import { button, note, primary, SelectField, TextField } from "../fields";
@@ -31,7 +31,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
         {tab("change", "Change one thing", Shuffle, !typed.length)}
         {o?.kind === "breakdown" && tab("follow", "Follow a payment", Route, !lines.length)}
         {tab("compare", "Before and after", SplitSquareHorizontal, !e.scenarios.length || !any.length)}
-        {o?.kind === "breakdown" && tab("graph", "Turn into…", ArrowRightLeft)}
+        {o && "view" in o && tab("graph", "Turn into…", ArrowRightLeft)}
         {o && <button type="button" className={chip} title="The camera closes in on it, from the playhead" onClick={() => { const p = whereNow(sb, scene, o, t), zoom = Math.round(Math.min(3, Math.max(1.25, 0.62 / Math.max(p.w, p.h * 0.9))) * 100) / 100; s.setScene({ shots: [...scene.shots, { at: Math.round(Math.min(t, scene.durationInSeconds - 0.8) * 10) / 10, x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000, zoom, glide: 1.1 }] }, ""); s.peek(t - 0.4, 2.4); }}><Eye size={14} /> Focus here</button>}
         <button type="button" className={chip} title="Everything after the playhead waits two seconds longer" onClick={() => { s.update((x) => withScene(x, scene.id, (y) => hold(y as EScene, t, 2, before(x, scene.id)) as Scene)); s.say("Two more seconds here. Everything after the playhead waits."); }}><Hourglass size={14} /> Hold to explain</button>
       </div>
@@ -52,7 +52,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
       )}
       {what === "graph" && o && "view" in o && (
         <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
-          <div className="flex flex-wrap gap-1.5">{views.filter((v) => v !== o.view).map((v) => <button key={v} type="button" className={button} onClick={() => { const [next, id] = turnInto(sb, scene.id, o.id, v); done(); s.go(next, id, [o.id], 1.6); setTimeout(() => s.player.current?.play(), 200); }}>{viewNames[v]}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{(o.kind === "people" ? peopleViews : views).filter((v) => v !== o.view).map((v) => <button key={v} type="button" className={button} onClick={() => { const [next, id] = turnInto(sb, scene.id, o.id, v); done(); s.go(next, id, [o.id], 1.6); setTimeout(() => s.player.current?.play(), 200); }}>{o.kind === "people" ? peopleNames[v as keyof typeof peopleNames] : viewNames[v as keyof typeof viewNames]}</button>)}</div>
           <p className={note}>The next scene has the same {thingName(o).toLowerCase()} in a new shape, and one turns into the other.</p>
         </div>
       )}

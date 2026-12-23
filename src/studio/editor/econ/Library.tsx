@@ -5,6 +5,7 @@ import { Player } from "@remotion/player";
 import { blankScene, type Meta, type Scene, type Storyboard } from "../../schema";
 import { starter } from "../../econ/edit";
 import { artIds, artNames } from "../../econ/art";
+import { causePresets, chartPresets, graphPresets, peoplePresets, type Preset } from "../../econ/presets";
 import type { Econ, ObjKind } from "../../econ/schema";
 import { SceneContent } from "../../VideoComposition";
 import { StyleProvider } from "../../scenes/shared";
@@ -14,6 +15,7 @@ import { SceneStill } from "../Timeline";
 import { useStudio } from "../store";
 
 export type Item = { id: string; name: string; about: string; words: string; kind: ObjKind; more?: Record<string, unknown> };
+const presetItems = (kind: ObjKind, list: Preset[]): Item[] => list.map((p) => ({ id: `${kind}-${p.id}`, name: p.name, about: p.about, words: `${p.words} ${kind}`, kind, more: { preset: p.id } }));
 export const library: Item[] = [
   { id: "tag", name: "Price tag", about: "One price", words: "label cost amount", kind: "tag" },
   { id: "receipt", name: "Receipt", about: "What was bought, and the total", words: "bill till shop list", kind: "breakdown", more: { view: "receipt", w: 0.3, h: 0.7 } },
@@ -25,6 +27,8 @@ export const library: Item[] = [
   { id: "words", name: "Words", about: "A label, with numbers in it", words: "text caption note", kind: "note" },
   { id: "headline", name: "Headline", about: "A few big words", words: "title text", kind: "note", more: { look: "headline", text: "A few big words", size: 92, w: 0.7, h: 0.2 } },
   { id: "slip", name: "Paper slip", about: "What just changed", words: "note sticky label", kind: "note", more: { look: "slip", text: "What changed" } },
+  { id: "basket", name: "Basket of goods", about: "How many of each, times its price", words: "groceries shopping cpi inflation cost", kind: "breakdown", more: { view: "basket" } },
+  ...presetItems("graph", graphPresets), ...presetItems("people", peoplePresets), ...presetItems("causes", causePresets), ...presetItems("chart", chartPresets),
   ...artIds.map((a): Item => ({ id: `prop-${a}`, name: artNames[a], about: "Prop", words: "picture drawing object prop", kind: "prop", more: { art: a, x: 0.5, y: 0.55, w: 0.4, h: 0.6 } })),
 ];
 
@@ -55,12 +59,11 @@ function Card({ item }: { item: Item }) {
 
 export function EconLibrary() {
   const [seek, setSeek] = useState(""), hit = (i: Item) => `${i.name} ${i.about} ${i.words}`.toLowerCase().includes(seek.trim().toLowerCase());
-  const list = library.filter(hit), things = list.filter((i) => i.kind !== "prop"), props = list.filter((i) => i.kind === "prop");
+  const list = library.filter(hit), groups = [["Money on this scene", ["tag", "breakdown", "figure", "bars", "note"]], ["Graphs that work themselves out", ["graph"]], ["People and shares", ["people"]], ["Causes", ["causes"]], ["Charts of data", ["chart"]], ["Props", ["prop"]]] as const;
   return (
     <>
-      <TextField label="Find something to add" value={seek} placeholder="Receipt, burger, bars…" onChange={setSeek} />
-      {things.length > 0 && <Section title="Money on this scene"><div className="grid grid-cols-2 gap-2">{things.map((i) => <Card key={i.id} item={i} />)}</div></Section>}
-      {props.length > 0 && <Section title="Props"><div className="grid grid-cols-2 gap-2">{props.map((i) => <Card key={i.id} item={i} />)}</div></Section>}
+      <TextField label="Find something to add" value={seek} placeholder="Receipt, demand, burger…" onChange={setSeek} />
+      {groups.map(([title, kinds]) => { const l = list.filter((i) => (kinds as readonly string[]).includes(i.kind)); return l.length > 0 && <Section key={title} title={title} open={!!seek.trim() || title === groups[0][0] || title === "Props"}><div className="grid grid-cols-2 gap-2">{l.map((i) => <Card key={i.id} item={i} />)}</div></Section>; })}
       {!list.length && <p className={note}>Nothing here is called that.</p>}
       <p className={note}>Click to add, or drag it to its place. New things use the numbers your episode already has.</p>
     </>
