@@ -107,6 +107,20 @@ Measured in headless Chromium 158 with software rendering on 4 shared Xeon cores
 
 No real laptop, no hardware encoder, and no browser other than Chromium has been tried.
 
+## After the six milestones: things on a table
+
+The author disliked the flat films, picked five of ten style tests (and the comic look), and asked for one flow: topic and length, a chatbot prompt in five steps, paste the file back, a moving film, all inside this site. That is the `tabletop` scene and the economics version of the prompt; see "Things on a table" in `STORY_STUDIO.md`.
+
+Checked:
+
+- `studioTable.test.mjs`, 16 tests: true shares, pile heights, crowd counts, labels clear of each other and in the frame in every font and shape, contrast, the prompt, and a careless chatbot answer read without losing a word. All of `npm run arcade:test`: 842 pass.
+- `studio-fit-check.mjs table`: no words leave the frame in 960 scenes.
+- `table-e2e.mjs`: copy the prompt, paste an answer, change it, undo, reopen the same; a phone; no 3D; no internet; and an MP4 in each of the six looks (720p, 24 frames each) that matches the editor.
+- `studio-e2e.mjs` 27 parts and `econ-e2e.mjs` 23 parts. The first full run failed one, `battle`, because the first screen drew six 3D pictures at once. Those are ready-made pictures now, and `battle` passes. The parts near later changes were run again, not all fifty.
+- Found on the way: battles and tables would have been empty offline unless opened online first. Their code is now kept with the rest.
+
+Not checked: speed on a computer with a graphics card. The test machine has none and needs about four seconds a frame at 720p, so real export times are unknown. No real chatbot has been taken through the economics prompt.
+
 ## Known limits
 
 - No "preview quality" control. The preview is drawn by the page itself, not as video, so a smaller one would not be quicker; a control would do nothing.
@@ -115,4 +129,4 @@ No real laptop, no hardware encoder, and no browser other than Chromium has been
 
 ## Resume here
 
-All six milestones are done. Next would be what the author finds when making a real film with it.
+The six milestones and the tabletop scenes are done. Next is what the author finds when taking a real topic through the chatbot prompt, and how long an export takes on their own computer.
