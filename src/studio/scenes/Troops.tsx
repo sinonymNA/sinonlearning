@@ -4,6 +4,7 @@
 // dice, so a still is always the same. In field pixels, feet at the bottom.
 import type { Battle, Now } from "../battle";
 import { mix } from "../palette";
+import { afloatAt, riverAt, seaAt, standAt, type Land } from "../terrain";
 import { dice } from "./shared";
 
 type P = [number, number];
@@ -40,13 +41,13 @@ function Clash({ x, y, r, frame, i, alert, dark }: { x: number; y: number; r: nu
 // One layer of paint for a row of figures: everything of a kind in one path.
 type Paint = { legs: string; mount: string; body: string; head: string; hat: string; shield: string; stick: string; wheel: string };
 const bare = (): Paint => ({ legs: "", mount: "", body: "", head: "", hat: "", shield: "", stick: "", wheel: "" });
-type Pose = { x: number; y: number; s: number; f: number; aim: P; swing: number; fights: boolean; flees: boolean; lies: number; dress: Dress };
+type Pose = { x: number; y: number; s: number; f: number; aim: P; swing: number; fights: boolean; flees: boolean; lies: number; dress: Dress; wet?: boolean };
 // Where a point of a figure falls: its feet are at 0,0 and it looks right.
 const putter = ({ x, y, s, f, lies }: Pose) => { const c = Math.cos(lies), n = Math.sin(lies); return (px: number, py: number): P => [x + (px * f * c - py * n) * s, y + (px * f * n + py * c) * s]; };
 const poly = (at: (x: number, y: number) => P, pts: P[], closed = true) => "M" + pts.map(([x, y]) => { const q = at(x, y); return `${n1(q[0])} ${n1(q[1])}`; }).join("L") + (closed ? "Z" : "");
 function person(out: Paint, p: Pose, up = 0) {
   const at = putter(p), l = (pts: P[]) => poly(at, pts, false), { s, dress } = p, k = p.swing;
-  if (!up) out.legs += l([[-3, -14], [-4 - k * 7, 0]]) + l([[3, -14], [4 + k * 7, 0]]);
+  if (!up && !p.wet) out.legs += l([[-3, -14], [-4 - k * 7, 0]]) + l([[3, -14], [4 + k * 7, 0]]);
   const b = up || 0;
   out.body += poly(at, [[-9, -11 - b], [-7, -29 - b], [-3, -32 - b], [3, -32 - b], [7, -29 - b], [9, -11 - b]]);
   const h = at(0, -39 - b);
@@ -59,7 +60,7 @@ function person(out: Paint, p: Pose, up = 0) {
 }
 function rider(out: Paint, p: Pose) {
   const at = putter(p), k = p.swing, l = (pts: P[]) => poly(at, pts, false);
-  out.legs += l([[-16, -17], [-18 - k * 8, 0]]) + l([[-10, -17], [-9 + k * 8, 0]]) + l([[9, -17], [8 - k * 8, 0]]) + l([[14, -17], [16 + k * 8, 0]]) + l([[-20, -28], [-29, -13]]);
+  if (!p.wet) out.legs += l([[-16, -17], [-18 - k * 8, 0]]) + l([[-10, -17], [-9 + k * 8, 0]]) + l([[9, -17], [8 - k * 8, 0]]) + l([[14, -17], [16 + k * 8, 0]]) + l([[-20, -28], [-29, -13]]);
   out.mount += poly(at, [[-21, -17], [-19, -31], [9, -32], [17, -46], [24, -48], [33, -38], [30, -34], [22, -36], [18, -19], [13, -14], [-16, -14]]);
   person(out, p, 17);
 }
@@ -106,7 +107,11 @@ function Vessel({ w, dress, color, dark, line, frame, f, going }: { w: number; d
   );
 }
 
-export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame, seen }: { n: Now; at: P; k: number; grain: number; dress: Dress; color: string; dark: string; land: string; alert: string; frame: number; seen: number }) {
+// A boat, seen from the side, from one end of its people to the other.
+const hull = (l: number, r: number, y: number, g: number) => `M${n1(l - 17 * g)} ${n1(y - 17 * g)}L${n1(l - 6 * g)} ${n1(y - 11 * g)}H${n1(r + 6 * g)}L${n1(r + 17 * g)} ${n1(y - 17 * g)}L${n1(r + 6 * g)} ${n1(y + 5 * g)}H${n1(l - 6 * g)}Z`;
+const ripple = (x: number, y: number, w: number) => `M${n1(x - w)} ${n1(y)}q${n1(w / 2)} ${n1(-w * 0.34)} ${n1(w)} 0t${n1(w)} 0`;
+
+export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame, seen, field }: { field: Land; n: Now; at: P; k: number; grain: number; dress: Dress; color: string; dark: string; land: string; alert: string; frame: number; seen: number }) {
   const { unit, status, was, turn, show } = n, kind = unit.kind, w = unit.w * 1600;
   if (show <= 0) return null;
   // The fallen leave gaps in the ranks.
@@ -129,17 +134,30 @@ export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame,
       {p.shield && <path d={p.shield} fill={grey(mix(color, "#FFFFFF", 0.45))} />}
     </g>
   );
+  // Nobody walks on water: boats at sea, wading in a river, and whoever would
+  // only just be in the sea stays on the shore. The same rules as the model.
+  const cx = n.x * 1600, cy = n.y * 900, afloat = kind === "ships" || kind === "planes" ? 0 : afloatAt(field, cx, cy);
+  const stand = (x: number, y: number, room: number): { x: number; y: number; wet: boolean } => {
+    const [p, q] = standAt(field, cx + x, cy + y, afloat, room);
+    x = p - cx; y = q - cy;
+    return { x, y, wet: afloat < 0.5 && riverAt(field, cx + x, cy + y) < 15 };
+  };
+  const boat = (d: string, key: string) => d && <path key={key} d={d} fill={mix(WOOD, dark, 0.1)} stroke={line} strokeWidth={3 * grain} strokeLinejoin="round" opacity={Math.min(1, afloat * 2)} />;
+  const foam = (d: string, key: string) => d && <path key={key} d={d} fill="none" stroke="#FFFFFF" strokeWidth={3.4 * grain} strokeLinecap="round" />;
   if (kind === "command") {
+    const on = stand(0, 26 * grain, 16), low = on.wet ? 14 * grain : 0;
     const p = bare(), wave = Math.sin(frame / 7) * 3;
-    person(p, { x: 0, y: 26 * grain, s: 1.65 * grain, f: look, aim, swing: going ? Math.sin(frame / 3) : 0, fights: false, flees: broken > 0.5, lies: gone * 1.5, dress });
+    person(p, { x: 0, y: 26 * grain + low, wet: on.wet, s: 1.65 * grain, f: look, aim, swing: going ? Math.sin(frame / 3) : 0, fights: false, flees: broken > 0.5, lies: gone * 1.5, dress });
     if (dress === "shields") p.stick = "";
     return (
-      <g transform={outer} {...whole}>
+      <g transform={`${outer} translate(${n1(on.x)} ${n1(on.y - 26 * grain)})`} {...whole}>
         <g transform={`scale(${grain}) rotate(${(gone * 80).toFixed(1)} 26 26)`} stroke={line} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round">
           <path d="M26 28V-70" strokeWidth={5} />
           <path d={`M26 -68Q40 ${-74 + wave} 60 ${-66 - wave}L52 -52L60 ${-38 - wave}Q40 ${-46 + wave} 26 -40Z`} fill={fill} />
         </g>
         {skin(p, 0, 3.4 * grain)}
+        {afloat > 0 && boat(hull(-14 * grain, 30 * grain, 28 * grain, grain * 1.3), "boat")}
+        {(on.wet || afloat > 0.5) && foam(ripple(6 * grain, 30 * grain, (on.wet ? 20 : 44) * grain), "foam")}
       </g>
     );
   }
@@ -169,7 +187,7 @@ export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame,
   const [across, back] = kind === "foot" ? [27 * grain, 25 * grain] : kind === "horse" ? [54 * grain, 40 * grain] : kind === "tanks" ? [78 * grain, 50 * grain] : [92 * grain, 76 * grain], side = Math.abs(aim[0]) > 0.7;
   // Side by side, people need more room across the picture than up it.
   const cols = Math.max(kind === "guns" ? 1 : 2, Math.round(w / (side ? back : across))), rows = kind === "guns" ? 1 : Math.max(2, Math.round((w * deep) / (side ? across : back))), gapX = w / cols, gapY = kind === "guns" ? 0 : Math.max(side ? across : back, (w * deep) / rows);
-  const roll = dice(seed * 7 + 3), a = rad(n.angle), c = Math.cos(a), d = Math.sin(a), folk: { y: number; draw: (p: Paint) => void }[] = [];
+  const roll = dice(seed * 7 + 3), a = rad(n.angle), c = Math.cos(a), d = Math.sin(a), folk: { x: number; y: number; wet: boolean; draw: (p: Paint) => void }[] = [];
   for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
     const [q, b, e, stays] = [roll(), roll(), roll(), roll() <= left], phase = q * 6.3, front = r === 0 ? 1 : 0.35;
     if (!stays) continue;
@@ -178,18 +196,28 @@ export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame,
     const runs = broken > 0.02;
     if (runs) { x += ((e - 0.5) * w * 0.55 + flee * b * 26) * broken; y += (q - 0.5) * (w * 0.34 + 50) * broken; }
     const moves = going || runs, swing = moves ? Math.sin(frame / (runs ? 1.9 : 2.8) + phase) : fights > 0.3 ? Math.sin(frame / 4 + phase) * 0.5 : 0, lies = gone * (0.95 + b * 0.5) * (q > 0.5 ? 1 : -1) * 1.15;
-    const pose: Pose = { x, y: y + 20 * grain - (moves ? Math.abs(swing) * 2.5 : 0), s: grain * (0.96 + e * 0.08) * (kind === "guns" ? 1.45 : 1), f: runs ? flee : look, aim, swing, fights: fights > 0.3 && r < 2, flees: broken > 0.4, lies, dress };
-    folk.push({ y, draw: (p) => (kind === "foot" ? person(p, pose) : kind === "horse" ? rider(p, pose) : kind === "tanks" ? tank(p, pose) : cannon(p, pose, fights * Math.max(0, Math.sin(frame / 6 + i * 2)) * 6)) });
+    const spot = stand(x, y + 20 * grain, 16 + q * 30); x = spot.x; y = spot.y - 20 * grain;
+    const pose: Pose = { x, wet: spot.wet, y: y + (spot.wet ? (kind === "horse" ? 14 : 10) * grain : 0) + 20 * grain - (moves ? Math.abs(swing) * 2.5 : 0), s: grain * (0.96 + e * 0.08) * (kind === "guns" ? 1.45 : 1), f: runs ? flee : look, aim, swing, fights: fights > 0.3 && r < 2, flees: broken > 0.4, lies, dress };
+    folk.push({ x, y, wet: spot.wet, draw: (p) => (kind === "foot" ? person(p, pose) : kind === "horse" ? rider(p, pose) : kind === "tanks" ? tank(p, pose) : cannon(p, pose, fights * Math.max(0, Math.sin(frame / 6 + i * 2)) * 6)) });
   }
   // Whoever is nearer stands in front.
   folk.sort((p, q) => p.y - q.y);
-  const layers: { y: number; p: Paint }[] = [];
-  for (const x of folk) { let l = layers[layers.length - 1]; if (!l || x.y - l.y > 11 * grain) layers.push((l = { y: x.y, p: bare() })); x.draw(l.p); }
+  const layers: { y: number; p: Paint; xs: number[]; foam: string }[] = [];
+  for (const x of folk) { let l = layers[layers.length - 1]; if (!l || x.y - l.y > 11 * grain) layers.push((l = { y: x.y, p: bare(), xs: [], foam: "" })); x.draw(l.p); l.xs.push(x.x); if (x.wet) l.foam += ripple(x.x, x.y + 20 * grain, (kind === "foot" ? 13 : 25) * grain); }
+  // Each row at sea sits in its own boats, four or so to a boat.
+  const reach = (kind === "foot" ? 9 : 24) * grain, most = kind === "foot" ? 4 : 2;
+  const boats = (l: (typeof layers)[number]) => {
+    if (!afloat) return { wood: "", foam: "" };
+    const xs = [...l.xs].sort((p, q) => p - q), y = l.y + 22 * grain; let wood = "", white = "";
+    for (let i = 0; i < xs.length; i += most) { const [p, q] = [xs[i] - reach, xs[Math.min(xs.length, i + most) - 1] + reach]; wood += hull(p, q, y, grain * 0.8); white += ripple((p + q) / 2, y + 5 * grain, (q - p) * 0.42); }
+    return { wood, foam: white };
+  };
+  const beach = [-0.5, 0, 0.5].flatMap((i) => [-0.5, 0.5].map((j) => seaAt(field, cx + i * (w + 28) * c - j * (rows * gapY + 16) * d, cy + i * (w + 28) * d + j * (rows * gapY + 16) * c + 14 * grain))).some((v) => v < 4); // its colour never lies on the sea
   const edge = (w * (kind === "guns" ? 0.2 : deep)) / 2 + 22, ways = Math.max(1, Math.round(w / 95)), shoots = kind === "guns" || kind === "tanks" || dress !== "shields";
   return (
     <g transform={outer} {...whole}>
-      {kind !== "guns" && <rect transform={`translate(0 ${n1(14 * grain)}) rotate(${n.angle.toFixed(1)})`} x={-w / 2 - 14} y={-(rows * gapY) / 2 - 8} width={w + 28} height={rows * gapY + 16} rx={26} fill={color} fillOpacity={0.24 * (1 - broken) * (1 - gone)} />}
-      {layers.map((l, i) => skin(l.p, i))}
+      {kind !== "guns" && <rect transform={`translate(0 ${n1(14 * grain)}) rotate(${n.angle.toFixed(1)})`} x={-w / 2 - 14} y={-(rows * gapY) / 2 - 8} width={w + 28} height={rows * gapY + 16} rx={26} fill={color} fillOpacity={(beach ? 0 : 0.24) * (1 - broken) * (1 - gone)} />}
+      {layers.map((l, i) => { const b = boats(l); return <g key={i}>{skin(l.p, i)}{boat(b.wood, "boat")}{foam(l.foam + b.foam, "foam")}</g>; })}
       {fights > 0 && broken < 0.05 && <g opacity={fights}>{Array.from({ length: ways }, (_, i) => {
         const u = (i - (ways - 1) / 2) * (w / ways), x = u * c + edge * d, y = u * d - edge * c;
         if (!shoots) return <Clash key={i} i={i + seed} x={x} y={y} r={22 * grain} frame={frame} alert={alert} dark={dark} />;

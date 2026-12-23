@@ -11,7 +11,7 @@ import { notesFor } from '../../src/studio/notes.ts'
 import { crowdOf, everybody, lightAt, puffsAt } from '../../src/studio/ranks.ts'
 import { blankScene, parseStoryboard } from '../../src/studio/schema.ts'
 import { boardFrom } from '../../src/studio/templates.ts'
-import { ashore, coverAt, FH, FW, landOf, seaAt, WATER } from '../../src/studio/terrain.ts'
+import { afloatAt, ashore, coverAt, FH, FW, landOf, seaAt, standAt, WATER } from '../../src/studio/terrain.ts'
 
 const shapes = [[1920, 1080], [1080, 1920], [1080, 1080]]
 const moments = (s) => [0.5, 3, ...phaseTimes(s).flatMap((t, k) => [t + 0.7, t + 1.6, restOf(s, k)]), endsAt(s) + 2]
@@ -51,7 +51,7 @@ test('nobody walks on water', () => {
     for (const o of all) {
       if (['ship', 'plane', 'boat'].includes(o.part)) continue
       if (seaAt(land, o.x, o.y) < 2) assert.ok(boats > 0, `${s.id} at ${t.toFixed(1)}: ${o.part} out at sea without a boat`)
-      else if (land.high(o.x, o.y) < WATER - 4) assert.ok(o.h < WATER, `${s.id} at ${t.toFixed(1)}: ${o.part} stands on the river, not in it`)
+      else if (land.high(o.x, o.y) < WATER - 4) assert.ok(o.part === 'flag' || o.h < WATER - 6, `${s.id} at ${t.toFixed(1)}: ${o.part} stands on the river, not in it`)
     }
     if (s !== wet) assert.equal(boats, 0, `${s.id}: nobody crosses the sea here`)
     assert.ok(now.length)
@@ -60,6 +60,8 @@ test('nobody walks on water', () => {
   assert.ok(all.some((o) => o.part === 'boat'), 'the horsemen out at sea have boats')
   assert.ok(all.filter((o) => o.part === 'foot' && o.x > 0.4 * FW).every((o) => seaAt(land, o.x, o.y) >= 2), 'those by the sea stay on the shore')
   assert.ok(all.some((o) => o.part === 'foot' && o.x < 0.4 * FW && o.h < WATER), 'and some are wading')
+  // The drawing asks the same two questions of the same land.
+  for (let x = 0.5 * FW; x < 0.95 * FW; x += 9) { const boats = afloatAt(land, x, 400), [p, q] = standAt(land, x, 400, boats, 16); assert.ok(boats > 0 || seaAt(land, p, q) >= 2, `${x}: on the sea with no boat`) }
   const [x, y] = ashore(land, 0.6 * FW, 400)
   assert.ok(seaAt(land, x, y) > 10)
 })

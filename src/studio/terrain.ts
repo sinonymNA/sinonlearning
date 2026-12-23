@@ -116,6 +116,12 @@ export function seaAt(land: Land, x: number, y: number): number {
   if (d < 40) for (const g of land.patches) if (g.kind === "island") d = Math.max(d, 16 - away(g, x, y));
   return d;
 }
+// How far it is to the middle of a river.
+export function riverAt(land: Land, x: number, y: number): number {
+  let d = 60;
+  for (const g of land.patches) if (g.kind === "river") d = Math.min(d, away(g, x, y, 60));
+  return d;
+}
 // The nearest dry place, `room` from the water.
 export function ashore(land: Land, x: number, y: number, room = 16): P {
   for (let i = 0; i < 24; i++) {
@@ -126,6 +132,15 @@ export function ashore(land: Land, x: number, y: number, room = 16): P {
     x += (a / l) * Math.max(3, (room - d) * 0.8); y += (b / l) * Math.max(3, (room - d) * 0.8);
   }
   return [x, y];
+}
+// Nobody walks on water, in the model or in the drawing. How far a whole unit is
+// in boats, 0 to 1, and where one of its people really stands: whoever would
+// only just be in the sea stays on the shore.
+export const afloatAt = (land: Land, x: number, y: number) => step(4, 34, -seaAt(land, x, y));
+export function standAt(land: Land, x: number, y: number, afloat: number, room: number): P {
+  if (afloat >= 1 || seaAt(land, x, y) >= 16) return [x, y];
+  const [p, q] = ashore(land, x, y, room);
+  return [p + (x - p) * afloat, q + (y - q) * afloat];
 }
 const slopeAt = (land: Land, x: number, y: number, e = 7) => Math.hypot(land.high(x + e, y) - land.high(x - e, y), land.high(x, y + e) - land.high(x, y - e)) / (2 * e);
 // What the ground is covered with, 0 to 1 each: bare earth, sand, rock, and the

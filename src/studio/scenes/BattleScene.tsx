@@ -12,6 +12,7 @@ import { fitSize, linesOf, smallWidth, widthOf } from "../type";
 import { BattleGround, middlesOf } from "./BattleGround";
 import { FieldModel, useModel } from "./FieldModel";
 import { crowdOf, reachOf } from "../ranks";
+import { landOf } from "../terrain";
 import { keepIn, lerp, lineThrough, marchOf, nowAt, type P } from "./labels";
 import { MapScene } from "./MapScene";
 import { BehindWords, isDark, MapBed, MapRim, Picture, progress, smooth, Strip, useMount, usePortrait, useStyle, WorldBackdrop } from "./shared";
@@ -142,7 +143,7 @@ function Field({ scene }: { scene: Battle }) {
         })}
         {!model && [...now].sort((a, b) => Number(on.has(a.unit.id)) - Number(on.has(b.unit.id)) || a.y - b.y).map((n) => {
           const own = { n, at: onField(view, [n.x, n.y]), color: colors[n.unit.side] ?? inks[0], dark, land: t.land, alert: t.alert, frame, seen: faded(n.unit.id) };
-          return scene.troops === "men" ? <Troop key={n.unit.id} {...own} k={view.k} grain={grain} dress={scene.dress} /> : <Block key={n.unit.id} {...own} w={wide(n)} />;
+          return scene.troops === "men" ? <Troop key={n.unit.id} {...own} field={landOf(scene.ground)} k={view.k} grain={grain} dress={scene.dress} /> : <Block key={n.unit.id} {...own} w={wide(n)} />;
         })}
       </svg>
       {t.world && <MapRim {...m} lamp={tall} />}

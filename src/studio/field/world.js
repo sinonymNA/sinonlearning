@@ -197,8 +197,11 @@ function decals() {
   let n = 0;
   return { mesh, begin: () => (n = 0), put(x, y, z, c, a) { if (n < most) { at.set([x, y, z], n * 3); col.set([c.r, c.g, c.b, a], n * 4); n++; } }, end() { geo.setDrawRange(0, n); geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; } };
 }
-function paintGround(now, hues, land, dims, crowd) {
+const FOAM = new THREE.Color("#eef6f5");
+function paintGround(now, all, hues, land, dims, crowd) {
   marks.begin();
+  // Paint stays on the ground. On water it would be a floor to stand on.
+  const dry = (x, y) => Math.min(1, Math.max(0, (land.high(x, y) - WATER) / 3));
   const high = (x, y) => Math.max(land.high(x, y), WATER) + 2.4;
   const quad = (a, b, c, d, col, al) => { for (const [p, q] of [[a, al[0]], [b, al[1]], [c, al[2]], [b, al[1]], [d, al[3]], [c, al[2]]]) marks.put(p[0], high(p[0], p[1]), p[1], col, q); };
   for (const n of now) {
@@ -206,15 +209,22 @@ function paintGround(now, hues, land, dims, crowd) {
     if (n.trail && n.trail.fade > 0 && n.trail.u > 0.03) {
       const pts = trailPoints(n.trail, 30).map(([x, y]) => [x * FW, y * FH]), upto = Math.max(2, Math.round(n.trail.u * 30)), w = Math.min(30, 13 + n.unit.w * 60), soft = 0.62 * n.trail.fade * seen, side = (i) => { const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(30, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
       const neck = Math.max(1, upto - 4), e = (i, k) => { const s = side(i); return [pts[i][0] + s[0] * k, pts[i][1] + s[1] * k]; };
-      for (let i = 0; i < neck; i++) { const [k, q] = [i, i + 1].map((j) => w * (0.35 + 0.65 * (j / neck))), f = (j) => soft * Math.min(1, j / 6); quad(e(i, -k), e(i + 1, -q), e(i, k), e(i + 1, q), c, [f(i), f(i + 1), f(i), f(i + 1)]); }
+      for (let i = 0; i < neck; i++) { const [k, q] = [i, i + 1].map((j) => w * (0.35 + 0.65 * (j / neck))), f = (j) => soft * Math.min(1, j / 6) * (kind === "ships" || kind === "planes" ? 1 : 0.2 + 0.8 * dry(pts[j][0], pts[j][1])); quad(e(i, -k), e(i + 1, -q), e(i, k), e(i + 1, q), c, [f(i), f(i + 1), f(i), f(i + 1)]); }
       const tip = pts[upto], [l, r] = [e(neck, -w * 1.9), e(neck, w * 1.9)];
       for (const [p, q] of [[l, soft], [tip, soft], [r, soft]]) marks.put(p[0], high(p[0], p[1]), p[1], c, q);
     }
     if (kind === "planes" || n.status === "gone" || seen <= 0.02) continue;
     // A soft patch of the side's colour under each unit.
     const [rw, rd] = reachOf(n.unit, crowd), a = (n.angle * Math.PI) / 180, fx = Math.sin(a), fy = -Math.cos(a), W = rw + 15, D = rd + 13, broken = n.status === "breaks" ? n.turn : n.was === "breaks" ? 1 - n.turn : 0, X = [-1, -0.86, -0.57, -0.28, 0, 0.28, 0.57, 0.86, 1], Y = [-1, -0.78, -0.4, 0, 0.4, 0.78, 1], swims = kind === "ships" || seaAt(land, n.x * FW, n.y * FH) < -4;
-    const p = (i, j) => [n.x * FW - fy * X[i] * W - fx * Y[j] * D, n.y * FH + fx * X[i] * W - fy * Y[j] * D], al = (i, j) => (i === 0 || i === 8 || j === 0 || j === 6 ? 0 : 0.5) * (swims ? 1 : Math.min(1, Math.max(0, (seaAt(land, ...p(i, j)) - 4) / 14))) * seen * (1 - broken * 0.75);
+    const p = (i, j) => [n.x * FW - fy * X[i] * W - fx * Y[j] * D, n.y * FH + fx * X[i] * W - fy * Y[j] * D], al = (i, j) => (i === 0 || i === 8 || j === 0 || j === 6 ? 0 : 0.5) * (swims ? 1 : Math.min(1, Math.max(0, (seaAt(land, ...p(i, j)) - 4) / 14)) * dry(...p(i, j))) * seen * (1 - broken * 0.75);
     for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) quad(p(i, j), p(i + 1, j), p(i, j + 1), p(i + 1, j + 1), c, [al(i, j), al(i + 1, j), al(i, j + 1), al(i + 1, j + 1)]);
+  }
+  // The water parts round whoever wades: a white ring where it meets them.
+  let rings = 0;
+  for (const o of all) {
+    if (o.h > WATER - 2 || !["foot", "horse", "gun", "tank"].includes(o.part) || ++rings > 260) continue;
+    const beat = 1 + 0.1 * Math.sin(o.seed * 40), a = (o.turn * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], [w, d] = o.part === "foot" ? [6.5, 6.5] : [7.5, 15], al = 0.75 * (1 - o.dim * 0.6), at = (k, r) => { const q = (k / 8) * Math.PI * 2, u = Math.cos(q) * w * r * beat * crowd, v = Math.sin(q) * d * r * beat * crowd; return [o.x + c * u - s * v, o.y + s * u + c * v]; };
+    for (let k = 0; k < 8; k++) quad(at(k, 0.6), at(k + 1, 0.6), at(k, 1.35), at(k + 1, 1.35), FOAM, [al, al, 0, 0]);
   }
   marks.end();
 }
@@ -507,7 +517,7 @@ export function draw(to, s, seconds, view, { W, H, colors, tone, warm, grey = fa
   for (const key of by.keys()) if (!pools.has(key)) { const [part, ...rest] = key.split(" "); pool(key, () => make[part](...rest)); }
   for (const [key, p] of pools) fill(p, by.get(key) ?? [], hues);
   const { on, back } = focusAt(s, seconds), dims = new Map(now.map((n) => [n.unit.id, back > 0 && !on.has(n.unit.id) ? back * 0.75 : 0]));
-  paintGround(now, hues, land, dims, crowd);
+  paintGround(now, all, hues, land, dims, crowd);
   puff(puffsAt(s, seconds, now, crowd), 0.35 + 0.65 * Math.min(1, at("power") / 3) * at("light"), grey);
   // One canvas serves every size: it only ever grows.
   const w = Math.max(2, Math.round(W * px)), h = Math.max(2, Math.round(H * px)), c = gl.domElement;

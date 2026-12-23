@@ -2,7 +2,7 @@
 // stands at a moment, which way it faces and what it is doing. How many there
 // are says how large a unit is on the field, never how many there were. Pure.
 import { fieldAt, focusAt, phaseTimes, trailPoints, type Battle, type Now, type Unit } from "./battle.ts";
-import { ashore, FH, FW, landOf, roll, seaAt, WATER } from "./terrain.ts";
+import { afloatAt, FH, FW, landOf, roll, seaAt, standAt, WATER } from "./terrain.ts";
 
 export type Part = "foot" | "horse" | "gun" | "ship" | "plane" | "tank" | "flag" | "boat";
 // walk, fight: how much of it, 0 to 1. down: fallen. dim: not who we are looking at.
@@ -56,17 +56,16 @@ export function everybody(s: Battle, t: number, crowd = 1): { all: One[]; now: N
     const lost = unit.men && n.men !== undefined && n.men < unit.men && n.status !== "gone" ? (1 - n.men / unit.men) * 0.8 : 0, dim = Math.max(back > 0 && !on.has(unit.id) ? back * 0.62 : 0, unit.sure ? 0 : 0.35);
     // Nobody walks on water. Over a sea they go in boats, across a river they
     // wade, and whoever would only just be in the sea stays on the shore.
-    const afloat = unit.kind === "ships" || unit.kind === "planes" ? 0 : step(4, 34, -seaAt(land, cx, cy));
+    const afloat = unit.kind === "ships" || unit.kind === "planes" ? 0 : afloatAt(land, cx, cy);
     const running = going > 0 || broken > 0.05 ? Math.max(going, broken * 0.5) : 0;
     const add = (part: Part, lx: number, ly: number, i: number, more: Partial<One> = {}) => {
       const seed = roll(ui * 977 + i, 41), wild = broken * (24 + unit.w * 130), a = roll(i, ui, 42) * 6.28, r = Math.sqrt(roll(i, ui, 43)) * wild;
       if (afloat > 0) { lx *= 1 + 0.55 * afloat; ly *= 1 + 0.35 * afloat; }
       let x = cx + fy * -lx - fx * ly + Math.cos(a) * r, y = cy + fx * lx - fy * ly + Math.sin(a) * r, deep = 0;
       if (part !== "ship" && part !== "plane" && part !== "boat" && seaAt(land, x, y) < 16) {
-        const [p, q] = ashore(land, x, y, 16 + seed * 46);
-        x = p + (x - p) * afloat; y = q + (y - q) * afloat; deep = afloat;
+        [x, y] = standAt(land, x, y, afloat, 16 + seed * 46); deep = afloat;
       }
-      const fate = roll(i, ui, 44), fell = Math.max(step(fate * 0.8, fate * 0.8 + 0.2, gone), lost > fate ? 1 : 0), bed = land.high(x, y), h = part === "ship" || part === "plane" || part === "boat" ? Math.max(bed, WATER) : deep > 0 ? Math.max(bed, WATER + 3 * deep - 8 * (1 - deep)) : Math.max(bed, WATER - 10 * crowd);
+      const fate = roll(i, ui, 44), fell = Math.max(step(fate * 0.8, fate * 0.8 + 0.2, gone), lost > fate ? 1 : 0), bed = land.high(x, y), h = part === "ship" || part === "plane" || part === "boat" ? Math.max(bed, WATER) : deep > 0 ? Math.max(bed, WATER + 3 * deep - 8 * (1 - deep)) : bed < WATER ? WATER - Math.min(1, (WATER - bed) / 6) * (part === "horse" ? 16 : part === "flag" ? 0 : 12) * crowd : bed; // to the waist, a horse to its belly
       all.push({ part, side: unit.side, x, y, h, turn: turn + (roll(i, ui, 45) - 0.5) * (8 + broken * 90), walk: running * (1 - fell) * (1 - deep), fight: 0, down: fell, dim, size: step(seed * 0.5, seed * 0.5 + 0.5, n.show), seed, tilt: 0, ...more });
       if (part !== "ship" && part !== "plane" && part !== "boat") all[all.length - 1].size *= crowd;
     };
