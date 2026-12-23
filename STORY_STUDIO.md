@@ -224,7 +224,8 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 `table/chart.ts` turns a journey into a carved map with a way across it, `table/history.ts` moves the ship or caravan along it and lines up two sides. Both are pure and use the clock in `acts.ts`.
 
-- **Ships stay on water.** The way is searched on a grid of the real coast (110m, or 50m when the journey is short), opened at straits and canals by name, then pulled straight; a stretch that would touch land goes back to the way as it was found. Nine famous routes are tested in all three shapes.
+- **Ships stay on water.** The way is searched on a grid of the real coast (110m, or 50m when the journey is short), with straits opened by name, then smoothed only as far as it stays at sea, so a ship swings wide round a cape. Panama and Suez are shut unless a stop names the canal (`necks`, `canals`). Twelve famous routes are tested in all three shapes.
+- **Left to itself** (`ride: "auto"`) a journey goes by sea between two ports unless that is an absurd way round, and otherwise by land; London to Paris is both.
 - **A stop nobody can find is left out**, never guessed; the form asks where it is. New places go into `places.ts`.
 - **Two sides stand in true proportion** and the picture says how many each figure stands for. With no numbers both are drawn alike.
 - **Toys do not tell of suffering.** The prompt and the Coach keep slavery, massacres, genocide and famine off the table.

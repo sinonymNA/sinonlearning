@@ -121,6 +121,18 @@ Checked:
 
 Not checked: speed on a computer with a graphics card. The test machine has none and needs about four seconds a frame at 720p, so real export times are unknown. No real chatbot has been taken through the economics prompt.
 
+## A home, a stage and a way out
+
+The author asked for the most appealing screen possible, one press to publish, themselves as the host, history on the same table, and any object turned solid.
+
+- **Look:** a first screen with the films, one box and the six steps; an editor where the film comes first and panels open only for what is clicked; daylight or low lights.
+- **Host:** an original flat graphic (`scenes/Me.tsx`), in four ways of drawing.
+- **Publish:** both cuts from one press, to YouTube, TikTok, Instagram or a phone's own share sheet, and where viewers left, over the timeline.
+- **History on the table:** voyages that keep to the sea and two sides that meet, in the same six looks.
+- **Things from a photo:** outlined, blown up into one closed body and used in every act, with true shares.
+
+Not checked: sending a film to the real YouTube, TikTok or Instagram. All three were tested against stand-ins. TikTok and Instagram also need developer apps that only the author can register.
+
 ## Known limits
 
 - No "preview quality" control. The preview is drawn by the page itself, not as video, so a smaller one would not be quicker; a control would do nothing.
@@ -129,4 +141,4 @@ Not checked: speed on a computer with a graphics card. The test machine has none
 
 ## Resume here
 
-The six milestones and the tabletop scenes are done. Next is what the author finds when taking a real topic through the chatbot prompt, and how long an export takes on their own computer.
+Everything above is built. Next is what the author finds: a real topic through the chatbot prompt, a real upload to YouTube with their own client ID, how long an export takes on their own computer, and which of the four drawings of the host they like.
