@@ -33,7 +33,7 @@ const res = parseStoryboard({
       id: "bowl", type: "framedClip", durationInSeconds: 8.8, frameStyle: "evidenceCard", mediaUrl: pic("hong-bowl-photo"), mediaType: "image", mediaName: "Bowl showing Canton", aspect: 1.763, fit: "contain", move: "in",
       sourceLabel: "Punch bowl, made in China, 1785–1800. The Metropolitan Museum of Art, Open Access", caption: "The foreign trading houses at Canton",
       narrationText: "This bowl was painted in China to show that port, with the foreign trading houses in a row and the British flag flying in the middle.",
-      layers: [{ kind: "mark", shape: "circle", x: 0.5, y: 0.3, w: 0.07, aspect: 1.2, start: 6.1, enter: "draw", thickness: 11 }],
+      layers: [{ kind: "mark", shape: "circle", x: 0.49, y: 0.255, w: 0.075, aspect: 1.2, start: 6.1, enter: "draw", thickness: 11 }],
     },
     {
       id: "scale", type: "versus", layout: "scale", durationInSeconds: 7.6, headline: "A lopsided trade", winner: "left", turnAt: 5,
