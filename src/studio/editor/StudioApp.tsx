@@ -2,7 +2,7 @@
 // Sinon Story Studio. The home screen picks an episode; the editor shows it as
 // a video you can take hold of, with a timeline under it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GraduationCap, ArrowLeft, Braces, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, History as HistoryIcon, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
+import { GraduationCap, ArrowLeft, Braces, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, History as HistoryIcon, Image as ImageIcon, Palette, Plus, Redo2, ScrollText, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
 import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
 import { loadStudioFonts } from "../exportVideo";
@@ -11,6 +11,10 @@ import { listProjects, openLibrary, saveProject, useLibrary, type Project } from
 import { button, iconButton, lime } from "./fields";
 import { LayerInspector, SceneInspector } from "./forms";
 import { CoachPanel, AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, StylePanel } from "./panels";
+import { NumbersPanel } from "./econ/NumbersPanel";
+import { ThingInspector } from "./econ/ObjectForm";
+import { isEcon } from "../econ/edit";
+import { burgerFilm } from "../econ/films";
 import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
@@ -29,6 +33,7 @@ const OLD = "storystudio:v1"; // where the first version kept its one episode
 
 const tabs = {
   add: { name: "Add", icon: Plus, panel: AddPanel },
+  numbers: { name: "Numbers", icon: Calculator, panel: NumbersPanel },
   script: { name: "Script", icon: ScrollText, panel: ScriptPanel },
   media: { name: "Media", icon: ImageIcon, panel: MediaPanel },
   style: { name: "Style", icon: Palette, panel: StylePanel },
@@ -63,7 +68,8 @@ function Sheet({ name, title, full, side, onClose, children }: { name: string; t
   );
 }
 
-export default function StudioApp() {
+const SEEN = "studio:economics"; // set once the first film has been shown
+export default function StudioApp({ workspace = "story" }: { workspace?: "story" | "economics" }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [open, setOpen] = useState<Project | null>(null);
   const [saved, setSaved] = useState(true);
@@ -81,19 +87,30 @@ export default function StudioApp() {
         if (old) localStorage.removeItem(OLD);
       } catch {} // an unreadable old episode stays where it was
       await refresh();
+      try {
+        // The first time here there is a film to look at, stopped on its best picture.
+        if (workspace === "economics" && !localStorage.getItem(SEEN)) {
+          localStorage.setItem(SEEN, "1");
+          begin(burgerFilm(), undefined, true);
+        }
+      } catch {} // a private window: the films are on the first screen
     })();
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [waiting, setWaiting] = useState(false);
   const [hello, setHello] = useState<string>();
-  function begin(storyboard: Storyboard, word?: string) {
+  function begin(storyboard: Storyboard, word?: string, wait = false) {
+    setWaiting(wait);
     const p: Project = { id: newId("episode"), updated: Date.now(), storyboard };
     saveProject(p).catch(() => setSaved(false));
     setHello(word);
     setOpen(p);
   }
   if (!projects) return <main className="flex h-dvh items-center justify-center bg-[#FAF6EE] font-semibold text-[#2B2119]">Opening your studio…</main>;
-  if (!open) return <Home projects={projects} saved={saved} onOpen={(p) => { setHello(undefined); setOpen(p); }} onNew={begin} onGone={() => void refresh()} />;
+  if (!open) return <Home workspace={workspace} projects={projects} saved={saved} onOpen={(p) => { setWaiting(false); setHello(undefined); setOpen(p); }} onNew={begin} onGone={() => void refresh()} />;
   return (
-    <StudioProvider key={open.id} id={open.id} first={open.storyboard} hello={hello}>
+    <StudioProvider key={open.id} id={open.id} first={open.storyboard} hello={hello} waiting={waiting}>
       <Editor id={open.id} onNew={begin} onHome={() => void refresh().then(() => setOpen(null))} />
     </StudioProvider>
   );
@@ -143,6 +160,9 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       else if (nudge && x.layer) {
         const by = e.shiftKey ? 0.05 : 0.005;
         x.setLayer({ x: Math.round((x.layer.x + nudge[0] * by) * 1000) / 1000, y: Math.round((x.layer.y + nudge[1] * by) * 1000) / 1000 }, "nudge");
+      } else if (nudge && x.things.length) {
+        const by = e.shiftKey ? 0.05 : 0.005;
+        x.nudge(nudge[0] * by, nudge[1] * by);
       } else if (nudge && nudge[0] && p && !(e.target instanceof HTMLInputElement)) p.seekTo(Math.max(0, p.getCurrentFrame() + nudge[0] * (e.shiftKey ? 30 : 1)));
       else return;
       e.preventDefault();
@@ -189,13 +209,13 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
     ...(scene.narrationText.trim() ? [{ name: "Read this scene for me", also: "text to speech tts narrator voice aloud", run: () => readScenes([scene.id]) }] : []),
     ...(unread(sb.scenes, sb.meta).length ? [{ name: "Read the whole episode for me", also: "text to speech tts narrator voice all", run: () => readScenes(unread(sb.scenes, sb.meta).map((x) => x.id)) }] : []),
     { name: "Go back to an earlier version", also: "history versions restore", run: () => { player.current?.pause(); setLooking(true); } },
-    ...(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => ({ name: `Open ${tabs[k].name}`, also: `panel ${{ add: "scenes stickers icons", script: "words teleprompter record", media: "pictures museum search upload clips", style: "theme fonts captions", sound: "music voice effects", coach: "notes check advice", json: "storyboard text" }[k]}`, run: () => setTab(k) })),
+    ...(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => ({ name: `Open ${tabs[k].name}`, also: `panel ${{ add: "scenes stickers icons", numbers: "variables scenarios formula price data source", script: "words teleprompter record", media: "pictures museum search upload clips", style: "theme fonts captions", sound: "music voice effects", coach: "notes check advice", json: "storyboard text" }[k]}`, run: () => setTab(k) })),
   ];
 
   const Panel = tab && tab !== "edit" && tabs[tab].panel;
   const { icon: Icon, name } = kinds[scene.type];
   const at = sb.scenes.indexOf(scene);
-  const settings = layer ? (
+  const settings = isEcon(scene) && s.things.length ? <ThingInspector scene={scene} /> : layer ? (
     <>
       <button type="button" className="mb-2 min-h-10 cursor-pointer text-xs font-semibold text-[#9A3B26] hover:underline lg:min-h-0" onClick={() => s.select(scene.id, null, false)}>‹ Back to the scene</button>
       <LayerInspector key={layer.id} layer={layer} />

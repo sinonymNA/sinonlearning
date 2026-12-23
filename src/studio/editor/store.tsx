@@ -12,6 +12,8 @@ import { landsNow, loadLands } from "../geo";
 import { landInside, withLand } from "../lands";
 import { followed } from "../scenes/follow";
 import type { Picking } from "./picking";
+import { addObject, duplicateObjects, isEcon, placed, restTime, removeObjects, whereNow, withEcon, withObject } from "../econ/edit";
+import type { Econ, Obj, ObjKind } from "../econ/schema";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
 import { bringIn, linksOf, swapLinks } from "../links";
@@ -52,6 +54,14 @@ type Studio = {
   setOutline: (points: [number, number][] | null) => void;
   unit: string | null; // the unit picked on a battlefield
   pickUnit: (id: string | null) => void;
+  things: string[]; // the objects picked in an economics scene
+  thing: Obj | null; // when just one is picked
+  pickThings: (ids: string[], seek?: boolean) => void;
+  setThing: (p: Partial<Obj> | ((o: Obj) => Obj), key?: string, id?: string) => void;
+  addThing: (kind: ObjKind, more?: Record<string, unknown>) => void;
+  setEcon: (f: (e: Econ) => Econ, key?: string) => void;
+  nudge: (dx: number, dy: number) => void;
+  go: (sb: Storyboard, scene: string, things?: string[], seconds?: number) => void; // a finished edit, and where to look afterwards
   showPhase: (k: number) => void; // the battle at rest in a phase; -1 is the start
   sketch: Sketched | null; // what the outline is for, when it is not land
   startSketch: (what: Sketched["what"], i?: number | null, step?: number) => void;
@@ -71,6 +81,8 @@ type Studio = {
   bringLinks: (again?: boolean) => void; // tries the picture links in the episode
   addLink: (link: string) => Promise<void>; // a picture by its address, on this scene
   fetching: number; // how many are on their way
+  fresh: boolean; // a film that has just been opened, waiting on its first picture for somebody to press Play
+  setFresh: (on: boolean) => void;
   hush: () => void;
   undo: () => void;
   redo: () => void;
@@ -116,7 +128,7 @@ export function keepMakers(people: { role: string; name: string }[]) {
 // Scenes with a picture of their own.
 export const hasMain = (s: Scene): s is Extract<Scene, { mediaUrl: string }> => "mediaUrl" in s;
 
-export function StudioProvider({ id, first, hello, children }: { id: string; first: Storyboard; hello?: string; children: ReactNode }) {
+export function StudioProvider({ id, first, hello, waiting = false, children }: { id: string; first: Storyboard; hello?: string; waiting?: boolean; children: ReactNode }) {
   const [h, dispatch] = useReducer(reduce, { past: [], now: first, next: [], key: "", at: 0 });
   const [picked, setPicked] = useState<{ scene: string; layer: string | null }>({ scene: first.scenes[0].id, layer: null });
   const [notice, setNotice] = useState<Notice | null>(hello ? { text: hello } : null);
@@ -125,11 +137,14 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
   const [aiming, setAiming] = useState<number | null>(null);
   const [outline, setOutline] = useState<[number, number][] | null>(null);
   const [unit, setUnit] = useState<string | null>(null);
+  const [fresh, setFresh] = useState(waiting);
+  const [things, setThings] = useState<string[]>([]);
   const [sketch, setSketch] = useState<Sketched | null>(null);
   const [landing, setPickedLand] = useState<Picking | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
   const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
+  const freshest = useRef<{ of: Storyboard; now: Storyboard }>({ of: first, now: first });
   const sb = h.now;
   const scene = sb.scenes.find((s) => s.id === picked.scene) ?? sb.scenes[0];
   const layer = scene.layers.find((l) => l.id === picked.layer) ?? null;
@@ -218,7 +233,12 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
   }, [notice]);
 
   const value = useMemo<Studio>(() => {
-    const update: Studio["update"] = (f, key = "") => dispatch({ do: "set", sb: f(sb), key, at: Date.now() });
+    // Two changes in one go build on each other.
+    const update: Studio["update"] = (f, key = "") => {
+      const next = f(freshest.current.of === sb ? freshest.current.now : sb);
+      freshest.current = { of: sb, now: next };
+      dispatch({ do: "set", sb: next, key, at: Date.now() });
+    };
     const seekTo = (board: Storyboard, sceneId: string, seconds?: number) => {
       const i = board.scenes.findIndex((s) => s.id === sceneId);
       const p = player.current;
@@ -344,7 +364,26 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
       // Nothing was picked: there is no territory.
       if (picking) update((x) => withScene(x, scene.id, (s) => (s.type === "map" && s.areas.some((a) => !a.lands.length && !a.points.length && !a.steps.length) ? { ...s, areas: s.areas.filter((a) => a.lands.length || a.points.length || a.steps.length) } : s)));
     };
+    const mine = isEcon(scene) ? scene.objects : [], chosen = mine.filter((o) => things.includes(o.id)).map((o) => o.id), secondsIn = () => { const now = player.current && sceneAt(sb, player.current.getCurrentFrame()); return now && sb.scenes[now.index].id === scene.id ? now.seconds : scene.durationInSeconds * 0.72; };
     return {
+      things: chosen, thing: chosen.length === 1 ? (mine.find((o) => o.id === chosen[0]) ?? null) : null,
+      pickThings: (ids, seek = false) => {
+        setPicked({ scene: scene.id, layer: null });
+        setFresh(false);
+        setThings(ids);
+        const o = mine.find((x) => x.id === ids[0]);
+        // What is picked has to be on screen, and still, to be moved.
+        if (seek && o && isEcon(scene) && !player.current?.isPlaying()) seekTo(sb, scene.id, restTime(sb, scene, o, secondsIn()));
+      },
+      setThing: (p, key, tid = chosen[0]) => tid && update((x) => withObject(x, scene.id, tid, (o) => (typeof p === "function" ? p(o) : ({ ...o, ...p } as Obj))), tid + (key ?? (typeof p === "function" ? "" : Object.keys(p).join()))),
+      addThing: (kind, more) => {
+        const base = isEcon(scene) ? sb : insertScenes(sb, scene.id, [blankScene("econ")]), target = isEcon(scene) ? scene.id : base.scenes.find((x) => !sb.scenes.includes(x))!.id, [next, made] = addObject(base, target, kind, more);
+        apply(next, target);
+        setThings([made]);
+      },
+      setEcon: (f, key) => update((x) => withEcon(x, f), key ? "econ" + key : ""),
+      nudge: (dx, dy) => { if (isEcon(scene)) { const t = secondsIn(), tall = sb.meta.height > sb.meta.width; update((x) => chosen.reduce((y, tid) => withObject(y, scene.id, tid, (o) => { if (o.locked) return o; const at = whereNow(sb, scene, o, t); return placed(o, t, tall, { x: at.x + dx, y: at.y + dy }); }), x), "nudge"); } },
+      go: (next, sid, ids = [], seconds) => { apply(next, sid, null, seconds); setThings(ids); },
       sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, outline, setOutline, snipping, setSnipping, peek,
       closeOutline: (asDrawn) => {
         setOutline(null);
@@ -424,7 +463,7 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
       saved: sb === savedAs,
       canUndo: h.past.length > 0,
       canRedo: h.next.length > 0,
-      hush: () => setNotice(null),
+      hush: () => setNotice(null), fresh, setFresh,
       undo: () => dispatch({ do: "undo" }),
       redo: () => dispatch({ do: "redo" }),
       setMeta: (p, key) => update((x) => withMeta(x, p), key ?? Object.keys(p).join()),
@@ -432,6 +471,8 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
       setLayer: (p, key, lid = layer?.id) => lid && update((x) => withLayer(x, scene.id, lid, p), lid + (key ?? Object.keys(p).join())),
       select: (sceneId, layerId = null, seek = true) => {
         setPicked({ scene: sceneId, layer: layerId });
+        setFresh(false);
+        setThings([]);
         setPinning(false);
         setAiming(null);
         stopPicking();
@@ -448,6 +489,7 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
       addScene: (type, more) => (type === "credits" ? (added: Scene[]) => apply(insertScenes(sb, null, added), added[0].id) : addScenes)([blankScene(type, more ?? (type === "credits" ? { sources: creditsOf(sb), ...makers() } : type === "battle" ? planned(blankScene("battle") as SceneOf<"battle">, "flank") : type === "map" ? { cuts: sb.scenes.findLast((x): x is SceneOf<"map"> => x.type === "map" && x.cuts.length > 0)?.cuts ?? [] } : {}))]),
       duplicate: () => {
         if (layer) return addLayer({ ...structuredClone(layer), id: newLayer(layer.kind).id, x: Math.min(1, layer.x + 0.04), y: Math.min(1, layer.y + 0.05) });
+        if (chosen.length) { const [next, made] = duplicateObjects(sb, scene.id, chosen); update(() => next); return setThings(made); }
         addScenes([copyScene(scene)]);
       },
       remove: () => {
@@ -455,6 +497,7 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
           update((x) => withScene(x, scene.id, (s) => ({ ...s, layers: s.layers.filter((l) => l.id !== layer.id) })));
           return setPicked({ scene: scene.id, layer: null });
         }
+        if (chosen.length) { update((x) => removeObjects(x, scene.id, chosen)); return setThings([]); }
         if (sb.scenes.length < 2) return say("An episode needs at least one scene.");
         const i = sb.scenes.indexOf(scene);
         const next = removeScene(sb, scene.id);
@@ -470,7 +513,7 @@ export function StudioProvider({ id, first, hello, children }: { id: string; fir
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
+  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
   useEffect(() => {
     here.current = value;
   });

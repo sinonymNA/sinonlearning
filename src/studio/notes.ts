@@ -1,5 +1,6 @@
 // Notes on a draft, the way a demanding producer would give them. Fixed rules,
 // no AI: they look at the opening, the pace, the variety and the proof.
+import { econNotes } from "./econ/check.ts";
 import { choppy } from "./text.ts";
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
@@ -17,13 +18,13 @@ import { comparable, todoIn, wanted } from "./type.ts";
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Flow" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles" };
+const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles", econ: "economics scenes" };
 
 // The moments at which something new appears in a scene, in seconds. Two
 // exhibits that open a scene are not news, nor is a move of the camera.
-function beats(s: Scene): number[] {
+function beats(s: Scene, before: Scene | null = null): number[] {
   const v = s.type === "versus" ? versusTimes(s) : null;
-  const own = momentsOf(s).filter((m) => m.key !== "hushAt" && !(s.type === "versus" && (m.key === "left" || m.key === "right") && m.at < 0.5) && !(m.key === "metricAt" && !m.own)).map((m) => m.at);
+  const own = momentsOf(s, before).filter((m) => m.key !== "hushAt" && !(s.type === "versus" && (m.key === "left" || m.key === "right") && m.at < 0.5) && !(m.key === "metricAt" && !m.own)).map((m) => m.at);
   const more = s.type === "dive" ? [diveTimes(s).clear] : v && s.type === "versus" && s.layout === "reveal" ? [v.sweep + 1.6] : s.type === "map" ? [Math.min(s.durationInSeconds * 0.45, 2.6)] : s.type === "question" ? [questionTimes(s).up, s.durationInSeconds] : [];
   const ends = s.layers.flatMap((l) => (l.end === undefined ? [] : [l.end]));
   return [0, ...own, ...more, ...ends, s.durationInSeconds].map((t) => Math.min(t, s.durationInSeconds)).sort((x, y) => x - y);
@@ -50,20 +51,23 @@ export function notesFor(sb: Storyboard): Note[] {
 
   if (first.durationInSeconds > 5.5) add(first, "Hook", `The opening lasts ${first.durationInSeconds} s. People decide in about three. Cut it, or land the surprise sooner.`);
   if (DULL.test(first.narrationText)) add(first, "Hook", "This opening clears its throat. Start with the strangest true sentence in the story.");
-  if (scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
+  // A film that follows one thing through is held together by it, not by variety.
+  const follows = scenes.filter((s) => s.type === "econ").length > scenes.length / 2;
+  if (!follows && scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
 
   scenes.forEach((s, i) => {
     for (const p of pictures(s)) if (isLink(p.url)) add(s, "Missing", `${p.name ? `“${p.name}”` : "A picture"} is still only a link to ${/^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(p.url)?.[1] ?? "a site"}. Open it, save the picture, and drop it on this scene.`);
     if (s.type === "versus" && s.layout === "bars" && !comparable(s.left.value, s.right.value)) add(s, "Proof", "These cannot be drawn to scale. Give both sides a number of the same thing, or pick another arrangement.");
     if (s.type === "versus" && s.layout === "reveal" && !(s.left.mediaUrl && s.right.mediaUrl)) add(s, "Missing", "Then and now needs two pictures, ideally taken from the same spot.");
     if (s.type === "versus" && s.layout === "tape" && !s.rows.length) add(s, "Missing", "The tale of the tape has no rows yet.");
-    const gaps = beats(s);
+    const gaps = beats(s, s.type === "econ" ? (scenes[i - 1] ?? null) : null);
     const still = Math.max(...gaps.slice(1).map((b, k) => b - gaps[k]));
     if (still >= 6.5 && !moving(s) && s.type !== "question") add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
     if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
     const told = [s.narrationText, ...(s.type === "battle" ? [s.intro, ...s.phases.map((p) => p.title), s.outcomeNote] : [])].map(choppy).find(Boolean);
     if (told) add(s, "Flow", `This stops and starts: “${told}” Join it into one sentence and read it aloud.`);
-    if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
+    if (s.type === "econ") for (const n of econNotes(sb, s)) add(s, n.kind, n.text);
+    if (s.type !== "econ" && i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
@@ -104,8 +108,8 @@ export function notesFor(sb: Storyboard): Note[] {
   });
 
   const kinds = new Set(scenes.map((s) => s.type));
-  if (scenes.length >= 6 && kinds.size < 4) add(null, "Variety", `Only ${kinds.size} kinds of scene in ${scenes.length}. Try a versus, a timeline, a photo board or a dive into a screen.`);
-  if (scenes.length >= 5 && !scenes.some((s) => s.type === "credits")) add(null, "Proof", "Nobody can see who made this or where it comes from. End on a credits card.");
+  if (!follows && scenes.length >= 6 && kinds.size < 4) add(null, "Variety", `Only ${kinds.size} kinds of scene in ${scenes.length}. Try a versus, a timeline, a photo board or a dive into a screen.`);
+  if (scenes.length >= 5 && !scenes.some((s) => s.type === "credits") && (!follows || sb.econ?.sources.length)) add(null, "Proof", "Nobody can see who made this or where it comes from. End on a credits card.");
   const dives = scenes.filter((s) => s.type === "dive");
   if (dives.length > 2) add(dives[2], "Variety", "Third dive into a screen. It is a trick that works once or twice.");
   const total = scenes.filter((s) => s.audience !== "class").reduce((n, s) => n + s.durationInSeconds, 0);

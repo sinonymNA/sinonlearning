@@ -24,6 +24,7 @@ import { strokes } from "../scenes/Layers";
 import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, NumberField, TextField, tile, warn } from "./fields";
 import { countryList, transitionNames } from "./forms";
 import { kinds, titleOf } from "./Timeline";
+import { EconLibrary } from "./econ/Library";
 import { NarratorButton } from "./Narrator";
 import { Teleprompter } from "./Recorder";
 import { useStudio } from "./store";
@@ -57,9 +58,10 @@ function Pack() {
 }
 
 export function AddPanel() {
-  const { addScene, addLayer, placeMedia: place, addFiles } = useStudio();
+  const { scene, addScene, addLayer, placeMedia: place, addFiles } = useStudio();
   return (
     <>
+      {scene.type === "econ" && <EconLibrary />}
       <Section title="Scene">
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
           {(Object.keys(kinds) as SceneType[]).map((k) => {

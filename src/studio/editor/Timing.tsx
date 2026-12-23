@@ -2,6 +2,7 @@
 // plays, or at a chosen second. And where the camera looks meanwhile.
 import { useEffect, useRef, useState } from "react";
 import { Crosshair, Hand, LocateFixed, MessageSquareQuote, Play, RotateCcw, Trash2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
+import { before as sceneBefore } from "../econ/edit";
 import { withScene } from "../actions";
 import { sceneStarts, type Scene } from "../schema";
 import { EARLY, landOnWords, momentsOf, narrationTimes, retime, type Moment } from "../moments";
@@ -19,7 +20,7 @@ export const landedNote = (names: string[]) => `${several(names)} now ${names.le
 // Plays the scene from the top. Each tap brings in the next thing, right then.
 function TapAlong({ before, onDone }: { before: Scene; onDone: () => void }) {
   const { sb, player, update, peek, say } = useStudio();
-  const [queue] = useState<Moment[]>(() => momentsOf(before).filter((m) => m.key !== "diveAt"));
+  const [queue] = useState<Moment[]>(() => momentsOf(before, sceneBefore(sb, before.id)).filter((m) => m.key !== "diveAt"));
   const [n, setN] = useState(0);
   const taps = useRef<Record<string, number>>({});
   const over = useRef(false), started = useRef(false);
@@ -77,7 +78,7 @@ export function TimingForm({ scene }: { scene: Scene }) {
   const { update, peek, say, player, sb } = useStudio();
   const [tapping, setTapping] = useState<Scene | null>(null);
   const [busy, setBusy] = useState(false);
-  const moments = momentsOf(scene);
+  const moments = momentsOf(scene, sceneBefore(sb, scene.id));
   const set = (key: string, at: number | undefined) => update((x) => withScene(x, scene.id, (s) => retime(s, { [key]: at })), "at" + key);
   const here = () => {
     const start = sceneStarts(sb)[sb.scenes.indexOf(scene)], now = ((player.current?.getCurrentFrame() ?? 0) - start) / sb.meta.fps;

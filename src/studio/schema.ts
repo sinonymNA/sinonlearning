@@ -6,6 +6,7 @@ import { readerIds } from "./readers.ts";
 import { z } from "zod";
 import { fontPairIds, themeIds } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
+import { econSceneFields, econSchema } from "./econ/schema.ts";
 
 const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4F54A");
@@ -430,8 +431,10 @@ export const questionSceneSchema = z.object({
   answer: z.string().default(""), // shown when the time is up; one of the choices, or a sentence
 });
 
+const econSceneSchema = z.object({ ...base, type: z.literal("econ"), ...econSceneFields });
+
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema, econSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -480,6 +483,7 @@ export const metaSchema = z.object({
 
 export const storyboardSchema = z.object({
   meta: metaSchema.prefault({}),
+  econ: econSchema.optional(), // the numbers the economics scenes share
   scenes: z.array(sceneSchema).min(1, "An episode needs at least one scene"),
 });
 
@@ -516,9 +520,9 @@ export function parseStoryboard(input: unknown): ParseResult {
       ok: false,
       errors: res.error.issues.slice(0, 8).map((i) => (i.path.length ? i.path.join(".") + ": " : "") + i.message),
     };
-  const scenes = uniqueIds(res.data.scenes, "scene").map((s) => ({ ...s, layers: uniqueIds(s.layers, "layer") }));
+  const scenes = uniqueIds(res.data.scenes, "scene").map((s) => ({ ...s, layers: uniqueIds(s.layers, "layer"), ...(s.type === "econ" ? { objects: uniqueIds(s.objects, "object") } : {}) }) as Scene);
   const meta = { ...res.data.meta, captions: res.data.meta.showCaptions ? res.data.meta.captions : ("off" as const), showCaptions: true };
-  return { ok: true, storyboard: withAspect({ meta, scenes }, meta.aspectRatio) };
+  return { ok: true, storyboard: withAspect({ meta, ...(res.data.econ ? { econ: res.data.econ } : {}), scenes }, meta.aspectRatio) };
 }
 
 // An episode saved by an earlier version of the studio lacks the fields added
@@ -583,6 +587,7 @@ const starters: Record<SceneType, object> = {
   photos: { durationInSeconds: 8 },
   document: { durationInSeconds: 8 },
   battle: { durationInSeconds: 12, headline: "The battle", sides: [{ name: "Attackers" }, { name: "Defenders" }] },
+  econ: { durationInSeconds: 6 },
   question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };

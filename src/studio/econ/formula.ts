@@ -1,0 +1,149 @@
+// Formulas, read by a small parser and worked out by hand: text is never run
+// as code. A formula may only add, subtract, multiply, divide, take powers and
+// call the functions listed here. `price@after` is the price in the scenario
+// "after"; `price@base` is always the original. Pure.
+import { add, cmp, div, mul, neg, num, of, one, parse, pow, round, sub, TooLarge, zero, type Q } from "./exact.ts";
+import { added, bareUnit, times, WrongUnits, type Unit } from "./units.ts";
+import { schedule } from "./loan.ts";
+
+export type Node =
+  | { t: "num"; v: Q; money?: true } // written with a dollar sign: an amount of the episode's money
+  | { t: "ref"; id: string; at?: string }
+  | { t: "neg"; a: Node }
+  | { t: "op"; op: "+" | "-" | "*" | "/" | "^" | "<" | ">" | "<=" | ">=" | "="; a: Node; b: Node }
+  | { t: "call"; f: FnName; args: Node[] };
+
+export const functions = {
+  min: { args: [1, 20], about: "The smallest" }, max: { args: [1, 20], about: "The largest" }, sum: { args: [1, 40], about: "All of them together" }, avg: { args: [1, 40], about: "The average" },
+  abs: { args: [1, 1], about: "Without its minus sign" }, round: { args: [1, 2], about: "round(amount, 2) keeps two places" }, if: { args: [3, 3], about: "if(a > b, then, otherwise)" },
+  payment: { args: [3, 4], about: "payment(borrowed, yearly rate, months): the level monthly payment" },
+  interest: { args: [3, 4], about: "interest(borrowed, yearly rate, months, extra a month): all the interest paid" },
+  grow: { args: [3, 3], about: "grow(amount, rate each period, periods)" },
+} as const;
+export type FnName = keyof typeof functions;
+
+export class BadFormula extends Error {}
+const token = /\s*(?:(\$?(?:\d+(?:\.\d*)?|\.\d+))(%?)|([A-Za-z_][\w]*)(?:@([A-Za-z_][\w]*))?|(<=|>=|[-+*/^(),<>=]))/y;
+
+const parsed = new Map<string, Node | BadFormula>();
+export function read(text: string): Node {
+  let hit = parsed.get(text);
+  if (!hit) {
+    try { hit = parseText(text); } catch (e) { if (!(e instanceof BadFormula)) throw e; hit = e; }
+    if (parsed.size > 2000) parsed.clear();
+    parsed.set(text, hit);
+  }
+  if (hit instanceof BadFormula) throw hit;
+  return hit;
+}
+
+function parseText(text: string): Node {
+  if (text.length > 500) throw new BadFormula("That formula is too long.");
+  const src = text.replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/[\u2212–]/g, "-");
+  type T = { v?: Q; money?: true; id?: string; at?: string; op?: string };
+  const list: T[] = [];
+  token.lastIndex = 0;
+  while (token.lastIndex < src.length) {
+    if (!src.slice(token.lastIndex).trim()) break;
+    const from = token.lastIndex, m = token.exec(src);
+    if (!m) throw new BadFormula(`"${src.slice(from).trim().slice(0, 12)}" is not something a formula can use.`);
+    list.push(m[1] ? { v: m[2] ? mul(parse(m[1].replace("$", ""))!, of(0.01)) : parse(m[1].replace("$", ""))!, ...(m[1][0] === "$" ? { money: true as const } : {}) } : m[3] ? { id: m[3], at: m[4] } : { op: m[5] });
+  }
+  if (!list.length) throw new BadFormula("The formula is empty.");
+  let i = 0, depth = 0;
+  const is = (...ops: string[]) => list[i]?.op !== undefined && ops.includes(list[i].op!);
+  const need = (op: string) => { if (!is(op)) throw new BadFormula(op === ")" ? "A bracket is not closed." : `"${op}" is missing.`); i++; };
+  const left = (next: () => Node, ...ops: string[]) => () => {
+    let a = next();
+    while (is(...ops)) { const op = list[i++].op as "+"; a = { t: "op", op, a, b: next() }; }
+    return a;
+  };
+  const atom = (): Node => {
+    const x = list[i++];
+    if (!x) throw new BadFormula("The formula stops too soon.");
+    if (x.v) return { t: "num", v: x.v, ...(x.money ? { money: true as const } : {}) };
+    if (x.op === "(") { if (++depth > 40) throw new BadFormula("Too many brackets."); const a = compare(); need(")"); depth--; return a; }
+    if (x.id) {
+      if (!is("(")) return { t: "ref", id: x.id, at: x.at };
+      const f = x.id.toLowerCase() as FnName;
+      if (!Object.hasOwn(functions, f)) throw new BadFormula(`There is no function called ${x.id}.`);
+      i++;
+      const args = [compare()];
+      while (is(",")) { i++; args.push(compare()); }
+      need(")");
+      const [lo, hi] = functions[f].args;
+      if (args.length < lo || args.length > hi) throw new BadFormula(`${f} needs ${lo === hi ? lo : `${lo} to ${hi}`} values.`);
+      return { t: "call", f, args };
+    }
+    throw new BadFormula(`"${x.op}" is in the wrong place.`);
+  };
+  const power = (): Node => { const a = atom(); if (is("^")) { i++; return { t: "op", op: "^", a, b: minus() }; } return a; };
+  const minus = (): Node => { if (is("-")) { i++; return { t: "neg", a: minus() }; } if (is("+")) { i++; return minus(); } return power(); };
+  const product = left(minus, "*", "/"), total = left(product, "+", "-"), compare: () => Node = left(total, "<", ">", "<=", ">=", "=");
+  const out = compare();
+  if (i < list.length) throw new BadFormula("Something is missing between two values.");
+  return out;
+}
+
+export function refs(n: Node, into: { id: string; at?: string }[] = []): { id: string; at?: string }[] {
+  if (n.t === "ref") into.push({ id: n.id, at: n.at });
+  else if (n.t === "neg") refs(n.a, into);
+  else if (n.t === "op") { refs(n.a, into); refs(n.b, into); }
+  else if (n.t === "call") n.args.forEach((a) => refs(a, into));
+  return into;
+}
+
+export type Got = { v: Q; u: Unit };
+export class NoValue extends Error {}
+// `look` gives the value behind a name, or throws a NoValue saying why there is none.
+export function work(n: Node, look: (id: string, at?: string) => Got, code = "USD"): Got {
+  const go = (x: Node): Got => {
+    if (x.t === "num") return { v: x.v, u: x.money ? { dims: { [code]: 1 }, kind: "plain" } : bareUnit };
+    if (x.t === "ref") return look(x.id, x.at);
+    if (x.t === "neg") { const a = go(x.a); return { v: neg(a.v), u: a.u }; }
+    if (x.t === "op") {
+      const a = go(x.a), b = go(x.b);
+      if (x.op === "+") return { v: add(a.v, b.v), u: added(a.u, b.u) };
+      if (x.op === "-") return { v: sub(a.v, b.v), u: a.u.kind === "percent" && b.u.kind === "percent" ? { dims: a.u.dims, kind: "points" } : added(a.u, b.u, "compared with") };
+      if (x.op === "*") return { v: mul(a.v, b.v), u: times(a.u, b.u, 1) };
+      if (x.op === "/") {
+        if (b.v.n === 0n) throw new NoValue("Nothing can be divided by zero.");
+        return { v: div(a.v, b.v), u: times(a.u, b.u, -1) };
+      }
+      if (x.op === "^") {
+        if (Object.keys(b.u.dims).length && !b.u.dims.month) throw new WrongUnits("A power has to be a plain number.");
+        if (a.v.n === 0n && b.v.n < 0n) throw new NoValue("Nothing can be divided by zero.");
+        return { v: pow(a.v, b.v), u: a.u };
+      }
+      added(a.u, b.u, "compared with");
+      const c = cmp(a.v, b.v), yes = x.op === "<" ? c < 0 : x.op === ">" ? c > 0 : x.op === "<=" ? c <= 0 : x.op === ">=" ? c >= 0 : c === 0;
+      return { v: yes ? one : zero, u: bareUnit };
+    }
+    if (x.f === "if") { const c = go(x.args[0]), a = x.args[1], b = x.args[2]; return go(c.v.n !== 0n ? a : b); }
+    const args = x.args.map(go), all = () => args.reduce((u, a) => added(u, a.u), bareUnit);
+    const best = (way: 1 | -1) => args.reduce((m, a) => (cmp(a.v, m.v) === way ? a : m)).v;
+    if (x.f === "min") return { v: best(-1), u: all() };
+    if (x.f === "max") return { v: best(1), u: all() };
+    if (x.f === "sum" || x.f === "avg") { const v = args.reduce((s, a) => add(s, a.v), zero); return { v: x.f === "avg" ? div(v, of(args.length)) : v, u: all() }; }
+    if (x.f === "abs") return { v: args[0].v.n < 0n ? neg(args[0].v) : args[0].v, u: args[0].u };
+    if (x.f === "round") {
+      // Rounded as it is read: a percentage to places of a percent.
+      const k = args[0].u.kind === "percent" || args[0].u.kind === "points" ? of(100) : one;
+      return { v: div(round(mul(args[0].v, k), Number(args[1]?.v.n ?? 0n)), k), u: args[0].u };
+    }
+    if (x.f === "grow") return { v: mul(args[0].v, pow(add(one, args[1].v), args[2].v)), u: args[0].u };
+    // The rate is by the year, however it was entered: a stored yearly rate is held by the month.
+    const [amount, rate, months, extra] = args;
+    const yearly = rate.u.dims.month === -1 ? mul(rate.v, of(12)) : rate.v;
+    const s = schedule({ amount: amount.v, rate: yearly, months: num(months.v), extra: extra?.v });
+    if ("why" in s) throw new NoValue(s.why);
+    return { v: x.f === "payment" ? s.payment : s.interest, u: amount.u };
+  };
+  return go(n);
+}
+export const whyNot = (e: unknown): string | null =>
+  e instanceof NoValue || e instanceof WrongUnits || e instanceof BadFormula ? e.message : e instanceof TooLarge ? "This number is too large to work out." : e instanceof RangeError ? cap(e.message) + "." : null;
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+// The same formula with one name changed, spacing and all.
+export const renamed = (text: string, from: string, to: string) => text.replace(new RegExp(`(?<![\\w@])${from}(?![\\w(])`, "g"), to);

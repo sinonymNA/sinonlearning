@@ -1,5 +1,6 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
+import { arrivesAt, partTimes } from "./econ/stage.ts";
 import { areaAt, figuresAt, frontAt, frontMoves, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
 import { endsAt, leavesAt, phaseSpan, phaseTimes } from "./battle.ts";
 import { readYear, yearName } from "./dates.ts";
@@ -15,7 +16,7 @@ const forLayer = { pop: "pop", stamp: "thud", draw: "scratch", up: "whoosh", dow
 const forTransition = { cut: null, fade: null, auto: null, wipe: "whoosh", push: "whoosh", zoom: "whoosh", paper: "paper", iris: "whoosh", static: "static", film: "whoosh", burn: "crackle", ink: "whoosh", flash: "shutter", clock: "whoosh", blinds: "whoosh", curtain: "whoosh", glitch: "static", page: "paper", walk: "steps" } as const;
 const forExit = { none: null, fade: null, shrink: null, down: "whoosh", left: "whoosh", right: "whoosh", up: "whoosh", spin: "whoosh", tear: "paper", burn: "crackle", focus: null, glitch: "static" } as const;
 
-export function cuesFor(scene: Scene, transition: keyof typeof forTransition): Cue[] {
+export function cuesFor(scene: Scene, transition: keyof typeof forTransition, previous: Scene | null = null): Cue[] {
   const cues: Cue[] = [];
   const add = (sound: SoundName | null, at: number, volume = 0.5) => {
     if (sound && at >= 0 && at < scene.durationInSeconds - 0.1) cues.push({ sound, at, volume });
@@ -81,6 +82,16 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition): C
     if (scene.coords && scene.back) add("whoosh", leavesAt(scene), 0.4);
   }
   if (scene.type === "photos") photoTimes(scene).forEach((at) => add(scene.layout === "reel" ? "shutter" : "paper", at, 0.4));
+  if (scene.type === "econ") {
+    const back = previous?.type === "econ" ? previous : null;
+    for (const o of scene.objects) {
+      const had = !!back?.objects.find((x) => x.id === o.id), at = arrivesAt(scene, back, o);
+      if (!had && o.enter !== "none") add(o.kind === "tag" || o.kind === "breakdown" ? "paper" : o.kind === "prop" ? "pop" : null, at, 0.35);
+      if (o.kind === "breakdown" && o.view !== "receipt" && !(had && back?.objects.some((x) => x.id === o.id && x.kind === "breakdown" && x.view === o.view))) partTimes(scene, back, o, o.lines).forEach((t) => add("tick", t, 0.3));
+      if (o.kind === "bars" && !had) partTimes(scene, back, o, o.items).forEach((t) => add("rise", t, 0.22));
+      o.keys.forEach((k) => add(k.x !== undefined || k.y !== undefined ? "whoosh" : null, k.at, 0.22));
+    }
+  }
   if (scene.type === "question") {
     const q = questionTimes(scene);
     add("pop", 0.2, 0.4);

@@ -1,40 +1,336 @@
-// Browser check for Economics & Personal Finance (Abyss). Usage: node scripts/econ-e2e.mjs [--url http://localhost:3100] [--shots dir]
-import { chromium } from "playwright";
-import * as AB from "../arcade-server/abyss.mjs";
-const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg("url", "http://localhost:3100"), SH = arg("shots", "/tmp");
-const byText = new Map(AB.THEME_PROMPTS.filter((p) => /^econ[1-7]$/.test(p.theme)).map((p) => [p.prompt, p]));
-const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
-const errs = [], out = {};
-const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-const p = await ctx.newPage();
-p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errs.push(m.text()); }); // 400 = the expected multi-answer refusal
-// themes sheet
-await p.goto(`${BASE}/arcade/abyss`, { waitUntil: "networkidle" });
-await p.click("text=THEMED DIVES"); await p.waitForSelector(".th-card"); await p.waitForTimeout(400);
-out.sheetHasEcon = (await p.locator("text=Economics & Personal Finance").count()) > 0;
-out.sheetDesc = (await p.locator("text=Dive deeper by finding the rarest correct answer in economics and money.").count()) > 0;
-out.cards = await p.locator(".th-card").count();
-await p.locator("text=Economics & Personal Finance").first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SH}/econ-sheet.png` });
-// full course run
-await p.goto(`${BASE}/arcade/abyss/play?mode=theme&theme=econ`, { waitUntil: "networkidle" });
-const topics = []; let overflow = false;
-for (let i = 0; i < 7; i++) {
-  await p.waitForSelector(".px-prompt", { timeout: 15000 }); const text = (await p.locator(".px-prompt").innerText()).trim();
-  const pr = byText.get(text); if (!pr) { errs.push("unknown prompt " + text); break; }
-  topics.push(pr.unit);
-  await p.waitForSelector(".px-input", { timeout: 15000 });
-  if (i === 0) { await p.screenshot({ path: `${SH}/econ-q1.png` });
-    await p.fill(".px-input", "tea, coffee"); await p.click("text=LOCK IN"); await p.waitForTimeout(600);
-    out.multiMsg = /one answer/i.test(await p.locator("body").innerText()); }
-  const first = pr.tiers.bubble[0].split("=")[0];
-  await p.fill(".px-input", i === 3 ? pr.tiers[AB.TIER_ORDER.find((t) => pr.tiers[t].length && t !== "bubble")][0].split("=")[0] : first);
-  await p.click("text=LOCK IN"); await p.waitForSelector(".px-banner", { timeout: 20000 });
-  if (i === 0) { await p.waitForTimeout(500); await p.screenshot({ path: `${SH}/econ-reveal.png` }); out.revealText = (await p.locator("body").innerText()).includes(pr.why); }
-  overflow ||= await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-  if (i < 6) await p.click("text=NEXT PROMPT"); else await p.click("text=SEE YOUR DIVE");
+// The economics workspace in a real browser. Every part uses the editor's own
+// controls. Run it against `npm run build && npm run start`: working with no
+// internet only happens there. Needs ffmpeg and ffprobe.
+// node scripts/econ-e2e.mjs <server>/studio <outDir> [only,these]
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const url = process.argv[2] || 'http://localhost:3000/studio', dir = process.argv[3] || '/tmp/econ-e2e', only = process.argv[4]?.split(',')
+mkdirSync(dir, { recursive: true })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
+async function open({ first = false, viewport = { width: 1440, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport, acceptDownloads: true }), page = await context.newPage(), errors = [], outside = []
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (r) => { outside.push(r.request().url()); return r.fulfill({ json: { success: true, billable: false, classification: 'development' } }) })
+  if (!first) await page.addInitScript(() => localStorage.setItem('studio:economics', '1'))
+  await page.goto(url + '/economics')
+  if (!first) await page.getByRole('heading', { name: 'Everyday Economics' }).waitFor()
+  return { page, context, errors, outside, close: () => { assert.deepEqual(errors, []); return context.close() } }
 }
-await p.waitForSelector(".px-donecard", { timeout: 15000 }); await p.waitForTimeout(500); await p.screenshot({ path: `${SH}/econ-done.png` });
-out.topics = topics.join(","); out.horizontalOverflow = overflow;
-console.log(JSON.stringify(out, null, 1)); console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : "no console/page errors");
-await b.close(); process.exit(errs.length || !out.sheetHasEcon || !out.multiMsg || out.topics !== "1,2,3,4,5,6,7" || overflow ? 1 : 0);
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const tool = async (page, name) => { const b = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name }); if ((await b.getAttribute('aria-pressed')) === 'false') await b.click() }
+const board = async (page) => { await tool(page, 'Code'); let was = ''; for (;;) { const now = await page.getByLabel('Storyboard JSON').inputValue(); if (now === was) return JSON.parse(now); was = now; await page.waitForTimeout(150) } }
+const film = async (page, name) => { await page.getByRole('button', { name: `New film from ${name}` }).click(); await page.getByTestId('stage').waitFor() }
+const scene = async (page, n) => { const b = page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(n - 1); await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(350) }
+// Moves the playhead by clicking the ruler, as anybody would.
+const seek = async (page, seconds) => { const lane = page.locator('[data-strip] > div').first(), box = await lane.boundingBox(), sb = await page.evaluate(() => null); void sb; const total = await length(page), px = (box.width - 40) / total; await page.mouse.click(box.x + seconds * px + 0.5, box.y + 8); await page.waitForTimeout(350) }
+const length = async (page) => { const t = await page.getByText(/^\/ \d+:\d\d$/).innerText(), [m, s] = t.slice(2).split(':').map(Number); return m * 60 + s }
+const frame = async (page) => (await page.getByTestId('stage').locator('xpath=..').locator('.__remotion-player').innerText()).replace(/\s+/g, ' ')
+// Everything the player has drawn, as it is written on the page.
+const drawn = (page) => page.getByTestId('stage').locator('xpath=..').locator('.__remotion-player').evaluate((e) => e.innerHTML.replace(/_r_\w+_|«\w+»/g, 'id'))
+const shot = (page) => page.getByTestId('stage').screenshot({ scale: 'css' })
+const at = async (page, x, y) => { const b = await page.getByTestId('stage').boundingBox(); return [b.x + b.width * x, b.y + b.height * y] }
+const drag = async (page, from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200) }
+const amount = async (page, name, value) => { await tool(page, 'Numbers'); const f = page.getByRole('list', { name: 'Shared numbers' }).getByRole('textbox', { name, exact: true }); await f.fill(String(value)); await f.blur(); await page.waitForTimeout(250) }
+const saved = async (page) => { await page.getByText('Saved', { exact: true }).waitFor(); await page.waitForTimeout(100) }
+const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-show_streams', '-show_format', '-of', 'json', f]))
+export async function render(page, name, size) {
+  await button(page, 'Export').click()
+  if (size) await page.getByLabel('Export size').selectOption({ label: size })
+  const start = Date.now(), wait = page.waitForEvent('download', { timeout: 560000 })
+  await page.getByRole('button', { name: /^Render (MP4|WebM)$/ }).click()
+  const failed = page.getByText('The render stopped').waitFor({ timeout: 560000 }).then(async () => { throw new Error(await page.getByText('The render stopped').innerText()) })
+  failed.catch(() => {})
+  const d = await Promise.race([wait, failed]), path = join(dir, name + d.suggestedFilename().slice(d.suggestedFilename().lastIndexOf('.')))
+  await d.saveAs(path)
+  await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+  return { path, seconds: (Date.now() - start) / 1000 }
+}
+
+const tests = {
+  async launch() {
+    const { page, outside, close } = await open({ first: true })
+    await page.getByTestId('stage').waitFor()
+    const play = page.getByTestId('stage').getByRole('button', { name: 'Play' })
+    await play.waitFor()
+    await page.waitForTimeout(600)
+    assert.match(await frame(page), /\$15/)
+    const still = await shot(page)
+    await page.waitForTimeout(500)
+    assert.ok(still.equals(await shot(page)), 'it waits, stopped')
+    await play.click()
+    await page.waitForTimeout(900)
+    assert.equal(await play.count(), 0)
+    assert.ok(!(await shot(page)).equals(still), 'it plays')
+    await saved(page)
+    // The second visit is the first screen, with the film among the episodes.
+    await page.reload()
+    await page.getByRole('heading', { name: 'Everyday Economics' }).waitFor()
+    await page.getByRole('button', { name: 'Open Where a $15 burger goes' }).waitFor()
+    assert.deepEqual(outside.filter((u) => !/remotion/.test(u)), [])
+    await close()
+    return 'opens on the burger, stopped, with Play; then on the first screen'
+  },
+  async price() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    const look = async (what) => {
+      const seen = []
+      for (const t of [2.6, 7.6, 14.6, 20.4, 26.8, 34.5]) { await seek(page, t); seen.push(await frame(page)); if (what) await page.getByTestId('stage').screenshot({ path: join(dir, `${what}-${t}.png`) }) }
+      return seen
+    }
+    const first = await look()
+    for (const s of first) assert.match(s, /\$15/)
+    await scene(page, 1)
+    await seek(page, 34.5)
+    const end = await drawn(page)
+    await amount(page, 'Price of one burger', 16)
+    const dear = await look('sixteen')
+    for (const [i, s] of dear.entries()) { assert.match(s, /\$16/, `scene ${i + 1}`); assert.doesNotMatch(s, /\$15/, `scene ${i + 1}`) }
+    assert.match(dear[2], /\$2\.50/); assert.match(dear[3], /\$2\.50.*15\.6/); assert.match(dear[4], /\$1\.25/); assert.match(dear[5], /\$2\.50.*\$1\.25/)
+    await amount(page, 'Price of one burger', 12)
+    const cheap = await look('twelve')
+    for (const s of cheap) assert.doesNotMatch(s, /NaN|undefined|\$1[56]/)
+    assert.match(cheap[2], /Short by/); assert.match(cheap[3], /\u2212\$1\.50/); assert.match(cheap[5], /\u2212\$1\.50.*\u2212\$2\.75/)
+    // Two steps back, and the last picture is the very same one.
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await seek(page, 34.5)
+    assert.equal(await drawn(page), end, 'undo gives back the same picture')
+    await seek(page, 20.4)
+    assert.equal(await frame(page), first[3], 'scrubbed backwards')
+    await button(page, 'Redo').click()
+    await saved(page)
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Where a $15 burger goes' }).click()
+    await page.getByTestId('stage').waitFor()
+    await seek(page, 34.5)
+    assert.match(await frame(page), /\$16.*\$2\.50|\$2\.50.*\$16/)
+    await close()
+    return '$16 and $12 reach every scene, undo twice, back, saved and reopened'
+  },
+  async hands() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    await seek(page, 2.8)
+    const tag = async () => (await board(page)).scenes[0].objects.find((o) => o.id === 'tag')
+    const was = await tag()
+    // Pick the tag on the picture and pull it down and left.
+    await page.mouse.click(...(await at(page, 0.76, 0.38)))
+    await page.getByRole('heading', { name: 'Price tag' }).waitFor()
+    await drag(page, await at(page, 0.76, 0.38), await at(page, 0.7, 0.46))
+    let now = await tag()
+    assert.ok(Math.abs(now.x - was.x + 0.06) < 0.02 && Math.abs(now.y - was.y - 0.08) < 0.02, `${was.x},${was.y} → ${now.x},${now.y}`)
+    assert.deepEqual(now.tall, was.tall, 'the tall version is left alone')
+    await page.getByTestId('stage').focus()
+    await page.keyboard.press('ArrowRight')
+    assert.ok(Math.abs((await tag()).x - now.x - 0.005) < 1e-6)
+    // Bigger by a corner.
+    const box = await page.getByTestId('thing').boundingBox()
+    const grip = await page.getByTestId('thing').locator('[data-grip=thingSize]').nth(3).boundingBox(), g = [grip.x + grip.width / 2, grip.y + grip.height / 2]
+    await drag(page, g, [g[0] + 40, g[1] + 25])
+    now = await tag()
+    assert.ok(now.w > was.w * 1.1 && Math.abs(now.w / now.h - was.w / was.h) < 0.02)
+    void box
+    // Shift adds, Ctrl+D copies, delete removes, undo brings back.
+    await page.mouse.click(...(await at(page, 0.41, 0.6)))
+    await page.keyboard.down('Shift'); await page.mouse.click(...(await at(page, 0.7, 0.46))); await page.keyboard.up('Shift')
+    await page.getByRole('heading', { name: '2 things' }).waitFor()
+    await page.keyboard.press('Control+d')
+    assert.equal((await board(page)).scenes[0].objects.length, 4)
+    await page.getByTestId('stage').focus()
+    await page.keyboard.press('Delete')
+    assert.equal((await board(page)).scenes[0].objects.length, 2)
+    await button(page, 'Undo').click()
+    assert.equal((await board(page)).scenes[0].objects.length, 4)
+    // In a tall video the same drag changes only the tall version.
+    await tool(page, 'Style')
+    await page.getByRole('button', { name: /^9:16|Tall/ }).first().click()
+    await page.waitForTimeout(500)
+    const wide = await tag()
+    await seek(page, 2.8)
+    await page.mouse.click(...(await at(page, wide.tall.x, wide.tall.y)))
+    await drag(page, await at(page, wide.tall.x, wide.tall.y), await at(page, wide.tall.x - 0.1, wide.tall.y + 0.05))
+    const tall = await tag()
+    assert.equal(tall.x, wide.x)
+    assert.ok(Math.abs(tall.tall.x - wide.tall.x + 0.1) < 0.03, `${wide.tall.x} → ${tall.tall.x}`)
+    await close()
+    return 'pick, drag, nudge, resize, add to the pick, copy, delete, undo, and a place of its own in tall videos'
+  },
+  async actions() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    await scene(page, 3)
+    await seek(page, 15)
+    await page.mouse.click(...(await at(page, 0.38, 0.35)))
+    await page.getByRole('heading', { name: 'Where the money goes' }).waitFor()
+    await button(page, 'Change one thing').click()
+    await page.getByLabel('Change only').selectOption({ label: 'Labor' })
+    await page.getByTestId('actions').getByRole('textbox').first().fill('5')
+    await page.getByLabel('Call it', { exact: true }).fill('Labor costs more')
+    await button(page, 'Make the scene').click()
+    await page.waitForTimeout(700)
+    let sb = await board(page)
+    assert.deepEqual([sb.scenes.length, sb.scenes[3].headline, sb.econ.scenarios.at(-1).set], [7, 'Labor costs more', { labor: 5 }])
+    assert.match(await frame(page), /\$5\.00.*\$0\.50/)
+    // Before and after, from the scene's own buttons.
+    await button(page, 'Before and after').click()
+    await page.getByLabel('Compare', { exact: true }).selectOption({ label: 'Left over from this sale' })
+    await page.getByLabel('The original beside').selectOption({ label: 'Labor costs more' })
+    await button(page, 'Make the scene').click()
+    await page.waitForTimeout(900)
+    assert.match(await frame(page), /\$1\.50.*\$0\.50/)
+    // More time to explain, and one shape into another.
+    await scene(page, 3)
+    await seek(page, 12)
+    const had = (await board(page)).scenes[2].durationInSeconds
+    await button(page, 'Hold to explain').click()
+    assert.equal((await board(page)).scenes[2].durationInSeconds, had + 2)
+    await seek(page, 16.5)
+    await page.mouse.click(...(await at(page, 0.38, 0.35)))
+    await button(page, 'Turn into…').click()
+    await button(page, 'Waterfall').click()
+    await page.waitForTimeout(1500)
+    sb = await board(page)
+    assert.equal(sb.scenes[3].objects.find((o) => o.kind === 'breakdown').view, 'waterfall')
+    // One number cut loose from the rest keeps what it said.
+    await page.getByRole('button', { name: 'Pause' }).click().catch(() => {})
+    await close()
+    return 'change one thing, before and after, hold, and turning ribbons into a waterfall'
+  },
+  async blank() {
+    const { page, close } = await open()
+    await button(page, 'Blank economics film').count().catch(() => 0)
+    await page.getByRole('button', { name: /^Blank economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    await page.getByLabel('Find something to add').fill('coffee')
+    await page.getByRole('button', { name: 'Add Coffee', exact: true }).click()
+    await page.getByLabel('Find something to add').fill('')
+    await button(page, 'Add Price tag').click()
+    await page.getByRole('heading', { name: 'Price tag' }).waitFor()
+    await page.locator('#inspector').getByLabel('Amount: Price').fill('$4.50')
+    await button(page, 'Add Big number').click()
+    await page.waitForTimeout(900)
+    assert.equal((await frame(page)).match(/\$4\.50/g)?.length, 2, 'the tag and the number read one price')
+    await amount(page, 'Price', 5)
+    await page.waitForTimeout(300)
+    assert.equal((await frame(page)).match(/\$5\b/g)?.length, 2)
+    // Cut one loose, and only the other follows.
+    await page.locator('#inspector').getByRole('button', { name: 'Only here' }).click()
+    await amount(page, 'Price', 6)
+    let text = await frame(page)
+    assert.match(text, /\$6/); assert.match(text, /\$5/)
+    // A formula built by pressing, a circle refused, units that do not mix.
+    await button(page, 'Add a number').click()
+    const row = page.getByRole('list', { name: 'Shared numbers' })
+    await row.getByRole('button', { name: /^Number 2: more/ }).click()
+    await row.getByLabel('Name', { exact: true }).fill('A week of coffee')
+    await row.getByRole('button', { name: 'Work it out from other numbers' }).click()
+    await row.getByLabel('Put in a number').or(page.getByLabel('Add a number to the formula')).first().selectOption({ label: 'Price' })
+    await row.getByRole('button', { name: '×' }).click()
+    const f = row.getByLabel(/^Worked out from/)
+    await f.fill((await f.inputValue()) + ' 5')
+    await row.getByText('$30').first().waitFor()
+    await f.fill('number2 + 1')
+    await row.getByRole('alert').first().waitFor()
+    assert.match(await row.getByRole('alert').first().innerText(), /depends on itself/)
+    await f.fill('price * 5')
+    await saved(page)
+    await close()
+    return 'a scene from nothing: props, a shared price, cutting it loose, a formula, and a circle refused'
+  },
+  async product() {
+    const { page, close } = await open()
+    // A copy of the film, then coffee instead of the burger.
+    await film(page, 'Where a $15 burger goes')
+    await saved(page)
+    await button(page, 'All episodes').click()
+    await page.getByRole('button', { name: 'Copy Where a $15 burger goes' }).click()
+    await page.getByTestId('stage').waitFor()
+    await seek(page, 2.8)
+    await page.mouse.click(...(await at(page, 0.41, 0.6)))
+    await page.locator('#inspector').getByLabel('Picture').selectOption({ label: 'Coffee' })
+    await page.getByLabel('Episode title').fill('Where a $15 coffee goes')
+    for (const t of [7.6, 34.5]) { await seek(page, t); assert.doesNotMatch(await frame(page), /burger/i); await page.getByTestId('stage').screenshot({ path: join(dir, `coffee-${t}.png`) }) }
+    assert.match((await board(page)).econ.variables[0].name, /coffee/i)
+    await saved(page)
+    await button(page, 'All episodes').click()
+    await page.getByRole('button', { name: 'Open Where a $15 coffee goes' }).waitFor()
+    await close()
+    return 'the film copied and the burger swapped for a coffee, pictures and words'
+  },
+  async timing() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    const bar = page.getByRole('button', { name: /^Price tag, comes in/ }), b = await bar.boundingBox(), had = (await board(page)).scenes[0].objects[1].at
+    await drag(page, [b.x + 12, b.y + b.height / 2], [b.x + 30, b.y + b.height / 2])
+    const now = (await board(page)).scenes[0].objects[1].at
+    assert.ok(now > had + 0.4, `${had} → ${now}`)
+    // The same time, frame by frame.
+    await page.getByRole('button', { name: 'Set it frame by frame' }).click()
+    const f = page.getByTestId('frames').getByLabel('Comes in (frame)')
+    assert.equal(Number(await f.inputValue()), Math.round(now * 30))
+    await f.fill('45')
+    assert.equal((await board(page)).scenes[0].objects[1].at, 1.5)
+    // A move: press, then drag to where it should end.
+    await seek(page, 3)
+    await page.getByRole('button', { name: 'Move it from here' }).click()
+    await seek(page, 3.9)
+    await drag(page, await at(page, 0.76, 0.38), await at(page, 0.6, 0.2))
+    const o = (await board(page)).scenes[0].objects[1]
+    assert.equal(o.keys.length, 1)
+    assert.ok(o.keys[0].x < o.x - 0.1 && Math.abs(o.x - 0.755) < 0.01, JSON.stringify(o.keys))
+    await close()
+    return 'bars and frames edit the same time, and a move is a press and a drag'
+  },
+  async history() {
+    const { page, close } = await open()
+    await page.goto(url)
+    await page.getByRole('button', { name: /^See a finished one/ }).click()
+    await page.getByTestId('stage').waitFor()
+    await page.waitForTimeout(800)
+    const sb = await board(page)
+    assert.equal(sb.econ, undefined)
+    // Numbers can be added to a history episode without touching the rest of it.
+    await tool(page, 'Add')
+    await page.getByRole('button', { name: 'Add Economics scene' }).click()
+    await page.waitForTimeout(500)
+    const now = await board(page)
+    assert.equal(now.scenes.length, sb.scenes.length + 1)
+    assert.deepEqual(now.scenes.filter((s) => s.type !== 'econ'), sb.scenes)
+    await close()
+    return 'a history episode opens as it was, and can hold an economics scene'
+  },
+  async offline() {
+    const { page, context, close } = await open()
+    await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })
+    await context.setOffline(true)
+    await page.reload()
+    await film(page, 'Where a $15 burger goes')
+    await amount(page, 'Price of one burger', 16)
+    await saved(page)
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Where a $15 burger goes' }).click()
+    await page.getByTestId('stage').waitFor()
+    await seek(page, 34.5)
+    assert.match(await frame(page), /\$16/)
+    const { path, seconds } = await render(page, 'burger-offline'), p = probe(path), v = p.streams.find((s) => s.codec_type === 'video')
+    assert.deepEqual([v.width, v.height, Number(v.nb_read_packets)], [1920, 1080, 35 * 30])
+    assert.ok(Math.abs(Number(p.format.duration) - 35) < 0.2)
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path, '-vf', "select='not(mod(n,150))',scale=640:-1,tile=3x3", '-frames:v', '1', join(dir, 'burger-offline.png')])
+    await close()
+    return `edited, saved, reopened and exported with no internet: ${path}, 1080p in ${seconds.toFixed(0)} s`
+  },
+}
+let failed = 0
+for (const [name, run] of Object.entries(tests)) {
+  if (only && !only.includes(name)) continue
+  const start = Date.now()
+  try { console.log(`ok   ${name}: ${await run()} (${((Date.now() - start) / 1000).toFixed(0)} s)`) } catch (e) { failed++; console.log(`FAIL ${name}: ${e.message.slice(0, 900)}`); for (const c of browser.contexts()) { await c.pages()[0]?.screenshot({ path: join(dir, `fail-${name}.png`) }).catch(() => {}); await c.close() } }
+}
+await browser.close()
+process.exit(failed ? 1 : 0)

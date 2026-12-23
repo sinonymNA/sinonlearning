@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } f
 import { Player } from "@remotion/player";
 import { arrivals, VideoComposition } from "../VideoComposition";
 import { mapProjection } from "../scenes/MapScene";
-import { sceneFrames, totalFrames, type Layer, type SceneOf } from "../schema";
+import { sceneFrames, sceneStarts, totalFrames, type Layer, type SceneOf } from "../schema";
 import { sceneAt, withScene } from "../actions";
 import { held, landAt, type Land } from "../lands";
 import { geoPath } from "d3-geo";
@@ -16,6 +16,10 @@ import { useLandList } from "./Territories";
 import { cameraAt, cssOf, type View } from "../camera";
 import { cityNear } from "../places";
 import type { LonLat } from "../geo";
+import { before as sceneBefore, isEcon, mates, placed, restTime, whereNow, withObject, type EScene } from "../econ/edit";
+import type { Place } from "../econ/stage";
+import { StageThings } from "./econ/StageThings";
+import { Play } from "lucide-react";
 import { useFrame, useStudio, usePlaying } from "./store";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -32,6 +36,10 @@ type Drag =
   | { kind: "map"; scene: SceneOf<"map">; x: number; y: number; scale: number; tap?: boolean }
   | { kind: "unit"; scene: Battle; id: string; k: number; dx: number; dy: number; x: number; y: number; far?: boolean }
   | { kind: "unitTurn"; scene: Battle; id: string; k: number }
+  | { kind: "things"; scene: EScene; ids: string[]; id: string; from: Map<string, Place>; t: number; x: number; y: number; far?: boolean }
+  | { kind: "thingSize"; scene: EScene; id: string; from: Place; t: number; way: "both" | "w" | "h"; apart: number }
+  | { kind: "thingTurn"; scene: EScene; id: string; from: Place; t: number; angle: number }
+  | { kind: "marquee"; x: number; y: number }
   | { kind: "pin"; scene: SceneOf<"map">; i: number };
 
 export function Stage() {
@@ -46,6 +54,7 @@ export function Stage() {
   const drag = useRef<Drag | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const stroke = useRef(0); // each drag is its own step to undo
+  const [net, setNet] = useState<[number, number, number, number] | null>(null); // the box drawn round things to pick them
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
   const { picking } = s, lands = useLandList(scene.type === "map" ? scene.cuts : undefined);
@@ -64,10 +73,12 @@ export function Stage() {
     const previous = arrivals(board)[at.index] === "flow" && before?.type === "map" ? before : null;
     return { now, field: null, seconds: at.seconds, map: { scene: now, ...mapProjection(now, previous, frame - at.start, sceneFrames(now, fps), fps, width, height) } };
   }
-  function view(): View {
-    const at = sceneAt(live.current.sb, player.current?.getCurrentFrame() ?? 0);
-    return cameraAt(live.current.sb.scenes[at.index].shots, at.seconds);
+  // An economics scene opens on the view the one before it closed with.
+  function lensAt(board: typeof sb): View {
+    const at = sceneAt(board, player.current?.getCurrentFrame() ?? 0), now = board.scenes[at.index], prev = isEcon(now) ? sceneBefore(board, now.id) : null;
+    return cameraAt(now.shots, at.seconds, prev?.shots.length ? cameraAt(prev.shots, prev.durationInSeconds) : undefined);
   }
+  const view = () => lensAt(live.current.sb);
   // Where on the scene, whatever the camera is closing in on.
   const spot = (e: { clientX: number; clientY: number }) => {
     const r = overlay.current!.getBoundingClientRect(), v = view();
@@ -80,15 +91,14 @@ export function Stage() {
   useEffect(() => {
     live.current = { layer, sb: board };
   });
-  const selected = layer?.id ?? s.unit;
+  const selected = layer?.id ?? s.unit ?? (s.things.join() || null);
   useEffect(() => {
     if (!selected) return;
     let id = 0;
     const follow = () => {
       const l = live.current.layer, b = box.current, r = overlay.current;
       if (lens.current && r) {
-        const at = sceneAt(live.current.sb, player.current?.getCurrentFrame() ?? 0);
-        lens.current.style.transform = cssOf(cameraAt(live.current.sb.scenes[at.index].shots, at.seconds), r.clientWidth, r.clientHeight) ?? "none";
+        lens.current.style.transform = cssOf(lensAt(live.current.sb), r.clientWidth, r.clientHeight) ?? "none";
       }
       if (l && b && r) {
         const scale = r.clientWidth / width;
@@ -100,6 +110,7 @@ export function Stage() {
     };
     follow();
     return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the newest episode through `live`
   }, [selected, width, player]);
 
   // Scrolling over a map zooms it. React listens passively, so this cannot be
@@ -158,6 +169,11 @@ export function Stage() {
       if (role === "turn") drag.current = { kind: "turn", layer, from: Math.atan2(dy, dx) };
       else if (role === "end") drag.current = { kind: "end", layer, x: p.x, y: p.y };
       else drag.current = { kind: "size", layer, from: Math.hypot(dx, dy) };
+      return;
+    }
+    if (role?.startsWith("thing") && s.thing && isEcon(scene)) {
+      const t = sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds, from = whereNow(sb, scene, s.thing, t), dx = (p.x - from.x) * width, dy = (p.y - from.y) * height;
+      drag.current = role === "thingTurn" ? { kind: "thingTurn", scene, id: s.thing.id, from, t, angle: Math.atan2(dy, dx) } : { kind: "thingSize", scene, id: s.thing.id, from, t, way: role === "thing-w" ? "w" : role === "thing-h" ? "h" : "both", apart: Math.hypot(dx, dy) };
       return;
     }
     if (playing) return player.current?.pause();
@@ -221,6 +237,21 @@ export function Stage() {
       return;
     }
     if (scene.id !== now.id || layer) s.select(now.id, null, false);
+    if (isEcon(now)) {
+      const el = document.elementsFromPoint(e.clientX, e.clientY).map((x) => (holder.current!.contains(x) ? x.closest<HTMLElement>("[data-econ]") : null)).find((x) => x && now.objects.some((o) => o.id === x.dataset.econ)), id = el?.dataset.econ;
+      if (!id) {
+        if (!e.shiftKey) s.pickThings([]);
+        drag.current = { kind: "marquee", x: p.x, y: p.y };
+        return;
+      }
+      const mine = e.altKey ? [id] : mates(now, id), had = scene.id === now.id ? s.things : [];
+      const ids = e.shiftKey ? (had.includes(id) ? had.filter((x) => !mine.includes(x)) : [...new Set([...had, ...mine])]) : had.includes(id) && had.length > 1 ? had : mine;
+      s.pickThings(ids);
+      const o = now.objects.find((x) => x.id === id)!, t = restTime(sb, now, o, seconds);
+      if (!ids.includes(id)) return;
+      drag.current = { kind: "things", scene: now, ids: ids.filter((x) => !now.objects.find((y) => y.id === x)?.locked), id, from: new Map(ids.map((x) => [x, whereNow(sb, now, now.objects.find((y) => y.id === x)!, t)])), t, x: p.x, y: p.y };
+      return;
+    }
     if (now.type === "battle" && field) {
       // The nearest unit under the finger. It is moved in the phase that is on.
       const spotOn = [p.x * width, p.y * height] as [number, number], k = phaseNow(now, seconds);
@@ -293,6 +324,46 @@ export function Stage() {
         const turn = Math.round((Math.atan2((at[0] - n.x) * 1600, (n.y - at[1]) * 900) * 180) / Math.PI), near = Math.round(turn / 15) * 15;
         s.setScene({ ...withMove(now, d.id, d.k, { angle: Math.abs(turn - near) < 4 && !e.altKey ? near : turn }) }, "drag" + stroke.current, now.id);
       }
+    } else if (d.kind === "marquee") {
+      if (!isEcon(scene)) return;
+      const [x0, x1] = [Math.min(d.x, p.x), Math.max(d.x, p.x)], [y0, y1] = [Math.min(d.y, p.y), Math.max(d.y, p.y)], t = sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds;
+      if ((x1 - x0) * width < 8 && (y1 - y0) * height < 8) return;
+      setNet([x0, y0, x1, y1]);
+      const ids = scene.objects.filter((o) => { const q = whereNow(sb, scene, o, t); return q.x - q.w / 2 > x0 - 0.02 && q.x + q.w / 2 < x1 + 0.02 && q.y - q.h / 2 > y0 - 0.02 && q.y + q.h / 2 < y1 + 0.02; }).map((o) => o.id);
+      if (ids.join() !== s.things.join()) s.pickThings(ids);
+    } else if (d.kind === "things") {
+      if (!d.far && Math.hypot((p.x - d.x) * width, (p.y - d.y) * height) < 5 / p.scale) return;
+      if (!d.far) {
+        // It is moved from where it comes to rest, not from the middle of a move.
+        d.far = true;
+        if (Math.abs(sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds - d.t) > 0.04) player.current?.seekTo(sceneStarts(sb)[sb.scenes.findIndex((x) => x.id === d.scene.id)] + Math.round(d.t * fps));
+      }
+      const lead = d.from.get(d.id)!, tall = height > width;
+      let dx = p.x - d.x, dy = p.y - d.y;
+      if (e.shiftKey) { if (Math.abs(dx) * width > Math.abs(dy) * height) dy = 0; else dx = 0; }
+      // Its middle and edges find the frame's lines and those of the other things.
+      const rest = d.scene.objects.filter((o) => !d.ids.includes(o.id)).map((o) => whereNow(sb, d.scene, o, d.t)), lines = (c: "x" | "y", z: "w" | "h") => [...SNAPS, ...rest.flatMap((q) => [q[c], q[c] - q[z] / 2, q[c] + q[z] / 2])];
+      const pull = (c: "x" | "y", z: "w" | "h", by: number) => {
+        if (e.altKey) return null;
+        let best: [number, number] | null = null;
+        for (const own of [lead[c], lead[c] - lead[z] / 2, lead[c] + lead[z] / 2]) for (const l of lines(c, z)) { const off = l - (own + by); if (Math.abs(off) < 0.007 && (!best || Math.abs(off) < Math.abs(best[0]))) best = [off, l]; }
+        return best;
+      };
+      const gx = dx ? pull("x", "w", dx) : null, gy = dy ? pull("y", "h", dy) : null;
+      dx += gx?.[0] ?? 0; dy += gy?.[0] ?? 0;
+      setGuides({ x: gx?.[1], y: gy?.[1] });
+      s.update((x) => d.ids.reduce((y, id) => { const q = d.from.get(id)!; return withObject(y, d.scene.id, id, (o) => placed(o, d.t, tall, { x: q.x + dx, y: q.y + dy })); }, x), "drag" + stroke.current);
+    } else if (d.kind === "thingSize" || d.kind === "thingTurn") {
+      const q = d.from, dx = (p.x - q.x) * width, dy = (p.y - q.y) * height, tall = height > width;
+      if (d.kind === "thingTurn") {
+        let turn = q.rotation + ((Math.atan2(dy, dx) - d.angle) * 180) / Math.PI;
+        turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+        const near = Math.round(turn / 15) * 15;
+        return s.update((x) => withObject(x, d.scene.id, d.id, (o) => placed(o, d.t, tall, { rotation: Math.abs(turn - near) < 3 && !e.altKey ? near : Math.round(turn) })), "drag" + stroke.current);
+      }
+      // Along the thing's own sides, however it is turned.
+      const a = (-q.rotation * Math.PI) / 180, lx = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)), ly = Math.abs(dx * Math.sin(a) + dy * Math.cos(a)), by = Math.hypot(dx, dy) / Math.max(1, d.apart);
+      s.update((x) => withObject(x, d.scene.id, d.id, (o) => placed(o, d.t, tall, d.way === "w" ? { w: Math.max(0.03, (2 * lx) / width) } : d.way === "h" ? { h: Math.max(0.03, (2 * ly) / height) } : { w: Math.max(0.03, q.w * by), h: Math.max(0.03, q.h * by) })), "drag" + stroke.current);
     } else if (d.kind === "pin") {
       const { map } = onScreen();
       const c = map?.proj.invert?.([p.x * width, p.y * height]);
@@ -346,6 +417,7 @@ export function Stage() {
     fingers.current.delete(e.pointerId);
     drag.current = null;
     setGuides({});
+    setNet(null);
   }
 
   // Easier to hit than it looks: the ring around it counts too.
@@ -353,10 +425,17 @@ export function Stage() {
   return (
     <div
       ref={holder} className="relative h-full select-none" onDragStart={(e) => e.preventDefault() /* or the browser drags selected text instead */} style={{ containerType: "size" }}
-      onDragOver={(e) => e.dataTransfer.types.some((t) => t === "Files" || t === "application/x-studio") && e.preventDefault()}
+      onDragOver={(e) => e.dataTransfer.types.some((t) => t === "Files" || t.startsWith("application/x-studio")) && e.preventDefault()}
       onDrop={(e) => {
         const p = spot(e);
         const at = { x: round(clamp(p.x, 0.05, 0.95)), y: round(clamp(p.y, 0.05, 0.95)) };
+        const thing = e.dataTransfer.getData("application/x-studio-econ");
+        if (thing) {
+          e.preventDefault();
+          e.stopPropagation();
+          const { kind, more } = JSON.parse(thing);
+          return s.addThing(kind, { ...more, ...at });
+        }
         const media = e.dataTransfer.getData("application/x-studio");
         if (!media && !e.dataTransfer.files.length) return;
         e.preventDefault();
@@ -383,6 +462,8 @@ export function Stage() {
             <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
             {guides.x !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-[#FF5A4E]" style={{ left: `${guides.x * 100}%` }} />}
             {guides.y !== undefined && <div className="pointer-events-none absolute inset-x-0 h-px bg-[#FF5A4E]" style={{ top: `${guides.y * 100}%` }} />}
+            {net && <div className="pointer-events-none absolute border border-[#2B2119] bg-[#F0BE4E]/25" style={{ left: `${net[0] * 100}%`, top: `${net[1] * 100}%`, width: `${(net[2] - net[0]) * 100}%`, height: `${(net[3] - net[1]) * 100}%` }} />}
+            {isEcon(scene) && s.things.length > 0 && !playing && <StageThings scene={scene} grip={grip} />}
             {scene.type === "battle" && s.unit && !playing && !s.outline && <Picked scene={scene} id={s.unit} grip={grip} />}
             {layer && !playing && (
               <>
@@ -402,6 +483,10 @@ export function Stage() {
               </>
             )}
             </div>
+            {s.fresh && !playing && (
+              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => { s.setFresh(false); player.current?.seekTo(0); player.current?.play(); }}
+                className="absolute bottom-[7%] left-1/2 inline-flex min-h-14 -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-full bg-[#172337] px-7 text-lg font-bold text-white shadow-xl hover:bg-[#24344F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244BDA]"><Play size={22} fill="currentColor" /> Play</button>
+            )}
             {picking && lands && !s.outline && <PickBar over={over} toPath={(l) => { const m = onScreen().map; return m ? geoPath(m.proj)({ type: "MultiPolygon", coordinates: l.shape }) ?? "" : ""; }} width={width} height={height} />}
             {s.outline && <Sketch what={s.sketch?.what} onStop={s.dropSketch} points={s.outline} width={width} height={height} toScreen={() => { const { map, field } = onScreen(); return map?.toScreen ?? (field ? (q: LonLat) => onField(field, q) : undefined); }} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
             {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}

@@ -2,15 +2,21 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
-import { withLayer, withScene } from "../actions";
+import { sceneAt, withLayer, withScene } from "../actions";
+import { before as sceneBefore, isEcon, shifted, withObject } from "../econ/edit";
+import { arrivesAt } from "../econ/stage";
+import { thingName } from "../econ/names";
+import { EARLY, narrationTimes } from "../moments";
 import { SceneContent } from "../VideoComposition";
 import { StyleProvider } from "../scenes/shared";
+import { EconContext } from "../scenes/econ/context";
 import { unstar } from "../text";
 import { spoken } from "../type";
 import { creditOf } from "../credits";
 import { storyAt } from "../era";
+import type { Econ } from "../econ/schema";
 import { iconButton, lime } from "./fields";
 import { clock } from "./Recorder";
 import { useFrame, usePlaying, useStudio } from "./store";
@@ -28,6 +34,7 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   versus: { name: "Versus", icon: Swords, about: "Two sides compared" },
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
   document: { name: "Document", icon: FileText, about: "Read a letter line by line" },
+  econ: { name: "Economics", icon: Receipt, about: "Money, graphs and props that share your numbers" },
   question: { name: "Question", icon: CircleHelp, about: "Stop and think, for class" },
   credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };
@@ -36,16 +43,16 @@ export const titleOf = (s: Scene) =>
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.icon);
 
 type Where = { lon?: number; lat?: number; year?: number }; // where and when the story is, as plain numbers so that stills are only redrawn when they change
-function Still({ scene, meta, lon, lat, year }: { scene: Scene; meta: Meta } & Where) {
+function Still({ scene, meta, econ, lon, lat, year }: { scene: Scene; meta: Meta; econ?: Econ } & Where) {
   return (
-    <StyleProvider meta={meta} length={sceneFrames(scene, meta.fps)} story={{ year, place: lon === undefined || lat === undefined ? undefined : [lon, lat] }}>
+    <EconContext.Provider value={econ}><StyleProvider meta={meta} length={sceneFrames(scene, meta.fps)} story={{ year, place: lon === undefined || lat === undefined ? undefined : [lon, lat] }}>
       <SceneContent scene={scene} previous={null} />
-    </StyleProvider>
+    </StyleProvider></EconContext.Provider>
   );
 }
 // One frame of a scene, late enough that everything has arrived.
-const Drawn = memo(function Drawn({ scene, meta, width, lon, lat, year }: { scene: Scene; meta: Meta; width: number } & Where) {
-  const props = useMemo(() => ({ scene, meta, lon, lat, year }), [scene, meta, lon, lat, year]);
+const Drawn = memo(function Drawn({ scene, meta, econ, width, lon, lat, year }: { scene: Scene; meta: Meta; econ?: Econ; width: number } & Where) {
+  const props = useMemo(() => ({ scene, meta, econ, lon, lat, year }), [scene, meta, econ, lon, lat, year]);
   const n = sceneFrames(scene, meta.fps);
   return (
     <Thumbnail component={Still} inputProps={props} durationInFrames={n} frameToDisplay={Math.min(n - 1, Math.floor(n * 0.8))} fps={meta.fps} compositionWidth={meta.width} compositionHeight={meta.height}
@@ -53,7 +60,7 @@ const Drawn = memo(function Drawn({ scene, meta, width, lon, lat, year }: { scen
   );
 });
 // A battle is a whole landscape to build: only once somebody can see it.
-export function SceneStill(p: { scene: Scene; meta: Meta; width: number } & Where) {
+export function SceneStill(p: { scene: Scene; meta: Meta; econ?: Econ; width: number } & Where) {
   const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle");
   useEffect(() => {
     if (seen || !box.current) return;
@@ -92,6 +99,8 @@ type Drag =
   | { kind: "scene"; id: string; x: number; to: number | null }
   | { kind: "length"; id: string; x: number; seconds: number }
   | { kind: "seek" }
+  | { kind: "thing"; id: string; part: "all" | "end"; x: number; start: number; end: number }
+  | { kind: "key"; id: string; i: number; x: number; at: number }
   | { kind: "layer"; id: string; part: "all" | "start" | "end"; x: number; start: number; end: number };
 
 // On a phone (`narrow`) the bar holds what is picked, within reach of a thumb,
@@ -123,6 +132,7 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
     const last = list[list.length - 1];
     return [...list, { scene: x, from: last ? last.from + last.scene.durationInSeconds : 0 }];
   }, []);
+  const earlier = isEcon(scene) ? sceneBefore(sb, scene.id) : null;
   const mine = places.find((x) => x.scene.id === scene.id)!;
   // The picked scene comes into view.
   const [left, right] = [mine.from * px, (mine.from + scene.durationInSeconds) * px];
@@ -162,6 +172,11 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
       else end = Math.min(max, Math.max(start + 0.3, end + by));
       return s.update((x) => withLayer(x, scene.id, drag.id, { start: tenth(start), end: end >= max - 0.05 ? undefined : tenth(end) }), "bar" + drag.id);
     }
+    if (drag.kind === "thing") {
+      const max = scene.durationInSeconds, to = Math.min(max - 0.2, Math.max(0, drag.start + by)), end = Math.min(max, Math.max(drag.start + 0.3, drag.end + by));
+      return s.update((x) => withObject(x, scene.id, drag.id, (o) => (drag.part === "end" ? { ...o, until: end >= max - 0.05 ? undefined : tenth(end) } : shifted(o, o.at ?? drag.start, snapped(to)))), "bar" + drag.id);
+    }
+    if (drag.kind === "key") return s.update((x) => withObject(x, scene.id, drag.id, (o) => ({ ...o, keys: o.keys.map((k, n) => (n === drag.i ? { ...k, at: snapped(Math.max(0, drag.at + by)) } : k)) })), "key" + drag.id + drag.i);
     if (drag.to === null && Math.abs(e.clientX - drag.x) < 6) return;
     const t = timeAt(e);
     const to = places.filter((p) => t > p.from + p.scene.durationInSeconds / 2).length;
@@ -175,6 +190,9 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
     setDrag(null);
   }
 
+  // Bars settle on the playhead and on the words of the narration when they are close.
+  const cues = isEcon(scene) && drag ? [sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds, ...narrationTimes(scene).map((w) => w.from - EARLY)] : [];
+  function snapped(v: number) { const near = cues.filter((c) => Math.abs(c - v) * px < 7).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; return Math.round((near ?? v) * 100) / 100; }
   const mark = drag?.kind === "scene" && drag.to !== null ? (places[drag.to]?.from ?? seconds) * px : null;
   return (
     <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t border-[#E2DACB] bg-white">
@@ -191,8 +209,8 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
           </>
         )}
         {!(narrow && layer) && <button type="button" className={iconButton} aria-label="Split scene at the playhead" title="Split here (S)" onClick={s.split}><Scissors size={16} /></button>}
-        <button type="button" className={iconButton} aria-label={layer ? "Duplicate layer" : "Duplicate scene"} title="Duplicate (Ctrl+D)" onClick={s.duplicate}><Copy size={16} /></button>
-        <button type="button" className={iconButton} aria-label={layer ? "Delete layer" : "Delete scene"} title="Delete" onClick={s.remove}><Trash2 size={16} /></button>
+        <button type="button" className={iconButton} aria-label={layer ? "Duplicate layer" : s.things.length ? "Duplicate what is picked" : "Duplicate scene"} title="Duplicate (Ctrl+D)" onClick={s.duplicate}><Copy size={16} /></button>
+        <button type="button" className={iconButton} aria-label={layer ? "Delete layer" : s.things.length ? "Delete what is picked" : "Delete scene"} title="Delete" onClick={s.remove}><Trash2 size={16} /></button>
         {!narrow && <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>}
         {!narrow && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#6B5F50]">
           Timeline zoom
@@ -227,8 +245,8 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
                     className={`relative block size-full cursor-grab touch-pan-x overflow-hidden rounded-lg border-2 bg-[#2B2119] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${on ? "border-[#B4472E] ring-2 ring-[#F0BE4E]" : "border-transparent"}`}
                   >
                     <span className="absolute left-0 top-0 flex h-[54px] overflow-hidden">
-                      <SceneStill scene={lateScene} meta={later.meta} width={thumb} {...where} />
-                      {!tall && w > thumb * 1.9 && <SceneStill scene={lateScene} meta={later.meta} width={thumb} {...where} />}
+                      <SceneStill scene={lateScene} econ={later.econ} meta={later.meta} width={thumb} {...where} />
+                      {!tall && w > thumb * 1.9 && <SceneStill scene={lateScene} econ={later.econ} meta={later.meta} width={thumb} {...where} />}
                     </span>
                     <span className="absolute inset-x-0 bottom-0 flex h-[18px] items-center gap-1 bg-white px-1.5 text-[11px] font-semibold text-[#1F1A15]">
                       <Icon size={11} className="shrink-0 text-[#9A3B26]" />
@@ -246,6 +264,25 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
             })}
             {mark !== null && <li aria-hidden className="absolute -top-1 bottom-0 z-10 w-1 rounded bg-[#B4472E]" style={{ left: mark - 4 }} />}
           </ol>
+          {isEcon(scene) && scene.objects.length > 0 && (
+            <ul aria-label="Things on this scene, in time" className="relative mt-1 space-y-1">
+              {scene.objects.map((o) => {
+                const from = arrivesAt(scene, earlier, o), had = !!earlier?.objects.some((x) => x.id === o.id), end = Math.min(o.until ?? scene.durationInSeconds, scene.durationInSeconds), on = s.things.includes(o.id), name = thingName(o);
+                const take = (e: RPointer, part: "all" | "end") => { s.pickThings(e.shiftKey ? [...s.things, o.id] : [o.id]); grab(e, { kind: "thing", id: o.id, part, x: e.clientX, start: from, end }); };
+                return (
+                  <li key={o.id} className="relative h-9 lg:h-6">
+                    {had && <span aria-hidden className="absolute top-1/2 h-px bg-[#A09381]" style={{ left: mine.from * px, width: from * px }} />}
+                    <div className={`absolute flex h-9 items-center rounded-md border text-[11px] font-semibold lg:h-6 ${on ? "border-[#2B2119] bg-[#F0BE4E] text-[#1F1A15]" : "border-[#C9D3E6] bg-[#E9EEF8] text-[#172337]"}`} style={{ left: (mine.from + from) * px, width: Math.max(26, (end - from) * px - 4) }}>
+                      <button type="button" aria-label={`${name}, ${had ? "changes" : "comes in"} at ${from.toFixed(1)} seconds`} className="h-full min-w-0 flex-1 cursor-grab touch-none truncate px-2 text-left focus-visible:outline-2 focus-visible:outline-[#B4472E]" onPointerDown={(e) => take(e, "all")}
+                        onKeyDown={(e) => { if (e.key === "Enter") s.pickThings([o.id], true); if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); e.stopPropagation(); s.setThing((x) => shifted(x, from, from + (e.key === "ArrowLeft" ? -0.1 : 0.1)), "bar", o.id); } }}>{had ? "↳ " : ""}{name}</button>
+                      <span aria-hidden className="h-full w-3.5 shrink-0 cursor-ew-resize touch-none lg:w-2" onPointerDown={(e) => take(e, "end")} />
+                    </div>
+                    {o.keys.map((k, i) => <button key={i} type="button" aria-label={`${name}: move ${i + 1} at ${k.at.toFixed(1)} seconds`} title="A move. Drag to change when." className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-ew-resize touch-none border border-white bg-[#CA4C2C]" style={{ left: (mine.from + k.at) * px }} onPointerDown={(e) => { s.pickThings([o.id]); grab(e, { kind: "key", id: o.id, i, x: e.clientX, at: k.at }); }} />)}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <ul aria-label="Layers in this scene" className="relative mt-1 space-y-1">
             {scene.layers.map((l) => {
               const Icon = l.kind === "text" ? Type : l.kind === "image" ? ImageIcon : Shapes;

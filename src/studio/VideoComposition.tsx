@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
-import { sceneFrames, sceneStarts, type MapScene as MapSceneData, type Meta, type Scene, type Storyboard, type Transition } from "./schema";
+import { sceneFrames, sceneStarts, type Meta, type Scene, type Storyboard, type Transition } from "./schema";
 import { captionWords } from "./text";
 import type { World } from "./themes";
 import { themeOf } from "./look";
@@ -12,6 +12,8 @@ import { musicLevel, musicPlan, type Stretch } from "./music";
 import { cameraAt, cssOf } from "./camera";
 import { storyAt } from "./era";
 import { playable } from "./media";
+import { Basis, EconScene } from "./scenes/econ/EconScene";
+import { EconContext } from "./scenes/econ/context";
 import { MapScene } from "./scenes/MapScene";
 import { FramedClipScene } from "./scenes/FramedClipScene";
 import { DataCalloutScene } from "./scenes/DataCalloutScene";
@@ -41,6 +43,7 @@ export function arrivals({ meta, scenes }: Storyboard): Arrival[] {
     const pick = s.transition ?? meta.transition;
     if (pick !== "auto") return pick;
     if (s.type === "map" && before.type === "map" && s.projection === before.projection) return "flow";
+    if (s.type === "econ" && before.type === "econ") return "flow"; // the same things carry on
     return list[(i - 1) % list.length];
   });
 }
@@ -80,14 +83,16 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
 // Scenes with a backdrop or a map, where banknotes and confetti can fall behind the words.
 const roomBehind = (s: Scene) => s.type !== "dive" && !(s.type === "versus" && s.layout === "split") && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
 
-export function SceneContent({ scene, previous }: { scene: Scene; previous: MapSceneData | null }) {
+export function SceneContent({ scene, previous }: { scene: Scene; previous: Scene | null }) {
   const jolt = useJolt(scene.effects);
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const lens = scene.shots.length ? cssOf(cameraAt(scene.shots, frame / fps), width, height) : undefined;
+  // An economics scene starts from where the camera was when the last one ended.
+  const from = scene.type === "econ" && previous?.type === "econ" && previous.shots.length ? cameraAt(previous.shots, previous.durationInSeconds) : undefined, moving = scene.shots.length > 0 || !!from;
+  const lens = moving ? cssOf(cameraAt(scene.shots, frame / fps, from), width, height) : undefined;
   const inside = (
     <AbsoluteFill style={jolt ? { transform: jolt } : undefined}>
-      {scene.type === "map" && <MapScene scene={scene} previous={previous} />}
+      {scene.type === "map" && <MapScene scene={scene} previous={previous?.type === "map" ? previous : null} />}
       {scene.type === "framedClip" && <FramedClipScene scene={scene} />}
       {scene.type === "dataCallout" && <DataCalloutScene scene={scene} />}
       {scene.type === "title" && <TitleScene scene={scene} />}
@@ -100,17 +105,20 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: MapS
       {scene.type === "credits" && <CreditsScene scene={scene} />}
       {scene.type === "document" && <DocumentScene scene={scene} />}
       {scene.type === "battle" && <BattleScene scene={scene} />}
+      {scene.type === "econ" && <EconScene scene={scene} previous={previous?.type === "econ" ? previous : null} />}
       {scene.type === "question" && <QuestionScene scene={scene} />}
       <Layers layers={scene.layers} />
     </AbsoluteFill>
   );
-  const content = scene.shots.length ? <AbsoluteFill style={{ overflow: "hidden" }}><AbsoluteFill style={{ transform: lens, transformOrigin: "0 0" }}>{inside}</AbsoluteFill></AbsoluteFill> : inside;
+  const content = moving ? <AbsoluteFill style={{ overflow: "hidden" }}><AbsoluteFill style={{ transform: lens, transformOrigin: "0 0" }}>{inside}</AbsoluteFill></AbsoluteFill> : inside;
+  if (scene.type === "econ" && !scene.effects.length) return <AbsoluteFill>{content}<Basis scene={scene} /></AbsoluteFill>;
   if (!scene.effects.length) return content;
   const behind = roomBehind(scene) ? scene.effects.filter((e) => e === "money" || e === "confetti") : [];
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <BehindWords.Provider value={behind.length ? <Effects list={behind} behind /> : null}>{content}</BehindWords.Provider>
       <Effects list={scene.effects.filter((e) => !(behind as string[]).includes(e))} />
+      {scene.type === "econ" && <Basis scene={scene} />}
     </AbsoluteFill>
   );
 }
@@ -152,6 +160,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
   const speech = scenes.flatMap((s, i): [number, number][] => (playable(s.voiceUrl) ? [[starts[i], starts[i] + (s.voiceSeconds ?? s.durationInSeconds) * fps]] : []));
   const quiet: [number, number][] = !meta.duckMusic ? [] : voice ? [[0, total]] : speech;
   return (
+    <EconContext.Provider value={storyboard.econ}>
     <AbsoluteFill style={{ backgroundColor: "#0B0A08" }}>
       {scenes.map((scene, i) => {
         const length = sceneFrames(scene, fps);
@@ -164,7 +173,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
             <StyleProvider meta={meta} length={length} story={storyAt(storyboard, i)}>
               <Travel arrive={arrive[i]} leave={leave} length={length} span={span} leaveSpan={stay}>
                 <Freeze frame={length - 1} active={(f) => f >= length}>
-                  <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === "map" ? before : null} />
+                  <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === scene.type ? before : null} />
                 </Freeze>
                 {meta.captions !== "off" && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} speech={scene.speech} style={meta.captions} />}
               </Travel>
@@ -188,7 +197,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
       })}
       {meta.soundEffects &&
         scenes.flatMap((s, i) =>
-          cuesFor(s, arrive[i] === "flow" ? "cut" : (arrive[i] as Transition)).map((c, k) => (
+          cuesFor(s, arrive[i] === "flow" ? "cut" : (arrive[i] as Transition), arrive[i] === "flow" ? scenes[i - 1] : null).map((c, k) => (
             <Sequence key={`${s.id}-${k}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={Math.round(fps * 1.9)} layout="none">
               <Audio src={`/studio/sfx/${c.sound}.wav`} volume={c.volume} />
             </Sequence>
@@ -200,5 +209,6 @@ export function VideoComposition({ storyboard }: VideoProps) {
         return src && <Music key={i} src={src} volume={meta.musicVolume} quiet={quiet} plan={music} stretch={s} />;
       })}
     </AbsoluteFill>
+    </EconContext.Provider>
   );
 }

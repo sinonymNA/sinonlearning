@@ -26,7 +26,7 @@ export function ShortCut({ onNew, onClose }: { onNew: (sb: Storyboard) => void; 
           return (
             <button key={s.id} type="button" aria-pressed={on} onClick={() => setIds(on ? ids.filter((x) => x !== s.id) : [...ids, s.id])}
               className={`flex cursor-pointer flex-col items-center rounded-xl border-2 p-1 text-left ${on ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB] opacity-60 hover:opacity-100"}`}>
-              <span className="block overflow-hidden rounded-lg"><SceneStill scene={s} meta={tall} width={88} /></span>
+              <span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={s} meta={tall} width={88} /></span>
               <span className="mt-1 line-clamp-2 w-full px-0.5 text-[11px] font-semibold leading-tight">{titleOf(s)}</span>
             </button>
           );

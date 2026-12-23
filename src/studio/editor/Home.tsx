@@ -1,10 +1,11 @@
 // The first screen: build a story or paste a script, choose its look, start from a shape, or go on with
 // an episode.
 import { useDeferredValue, useMemo, useState } from "react";
-import { Clapperboard, FolderOpen, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Copy, FolderOpen, Plus, Trash2 } from "lucide-react";
 import { blankScene, readStoryboard, withAspect, type Meta, type Scene, type Storyboard } from "../schema";
 import { demoStoryboard } from "../demo";
 import { opiumStoryboard } from "../opium";
+import { blankEcon, films } from "../econ/films";
 import { battles } from "../battles";
 import { boardFrom, credits, templates } from "../templates";
 import { withLook } from "../actions";
@@ -61,7 +62,27 @@ function Builder({ answers, onChange }: { answers: Answers; onChange: (a: Answer
   );
 }
 
-export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard, word?: string) => void; onGone: () => void }) {
+// The economics films, each an ordinary project to open, play and change.
+function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string) => void; first: boolean }) {
+  const wide = useWide(), boards = useMemo(() => films.map((f) => ({ ...f, board: withAspect(f.make(), shape) })), [shape]), w = wide ? (shape === "9:16" ? 112 : shape === "1:1" ? 180 : 262) : shape === "9:16" ? 96 : 138;
+  return (
+    <section aria-label="Everyday Economics" className={first ? "" : "max-lg:order-3"}>
+      <h2 className="text-lg font-bold">Everyday Economics</h2>
+      <p className={note + " mb-3"}>Follow the money. Start from an example, change one number, and every scene follows. All of these use invented numbers and say so.</p>
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+        <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withAspect(blankEcon(), shape))}><Plus size={20} className="text-[#9A3B26]" /><span className="mt-2 block font-bold">Blank economics film</span><span className={note}>An empty table and your own numbers.</span></button>
+        {boards.map((f) => (
+          <button key={f.id} type="button" aria-label={`New film from ${f.name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(f.board)}>
+            <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={f.board.econ} scene={f.board.scenes[0]} meta={f.board.meta} width={w} /></span>
+            <span className="mt-2 block font-bold">{f.name}</span><span className={note}>{f.about}. {f.seconds} s. Opens as a fresh copy.</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGone }: { workspace?: "story" | "economics"; projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard, word?: string) => void; onGone: () => void }) {
   const wide = useWide();
   // Someone on a phone is most likely making a Short, a Reel or a TikTok.
   const [picked, setPicked] = useState<Meta["aspectRatio"] | null>(null);
@@ -110,6 +131,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
           <FileButton label="Open a project file" accept=".story,.json,application/json,.txt" onFiles={(f) => void open(f[0])}><FolderOpen size={15} /> Open a file</FileButton>
         </header>
         {!saved && <p role="alert" className="rounded-xl border border-[#E8B4A0] bg-[#FFF6F2] p-3 text-sm text-[#A8401A]">This browser is not letting the page save, which usually means a private window. Export a project file before you close it.</p>}
+        {workspace === "economics" && <EconFilms first shape={shape} onNew={onNew} />}
         <section className="grid gap-5 rounded-3xl bg-[#2B2119] p-4 max-lg:order-2 text-white sm:p-8 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
           <div className="min-w-0">
             <h2 className="text-balance text-3xl leading-tight sm:text-[2.6rem]" style={{ fontFamily: '"Studio DM Serif", serif' }}>What story are you telling?</h2>
@@ -142,7 +164,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex justify-center overflow-hidden rounded-2xl bg-[#4A3A2C] p-4 max-lg:hidden" aria-hidden>
-              <SceneStill scene={sample.scenes[0]} meta={sample.meta} width={shape === "9:16" ? 214 : shape === "1:1" ? 330 : 380} />
+              <SceneStill econ={sample.econ} scene={sample.scenes[0]} meta={sample.meta} width={shape === "9:16" ? 214 : shape === "1:1" ? 330 : 380} />
             </div>
             <div className="rounded-2xl bg-white p-5 text-[#1F1A15]">
               <h3 className="mb-1 text-sm font-bold">Make it with a chatbot</h3>
@@ -158,9 +180,9 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
                 <li key={p.id} className="relative w-[62vw] shrink-0 snap-center sm:w-auto">
                   <button type="button" aria-label={`Open ${p.storyboard.meta.title}`} className={tile + " block w-full overflow-hidden"} onClick={() => onOpen(p)}>
                     <span className="flex h-36 items-center justify-center overflow-hidden bg-[#2B2119]">
-                      <SceneStill scene={p.storyboard.scenes[0]} meta={p.storyboard.meta} width={p.storyboard.meta.width > p.storyboard.meta.height ? 262 : p.storyboard.meta.width === p.storyboard.meta.height ? 144 : 81} />
+                      <SceneStill econ={p.storyboard.econ} scene={p.storyboard.scenes[0]} meta={p.storyboard.meta} width={p.storyboard.meta.width > p.storyboard.meta.height ? 262 : p.storyboard.meta.width === p.storyboard.meta.height ? 144 : 81} />
                     </span>
-                    <span className="block px-3 pb-3 pt-2 pr-11">
+                    <span className="block px-3 pb-3 pt-2 pr-20">
                       <span className="block truncate text-sm font-bold">{p.storyboard.meta.title}</span>
                       <span className={note}>{p.storyboard.scenes.length} scenes, {day(p.updated)}</span>
                     </span>
@@ -174,11 +196,13 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
                       </div>
                     </div>
                   ) : <button type="button" aria-label={`Delete ${p.storyboard.meta.title}`} className={iconButton + " absolute bottom-2.5 right-2"} onClick={() => setDoomed(p.id)}><Trash2 size={15} /></button>}
+                  {doomed !== p.id && <button type="button" aria-label={`Copy ${p.storyboard.meta.title}`} title="Make a copy" className={iconButton + " absolute bottom-2.5 right-10"} onClick={() => onNew({ ...structuredClone(p.storyboard), meta: { ...p.storyboard.meta, title: `${p.storyboard.meta.title} (copy)` } })}><Copy size={15} /></button>}
                 </li>
               ))}
             </ul>
           </section>
         )}
+        {workspace === "story" && <EconFilms first={false} shape={shape} onNew={onNew} />}
         <section className="max-lg:order-3">
           <h2 className="mb-3 text-lg font-bold">Start from a shape</h2>
           <div className="grid grid-cols-2 gap-2.5 lg:gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -203,7 +227,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
           <div className="grid grid-cols-2 gap-2.5 lg:gap-3 lg:grid-cols-3">
             {fights.map(({ id, name, about, board }) => (
               <button key={id} type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(board)}>
-                <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill scene={board.scenes[0]} meta={board.meta} width={wide ? (shape === "9:16" ? 112 : shape === "1:1" ? 180 : 270) : shape === "9:16" ? 96 : 138} /></span>
+                <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={board.econ} scene={board.scenes[0]} meta={board.meta} width={wide ? (shape === "9:16" ? 112 : shape === "1:1" ? 180 : 270) : shape === "9:16" ? 96 : 138} /></span>
                 <span className="mt-2 block font-bold">{name}</span><span className={note}>{about}</span>
               </button>
             ))}

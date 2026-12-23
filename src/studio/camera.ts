@@ -20,9 +20,11 @@ function between(a: View, b: View, t: number): View {
   const u = Math.abs(wb - wa) < 1e-4 ? t : (w - wa) / (wb - wa);
   return { zoom: 1 / w, left: a.left + (b.left - a.left) * u, top: a.top + (b.top - a.top) * u };
 }
-export function cameraAt(shots: Shot[], t: number): View {
-  let now = whole;
+// `from` is where the scene before left it: with no move of its own at the
+// start, the camera eases back out.
+export function cameraAt(shots: Shot[], t: number, from: View = whole): View {
   const list = [...shots].sort((a, b) => a.at - b.at);
+  let now = from.zoom > 1 && !(list[0]?.at < 0.2) ? between(from, whole, ease(clamp(Math.min(t, list[0]?.at ?? Infinity) / 1.1, 0, 1))) : from;
   for (let i = 0; i < list.length && list[i].at <= t; i++) {
     const until = Math.min(t, list[i + 1]?.at ?? Infinity); // a new move takes over from wherever the last one had got to
     now = between(now, viewAt(list[i]), ease(clamp((until - list[i].at) / list[i].glide, 0, 1)));

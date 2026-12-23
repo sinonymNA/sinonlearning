@@ -1,4 +1,5 @@
 // The inspector: every setting of the selected scene or layer.
+import { EconSceneForm } from "./econ/SceneForm";
 import { useDeferredValue, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
@@ -654,7 +655,7 @@ export function SceneInspector() {
   const { scene } = useStudio();
   return (
     <>
-      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "battle" ? <BattleForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : <StoryForm scene={scene} />}
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "battle" ? <BattleForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : scene.type === "econ" ? <EconSceneForm scene={scene} /> : <StoryForm scene={scene} />}
       <VoiceForm scene={scene} />
       {scene.narrationText.trim() && <Section title="Cut it by the words" open={false}><Words key={scene.id} scene={scene} /></Section>}
       <TimingForm key={scene.id} scene={scene} />

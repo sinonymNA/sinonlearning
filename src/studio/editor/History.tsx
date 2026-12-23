@@ -50,7 +50,7 @@ export function History({ project, onClose }: { project: string; onClose: () => 
             const first = v.storyboard.scenes[0], seconds = v.storyboard.scenes.reduce((n, s) => n + sceneFrames(s, v.storyboard.meta.fps), 0) / v.storyboard.meta.fps;
             return (
               <li key={v.id} className="flex flex-col gap-2 rounded-xl border border-[#E2DACB] p-2">
-                <span className="flex h-28 items-center justify-center overflow-hidden rounded-lg bg-[#F1EBDF]"><SceneStill scene={first} meta={v.storyboard.meta} width={Math.round(Math.min(196, 112 * (v.storyboard.meta.width / v.storyboard.meta.height)))} /></span>
+                <span className="flex h-28 items-center justify-center overflow-hidden rounded-lg bg-[#F1EBDF]"><SceneStill econ={v.storyboard.econ} scene={first} meta={v.storyboard.meta} width={Math.round(Math.min(196, 112 * (v.storyboard.meta.width / v.storyboard.meta.height)))} /></span>
                 <span className="text-[13px] font-bold leading-tight">{v.name ?? when(v.at)}</span>
                 <span className="text-xs text-[#6B5F50]">{v.name ? when(v.at) + ". " : ""}{v.storyboard.scenes.length} scenes, {clock(seconds)}</span>
                 <button type="button" className={button} onClick={() => void back(v)}><RotateCcw size={14} /> Go back to this</button>

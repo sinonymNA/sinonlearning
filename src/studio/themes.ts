@@ -25,6 +25,15 @@ export type Theme = {
   fonts?: string; // the pair that suits it, set along with it
   about?: string;
   sides?: [string, string]; // the two halves of a versus
+  econ?: EconLook; // how money, charts and props are drawn; left out, it is worked out from the rest
+};
+// Colours for the economics scenes. `series` are the parts of a whole, each
+// readable next to its neighbours; good and bad also differ in pattern.
+export type EconLook = {
+  series: string[]; good: string; bad: string;
+  sheet: string; onSheet: string; // receipts, tags and cards
+  ground: string; groundEdge: string; wall: string; // the counter or table, and what is behind it
+  line?: "ink" | "soft" | "none"; dots?: boolean; // how props are printed
 };
 
 export const themes = {
@@ -77,6 +86,12 @@ export const themes = {
     name: "Comic book", about: "Halftone dots, fat black lines, loud colours.", world: "comic", fonts: "comic", sides: ["#E8322B", "#1C62B8"],
     bg: "#17549F", contour: "#0E3E80", ocean: "#8FD3F4", waterline: "#2F86C8", land: "#FFF3B8", landSide: "#111111", border: "#C9A53A", highlight: "#F0433A",
     ink: "#FFFFFF", muted: "#E3F0FF", accent: "#FFD91A", onAccent: "#111111", alert: "#E8322B", card: "#FFFFFF", onCard: "#111111", cardMuted: "#474747",
+  },
+  everyday: {
+    name: "Everyday Economics", about: "Cream paper, ink and cobalt. Made for money, costs and choices.", fonts: "modern", sides: ["#244BDA", "#CA4C2C"],
+    bg: "#F6F1E7", contour: "#E9E0CE", ocean: "#DCE6EE", waterline: "#8FA6C4", land: "#F2DDAE", landSide: "#172337", border: "#A08C5C", highlight: "#CA4C2C",
+    ink: "#172337", muted: "#55607A", accent: "#244BDA", onAccent: "#FFFFFF", alert: "#B93A1C", card: "#FFFDF7", onCard: "#172337", cardMuted: "#55607A",
+    econ: { series: ["#CA4C2C", "#244BDA", "#E7B74A", "#7E9BF0", "#8A4F7D", "#C9A27A", "#2F7F8C", "#D98BA0"], good: "#83C9AC", bad: "#B93A1C", sheet: "#FFFDF7", onSheet: "#172337", ground: "#D9694A", groundEdge: "#A9432A", wall: "#F6F1E7", line: "ink", dots: true },
   },
 } as const satisfies Record<string, Theme>;
 export type ThemeId = keyof typeof themes;
