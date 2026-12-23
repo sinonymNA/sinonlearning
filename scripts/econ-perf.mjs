@@ -18,7 +18,7 @@ for (const f of films) {
   await page.goto(url + '/economics')
   await page.getByRole('button', { name: `New film from ${f.name}` }).click()
   await page.getByTestId('stage').waitFor()
-  if (tall) await page.getByLabel('Shape of the video').selectOption('9:16')
+  if (tall) { await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Style' }).click(); await page.getByRole('button', { name: 'Tall 9:16', exact: true }).click() }
   await page.waitForTimeout(1500)
   const stage = await page.getByTestId('stage').boundingBox()
   const got = await page.evaluate(async () => {

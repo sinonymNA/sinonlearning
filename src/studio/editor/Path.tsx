@@ -33,9 +33,9 @@ function Panel({ title, children, aside }: { title: string; children: ReactNode;
 }
 const Way = ({ items }: { items: ReactNode[] }) => <ol className="space-y-3">{items.map((x, i) => <li key={i} className="flex gap-3"><span aria-hidden className="display flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--sunk-2)] text-[15px]">{i + 1}</span><span className="min-w-0 pt-0.5">{x}</span></li>)}</ol>;
 
-export function PathScreen({ onHome, onFilm }: { onHome: () => void; onFilm: (step: StepId) => void }) {
+export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; onHome: () => void; onFilm: (step: StepId) => void }) {
   const { sb, update, saved } = useStudio(), wide = useWide(), [lights, flip] = useLights("home"), plan: Plan = sb.plan ?? { topic: sb.meta.title, minutes: 4, subject: "history", at: "learn", know: "", telling: "" };
-  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio);
+  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(start && start !== "voice" && start !== "publish" ? start : plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio);
   const set = (p: Partial<Plan>, key?: string) => update((x) => ({ ...x, plan: { ...plan, ...x.plan, ...p }, ...(p.topic !== undefined && x.scenes.length <= 1 ? { meta: { ...x.meta, title: p.topic.trim() || "Untitled film" } } : {}) }), key && `plan${key}`);
   const order = ["learn", "tell", "choose", "build"] as const;
   // Going back to look at an earlier step does not undo the later ones.

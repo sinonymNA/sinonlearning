@@ -13,6 +13,7 @@ mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 async function open({ first = false, viewport = { width: 1440, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true }), page = await context.newPage(), errors = [], outside = []
+  await context.addInitScript(() => localStorage.setItem('studio:settings', 'open'))
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(e.message))
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (r) => { outside.push(r.request().url()); return r.fulfill({ json: { success: true, billable: false, classification: 'development' } }) })
@@ -93,7 +94,7 @@ const tests = {
     presses++; await drag(page, [b.x + b.width / 2, b.y + b.height / 2], [b.x + b.width / 2 + 24, b.y + b.height / 2])
     const after = await board(page), starts = (x) => x.scenes[2].objects.map((o) => o.at ?? 0)
     assert.notDeepEqual(starts(after), starts(before), 'the reveal has moved')
-    presses++; await page.getByLabel('Shape of the video').selectOption('9:16')
+    presses += 2; await page.getByRole("navigation", { name: "Tools" }).getByRole("button", { name: "Style" }).click(); await page.getByRole('button', { name: 'Tall 9:16', exact: true }).click()
     await page.waitForTimeout(500)
     assert.equal((await board(page)).meta.aspectRatio, '9:16')
     await seek(page, 14.6)

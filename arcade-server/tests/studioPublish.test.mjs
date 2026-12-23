@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseStoryboard, totalFrames } from '../../src/studio/schema.ts'
 import { filled, nextUp, onlyPlanned, planFilm, walk } from '../../src/studio/path.ts'
-import { chaptersOf, cutOf, postOf, seconds, snagsOf, tagsOf, theShort, underIt, withSent } from '../../src/studio/publish/post.ts'
+import { chaptersOf, cutOf, cutsOf, postOf, seconds, snagsOf, tagsOf, theShort, underIt, withSent } from '../../src/studio/publish/post.ts'
 import { lossesOf, overFilm, worst } from '../../src/studio/publish/leaving.ts'
 import { goodClient, upload, whoStayed } from '../../src/studio/publish/youtube.ts'
 import { demoStoryboard } from '../../src/studio/demo.ts'
@@ -46,6 +46,7 @@ test('the short keeps its numbers, its choice, and says what is wrong with it', 
   assert.equal(short.meta.height, 1920); assert.ok(seconds(short) <= 51)
   const mine = { ...sb, post: { ...postOf(sb), cut: [sb.scenes[2].id, 'gone'] } }
   assert.deepEqual(cutOf(mine), [sb.scenes[2].id]); assert.equal(theShort(mine).scenes.length, 1)
+  assert.deepEqual(cutsOf(mine, 'short'), [[sb.scenes[2].id, sb.scenes[2].durationInSeconds]]); assert.equal(cutsOf(mine, 'film').length, sb.scenes.length)
   assert.ok(snagsOf(sb, { ...postOf(sb), title: ' ' }, ['youtube']).some((s) => s.stop))
   const whole = { ...sb, scenes: Array.from({ length: 30 }, (_, i) => ({ ...sb.scenes[1], id: `s${i}`, durationInSeconds: 9 })) }
   assert.ok(snagsOf({ ...whole, post: { ...postOf(sb), cut: whole.scenes.map((s) => s.id) } }, postOf(sb), ['shorts']).some((s) => s.stop && /180/.test(s.text)))

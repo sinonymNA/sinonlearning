@@ -90,7 +90,7 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
       if (!auto(id)) { line(id, { state: "hand", file, note: words }); continue; }
       line(id, { state: "going", p: 0 });
       try {
-        const done = (one: Partial<Sent>) => update((x) => withSent(x, { to: places[id].to, cut: tall ? "short" : places[id].cut, id: "", url: "", when: Date.now(), cuts: cutsOf(places[id].cut === "film" && !tall ? sb : short), ...one }));
+        const done = (one: Partial<Sent>) => update((x) => withSent(x, { to: places[id].to, cut: tall ? "short" : places[id].cut, id: "", url: "", when: Date.now(), cuts: cutsOf(sb, places[id].cut), ...one }));
         if (id === "youtube" || id === "shorts") {
           const v = await youtube.upload({ token, file, post, about: words, tags: post.tags, signal: ctrl.signal, onProgress: (p) => line(id, { p }) });
           done({ id: v.id, url: v.url });
@@ -109,7 +109,7 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
       }
     }
   }
-  const byHand = (id: PlaceId) => update((x) => withSent(x, { to: places[id].to, cut: "short", id: "", url: "", when: Date.now(), cuts: cutsOf(short) }));
+  const byHand = (id: PlaceId) => update((x) => withSent(x, { to: places[id].to, cut: "short", id: "", url: "", when: Date.now(), cuts: cutsOf(sb, "short") }));
   const names = chosen.map((id) => places[id].name), label = !names.length ? "Pick a place" : `Send to ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}`;
   const sending = (
     <div className="space-y-3">

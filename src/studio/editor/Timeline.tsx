@@ -135,8 +135,9 @@ export function Timeline({ narrow = false, bare = false, tallest = false, onTall
   const playing = usePlaying(player);
   const [ripple, setRipple] = useState(true); // whether a new length moves everything after it
   const { loop } = s;
-  // The graph of the last time this film went to YouTube, when it is known.
-  const watched = useWatched(), out = onYouTube(sb).filter((x) => watched[x.id]?.stayed.length).pop(), known = out && watched[out.id], [staying, setStaying] = useState(true);
+  // The graph of the last time this film went to YouTube, when it is known. The
+  // whole film says more than its short.
+  const watched = useWatched(), asked = onYouTube(sb).filter((x) => watched[x.id]?.stayed.length), out = asked.filter((x) => x.cut === "film").pop() ?? asked.pop(), known = out && watched[out.id], [staying, setStaying] = useState(true);
   const curve = useMemo(() => (out && known ? overFilm(sb, out, known.stayed) : []), [sb, out, known]), bad = useMemo(() => (out && known ? worst(lossesOf(out, known.stayed)) : []), [out, known]);
   useEffect(() => {
     const p = player.current;

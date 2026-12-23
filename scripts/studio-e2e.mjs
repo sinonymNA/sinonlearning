@@ -35,10 +35,13 @@ const browser = await chromium.launch({
 })
 // Any request that leaves this server is recorded: only Remotion's usage ping
 // and a picture search the user asked for may.
+let lastPage = null // for a picture of what went wrong
 async function open(viewport = { width: 1440, height: 900 }, more = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true, permissions: ['microphone', 'camera'], ...more })
-  const page = await context.newPage()
+  const page = (lastPage = await context.newPage())
   page.setDefaultTimeout(20000)
+  // Settings stay open, as somebody who likes them that way has them. The part `rooms` looks at how it is at first.
+  await context.addInitScript(() => localStorage.setItem('studio:settings', 'open'))
   const errors = [], outside = []
   page.on('pageerror', (e) => errors.push(e.message))
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (route) => {
@@ -54,7 +57,7 @@ async function open(viewport = { width: 1440, height: 900 }, more = {}) {
     return route.fulfill({ json: { success: true, billable: false, classification: 'development' } })
   })
   await page.goto(url)
-  await page.getByText('Start from a shape').waitFor()
+  await page.getByText('Start from a shape').first().waitFor()
   return { page, errors, outside, close: () => context.close() }
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -473,15 +476,8 @@ const tests = {
   async author() {
     const { page, errors, outside, close } = await open()
     assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1)
-    // The chatbot is briefed for a topic and a length.
-    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
-    await page.getByLabel('Topic', { exact: true }).fill('Paper money')
-    await page.getByLabel('Length of the video, in minutes').fill('5')
-    await page.getByText('For 5 minutes you tell about 780 words').waitFor()
-    await button(page, 'Copy the chatbot prompt').click()
-    const brief = await page.evaluate(() => window.__copied)
-    for (const w of ['Paper money', '5 minutes long', 'about 780 words', 'four main ideas', 'STEP 3. I TELL THE STORY']) assert.ok(brief.includes(w), w)
     await button(page, 'Museum walk look').click()
+    await button(page, 'Build it step by step').click()
     const ask = page.locator('#beat')
     await ask.fill('Who had more railroads in the Civil War?')
     await page.getByRole('button', { name: /^Next: the/ }).click()
@@ -540,6 +536,121 @@ const tests = {
   },
 
   // Things land when they are named, on a tap, or where the camera is sent.
+  // From one line on the home page to a film: every step is there, keeps what
+  // was typed through a reload, and the film room opens the way it should.
+  async rooms() {
+    const { page, errors, outside, close } = await open()
+    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
+    await page.context().addInitScript(() => localStorage.removeItem('studio:settings'))
+    await page.getByLabel('Topic', { exact: true }).fill('Paper money')
+    await page.getByLabel('Length of the video, in minutes').fill('5')
+    await button(page, 'Start').click()
+    await page.getByText('For 5 minutes you tell about 780 words').waitFor()
+    await page.getByLabel('What I know').fill('Jackson hated the bank and is on the twenty.')
+    await button(page, 'Copy the chatbot prompt').click()
+    const brief = await page.evaluate(() => window.__copied)
+    for (const w of ['Paper money', '5 minutes long', 'about 780 words', 'four main ideas', 'STEP 3. I TELL THE STORY', 'Jackson hated the bank']) assert.ok(brief.includes(w), w)
+    await button(page, 'I have read it').click()
+    await page.getByLabel('My telling').fill('So picture this. It is 1832 and the most powerful bank in America sits in Philadelphia.\n\nThe president wants it gone, and he says so to everybody who will listen to him.')
+    await page.getByText('Saved on this device').waitFor()
+    await page.waitForTimeout(700)
+    await page.reload()
+    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
+    await page.getByRole('button', { name: 'Open Paper money' }).click()
+    await button(page, 'Copy it for the chatbot').click()
+    assert.ok((await page.evaluate(() => window.__copied)).includes('the most powerful bank in America'))
+    await button(page, 'It has my story').click()
+    await button(page, 'I have my file').click()
+    await button(page, 'Use my telling as it is').click()
+    await page.getByTestId('stage').waitFor()
+    // The film is what you see. Settings come with a click on something, and go away again.
+    const settings = page.locator('#inspector')
+    assert.equal(await settings.isVisible(), false)
+    const big = await page.getByTestId('stage').boundingBox()
+    await page.mouse.click(...(await stageAt(page, 0.5, 0.06)))
+    await settings.waitFor()
+    await button(page, 'Put the settings away').click()
+    await settings.waitFor({ state: 'hidden' })
+    assert.ok(big.width > 900, `the film is ${big.width} wide at first`)
+    const sb = await board(page)
+    assert.equal(sb.meta.title, 'Paper money')
+    assert.ok(sb.scenes.map((s) => s.narrationText).join(' ').includes('the most powerful bank in America'))
+    assert.deepEqual([sb.plan.minutes, sb.plan.know], [5, 'Jackson hated the bank and is on the twenty.'])
+    // You, in the film: on by the Style panel, and as a layer in any scene.
+    await tool(page, 'Style')
+    await page.getByText('You in the film').first().waitFor()
+    // The path is still there above it.
+    await page.getByRole('button', { name: /^Learn/ }).first().click()
+    assert.equal(await page.getByLabel('What I know').inputValue(), 'Jackson hated the bank and is on the twenty.')
+    assert.deepEqual([errors, outside.filter((o) => !/remotion/.test(o.url)).map((o) => o.url)], [[], []])
+    await close()
+    return 'topic to telling to film, kept through a reload, settings only when asked for'
+  },
+
+  // Sending it: a stand-in for Google takes a real MP4 in pieces, and the
+  // graph of who stayed comes back over the scenes.
+  async publish() {
+    const { page, errors, close } = await open(), id = 'stand-in.apps.googleusercontent.com', sent = [], thumbs = []
+    const open_ = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*, Location, Range' }
+    await page.route(/accounts\.google\.com\/gsi/, (r) => r.fulfill({ contentType: 'text/javascript', body: `window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>{window.__asked=o;setTimeout(()=>o.callback({access_token:'t0',expires_in:3600,scope:o.scope}),50)}}),revoke(){}}}}` }))
+    await page.route(/googleapis\.com/, async (r) => {
+      const q = r.request(), u = q.url()
+      if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: open_ })
+      if (/channels\?/.test(u)) return r.fulfill({ headers: open_, json: { items: [{ snippet: { title: 'My channel' } }] } })
+      if (/thumbnails/.test(u)) { thumbs.push(q.postDataBuffer()); return r.fulfill({ headers: open_, json: {} }) }
+      if (/uploadType=resumable/.test(u)) { sent.push({ about: q.postDataJSON(), size: 0 }); return r.fulfill({ headers: { ...open_, Location: 'https://www.googleapis.com/upload/here' }, json: {} }) }
+      if (/upload\/here/.test(u)) { const n = Number(/\/(\d+)$/.exec(await q.headerValue('content-range'))[1]), to = Number(/-(\d+)\//.exec(await q.headerValue('content-range'))[1]) + 1; sent.at(-1).size = n; return to === n ? r.fulfill({ headers: open_, json: { id: `vid${sent.length}`, status: { privacyStatus: 'public' } } }) : r.fulfill({ status: 308, headers: { ...open_, Range: `bytes=0-${to - 1}` } }) }
+      if (/audienceWatchRatio/.test(u)) return r.fulfill({ headers: open_, json: { rows: Array.from({ length: 100 }, (_, i) => [(i + 1) / 100, i < 50 ? 1 - i * 0.001 : Math.max(0.4, 0.95 - (i - 50) * 0.02)]) } })
+      return r.fulfill({ headers: open_, json: { rows: [[1234, 5]] } })
+    })
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    await setBoard(page, { meta: { title: 'Two tiny scenes', host: {} }, scenes: [{ id: 'a', type: 'title', durationInSeconds: 1.5, title: 'One', narrationText: 'This is the first thing I say.' }, { id: 'b', type: 'title', durationInSeconds: 1.5, title: 'Two' }, { id: 'c', type: 'title', durationInSeconds: 1.5, title: 'Three' }] })
+    await button(page, 'Publish').last().click()
+    await page.getByText('Ready to go out?').waitFor()
+    const go = page.getByRole('button', { name: /^Send to|^Pick a place/ })
+    assert.equal(await go.isDisabled(), true, 'it cannot be sent before YouTube is set up')
+    assert.equal(await page.getByLabel('Under the video', { exact: true }).inputValue(), 'This is the first thing I say.')
+    await button(page, 'Set up YouTube').click()
+    await page.getByLabel('Client ID').fill('GOCSPX-not-this-one')
+    await page.getByText('This looks like something else').waitFor()
+    await page.getByLabel('Client ID').fill(id)
+    await button(page, 'Save and sign in').click()
+    await page.getByText('Connected.').waitFor()
+    await button(page, 'Back').click()
+    await page.getByLabel(/^YouTube Shorts/).check()
+    await page.getByRole('button', { name: 'Three' }).click() // out of the tall cut
+    await page.getByLabel('Under the tall cut').fill('Two scenes. #tiny')
+    await page.getByLabel('A few big words').fill('So tiny')
+    await page.getByText('More choices').click()
+    await page.getByLabel('Size').selectOption({ index: 1 })
+    await go.click()
+    await page.getByText('You made that.').waitFor({ timeout: 120000 })
+    assert.equal(sent.length, 2); assert.ok(sent.every((s) => s.size > 10000))
+    assert.equal((await page.evaluate(() => window.__asked.client_id)), id)
+    assert.deepEqual([sent[0].about.snippet.title, sent[0].about.status.privacyStatus, sent[0].about.status.selfDeclaredMadeForKids], ['Two tiny scenes', 'public', false])
+    assert.ok(sent[0].about.snippet.description.startsWith('This is the first thing I say.')); assert.ok(sent[1].about.snippet.description.startsWith('Two scenes. #tiny'))
+    assert.equal(thumbs.length, 1); assert.deepEqual([...thumbs[0].subarray(0, 2)], [0xff, 0xd8])
+    await button(page, 'Done').click()
+    // What came of it.
+    await button(page, 'See who stayed').click()
+    await page.getByText('1,234').waitFor()
+    await page.getByText(/% gone/).first().waitFor()
+    // The short lost a different share of people, but both belong to the same film.
+    assert.equal(await page.getByLabel('Which one').locator('option').count(), 2)
+    await page.getByLabel('Which one').selectOption({ index: 1 })
+    await button(page, 'See who stayed').click()
+    await page.getByText(/% gone/).first().waitFor()
+    await button(page, 'Back to the film').click()
+    await page.getByTestId('leaving').waitFor()
+    await button(page, 'Who kept watching').click()
+    await page.getByTestId('leaving').waitFor({ state: 'detached' })
+    const sb = await board(page)
+    assert.deepEqual(sb.sent.map((s) => [s.to, s.cut, s.id, s.cuts.map((c) => c[0]).join('')]), [['youtube', 'film', 'vid1', 'abc'], ['youtube', 'short', 'vid2', 'ab']])
+    assert.deepEqual(errors, [])
+    await close()
+    return 'film and tall cut sent, thumbnail set, the graph is over the timeline'
+  },
+
   async timing() {
     const { page, errors, close } = await open()
     await page.getByRole('button', { name: /^Blank/ }).click()
@@ -771,7 +882,7 @@ const tests = {
     await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })
     await context.setOffline(true)
     await page.reload()
-    await page.getByText('Start from a shape').waitFor()
+    await page.getByText('Start from a shape').first().waitFor()
     await page.getByRole('button', { name: /^Blank/ }).click()
     await setBoard(page, { meta: { title: 'On a train', theme: 'casefile', fonts: 'typed', score: 'tense' }, scenes: [{ id: 'm', type: 'map', durationInSeconds: 2, camera: 'still', focusCoords: [10, 45], zoom: 3, pins: [{ label: 'Venice', coords: [12.3, 45.4], at: 0 }] }] })
     const { path } = await render(page, 'offline')
@@ -1387,6 +1498,7 @@ await Promise.all([0, 1].map(async () => {
       console.log(`ok   ${n}: ${await tests[n]()}`)
     } catch (e) {
       failed++
+      await lastPage?.screenshot({ path: join(dir, `fail-${n}.png`) }).catch(() => {})
       console.log(`FAIL ${n}: ${String(e.stack ?? e).slice(0, 900)}`)
     }
   }

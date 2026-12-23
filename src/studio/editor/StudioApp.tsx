@@ -120,11 +120,12 @@ export default function StudioApp({ workspace = "story" }: { workspace?: "story"
 // One film, three rooms: where it is thought up, where it is made, and where
 // it is sent off.
 function Rooms(p: { id: string; onHome: () => void; onNew: (sb: Storyboard) => void }) {
-  const { sb } = useStudio(), [room, setRoom] = useState<"plan" | "film" | "publish">(onlyPlanned(sb) ? "plan" : "film"), [voice, setVoice] = useState(false);
-  const go = (id: StepId) => { setVoice(id === "voice"); setRoom(id === "publish" ? "publish" : id === "voice" || (id === "build" && !onlyPlanned(sb)) ? "film" : "plan"); scrollTo(0, 0); };
-  if (room === "plan") return <PathScreen onHome={p.onHome} onFilm={(id) => go(id)} />;
-  if (room === "publish") return <PublishScreen onHome={p.onHome} onStep={go} onNew={p.onNew} />;
-  return <Editor {...p} voice={voice} onStep={go} />;
+  const { sb } = useStudio(), [room, setRoom] = useState<"plan" | "film" | "publish">(onlyPlanned(sb) ? "plan" : "film"), [step, setStep] = useState<StepId | null>(null);
+  // `made`: the path says that there is a film now, before this has heard of it.
+  const go = (id: StepId, made = !onlyPlanned(sb)) => { setStep(id); setRoom(id === "publish" ? "publish" : id === "voice" || (id === "build" && made) ? "film" : "plan"); scrollTo(0, 0); };
+  if (room === "plan") return <PathScreen start={step} onHome={p.onHome} onFilm={(id) => go(id, true)} />;
+  if (room === "publish") return <PublishScreen onHome={p.onHome} onStep={(id) => go(id)} onNew={p.onNew} />;
+  return <Editor {...p} voice={step === "voice"} onStep={(id) => go(id)} />;
 }
 
 // The way there on a phone: one button with the step to do next.
@@ -312,7 +313,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
       onDropCapture={() => setDropping(false)}
       onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void s.addFiles([...e.dataTransfer.files]); }}
     >
-      <header className={`${typing || s.clean ? "hidden" : "flex"} items-center gap-0.5 px-1.5 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-3 lg:px-3 lg:pb-0 lg:pt-3`}>
+      <header className={`${typing || s.clean ? "hidden" : "flex"} items-center gap-0.5 px-1.5 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] lg:gap-3 lg:px-3 lg:pb-0 lg:pt-3`}>
         <div className="flex min-w-0 flex-1 items-center gap-0.5 lg:gap-1.5">
           <button type="button" className={iconButton} aria-label="All episodes" title="All films" disabled={!s.saved} onClick={onHome}><ArrowLeft size={18} /></button>
           <input aria-label="Episode title" value={sb.meta.title} onChange={(e) => s.setMeta({ title: e.target.value })} className="display min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-base hover:border-[var(--line)] focus:border-[var(--act)] focus:outline-none sm:max-w-md lg:text-[17px]" />
@@ -320,7 +321,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
         </div>
         {wide ? <TrackBar walk={walk(sb)} at={voice && tab === "script" ? "voice" : "build"} onGo={(k) => (k === "voice" ? (setTab("script"), onStep("voice")) : k === "build" ? onStep("build") : (player.current?.pause(), onStep(k)))} /> : <StepMenu onStep={(k) => { if (k === "voice") setTab("script"); if (k !== "voice" && k !== "build") player.current?.pause(); onStep(k); }} />}
         <div className="flex shrink-0 items-center justify-end gap-0.5 lg:gap-1">
-          <select aria-label="Shape of the video" title="Shape of the video" value={sb.meta.aspectRatio} onChange={(e) => s.update((x) => withAspect(x, e.target.value as Meta["aspectRatio"]))} className="hidden cursor-pointer rounded-lg border-0 bg-[var(--sunk)] px-2 py-1.5 text-[13px] font-semibold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--act)] min-[1360px]:block">
+          <select aria-label="Shape of the video" title="Shape of the video" value={sb.meta.aspectRatio} onChange={(e) => s.update((x) => withAspect(x, e.target.value as Meta["aspectRatio"]))} className="hidden cursor-pointer rounded-lg border-0 bg-[var(--sunk)] px-2 py-1.5 text-[13px] font-semibold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--act)] min-[1680px]:block">
             <option value="16:9">Wide 16:9</option><option value="9:16">Tall 9:16</option><option value="1:1">Square 1:1</option>
           </select>
           <CommandsButton onClick={() => setAsking(true)} />

@@ -80,5 +80,9 @@ export function snagsOf(sb: Storyboard, post: Post, to: PlaceId[]): Snag[] {
   if (to.some((id) => places[id].cut === "short") && long > 60 && !isTall(sb)) list.push({ text: `The tall cut is ${long} seconds. Under a minute, more people reach the end.` });
   return list;
 }
-export const cutsOf = (sb: Storyboard): [string, number][] => sb.scenes.map((s) => [s.id, s.durationInSeconds]);
+// The scenes that went out, by the names they have in the film: a short's own scenes are copies.
+export const cutsOf = (sb: Storyboard, cut: "film" | "short"): [string, number][] => {
+  const ids = cut === "short" && !isTall(sb) ? cutOf(sb) : null;
+  return sb.scenes.filter((s) => !ids || ids.includes(s.id)).map((s) => [s.id, s.durationInSeconds]);
+};
 export const withSent = (sb: Storyboard, one: Sent): Storyboard => ({ ...sb, sent: [...(sb.sent ?? []), one].slice(-40) });

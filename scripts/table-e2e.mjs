@@ -14,7 +14,7 @@ mkdirSync(dir, { recursive: true })
 const sh = (cmd, ...a) => execFileSync(cmd, a, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 })
 async function open({ viewport = { width: 1440, height: 900 }, args = [], ...more } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium', args }), context = await browser.newContext({ viewport, acceptDownloads: true, ...more }), page = await context.newPage(), errors = []
-  page.setDefaultTimeout(40000); page.on('pageerror', (e) => errors.push(e.message))
+  await context.addInitScript(() => localStorage.setItem('studio:settings', 'open')); page.setDefaultTimeout(40000); page.on('pageerror', (e) => errors.push(e.message))
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (r) => r.fulfill({ json: { success: true, billable: false, classification: 'development' } }))
   await page.goto(url + '/economics'); await page.getByRole('heading', { name: 'Money on the table' }).waitFor()
   return { page, context, close: async () => { assert.deepEqual(errors, []); await browser.close() } }
@@ -40,10 +40,11 @@ const tests = {
     const { page, close } = await open()
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
     await page.getByPlaceholder('Why eggs got so expensive').fill('Why concert tickets cost so much'); await page.getByLabel(/Length of the video/).fill('3')
-    await page.getByRole('button', { name: 'Copy the chatbot prompt' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByRole('button', { name: 'Copy the chatbot prompt' }).click()
     const brief = await page.evaluate(() => window.__copied)
     for (const w of ['Why concert tickets cost so much', '3 minutes', 'STEP 1. WHAT I KNOW', 'STEP 5. MY SCRIPT AND THE FILE', '"tabletop"']) assert.ok(brief.includes(w), w)
-    await paste(page, answer())
+    for (const next of ['I have read it', 'I told the chatbot instead', 'I have my file']) await page.getByRole('button', { name: next }).click()
+    await page.getByLabel('Your script').fill(answer()); await page.getByRole('button', { name: 'Make my storyboard' }).click(); await page.getByTestId('stage').waitFor()
     let sb = await board(page)
     assert.equal(sb.scenes.map((s) => s.narrationText).join(' '), words, 'every word of the telling is kept')
     assert.equal(sb.meta.theme, 'everyday'); const at = sb.scenes.findIndex((s) => s.act === 'split'); assert.equal(sb.scenes[at].thing, 'burger'); assert.equal(sb.scenes[at].parts[0].amount, 4.5)
@@ -84,7 +85,7 @@ const tests = {
 // One short film in each look, made into a file and held against the editor.
 for (const table of ['toys', 'clay', 'studio', 'banknote', 'collage', 'comic']) tests[`export-${table}`] = async () => {
   const { page, close } = await open()
-  await paste(page, answer(table, (s) => s.act === 'split')); if (table === 'collage') await page.getByLabel('Shape of the video').selectOption('9:16')
+  await paste(page, answer(table, (s) => s.act === 'split')); if (table === 'collage') { await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Style' }).click(); await page.getByRole('button', { name: 'Tall 9:16', exact: true }).click() }
   // Two seconds at twelve pictures a second: a test machine draws them without a graphics card.
   const sb = await board(page); sb.scenes[0].durationInSeconds = 2; sb.meta.fps = 12; sb.scenes[0].parts.forEach((p, i) => { p.at = 0.2 + i * 0.2 }); await page.getByLabel('Storyboard JSON').fill(JSON.stringify(sb)); await page.waitForTimeout(900)
   const fps = sb.meta.fps, frames = 2 * fps, f = frames - 6, shown = join(dir, `${table}-editor.png`)

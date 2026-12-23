@@ -28,7 +28,7 @@ for (const job of jobs) {
     await page.getByRole('button', { name: `New film from ${films.find((f) => f.id === job.id).name}` }).click()
     await page.getByTestId('stage').waitFor()
     const nav = page.getByRole('navigation', { name: 'Tools' }), scenes = page.getByRole('list', { name: 'Scenes' })
-    if (job.tall) await page.getByLabel('Shape of the video').selectOption('9:16')
+    if (job.tall) { await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Style' }).click(); await page.getByRole('button', { name: 'Tall 9:16', exact: true }).click() }
     if (job.keep) for (let n = await scenes.getByRole('listitem').count(); n > job.keep; n--) { await scenes.getByRole('button').nth(n - 1).focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150); await page.keyboard.press('Delete'); await page.waitForTimeout(150) }
     if (job.sound) {
       sh('ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=6', join(dir, 'tone.wav'))

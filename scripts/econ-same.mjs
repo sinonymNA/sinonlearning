@@ -24,7 +24,7 @@ for (const id of only ?? [...films.map((f) => f.id), ...presetFilms]) {
   await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Code' }).click()
   const plain = structuredClone(stories[id] ?? made(id)), board = theme ? withLook(plain, theme) : plain; board.meta = { ...board.meta, captions: 'off' }
   await page.getByLabel('Storyboard JSON').fill(JSON.stringify(board)); await page.waitForTimeout(1500)
-  if (tall) await page.getByLabel('Shape of the video').selectOption('9:16')
+  if (tall) { await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Style' }).click(); await page.getByRole('button', { name: 'Tall 9:16', exact: true }).click() }
   await page.getByTestId('stage').focus()
   const fps = board.meta.fps, ends = board.scenes.reduce((l, s) => [...l, (l.at(-1) ?? 0) + s.durationInSeconds], []), at = ends.flatMap((e, i) => { const from = e - board.scenes[i].durationInSeconds; return [...(i ? [from + 0.4] : []), e - 0.3] })
   let had = -1
