@@ -76,7 +76,7 @@ const tests = {
   },
   async offline() {
     const { page, context, close } = await open()
-    await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(6000); await page.reload(); await page.getByRole('heading', { name: 'Money on the table' }).waitFor(); await page.waitForTimeout(2500)
+    await page.waitForFunction(() => document.documentElement.dataset.offline === 'ready', null, { timeout: 60000 })
     await context.setOffline(true); await page.reload(); await paste(page, answer('banknote')); await scene(page, 3); await drawn(page, 12)
     await context.setOffline(false); await close(); return 'pasted and drawn with no internet'
   },

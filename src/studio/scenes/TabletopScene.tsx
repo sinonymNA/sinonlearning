@@ -13,7 +13,7 @@ import { displayType, Dressed, fitLine, label, MovingType, progress, useStyle } 
 type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number }) => void };
 let world: World | null = null, waking: Promise<void> | null = null;
 export const table = { works: true, size: 1 }; // size: how large the file being made is, next to the film
-export const wakeTable = () => (waking ??= import("../table/world.js").then(async (m) => { await (m as unknown as World).wake(); world = m as unknown as World; }).catch((e) => { console.error("No 3D here: the table stays empty.", e); table.works = false; }));
+export const wakeTable = () => (waking ??= import("../table/world.js").then(async (m) => { await (m as unknown as World).wake(); world = m as unknown as World; }).catch((e) => { console.error("No 3D here: the table stays empty.", e); if ((e as Error).name === "ChunkLoadError") waking = null; /* the file did not arrive: another scene may ask again */ else table.works = false; }));
 function useWorld(): boolean {
   const { delayRender, continueRender } = useDelayRender(), [, again] = useState(0), ready = !!world || !table.works;
   useLayoutEffect(() => {
