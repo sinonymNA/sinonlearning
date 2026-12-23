@@ -1,8 +1,9 @@
 // The author in the editor: their picture, what they wear, and what they do.
-import { actingAt, plainHost, poloNames, polos, poseNames, poses, saveHost, savedHost, styleNames, styles, type Host, type Pose } from "../host";
+import { actingAt, cutAspect, plainHost, poloNames, polos, poseNames, poses, saveHost, savedHost, styleNames, styles, type Host, type Pose } from "../host";
 import { newLayer } from "../schema";
 import type { LayerOf } from "../schema";
 import { Me } from "../scenes/Me";
+import { standAt, type Taken } from "../standing";
 import { CheckField, note, Section, tile } from "./fields";
 import { useStudio } from "./store";
 
@@ -55,14 +56,28 @@ export function YouInFilm() {
   );
 }
 
-// On top of any other scene.
+// What is on the picture just now: its words, and its pictures unless they fill it.
+function onPicture(frame: HTMLElement | null | undefined): Taken[] {
+  const all = frame?.getBoundingClientRect(); if (!frame || !all?.width) return [];
+  const out: Taken[] = [], put = (r: DOMRect, words: boolean) => { const a = { l: (r.left - all.left) / all.width, t: (r.top - all.top) / all.height, r: (r.right - all.left) / all.width, b: (r.bottom - all.top) / all.height, words }; if (a.r > 0 && a.l < 1 && a.b > 0 && a.t < 1 && (a.r - a.l) * (a.b - a.t) < 0.6 && a.r > a.l) out.push(a); };
+  const walk = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.textContent?.trim() && !n.parentElement?.closest("style, title, desc")) { range.selectNodeContents(n); for (const r of range.getClientRects()) put(r, true); }
+  frame.querySelectorAll("img, video, canvas, svg").forEach((x) => put(x.getBoundingClientRect(), false));
+  return out;
+}
+
+// On top of any other scene, where the least is covered.
 export function AddYou() {
-  const { sb, scene, addLayer } = useStudio(), tall = sb.meta.height > sb.meta.width;
+  const { sb, scene, addLayer, player } = useStudio(), { width, height } = sb.meta, tall = height > width;
+  const add = (pose: Pose) => {
+    const taken = onPicture(player.current?.getContainerNode()); if (sb.meta.showCaptions && sb.meta.captions !== "off") taken.push({ l: 0.2, r: 0.8, t: tall ? 0.8 : 0.85, b: 0.97, words: true });
+    addLayer(newLayer("host", { pose, ...standAt(taken, tall ? 0.42 : 0.2, cutAspect, width / height), enter: "up" }));
+  };
   return (
     <Section title="You">
       <div className="grid grid-cols-3 gap-2">
         {poses.map((p) => (
-          <button key={p} type="button" aria-label={`Add yourself: ${poseNames[p].toLowerCase()}`} className={tile + " flex flex-col items-center px-1 pt-1.5"} onClick={() => addLayer(newLayer("host", { pose: p, x: tall ? 0.24 : 0.13, y: tall ? 0.7 : 0.71, w: tall ? 0.42 : 0.2, enter: "up" }))}>
+          <button key={p} type="button" aria-label={`Add yourself: ${poseNames[p].toLowerCase()}`} className={tile + " flex flex-col items-center px-1 pt-1.5"} onClick={() => add(p)}>
             <You host={sb.meta.host} pose={p} size={64} /><span className="pb-1 text-[11px] font-semibold text-[var(--ink-2)]">{poseNames[p]}</span>
           </button>
         ))}

@@ -247,7 +247,7 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 ## The host
 
-The author as an original flat graphic (`scenes/Me.tsx`): shapes drawn for this studio, in a golf polo and khakis, never a photograph and never made by an image model. There are four ways to draw it (cut paper, screen print, ink line, bold), and each table look adds its own finish. No picture of the author is in the project. It stands at the table in `tabletop` scenes and reacts to what happens (`acts.ts`), or on any other scene as a `host` layer. Choices are in **You** and are kept for the next film.
+The author as an original flat graphic (`scenes/Me.tsx`): shapes drawn for this studio, in a golf polo and khakis, never a photograph and never made by an image model. There are four ways to draw it (cut paper, screen print, ink line, bold), and each table look adds its own finish. No picture of the author is in the project. It stands at the table in `tabletop` scenes and reacts to what happens (`acts.ts`), or on any other scene as a `host` layer. Pressing a pose there looks at what is on the picture and stands the figure where it covers the least, smaller if it must be, facing the middle (`standing.ts`). Choices are in **You** and are kept for the next film.
 
 ## Publishing
 

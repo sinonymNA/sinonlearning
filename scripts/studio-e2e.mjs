@@ -1261,9 +1261,17 @@ const tests = {
     const { own } = (await board(page)).meta
     const [r, g] = [1, 3].map((i) => parseInt(own.accent.slice(i, i + 2), 16))
     assert.ok(r > g + 80, `the red of the picture leads: ${own.accent}`)
+    // The author steps in where the words are not, and faces the middle.
+    await setBoard(page, { meta: { title: 'Me', soundEffects: false, transition: 'cut' }, scenes: [{ id: 't', type: 'title', durationInSeconds: 4, title: 'They traded rice that didn’t exist' }] })
+    await page.waitForTimeout(600); await tool(page, 'Add')
+    const me = button(page, 'Add yourself: pointing'); if (!(await me.isVisible())) await page.locator('summary', { hasText: /^You$/ }).click()
+    await me.click(); s = (await board(page)).scenes[0]
+    const [host] = s.layers; assert.equal(host.kind, 'host'); assert.equal(host.pose, 'point'); assert.ok(host.x - host.w / 2 >= 0 && host.x + host.w / 2 <= 1)
+    const hidden = await page.evaluate(([l, r]) => { const f = document.querySelector('[data-testid=stage]').parentElement.querySelector('.__remotion-player'), all = f.getBoundingClientRect(), walk = document.createTreeWalker(f, NodeFilter.SHOW_TEXT), range = document.createRange(); let over = 0; for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/traded|rice|exist/i.test(n.textContent)) { range.selectNodeContents(n); for (const b of range.getClientRects()) if ((b.right - all.left) / all.width > l && (b.left - all.left) / all.width < r && (b.bottom - all.top) / all.height > 0.62) over++ } return over }, [host.x - host.w * 0.3, host.x + host.w * 0.3])
+    assert.equal(hidden, 0, 'the title can be read'); assert.equal(host.flip, host.x > 0.5)
     assert.deepEqual(errors, [])
     await close()
-    return `a marked line, a look led by ${own.accent}`
+    return `a marked line, a look led by ${own.accent}, and the author standing clear of the title`
   },
 
   // One story: a poster, slides with notes, and a vertical short.

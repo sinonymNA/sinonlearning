@@ -1,7 +1,7 @@
 // The exporter draws every picture again by itself, and what it cannot do is
 // simply missing from the film. This looks at a still from the exporter beside
 // the editor's own picture, for every film and every ready-made thing.
-// node scripts/econ-same.mjs <server>/studio <outDir> [film,presets:graph,demo,opium,...] [--tall] [--theme=id]   (needs ImageMagick)
+// node scripts/econ-same.mjs <server>/studio <outDir> [film,presets:graph,demo,opium,host:print,...] [--tall] [--theme=id]   (needs ImageMagick)
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,9 +10,16 @@ import { films } from '../src/studio/econ/films.ts'
 import { demoStoryboard } from '../src/studio/demo.ts'
 import { opiumStoryboard } from '../src/studio/opium.ts'
 import { withLook } from '../src/studio/actions.ts'
+import { parseStoryboard } from '../src/studio/schema.ts'
+import { poses, polos, styles } from '../src/studio/host.ts'
 import { made, presetFilms } from './econ-films.mjs'
 
-const url = process.argv[2] || 'http://localhost:3000/studio', dir = process.argv[3] || '/tmp/econ-same', rest = process.argv.slice(4), tall = rest.includes('--tall'), theme = rest.find((x) => x.startsWith('--theme='))?.slice(8), stories = { demo: demoStoryboard, opium: opiumStoryboard }, only = rest.find((x) => !x.startsWith('--'))?.split(',')
+// The author standing on ordinary scenes: every pose, in each way of drawing (host:paper, host:print, host:line, host:bold).
+function hosted(style, n) {
+  const scenes = demoStoryboard.scenes.slice(0, 6).map((s, i) => ({ ...s, durationInSeconds: Math.min(4, s.durationInSeconds), layers: [{ kind: 'host', pose: poses[i], flip: i % 2 === 1, x: i % 2 ? 0.8 : 0.2, y: 0.6, w: 0.17, start: 0, animation: 'none' }] })), read = parseStoryboard({ meta: { ...demoStoryboard.meta, host: { style, polo: polos[n * 2] } }, scenes })
+  if (!read.ok) throw new Error(read.errors.join('\n')); return read.storyboard
+}
+const url = process.argv[2] || 'http://localhost:3000/studio', dir = process.argv[3] || '/tmp/econ-same', rest = process.argv.slice(4), tall = rest.includes('--tall'), theme = rest.find((x) => x.startsWith('--theme='))?.slice(8), stories = { demo: demoStoryboard, opium: opiumStoryboard, ...Object.fromEntries(styles.map((x, i) => [`host:${x}`, hosted(x, i)])) }, only = rest.find((x) => !x.startsWith('--'))?.split(',')
 mkdirSync(dir, { recursive: true })
 const sh = (cmd, ...args) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
