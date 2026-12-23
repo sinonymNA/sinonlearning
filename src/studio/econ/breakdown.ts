@@ -63,7 +63,7 @@ export function layout(o: Breakdown, view: BreakdownView, p: Parts, rivals: Part
     const need = (x: Parts, k: number) => { const rows = shown(o, x); return rows.reduce((s, l) => s + Math.max(k * cost(l.v), row), 0) + gap * Math.max(0, rows.length - 1); };
     const scale = (x: Parts) => { let lo = 0, hi = (deep - head) / domain; if (!open || need(x, hi) <= deep - head) return hi; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (need(x, m) > deep - head) hi = m; else lo = m; } return lo; };
     const k = (out.k = Math.min(...every.map(scale)));
-    const barW = open ? Math.min(W * 0.17, 200 * u) : view === "house" ? W * 0.62 : Math.min(W * 0.42, 300 * u), tall = k * cost(p.total), top = open ? head : deep - k * Math.max(p.total, spent(p));
+    const barW = open ? Math.min(W * 0.17, 200 * u) : view === "house" ? W * (W < 1100 * u ? 0.5 : 0.62) : Math.min(W * 0.42, 300 * u), tall = k * cost(p.total), top = open ? head : deep - k * Math.max(p.total, spent(p));
     out.bar = { x: 0, y: top, w: barW, h: tall, o: open ? 1 : 0 };
     const over = spent(p) - p.total;
     if (over > 1e-9) out.short = { x: 0, y: top + tall, w: barW, h: k * over, o: 1 };
@@ -81,18 +81,18 @@ export function layout(o: Breakdown, view: BreakdownView, p: Parts, rivals: Part
       to += slots[i] + gap;
     });
     const spread = open ? centres : apart(centres, narrow ? 90 * u : 58 * u, head * 0.4, deep - 26 * u);
-    list.forEach((l, i) => { const x = open ? x1 + (22 + 16 + 88 + 18) * u : barW + 34 * u; out.labels.set(l.id, { x, y: spread[i], align: "left", room: W - x, two: narrow }); });
+    list.forEach((l, i) => { const x = open ? x1 + (22 + 16 + 88 + 18) * u : barW + 34 * u; out.labels.set(l.id, { x, y: spread[i], align: "left", room: W - x, two: narrow || (!open && W - x < 520 * u) }); });
     return out;
   }
   if (view === "waterfall") {
     const steps = [{ id: "total", v: p.total }, ...list.map((l) => ({ id: l.id, v: l.v }))], low = Math.min(0, ...every.map((x) => x.rest)), high = domain, sideways = W / H < 1.15 || steps.length > 8;
-    const names = sideways ? Math.min(W * 0.36, 330 * u) : 112 * u, span = sideways ? W - names - 150 * u : H - names - 56 * u, n = steps.length + (p.rest < -1e-9 && o.rest ? 1 : 0), size = (sideways ? H : W) / Math.max(1, n), thick = size * 0.72;
+    const names = sideways ? Math.min(W * 0.36, 330 * u) : 152 * u, span = sideways ? W - names - 150 * u : H - names - 56 * u, n = steps.length + (p.rest < -1e-9 && o.rest ? 1 : 0), size = (sideways ? H : W) / Math.max(1, n), thick = size * 0.72;
     const k = (out.k = span / (high - low)), pos = (v: number) => (sideways ? names + (v - low) * k : 56 * u + (high - v) * k);
     let left = p.total;
     const put = (id: string, i: number, a: number, b: number) => {
       const lo = Math.min(a, b), hi = Math.max(a, b), off = i * size + (size - thick) / 2;
       out.marks.set(id, sideways ? { x: pos(lo), y: off, w: (hi - lo) * k, h: thick, o: 1 } : { x: off, y: pos(hi), w: thick, h: (hi - lo) * k, o: 1 });
-      out.labels.set(id, sideways ? { x: names - 18 * u, y: off + thick / 2, align: "right", room: names - 18 * u, two: false } : { x: off + thick / 2, y: H - names + 22 * u, align: "center", room: size * 0.96, two: true });
+      out.labels.set(id, sideways ? { x: names - 18 * u, y: off + thick / 2, align: "right", room: names - 18 * u, two: false } : { x: off + thick / 2, y: H - names + 54 * u, align: "center", room: size * 0.96, two: true });
     };
     steps.forEach((s, i) => {
       if (s.id === "total") return put("total", i, 0, p.total);

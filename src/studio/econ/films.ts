@@ -139,6 +139,59 @@ export function incomeFilm(): Storyboard {
   ]);
 }
 
+export function paydayFilm(): Storyboard {
+  const month = (view: string, more: Loose) => ({ id: "month", kind: "cash", name: "The month", view, start: "start", days: 30, events: [{ id: "rent", name: "Rent", way: "out", amount: "rent", day: "rent_day" }, { id: "pay1", name: "Pay", way: "in", amount: "pay", day: 5 }, { id: "pay2", name: "Pay", way: "in", amount: "pay", day: 19 }, { id: "bills", name: "Bills", way: "out", amount: "bills", day: 20 }], ...more }), room = at(0.5, 0.53, 0.88, 0.86, [0.5, 0.455, 0.92, 0.62]);
+  return film("Same month, different payday", {
+    variables: [money("start", "Cash at the start", 100), money("pay", "Each paycheck", 1000, { min: 0 }), money("rent", "Rent", 900, { min: 0 }), { id: "rent_day", name: "Day the rent is due", value: 3, start: 3, unit: "number", min: 1, max: 30 }, money("bills", "Bills later in the month", 800, { min: 0 })],
+    scenarios: [{ id: "moved", name: "Rent due on day 6", set: { rent_day: 6 } }],
+  }, [
+    { headline: "One month", durationInSeconds: 5.4, objects: [month("calendar", { ...room, at: 0.3, cues: { "run!": 1 } })] },
+    { headline: "What is there each day", durationInSeconds: 9.1, objects: [month("balance", { ...room, at: 0.4, over: 2.6, cues: { "low!": 3.6 } })] },
+    { headline: "One date moves", durationInSeconds: 8, scenario: "moved", objects: [month("balance", { ...room, at: 1.6, over: 2.2, ghost: "base", termsText: "The rent is due later, and nothing else changes. Every payment clears, with no fees." })] },
+    { headline: "The same end, two months", durationInSeconds: 7.5, scenario: "moved", objects: [month("ends", { ...room, at: 0.6, over: 1.6, ghost: "base", termsText: "Every payment clears, with no fees.", cues: { "low!": 1.4, "end!": 3.4 } })] },
+  ]);
+}
+
+export function carFilm(): Storyboard {
+  const loans = (view: string, more: Loose) => ({ id: "loans", kind: "loan", name: "Two loans", view, sides: [{ id: "short", name: "{short} months", amount: "borrowed", rate: "rate", months: "short", color: "#244BDA" }, { id: "long", name: "{long} months", amount: "borrowed", rate: "rate", months: "long", color: "#CA4C2C" }], ...more }), room = at(0.5, 0.53, 0.88, 0.86, [0.5, 0.455, 0.92, 0.64]);
+  const car = (more: Loose) => ({ id: "car", kind: "prop", name: "Car", art: "car", ...more });
+  return film("Two loans for one car", {
+    variables: [
+      money("borrowed", "Amount borrowed", 30000, { min: 0 }), { id: "rate", name: "Yearly interest rate", value: 6, start: 6, unit: "percent", per: "year", min: 0, note: "Nominal, worked out each month." },
+      { id: "short", name: "Months of the short loan", value: 48, start: 48, unit: "number", min: 1 }, { id: "long", name: "Months of the long loan", value: 72, start: 72, unit: "number", min: 1 },
+      { id: "pay_short", name: "Monthly payment, short loan", unit: "money", formula: "payment(borrowed, rate, short)" }, { id: "pay_long", name: "Monthly payment, long loan", unit: "money", formula: "payment(borrowed, rate, long)" },
+      { id: "int_short", name: "All interest, short loan", unit: "money", formula: "interest(borrowed, rate, short)" }, { id: "int_long", name: "All interest, long loan", unit: "money", formula: "interest(borrowed, rate, long)" },
+      { id: "eased", name: "Less to pay each month", unit: "money", formula: "pay_short - pay_long" }, { id: "dearer", name: "More interest in all", unit: "money", formula: "int_long - int_short" },
+    ],
+  }, [
+    { headline: "The car and the amount", durationInSeconds: 5, ground: "street", objects: [car({ ...at(0.42, 0.6, 0.56, 0.5, [0.5, 0.6, 0.9, 0.3]), at: 0.1, enter: "slide" }), { id: "tag", kind: "tag", name: "Borrowed", value: "borrowed", label: "borrowed", ...at(0.8, 0.32, 0.29, 0.32, [0.68, 0.32, 0.5, 0.18]), rotation: 5, at: 1 }] },
+    { headline: "A square for each month", durationInSeconds: 11, objects: [loans("calendar", { ...room, at: 0.3, sides: [{ id: "short", name: "{short} months", amount: "borrowed", rate: "rate", months: "short", color: "#244BDA", at: 1 }, { id: "long", name: "{long} months", amount: "borrowed", rate: "rate", months: "long", color: "#CA4C2C", at: 4.8 }] })] },
+    { headline: "What each payment pays", durationInSeconds: 10, objects: [loans("payments", { ...room, at: 0.6, over: 2.8, cues: { "done!": 4.6 } })] },
+    { headline: "Interest adding up", durationInSeconds: 11, objects: [loans("interest", { ...room, at: 0.6, over: 2.6, cues: { "gap!": 5.2 } })] },
+    { headline: "Less each month, more in all", durationInSeconds: 8, objects: [
+      car({ ...at(0.5, 0.29, 0.34, 0.34, [0.5, 0.2, 0.7, 0.24]), at: 0.4 }),
+      { id: "less", kind: "figure", name: "Less each month", value: "eased", label: "less to pay each month with the longer loan", size: 120, tone: "good", ...at(0.27, 0.7, 0.42, 0.34, [0.5, 0.45, 0.84, 0.2]), at: 1.2 },
+      { id: "more", kind: "figure", name: "More in all", value: "dearer", label: "more interest by the time it is paid off", size: 120, tone: "bad", ...at(0.73, 0.7, 0.42, 0.34, [0.5, 0.71, 0.84, 0.2]), at: 2.8 },
+    ] },
+  ]);
+}
+
+export function savingFilm(): Storyboard {
+  const jars = (view: string, more: Loose) => ({ id: "jars", kind: "grow", name: "Two savers", view, steps: "months", sides: [{ id: "now", name: "Starts in month {first_now}", start: "start", monthly: "each", rate: "rate", first: "first_now", color: "#244BDA" }, { id: "later", name: "Starts in month {first_later}", start: "start", monthly: "each", rate: "rate", first: "first_later", color: "#CA4C2C" }], ...more }), room = at(0.5, 0.53, 0.88, 0.86, [0.5, 0.455, 0.92, 0.64]);
+  return film("Start now, start later", {
+    variables: [
+      money("start", "Cash both begin with", 1000, { min: 0 }), money("each", "Put in each month", 100, { min: 0 }), { id: "rate", name: "Supposed return each year", value: 12, start: 12, unit: "percent", per: "year", note: "1% a month, chosen to be easy to follow. Nobody can promise it." }, { id: "months", name: "Months shown", value: 60, start: 60, unit: "number", min: 1 },
+      { id: "first_now", name: "First month, early saver", value: 1, start: 1, unit: "number", min: 1 }, { id: "first_later", name: "First month, late saver", value: 25, start: 25, unit: "number", min: 1 },
+    ],
+    scenarios: [{ id: "none", name: "No return at all", set: { rate: 0 } }],
+  }, [
+    { headline: "The same start", durationInSeconds: 4, ground: "table", objects: [{ id: "pig", kind: "prop", name: "Piggy bank", art: "piggy", ...at(0.4, 0.57, 0.42, 0.56, [0.48, 0.56, 0.8, 0.34]), at: 0.1, enter: "rise" }, { id: "tag", kind: "tag", name: "Cash", value: "start", ...at(0.77, 0.36, 0.28, 0.32, [0.68, 0.28, 0.48, 0.18]), rotation: 5, at: 0.9 }] },
+    { headline: "No return at all", durationInSeconds: 8, scenario: "none", objects: [jars("stack", { ...room, at: 0.3 })] },
+    { headline: "With a supposed return", durationInSeconds: 7, objects: [jars("stack", { ...room, at: 1.2, over: 2.2 })] },
+    { headline: "What was put in, what it earned", durationInSeconds: 11, objects: [jars("ends", { ...room, at: 0.6, over: 2.2, diff: true, cues: { "gap!": 5.2 } })] },
+  ]);
+}
+
 export const blankEcon = (): Storyboard => film("Untitled economics film", {}, [{ headline: "First scene", durationInSeconds: 6, ground: "counter" }]);
 
 export type Film = { id: string; name: string; about: string; seconds: number; make: () => Storyboard };
@@ -147,4 +200,7 @@ export const films: Film[] = [
   { id: "sneaker", name: "A sneaker sells out", about: "A price set too low, then more people who want it", seconds: 30, make: sneakerFilm },
   { id: "basket", name: "The same basket, a year later", about: "One price goes up: the basket, and the work to pay for it", seconds: 30, make: basketFilm },
   { id: "income", name: "Five people, one average", about: "Mean, median, shares and the Lorenz curve", seconds: 25, make: incomeFilm },
+  { id: "payday", name: "Same month, different payday", about: "One due date moves, and a shortfall is gone", seconds: 30, make: paydayFilm },
+  { id: "car", name: "Two loans for one car", about: "Less each month, and more in all", seconds: 45, make: carFilm },
+  { id: "saving", name: "Start now, start later", about: "What was put in, and what it earned", seconds: 30, make: savingFilm },
 ];

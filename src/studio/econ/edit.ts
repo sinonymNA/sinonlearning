@@ -5,7 +5,7 @@ import { withScene } from "../actions.ts";
 import { noEcon, objectSchema, type Bind, type Econ, type Key, type Obj, type ObjKind } from "./schema.ts";
 import { addScenario, addVariable, BASE, booksOf, ownNumbers } from "./model.ts";
 import { withPartsMoved } from "./parts.ts";
-import { applyPreset } from "./presets.ts";
+import { applyPreset, presetsFor } from "./presets.ts";
 import { arrivesAt, placeOf, stateAt, type EconScene, type Place } from "./stage.ts";
 
 export type EScene = SceneOf<"econ">;
@@ -24,6 +24,7 @@ export const before = (sb: Storyboard, scene: string): EScene | null => { const 
 // ---- Adding -----------------------------------------------------------------
 const usual: { [K in ObjKind]: Partial<Obj> } = {
   prop: { w: 0.3, h: 0.45 }, tag: { w: 0.24, h: 0.26 }, figure: { w: 0.4, h: 0.26 }, note: { w: 0.36, h: 0.12 }, breakdown: { w: 0.7, h: 0.82 }, bars: { w: 0.5, h: 0.64 }, graph: { y: 0.54, w: 0.66, h: 0.84 }, people: { w: 0.8, h: 0.8 }, causes: { w: 0.88, h: 0.8 }, chart: { w: 0.76, h: 0.8 },
+  cash: { y: 0.53, w: 0.86, h: 0.86 }, loan: { y: 0.53, w: 0.86, h: 0.86 }, grow: { y: 0.53, w: 0.86, h: 0.86 }, plan: { y: 0.53, w: 0.8, h: 0.86 }, xray: { y: 0.53, w: 0.88, h: 0.86 }, choice: { y: 0.53, w: 0.76, h: 0.82 },
 } as { [K in ObjKind]: Partial<Obj> };
 export const make = (o: Record<string, unknown> & { kind: ObjKind; id: string }): Obj => objectSchema.parse({ ...usual[o.kind], ...o });
 
@@ -40,14 +41,14 @@ export function starter(sb: Storyboard, kind: ObjKind, more: Record<string, unkn
     return made;
   };
   let own: Record<string, unknown> = {};
-  if (kind === "graph" || kind === "people" || kind === "causes" || kind === "chart") {
+  if (kind in presetsFor && (kind !== "breakdown" || more.preset)) {
     const { preset, ...rest } = more;
-    [e, own] = applyPreset(e, kind, typeof preset === "string" ? preset : undefined);
+    [e, own] = applyPreset(e, kind as keyof typeof presetsFor, typeof preset === "string" ? preset : undefined);
     more = rest;
   }
   if (kind === "tag") own = { value: number("Price", 10) };
   if (kind === "figure") own = { value: number("Price", 10), label: "Say what this is" };
-  if (kind === "breakdown") {
+  if (kind === "breakdown" && !("total" in own)) {
     const total = number("Price", 10), parts = e.variables.filter((v) => v.id !== total && v.unit === "money" && !v.formula && books.get(v.id).ok).slice(0, 6).map((v) => v.id);
     if (!parts.length) for (const [name, value] of [["Materials", 4], ["Labor", 3]] as const) { const [next, made] = addVariable(e, { name, value, start: value }); e = next; parts.push(made); }
     own = { total, lines: parts.map((p) => ({ id: p, name: e.variables.find((v) => v.id === p)!.name, value: p })) };
@@ -171,7 +172,7 @@ export function changeOne(sb: Storyboard, scene: string, variable: string, value
   const s = sb.scenes.find((x) => x.id === scene);
   if (!isEcon(s)) return [sb, scene, BASE];
   const [e, made] = addScenario(econOf(sb), name, s.scenario), set = { ...e, scenarios: e.scenarios.map((x) => (x.id === made ? { ...x, set: { ...x.set, [variable]: value } } : x)) };
-  const objects = atEnd(sb, s).map((o) => ({ ...o, ...(o.kind === "breakdown" || o.kind === "graph" ? { ghost: s.scenario } : {}) }) as Obj);
+  const objects = atEnd(sb, s).map((o) => ({ ...o, ...(o.kind === "breakdown" || o.kind === "graph" || o.kind === "cash" ? { ghost: s.scenario } : {}) }) as Obj);
   const [next, id] = nextScene({ ...sb, econ: set }, s, { scenario: made, headline: name }, objects);
   // A beat to look at the original before anything moves.
   return [withObjects(next, id, (l) => l.map((o) => (o.kind === "prop" || o.kind === "note" ? o : { ...o, at: CHANGE_AT, over: 1.6 }))), id, made];

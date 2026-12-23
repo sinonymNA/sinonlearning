@@ -351,6 +351,50 @@ const tests = {
     await close()
     return 'incomes in order, shares, Lorenz; a causal fork; a chart from typed rows with a gap'
   },
+  async money() {
+    const { page, close } = await open()
+    await page.getByRole('button', { name: /^New economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    const find = async (words, name) => { await tool(page, 'Add'); await page.getByLabel('Find something to add').fill(words); await button(page, `Add ${name}`).click() }, works = page.locator('#inspector'), facts = (id) => page.getByTestId(id).innerText()
+    // Two loans, then twice the months: easier each month, dearer in all.
+    await find('auto loan', 'Two loans side by side')
+    assert.match(await facts('loans'), /\$574\.71[^]*\$3,586\.06[^]*\$409\.18[^]*\$5,460\.60/)
+    await works.getByRole('button', { name: '4 years', exact: true }).click()
+    await works.getByRole('button', { name: 'A fee is taken out at the start' }).click()
+    assert.match(await facts('loans'), /with the fee \(APR\)\s*7\.\d\d%/)
+    await works.getByRole('button', { name: 'Leave this out' }).click()
+    await button(page, 'Turn into…').click()
+    await button(page, 'Interest adding up').click()
+    await page.waitForTimeout(2600)
+    await page.getByTestId('stage').getByRole('button', { name: 'Play' }).waitFor({ timeout: 300 }).catch(() => page.keyboard.press('Space'))
+    let sb = await board(page)
+    assert.deepEqual([sb.scenes.length, sb.scenes[1].objects[0].view, sb.scenes[1].objects[0].id === sb.scenes[0].objects[0].id], [2, 'interest', true])
+    await seek(page, sb.scenes[0].durationInSeconds + sb.scenes[1].durationInSeconds - 0.2)
+    assert.match(await frame(page), /\$5,460\.60/); assert.match(await frame(page), /\$3,586\.06/)
+    // A rate of nothing: no interest anywhere, and nothing breaks.
+    const rate = sb.econ.variables.find((v) => v.per === 'year').name
+    await amount(page, rate, 0)
+    assert.match(await frame(page), /\$0/); assert.doesNotMatch(await frame(page), /NaN|undefined|Infinity/)
+    await button(page, 'Undo').click()
+    // A month of cash, short on one day until the date moves.
+    await tool(page, 'Add')
+    await page.getByLabel('Find something to add').fill('')
+    await button(page, 'Add Economics scene').click()
+    await page.waitForTimeout(400)
+    await find('shortfall', 'Payday calendar')
+    assert.match(await facts('cash'), /After day 30\s*\$1,040\s*Lowest, after day 2\s*\u2212\$600\s*Short by \$600 on day 2/)
+    await amount(page, 'Day the rent is due', 5)
+    assert.match(await facts('cash'), /After day 30\s*\$1,040\s*Lowest, after day 12\s*\$240/)
+    assert.doesNotMatch(await facts('cash'), /Short by/)
+    await saved(page)
+    await page.reload()
+    await page.getByRole('button', { name: /^Open Untitled economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    const again = await board(page)
+    assert.deepEqual(again.scenes.map((x) => x.objects.map((o) => o.kind).join()), ['loan', 'loan', 'cash'])
+    await close()
+    return 'loans, their fee and rate, interest adding up, a rate of nothing, a month of cash; saved and opened'
+  },
   async product() {
     const { page, close } = await open()
     // A copy of the film, then coffee instead of the burger.

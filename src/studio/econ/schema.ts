@@ -168,7 +168,50 @@ const chart = z.object({
   focus: z.array(words(60)).max(12).default([]), ends: z.boolean().default(true), zero: z.boolean().default(true), evidence: z.enum(evidenceIds).default("illustrative"),
 });
 
-export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars, graph, people, causes, chart]);
+// ---- Money over time ----------------------------------------------------------
+// Each of these is worked out step by step and drawn from the steps, so the
+// same day or month is the same mark in every view. `cues` times what arrives.
+const drawnOut = { title: words(100).default(""), cues: z.record(z.string(), z.number().min(0).max(600)).default({}), terms: z.boolean().default(true), termsText: words(200).default(""), ghost: words(41).optional() };
+const when = z.number().min(0).max(600).optional();
+export const cashViews = ["calendar", "balance", "ends"] as const;
+const cash = z.object({
+  ...common, ...drawnOut, kind: z.literal("cash"), view: z.enum(cashViews).default("calendar"), start: bind.default(0), days: z.number().int().min(1).max(62).default(30),
+  // in: money that arrives. out: a bill. aside: moved to savings, which is not spending.
+  events: z.array(z.object({ id: words(60), name: words(60).default(""), way: z.enum(["in", "out", "aside"]).default("out"), amount: bind.default(0), day: bind.default(1), every: z.number().int().min(1).max(62).optional(), at: when })).max(40).default([]),
+});
+export type CashEvent = z.infer<typeof cash>["events"][number];
+export const loanViews = ["calendar", "payments", "owed", "interest", "own"] as const;
+export const loanTypes = ["level", "card", "student"] as const;
+const loanSide = z.object({
+  id: words(60), name: words(80).default(""), type: z.enum(loanTypes).default("level"), color: color.optional(), scenario: words(41).optional(), at: when,
+  amount: bind.default(0), rate: bind.default(0), months: bind.default(12), extra: bind.optional(), fee: bind.optional(), // fee: taken out of the loan at the start
+  payment: bind.optional(), part: bind.default(0.01), least: bind.default(25), // a card's minimum: a part of what is owed, and the interest, but never less than this
+  wait: bind.default(0), covered: z.boolean().default(false), // a student loan: months before the first payment, and whether somebody else pays that interest
+});
+export type LoanSide = z.infer<typeof loanSide>;
+const loan = z.object({ ...common, ...drawnOut, kind: z.literal("loan"), view: z.enum(loanViews).default("payments"), sides: z.array(loanSide).max(3).default([]), month: bind.optional(), worth: bind.optional(), growth: bind.optional(), diff: z.boolean().default(true) });
+export const growViews = ["stack", "lines", "ends"] as const;
+const growSide = z.object({
+  id: words(60), name: words(80).default(""), color: color.optional(), scenario: words(41).optional(), at: when,
+  start: bind.default(0), monthly: bind.default(0), rate: bind.default(0), first: bind.default(1), last: bind.optional(), begins: z.boolean().default(false), // monthly: put in each step, from the first to the last; begins: at the start of a step
+  fee: bind.optional(), tax: bind.optional(), draw: bind.optional(), drawFrom: bind.optional(), path: z.array(real).max(600).optional(), // path: a return for each step, in percent
+});
+export type GrowSide = z.infer<typeof growSide>;
+const grow = z.object({ ...common, ...drawnOut, kind: z.literal("grow"), view: z.enum(growViews).default("stack"), sides: z.array(growSide).max(3).default([]), steps: bind.default(12), every: z.enum(["month", "year"]).default("month"), rateBy: z.enum(["step", "year"]).default("year"), inflation: bind.optional(), real: z.boolean().default(false), diff: z.boolean().default(false) });
+export const planViews = ["worth", "cash", "net"] as const;
+const plan = z.object({
+  ...common, ...drawnOut, kind: z.literal("plan"), view: z.enum(planViews).default("worth"), sides: z.array(z.object({ id: words(60), name: words(80).default(""), scenario: words(41).default("base"), color: color.optional(), at: when })).max(3).default([]),
+  months: bind.default(60), month: bind.optional(), cash: bind.default(0), pay: bind.default(0), spend: bind.default(0), rent: bind.optional(), rentRise: bind.optional(),
+  price: bind.optional(), down: bind.optional(), rate: bind.optional(), term: bind.optional(), growth: bind.optional(), upkeep: bind.optional(), fee: bind.optional(), selling: bind.optional(), returns: bind.optional(), shock: bind.optional(), shockMonth: bind.optional(),
+});
+export const xrayViews = ["apart", "sums"] as const;
+// cost: paid and gone. kept: paid, and still owned. back: got back at the end.
+// wear: value lost, which nobody pays a bill for. forgone: what the money would have made elsewhere.
+export const roles = ["cost", "kept", "back", "wear", "forgone"] as const;
+const xray = z.object({ ...common, ...drawnOut, kind: z.literal("xray"), view: z.enum(xrayViews).default("apart"), art: words(40).default("car"), items: z.array(z.object({ id: words(60), name: words(60).default(""), value: bind.default(0), times: bind.optional(), role: z.enum(roles).default("cost"), color: color.optional(), at: when })).max(16).default([]) });
+const choice = z.object({ ...common, ...drawnOut, kind: z.literal("choice"), options: z.array(z.object({ id: words(60), name: words(80).default(""), says: words(120).default(""), value: bind.optional(), prop: words(40).optional(), can: z.boolean().default(true), at: when })).max(8).default([]), chosen: words(60).default("") });
+
+export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars, graph, people, causes, chart, cash, loan, grow, plan, xray, choice]);
 export type Obj = z.infer<typeof objectSchema>;
 export type ObjKind = Obj["kind"];
 export type ObjOf<K extends ObjKind> = Extract<Obj, { kind: K }>;

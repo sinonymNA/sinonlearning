@@ -7,7 +7,7 @@ import { blend, layout, partsOf, REST, ribbon, type Breakdown as Data, type Laid
 import { BASE } from "../../econ/model";
 import { seriesColor } from "../../econ/look";
 import { unitOf, show } from "../../econ/units";
-import type { Q } from "../../econ/exact";
+import { isWhole, type Q } from "../../econ/exact";
 import { fitted, Flip, lerp, lineOf, Patterns, Prop, soft, span, useEcon, Words } from "./bits";
 import { smallWidth } from "../../type";
 import { standOut } from "../shared";
@@ -50,11 +50,13 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
   // "Bread, 2 × $3": how many, and the price of each.
   const each = (key: string, sc: string) => { const l = b.lines.find((x) => x.id === key), name = nameOf(key); return l?.each === undefined ? name : `${name}, ${books.say(l.qty ?? 1, sc)} × ${books.say(l.each, sc)}`; };
   const nameOf = (key: string) => (key === REST ? (pb.rest < -1e-9 ? b.lossName : b.restName) : key === "total" ? b.totalName : (pb.lines.find((l) => l.id === key)?.name ?? pa.lines.find((l) => l.id === key)?.name ?? ""));
+  // Cents everywhere, or, where nobody has any, nowhere.
+  const cents = [pa, pb].some((x) => [x.totalQ, x.restQ, ...x.lines.map((l) => l.q)].some((q) => !isWhole(q))) ? 2 : 0;
   const amountOf = (parts: typeof pb, key: string): string => {
-    if (key === "total") return money(parts.totalQ, 2);
-    if (key === REST) return money(parts.restQ, 2);
+    if (key === "total") return money(parts.totalQ, cents);
+    if (key === REST) return money(parts.restQ, cents);
     const l = parts.lines.find((x) => x.id === key);
-    return !l ? "" : l.why ? "—" : money(l.q, 2) + (b.share && parts.total > 0 ? ` · ${Math.round((l.v / parts.total) * 100)}%` : "");
+    return !l ? "" : l.why ? "—" : money(l.q, cents) + (b.share && parts.total > 0 ? ` · ${Math.round((l.v / parts.total) * 100)}%` : "");
   };
 
   // Every name in one size: the largest at which the longest still fits.
@@ -131,13 +133,13 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
         if (d.two && d.align === "left") return (
           <Fragment key={key}>
             <Flip a={value[0]} b={value[1]} p={p} x={x} y={y - 20 * u} size={size} room={d.room} weight={800} opacity={o} color={tone} />
-            <Words x={x} y={y + 22 * u} size={nameSize} weight={600} opacity={o} color={tone}>{nameOf(key)}</Words>
+            <Words x={x} y={y + 24 * u} size={nameSize} room={d.room} lines={2} weight={600} opacity={o} color={tone}>{nameOf(key)}</Words>
           </Fragment>
         );
         if (d.two) return (
           <Fragment key={key}>
             {b.view === "basket" ? <Flip a={each(key, st.from.scenario)} b={each(key, st.to.scenario)} p={p} x={x} y={y} size={42 * u} align={d.align} room={d.room} weight={600} opacity={o} /> : <Words x={x} y={y} size={nameSize} align={d.align} room={d.room} weight={600} opacity={o} lines={2} color={tone}>{nameOf(key)}</Words>}
-            <Flip a={value[0]} b={value[1]} p={p} x={x} y={y + 58 * u} size={b.view === "basket" ? 54 * u : 42 * u} align={d.align} room={d.room} weight={800} opacity={o} color={tone} />
+            <Flip a={value[0]} b={value[1]} p={p} x={x} y={y + (b.view === "basket" ? 58 : 70) * u} size={b.view === "basket" ? 54 * u : 42 * u} align={d.align} room={d.room} weight={800} opacity={o} color={tone} />
           </Fragment>
         );
         const sideways = lb.sideways && db, m = lb.marks.get(key);
@@ -159,7 +161,8 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
           </>
         );
       })()}
-      {bar && (open || b.view === "stack" || b.view === "house") && b.numbers && (
+      {bar && b.view === "house" && b.numbers && (() => { const at = lb.bar ?? bar, roof = Math.min(at.y, H * 0.36), x = at.x + at.w / 2, o = both ? p : 1; return <><Flip a={amountOf(pa, "total")} b={amountOf(pb, "total")} p={p} x={x} y={roof - 88 * u} size={56 * u} display align="center" room={at.w * 0.42} opacity={o} /><Words x={x} y={roof - 34 * u} size={36 * u} weight={600} align="center" room={at.w * 0.66} opacity={o}>{b.totalName}</Words></>; })()}
+      {bar && (open || b.view === "stack") && b.numbers && (
         <TotalLine bar={bar} from={wasReceipt && both} p={p} name={b.totalName} a={amountOf(pa, "total")} b={amountOf(pb, "total")} W={W} beside={b.view !== "split"} />
       )}
       {short && short.h > 0.5 && b.view !== "waterfall" && (

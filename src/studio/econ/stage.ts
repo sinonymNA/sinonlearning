@@ -31,7 +31,7 @@ export const eased = (kind: Ease, p: number): number => {
 // A wide frame has things side by side; a tall one has them one above the
 // other. This is where an object goes until it is given a place of its own.
 export function recomposed(o: Obj): { x: number; y: number; w: number; h: number } {
-  const w = Math.min(0.9, o.w * 1.65), h = Math.min(0.5, o.h * (o.kind === "prop" || o.kind === "tag" ? 0.52 : 0.6));
+  const w = Math.min(0.9, o.w * 1.65), h = "cues" in o ? Math.min(0.66, o.h * 0.76) : Math.min(0.5, o.h * (o.kind === "prop" || o.kind === "tag" ? 0.52 : 0.6));
   const x = clamp(0.5 + (o.y - 0.5) * 0.35 + (o.x - 0.5) * 0.35, Math.min(0.5, w / 2 + 0.04), Math.max(0.5, 0.96 - w / 2));
   return { x, y: clamp(0.5 + (o.x - 0.5) * 0.72 + (o.y - 0.5) * 0.28, h / 2 + 0.07, 0.86 - h / 2), w, h };
 }
@@ -106,10 +106,12 @@ export { BASE };
 
 // The parts of a breakdown or a chart are named one at a time, in the order
 // they are listed, once the thing itself is in place.
-export function partTimes(scene: EconScene, previous: EconScene | null, o: Obj, parts: { id: string; at?: number }[]): number[] {
+export function partTimes(scene: EconScene, previous: EconScene | null, o: Obj, parts: { id: string; at?: number; takes?: number }[]): number[] {
   const before = previous?.objects.find((x) => x.id === o.id && here(previous, x)), at = arrivesAt(scene, previous, o);
   const first = at + (o.over ?? (before ? 1.1 : ENTER)) * 0.75, step = Math.min(0.45, Math.max(0.05, (scene.durationInSeconds - first - 0.8) / Math.max(1, parts.length)));
-  return parts.map((x, i) => x.at ?? first + i * step);
+  // What goes on coming in for a while holds back whatever is named after it.
+  let held = 0;
+  return parts.map((x, i) => { const at = x.at ?? first + i * step + held; if (x.takes) held = Math.max(0, at + x.takes - first - (i + 1) * step + 0.2); return at; });
 }
 // Was this part already there, in the same form, when the scene began?
 export const wasThere = (previous: EconScene | null, o: Obj, same: (x: Obj) => boolean) => { const b = previous?.objects.find((x) => x.id === o.id && here(previous, x)); return !!b && same(b); };

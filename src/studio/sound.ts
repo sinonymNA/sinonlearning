@@ -89,7 +89,7 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition, pr
       const had = !!back?.objects.find((x) => x.id === o.id), at = arrivesAt(scene, back, o);
       if (!had && o.enter !== "none") add(o.kind === "tag" || o.kind === "breakdown" ? "paper" : o.kind === "prop" ? "pop" : null, at, 0.35);
       const parts = arriving(o, back?.objects.find((x) => x.id === o.id));
-      partTimes(scene, back, o, parts).forEach((t) => add(o.kind === "bars" || o.kind === "people" ? "rise" : o.kind === "graph" || o.kind === "chart" ? "pop" : "tick", t, o.kind === "breakdown" ? 0.3 : 0.2));
+      partTimes(scene, back, o, parts).forEach((t) => add(o.kind === "bars" || o.kind === "people" || o.kind === "loan" || o.kind === "grow" || o.kind === "plan" ? "rise" : o.kind === "graph" || o.kind === "chart" ? "pop" : "tick", t, o.kind === "breakdown" ? 0.3 : 0.2));
       o.keys.forEach((k) => add(k.x !== undefined || k.y !== undefined ? "whoosh" : null, k.at, 0.22));
     }
   }

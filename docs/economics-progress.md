@@ -21,8 +21,8 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 |---|---|---|
 | 1 | One film, fully editable: format, sums, bindings, editor, save, export, the burger | Done, see below |
 | 2 | Economics in motion: graph editor, causes, objects into charts; sneaker, basket, income | Done, see below |
-| 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Next |
-| 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | |
+| 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Done, see below |
+| 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | Next |
 | 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | |
 | 6 | Release checks, guide | |
 
@@ -50,8 +50,20 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 - Tests: `studioGraph.test.mjs`, `studioMotion.test.mjs` (answers worked out by hand). Browser parts `graph` and `people` build new scenes from a blank film with the editor's own controls.
 - `node scripts/econ-fit-check.mjs <dev>/studio`: every film in both shapes, also with money 12,345 times larger, and every ready-made thing: 206 pictures, nothing leaves the frame or overlaps. `econ-shots.mjs <dev>/studio presets:graph out.png` shows them all.
 
+### Milestone 3: what was built and checked
+
+- **Six kinds of thing** share one renderer (`diagram.ts` lays out, `scenes/econ/Diagram.tsx` draws): a month of cash, loans, savings, two versions of a household, what a thing really costs, and a choice. Every bar, label and line has an id, so a calendar square becomes the bar of the same month.
+- **Sums** (`cash.ts`, `loan.ts`, `grow.ts`, `plan.ts`, `xray.ts`): level loans, cards at the minimum or a fixed payment, student loans that wait, fees and the APR beside the rate on the note, extra payments; returns by step or path, fees, taxes, withdrawals, prices rising; equal months for both versions, with what is not spent kept as cash; cost to the wallet and economic cost, reconciled.
+- **What is assumed is written under the picture**, in the author's words or the program's. A debt that would grow for ever is refused with the reason.
+- 22 ready-made things, two more shapes for a breakdown (a paycheck, a house), and settings for all of them with the results shown as facts beside the controls.
+- **Films:** payday (30 s), car (45 s), saving (30 s). The payday film ends on bars that read the calendar itself, so moving a date moves them.
+- `studioMoney.test.mjs`: 17 tests against answers from a separate decimal calculation. Browser part `money` builds loans and a month from a blank film, a rate of nothing, an earlier due date, and opens it again.
+- Fit check on the three films and all new ready-made things: 148 pictures, no faults.
+
+Left for the next milestone: tax schedules read from a dataset with its year, place and source. Deductions can be typed by hand today.
+
 Measured: 35 s of 1080p film exported in 84 s in headless Chromium with software rendering on 4 shared cores. A laptop with a hardware encoder has not been measured.
 
 ## Resume here
 
-Milestone 3: cash calendar, loans, ownership, saving and comparisons, then the payday, car and saving films. `loan.ts` already has the schedules.
+Milestone 4: neighbourhood, supply chain on the map, datasets with import, sources, historical playback, then the last two films.

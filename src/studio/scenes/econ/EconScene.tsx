@@ -4,7 +4,8 @@ import { useContext, useMemo, type CSSProperties } from "react";
 import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../../schema";
 import { evidenceIds, type Econ, type Evidence, type Obj } from "../../econ/schema";
-import { booksOf, namesIn, plainIn } from "../../econ/model";
+import { isDiagram } from "../../econ/diagram";
+import { booksOf, eachBind, namesIn, plainIn } from "../../econ/model";
 import { onStage, scenariosOf, type State } from "../../econ/stage";
 import { mixed } from "../../econ/look";
 import { useStyle } from "../shared";
@@ -12,6 +13,7 @@ import { BreakdownObject } from "./Breakdown";
 import { CausesObject } from "./Causes";
 import { ChartObject } from "./Chart";
 import { EconContext } from "./context";
+import { DiagramObject } from "./Diagram";
 import { GraphObject } from "./Graph";
 import { PeopleObject } from "./People";
 import { BarsObject, FigureObject, NoteObject, PropObject, TagObject } from "./things";
@@ -20,15 +22,19 @@ import { useEcon, WorldContext, type World } from "./bits";
 type Scene = SceneOf<"econ">;
 const draw: { [K in Obj["kind"]]: (p: { st: State; W: number; H: number; enter: number }) => React.ReactNode } = {
   prop: PropObject, tag: TagObject, figure: FigureObject, note: NoteObject, breakdown: BreakdownObject, bars: BarsObject, graph: GraphObject, people: PeopleObject, causes: CausesObject, chart: ChartObject,
+  cash: DiagramObject, loan: DiagramObject, grow: DiagramObject, plan: DiagramObject, xray: DiagramObject, choice: DiagramObject,
 };
-const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw", graph: "draw", people: "draw", causes: "draw", chart: "draw" };
+const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw", graph: "draw", people: "draw", causes: "draw", chart: "draw", cash: "draw", loan: "draw", grow: "draw", plan: "draw", xray: "draw", choice: "draw" };
 
 // What the audience is told about these numbers, unless the author says it better.
 const basisWords: Record<Evidence, string> = { observed: "", estimate: "Estimate", projection: "Projection", illustrative: "Illustrative example", unknown: "Source not checked" };
+// A return for each year typed by hand, or any amount written on the stage.
+const typedIn = (o: Obj) => { let found = o.kind === "grow"; eachBind(o, (text, _, words) => { if (!words && plainIn(text)) found = true; }); return found; };
 export function basisOf(econ: Econ | undefined, scene: Scene): Evidence | null {
   const books = booksOf(econ), used = [...namesIn(scene.objects)].filter((id) => scene.objects.every((o) => o.kind !== "graph") || econ?.variables.some((v) => v.id === id)); // P and x belong to the curves
   const list = used.flatMap((id) => scenariosOf(scene).map((s) => books.get(id, s).evidence)), typed = scene.objects.some((o) => ("value" in o && plainIn(o.value)) || (o.kind === "breakdown" && (plainIn(o.total)?.n ?? 0) !== 0) || (o.kind === "bars" && o.items.some((i) => plainIn(i.value))));
   if (typed || scene.objects.some((o) => (o.kind === "graph" && !o.measured) || (o.kind === "people" && o.list.some((x) => plainIn(x.value))))) list.push("illustrative");
+  if (scene.objects.some((o) => isDiagram(o) && typedIn(o))) list.push("illustrative");
   for (const o of scene.objects) if (o.kind === "chart") for (const s of o.series) list.push(s.data ? (econ?.datasets.find((d) => d.id === s.data)?.evidence ?? "unknown") : o.evidence);
   return list.length ? list.reduce((a, b) => (evidenceIds.indexOf(a) > evidenceIds.indexOf(b) ? a : b)) : null;
 }

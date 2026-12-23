@@ -4,7 +4,8 @@
 // "after"; `price@base` is always the original. Pure.
 import { add, cmp, div, mul, neg, num, of, one, parse, pow, round, sub, TooLarge, zero, type Q } from "./exact.ts";
 import { added, bareUnit, times, WrongUnits, type Unit } from "./units.ts";
-import { schedule } from "./loan.ts";
+import { saved } from "./grow.ts";
+import { aprOf, owedAfter, schedule } from "./loan.ts";
 
 export type Node =
   | { t: "num"; v: Q; money?: true } // written with a dollar sign: an amount of the episode's money
@@ -18,6 +19,9 @@ export const functions = {
   abs: { args: [1, 1], about: "Without its minus sign" }, bare: { args: [1, 1], about: "bare(price): the number alone, without its dollars" }, round: { args: [1, 2], about: "round(amount, 2) keeps two places" }, if: { args: [3, 3], about: "if(a > b, then, otherwise)" },
   payment: { args: [3, 4], about: "payment(borrowed, yearly rate, months): the level monthly payment" },
   interest: { args: [3, 4], about: "interest(borrowed, yearly rate, months, extra a month): all the interest paid" },
+  owed: { args: [4, 5], about: "owed(borrowed, yearly rate, months, after how many, extra a month): what is still owed then" },
+  apr: { args: [4, 4], about: "apr(borrowed, yearly rate, months, fee taken out): the yearly rate with the fee counted" },
+  saved: { args: [4, 5], about: "saved(start, put in each month, yearly rate, months, first month): start, deposits and growth" },
   grow: { args: [3, 3], about: "grow(amount, rate each period, periods)" },
 } as const;
 export type FnName = keyof typeof functions;
@@ -133,11 +137,21 @@ export function work(n: Node, look: (id: string, at?: string) => Got, code = "US
       return { v: div(round(mul(args[0].v, k), Number(args[1]?.v.n ?? 0n)), k), u: args[0].u };
     }
     if (x.f === "grow") return { v: mul(args[0].v, pow(add(one, args[1].v), args[2].v)), u: args[0].u };
+    if (x.f === "saved") {
+      const [start, each, rate, months, first] = args;
+      if (each.u.dims.month) each.u = times(each.u, { dims: { month: 1 }, kind: "plain" }, 1);
+      added(start.u, each.u);
+      const s = saved({ start: start.v, monthly: each.v, rate: rate.u.dims.month === -1 ? rate.v : div(rate.v, of(12)), steps: num(months.v), first: first ? num(first.v) : 1 });
+      if ("why" in s) throw new NoValue(s.why);
+      return { v: round(s.at(-1)?.balance ?? start.v, 2), u: start.u };
+    }
     // The rate is by the year, however it was entered: a stored yearly rate is held by the month.
     const [amount, rate, months, extra] = args;
     const yearly = rate.u.dims.month === -1 ? mul(rate.v, of(12)) : rate.v;
-    const s = schedule({ amount: amount.v, rate: yearly, months: num(months.v), extra: extra?.v });
+    const s = schedule({ amount: amount.v, rate: yearly, months: num(months.v), extra: x.f === "owed" ? args[4]?.v : x.f === "apr" ? undefined : extra?.v });
     if ("why" in s) throw new NoValue(s.why);
+    if (x.f === "owed") return { v: owedAfter(s, amount.v, num(args[3].v)), u: amount.u };
+    if (x.f === "apr") { const a = aprOf(sub(amount.v, args[3].v), s.rows); if (a === null) throw new NoValue("With this fee nothing would be received."); return { v: of(Math.round(a * 1e6) / 1e6), u: { dims: {}, kind: "percent" } }; }
     return { v: x.f === "payment" ? s.payment : s.interest, u: amount.u };
   };
   return go(n);

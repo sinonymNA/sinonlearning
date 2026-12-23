@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ArrowRightLeft, Eye, Hourglass, Route, Shuffle, SplitSquareHorizontal } from "lucide-react";
 import { beforeAfter, before, changeOne, econOf, follow, hold, turnInto, whereNow, withEcon, type EScene } from "../../econ/edit";
 import { BASE, booksOf, dependsOn, namesIn } from "../../econ/model";
-import { peopleNames, thingName, viewNames } from "../../econ/names";
-import { peopleViews, views, type Obj } from "../../econ/schema";
+import { cashNames, growNames, loanNames, peopleNames, planNames, thingName, viewNames, xrayNames } from "../../econ/names";
+import { type Obj } from "../../econ/schema";
 import { withScene } from "../../actions";
 import type { Scene } from "../../schema";
 import { button, note, primary, SelectField, TextField } from "../fields";
@@ -23,6 +23,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
   const [pick, setPick] = useState(""), one = typed.find((v) => v.id === pick) ?? typed[0], now = one ? books.get(one.id, here) : null;
   const current = one ? (e.scenarios.find((x) => x.id === here)?.set[one.id] ?? one.value ?? 0) : 0, [to, setTo] = useState<number | null>(null), [name, setName] = useState("");
   const [part, setPart] = useState(""), lines = o?.kind === "breakdown" ? o.lines : [], result = any.find((v) => v.id === pick) ?? any.find((v) => v.formula) ?? any[0], [other, setOther] = useState(e.scenarios[0]?.id ?? "");
+  const shapes: Record<string, string> = o && "view" in o ? ({ people: peopleNames, breakdown: viewNames, cash: cashNames, loan: loanNames, grow: growNames, plan: planNames, xray: xrayNames } as Record<string, Record<string, string>>)[o.kind] ?? {} : {};
   const done = () => { setWhat(null); setTo(null); setName(""); };
   const tab = (k: What, label: string, Icon: typeof Eye, off = false) => <button type="button" aria-expanded={what === k} disabled={off} className={chip + (what === k ? " !border-[#B4472E]" : "")} onClick={() => setWhat(what === k ? null : k)}><Icon size={14} className="shrink-0" /> {label}</button>;
   return (
@@ -52,7 +53,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
       )}
       {what === "graph" && o && "view" in o && (
         <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
-          <div className="flex flex-wrap gap-1.5">{(o.kind === "people" ? peopleViews : views).filter((v) => v !== o.view).map((v) => <button key={v} type="button" className={button} onClick={() => { const [next, id] = turnInto(sb, scene.id, o.id, v); done(); s.go(next, id, [o.id], 1.6); setTimeout(() => s.player.current?.play(), 200); }}>{o.kind === "people" ? peopleNames[v as keyof typeof peopleNames] : viewNames[v as keyof typeof viewNames]}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{Object.keys(shapes).filter((v) => v !== o.view).map((v) => <button key={v} type="button" className={button} onClick={() => { const [next, id] = turnInto(sb, scene.id, o.id, v); done(); s.go(next, id, [o.id], 1.6); setTimeout(() => s.player.current?.play(), 200); }}>{shapes[v]}</button>)}</div>
           <p className={note}>The next scene has the same {thingName(o).toLowerCase()} in a new shape, and one turns into the other.</p>
         </div>
       )}

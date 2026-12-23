@@ -109,7 +109,8 @@ export function booksOf(econ: Econ = noEcon): Books {
 const holes = (text: string) => [...text.matchAll(/\{([^{}|]+)/g)].map((m) => m[1].trim());
 const names = (text: string) => { try { return refs(read(text)); } catch { return []; } };
 // Fields that hold a value rather than words. No other field may have these names.
-export const bindKeys = new Set(["value", "total", "qty", "each", "was", "repeat", "max", "formula", "shift", "price", "tax", "px", "py", "start", "stop", "cursor"]);
+export const bindKeys = new Set(["value", "total", "qty", "each", "was", "repeat", "max", "formula", "shift", "price", "tax", "px", "py", "start", "stop", "cursor",
+  "amount", "day", "rate", "months", "extra", "fee", "payment", "part", "least", "wait", "month", "worth", "growth", "monthly", "first", "last", "draw", "drawFrom", "steps", "inflation", "cash", "pay", "spend", "rent", "rentRise", "down", "term", "upkeep", "selling", "returns", "shock", "shockMonth", "times"]);
 export function eachBind(o: unknown, see: (text: string, put: (next: string | number) => void, template: boolean, key: string) => void, key = "", put: (v: string | number) => void = () => {}) {
   if (typeof o === "string") {
     if (bindKeys.has(key)) see(o, put, false, key);

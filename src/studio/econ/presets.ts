@@ -1,11 +1,11 @@
 // Ready graphs, people, causes and charts. Each brings the shared numbers it
 // needs, so that it can be changed at once. The graphs are teaching models:
 // their shapes are chosen to be clear, and are not measured. Pure.
-import { addVariable } from "./model.ts";
+import { addScenario, addVariable } from "./model.ts";
 import type { Econ, Variable } from "./schema.ts";
 
 type Add = (name: string, value: number, more?: Omit<Partial<Variable>, "id" | "name" | "value">) => string;
-type Make = (add: Add, work: (name: string, formula: string, more?: Omit<Partial<Variable>, "id" | "name">) => string) => Record<string, unknown>;
+type Make = (add: Add, work: (name: string, formula: string, more?: Omit<Partial<Variable>, "id" | "name">) => string, side: (name: string, set: Record<string, number>) => string) => Record<string, unknown>;
 export type Preset = { id: string; name: string; about: string; words: string; make: Make };
 const plain = { unit: "number" as const }, many = { unit: "count" as const, min: 0 }, pct = { unit: "percent" as const };
 
@@ -77,7 +77,53 @@ export const chartPresets: Preset[] = [
   { id: "small", name: "Small charts", about: "One each, on the same scale", words: "small multiples panels facets", make: () => ({ form: "small", zero: false, w: 0.86, h: 0.6, series: [...both(), { id: "c", name: "Third line", rows: years.map((y, i) => [y, 100 + i * 2]) }] }) },
   { id: "dots", name: "Path of two measures", about: "A connected scatter plot", words: "scatter connected path phillips", make: () => ({ form: "dots", zero: false, across: { name: "One measure" }, up: { name: "The other measure" }, series: [{ id: "a", name: "Year by year", rows: [[3, 8], [4, 6.5], [5.5, 5], [5, 4], [4.2, 4.6], [3.4, 6]] }] }) },
 ];
-export const presetsFor = { graph: graphPresets, people: peoplePresets, causes: causePresets, chart: chartPresets } as const;
+const dollars = { min: 0 }, whole = { unit: "number" as const, min: 0 }, yearly = { unit: "percent" as const, per: "year" as const, min: 0 };
+export const cashPresets: Preset[] = [
+  { id: "calendar", name: "Payday calendar", about: "Pay, bills and what is left each day", words: "paycheck budget bills due date cash flow month calendar shortfall", make: (add) => ({ view: "calendar", start: add("Cash at the start", 250), events: [{ id: "pay", name: "Pay", way: "in", amount: add("Each paycheck", 900, dollars), day: 4, every: 14 }, { id: "rent", name: "Rent", way: "out", amount: add("Rent for the month", 850, dollars), day: add("Day the rent is due", 2, { ...whole, min: 1 }) }, { id: "phone", name: "Phone", way: "out", amount: add("Phone bill", 60, dollars), day: 12 }, { id: "save", name: "To savings", way: "aside", amount: add("Moved to savings", 100, dollars), day: 19 }] }) },
+  { id: "balance", name: "Balance each day", about: "The lowest point, and any shortfall", words: "running balance graph overdraft lowest", make: (add) => ({ ...cashPresets[0].make(add, () => "", () => "base"), view: "balance" }) },
+];
+export const loanPresets: Preset[] = [
+  { id: "two", name: "Two loans side by side", about: "The same amount, short and long", words: "car loan auto compare term interest months", make: (add) => { const a = add("Amount borrowed", 24000, dollars), r = add("Yearly interest rate", 7, yearly); return { view: "payments", sides: [{ id: "short", name: "4 years", amount: a, rate: r, months: add("Months of the short loan", 48, { ...whole, min: 1 }) }, { id: "long", name: "6 years", amount: a, rate: r, months: add("Months of the long loan", 72, { ...whole, min: 1 }) }] }; } },
+  { id: "calendar", name: "Every payment, year by year", about: "A square for each month", words: "calendar amortization schedule", make: (add) => ({ ...loanPresets[0].make(add, () => "", () => "base"), view: "calendar" }) },
+  { id: "interest", name: "Interest adding up", about: "What each loan costs in all", words: "cumulative total cost", make: (add) => ({ ...loanPresets[0].make(add, () => "", () => "base"), view: "interest" }) },
+  { id: "mortgage", name: "A house and its mortgage", about: "Yours, owed, and what it is worth", words: "home equity mortgage own negative underwater", make: (add) => ({ view: "own", month: add("Months lived there", 84, whole), worth: add("Price of the house", 300000, dollars), growth: add("Change in its value", 2, { unit: "percent", per: "year" }), sides: [{ id: "house", name: "The house", amount: add("Mortgage", 270000, dollars), rate: add("Mortgage rate", 6.5, yearly), months: 360 }] }) },
+  { id: "card", name: "Credit card, two ways", about: "The minimum, or a fixed amount", words: "credit card minimum payment debt balance", make: (add) => { const a = add("Owed on the card", 3000, dollars), r = add("Card rate", 24, yearly); return { view: "owed", sides: [{ id: "least", name: "Only the minimum", type: "card", amount: a, rate: r, part: 0.01, least: "$25" }, { id: "fixed", name: "The same every month", type: "card", amount: a, rate: r, payment: add("Fixed payment", 150, dollars) }] }; } },
+  { id: "student", name: "Student loan that waits", about: "Interest while still at school", words: "student college loan deferred subsidized capitalized grace", make: (add) => { const a = add("Borrowed for school", 12000, dollars), r = add("Student loan rate", 5.5, yearly), w = add("Months before paying", 48, whole); return { view: "owed", sides: [{ id: "covered", name: "Interest covered at school", type: "student", covered: true, amount: a, rate: r, months: 120, wait: w }, { id: "own", name: "Interest added", type: "student", amount: a, rate: r, months: 120, wait: w }] }; } },
+  { id: "extra", name: "Paying a little more", about: "An extra amount every month", words: "extra payment early payoff principal", make: (add) => { const a = add("Amount borrowed", 24000, dollars), r = add("Yearly interest rate", 7, yearly); return { view: "payments", sides: [{ id: "usual", name: "The usual payment", amount: a, rate: r, months: 60 }, { id: "more", name: "With a little more", amount: a, rate: r, months: 60, extra: add("Extra each month", 75, dollars) }] }; } },
+];
+export const growPresets: Preset[] = [
+  { id: "stack", name: "Saving every month", about: "What was put in, and what it earned", words: "savings invest compound deposit return", make: (add) => ({ view: "stack", steps: add("Years of saving", 30, { ...whole, min: 1 }), every: "year", sides: [{ id: "me", name: "Every year", monthly: add("Put in each year", 1200, dollars), rate: add("Supposed yearly return", 6, { unit: "percent" }) }] }) },
+  { id: "early", name: "Early or late", about: "The same amounts, starting later", words: "start early compound time delay invest", make: (add) => { const m = add("Put in each year", 1200, dollars), r = add("Supposed yearly return", 6, { unit: "percent" }); return { view: "lines", diff: true, every: "year", steps: add("Years of saving", 30, { ...whole, min: 1 }), sides: [{ id: "early", name: "Starts now", monthly: m, rate: r }, { id: "late", name: "Starts later", monthly: m, rate: r, first: add("Year the later one starts", 11, { ...whole, min: 1 }) }] }; } },
+  { id: "bumpy", name: "Good years and bad", about: "Returns that differ, year by year", words: "volatility risk loss negative return path market", make: (add) => ({ view: "stack", every: "year", steps: 10, sides: [{ id: "me", name: "A bumpy ten years", start: add("Put in at the start", 5000, dollars), path: [-12, 9, 14, -8, 3, 18, -22, 11, 7, 12] }] }) },
+  { id: "fees", name: "What a fee takes", about: "The same savings, two fees", words: "fund fee expense ratio cost", make: (add) => { const s = add("Put in at the start", 5000, dollars), r = add("Supposed yearly return", 6, { unit: "percent" }); return { view: "lines", diff: true, every: "year", steps: 30, sides: [{ id: "low", name: "A small fee", start: s, rate: r, fee: add("Small yearly fee", 0.1, { unit: "percent" }) }, { id: "high", name: "A large fee", start: s, rate: r, fee: add("Large yearly fee", 1.5, { unit: "percent" }) }] }; } },
+];
+export const planPresets: Preset[] = [
+  { id: "rentbuy", name: "Rent or buy", about: "The same household, both ways", words: "rent buy house home compare net worth", make: (add, _, side) => {
+    const rent = add("Rent each month", 1500, dollars), price = add("Price of the home", 250000, dollars), down = add("Paid at the start", 25000, dollars), fee = add("Costs of buying", 6000, dollars), keep = add("Taxes, insurance and repairs", 550, dollars);
+    return { months: add("Months of renting or owning", 84, { ...whole, min: 1 }), cash: add("Savings to begin with", 40000), pay: add("Pay each month", 4200, dollars), spend: add("Other spending", 2100, dollars), rent, rentRise: add("Rent rises by", 3, { unit: "percent", per: "year" }), price, down, fee, rate: add("Mortgage rate", 6.5, yearly), term: 360, growth: add("Change in home value", 2, { unit: "percent", per: "year" }), upkeep: keep, selling: add("Cost of selling", 6, { unit: "percent", min: 0 }),
+      sides: [{ id: "rent", name: "Rent", scenario: side("Rent", { [price]: 0, [down]: 0, [fee]: 0, [keep]: 0 }) }, { id: "buy", name: "Buy", scenario: side("Buy", { [rent]: 0 }) }] }; } },
+  { id: "keepcar", name: "Keep the car or replace it", about: "Repairs against a new loan", words: "car keep replace buy used", make: (add, _, side) => {
+    const price = add("Price of the newer car", 26000, dollars), down = add("Paid at the start for it", 3000, dollars), fix = add("Repairs and fuel each month", 260, dollars);
+    return { months: add("Months with the car", 60, { ...whole, min: 1 }), cash: add("Savings before the car", 6000), pay: add("Take-home pay", 3200, dollars), spend: add("Everything else", 2300, dollars), price, down, rate: add("Car loan rate", 7, yearly), term: 60, growth: add("Change in the car’s value", -15, { unit: "percent", per: "year" }), upkeep: fix,
+      sides: [{ id: "keep", name: "Keep the old one", scenario: side("Keep the old car", { [price]: 0, [down]: 0 }) }, { id: "buy", name: "Buy the newer one", scenario: side("Buy the newer car", { [fix]: 150 }) }] }; } },
+  { id: "emergency", name: "When something breaks", about: "With savings and without", words: "emergency fund surprise bill savings shock", make: (add, _, side) => {
+    const cash = add("Emergency savings", 1500);
+    return { view: "cash", months: 12, cash, pay: add("Money in each month", 2600, dollars), spend: add("All spending each month", 2450, dollars), shock: add("The surprise bill", 1200, dollars), shockMonth: add("Month it comes", 3, { ...whole, min: 1 }), sides: [{ id: "with", name: "With savings", scenario: "base" }, { id: "without", name: "Without", scenario: side("No savings", { [cash]: 0 }) }] }; } },
+];
+export const xrayPresets: Preset[] = [
+  { id: "car", name: "What a car really costs", about: "Five years, taken apart", words: "car ownership total cost depreciation insurance fuel", make: (add) => { const m = add("Months of owning it", 60, { ...whole, min: 1 }); return { art: "car", items: [{ id: "price", name: "The car itself", role: "kept", value: add("Price of the car", 22000, dollars) }, { id: "loan", name: "Interest", role: "cost", value: add("Interest on the loan", 3100, dollars) }, { id: "fuel", name: "Fuel", role: "cost", value: add("Fuel each month", 120, dollars), times: m }, { id: "cover", name: "Insurance", role: "cost", value: add("Insurance each month", 140, dollars), times: m }, { id: "fix", name: "Repairs", role: "cost", value: add("Repairs in all", 2800, dollars) }, { id: "wear", name: "Value lost", role: "wear", value: add("Value the car loses", 12500, dollars) }] }; } },
+  { id: "sums", name: "Paid, and really cost", about: "Two sums that have to agree", words: "economic cost cash outlay reconcile", make: (add) => ({ ...xrayPresets[0].make(add, () => "", () => "base"), view: "sums" }) },
+  { id: "sub", name: "What a subscription costs", about: "A small amount, many times", words: "subscription streaming phone monthly", make: (add) => ({ art: "card", items: [{ id: "each", name: "Each month", role: "cost", value: add("Subscription each month", 12, dollars), times: add("Months subscribed", 36, { ...whole, min: 1 }) }, { id: "start", name: "To begin", role: "cost", value: add("Joining fee", 20, dollars) }, { id: "else", name: "What it could have earned", role: "forgone", value: add("Return given up", 35, dollars) }] }) },
+];
+export const choicePresets: Preset[] = [
+  { id: "evening", name: "Opportunity cost", about: "Rank the options, and see what is given up", words: "choice alternative next best trade off tradeoff scarcity", make: (add) => ({ chosen: "work", options: [{ id: "work", name: "Work a shift", value: add("Pay for the shift", 60, dollars), prop: "worker" }, { id: "study", name: "Study for the test", says: "Hard to put a price on" }, { id: "game", name: "Go to the game" }, { id: "trip", name: "Fly to the beach", says: "No ticket and no time", can: false }] }) },
+];
+// Pieces of money already in the list of breakdowns.
+export const breakdownPresets: Preset[] = [
+  { id: "paycheck", name: "Paycheck", about: "Earned, held back, taken home", words: "pay stub gross net withholding tax wages", make: (add, work) => { const h = add("Hours worked", 60, { unit: "hours", min: 0 }), w = add("Pay for an hour", 16, { min: 0, per: "hour" }), g = work("Gross pay", `${h} * ${w}`, { unit: "money" }); return { view: "waterfall", title: "One paycheck", totalName: "Gross pay", restName: "Take-home pay", lossName: "Short by", total: g, lines: [{ id: "fed", name: "Income tax held back", value: add("Income tax held back", 74, dollars) }, { id: "fica", name: "Social Security and Medicare", value: work("Social Security and Medicare", `round(${g} * 7.65%, 2)`, { unit: "money" }) }, { id: "other", name: "Other deductions", value: add("Other deductions", 35, dollars) }] }; } },
+  { id: "equity", name: "House: owed and yours", about: "What it is worth, split in two", words: "home equity mortgage house", make: (add) => ({ view: "house", totalName: "What it is worth", restName: "Yours", lossName: "Owed beyond its worth", total: add("Value of the house", 320000, dollars), lines: [{ id: "owed", name: "Owed on the mortgage", value: add("Owed on the mortgage", 240000, dollars) }] }) },
+];
+export const presetsFor = { graph: graphPresets, people: peoplePresets, causes: causePresets, chart: chartPresets, cash: cashPresets, loan: loanPresets, grow: growPresets, plan: planPresets, xray: xrayPresets, choice: choicePresets, breakdown: breakdownPresets } as const;
 
 export function applyPreset(e: Econ, kind: keyof typeof presetsFor, id?: string): [Econ, Record<string, unknown>] {
   const list = presetsFor[kind], p = list.find((x) => x.id === id) ?? list[0];
@@ -90,6 +136,13 @@ export function applyPreset(e: Econ, kind: keyof typeof presetsFor, id?: string)
     now = next;
     return made;
   };
-  const own = p.make((name, value, more) => put(name, { value, start: value, ...more }), (name, formula, more) => put(name, { formula, ...more }));
+  const own = p.make((name, value, more) => put(name, { value, start: value, ...more }), (name, formula, more) => put(name, { formula, ...more }), (name, set) => {
+    // A version of the household: what is different in it, and nothing else.
+    const had = now.scenarios.find((x) => x.name === name);
+    if (had) return had.id;
+    const [next, made] = addScenario(now, name);
+    now = { ...next, scenarios: next.scenarios.map((x) => (x.id === made ? { ...x, set: { ...x.set, ...set } } : x)) };
+    return made;
+  });
   return [now, own];
 }

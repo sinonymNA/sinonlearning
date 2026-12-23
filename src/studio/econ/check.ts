@@ -2,6 +2,7 @@
 import type { Storyboard } from "../schema.ts";
 import { problemsIn, partsOf } from "./breakdown.ts";
 import { before, econOf, type EScene } from "./edit.ts";
+import { isDiagram, layoutOf } from "./diagram.ts";
 import { BASE, booksOf, eachBind, namesIn } from "./model.ts";
 import { thingName } from "./names.ts";
 import { arrivesAt, scenariosOf } from "./stage.ts";
@@ -19,6 +20,7 @@ export function econNotes(sb: Storyboard, s: EScene): Remark[] {
       for (const f of list) { const a = books.value(f, scenario); if (!a.ok) add("Missing", `${name}: ${a.why}`); }
     });
     if (o.kind === "breakdown") for (const w of problemsIn(o, partsOf(o, books, scenario))) add("Proof", w);
+    if (isDiagram(o)) for (const w of layoutOf(o, books, scenario, { W: 1600, H: 900, u: 1, tall: false, wide: (t, size) => t.length * size * 0.55 }).why) add("Missing", `${name}: ${w}`);
     if (arrivesAt(s, prev, o) > s.durationInSeconds - 0.4) add("Pace", `${name} comes in just as the scene ends. Give it time, or bring it forward.`);
   }
   if (["counter", "table", "street"].includes(s.ground)) for (const o of s.objects) if ((o.kind === "graph" || o.kind === "chart" || o.kind === "causes") && o.y + o.h / 2 > 0.75) add("Pace", `${thingName(o)} stands over the ${s.ground}, where its lines are hard to read. Set the scene on plain paper.`);

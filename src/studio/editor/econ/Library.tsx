@@ -5,7 +5,7 @@ import { Player } from "@remotion/player";
 import { blankScene, type Meta, type Scene, type Storyboard } from "../../schema";
 import { starter } from "../../econ/edit";
 import { artIds, artNames } from "../../econ/art";
-import { causePresets, chartPresets, graphPresets, peoplePresets, type Preset } from "../../econ/presets";
+import { breakdownPresets, cashPresets, causePresets, chartPresets, choicePresets, graphPresets, growPresets, loanPresets, peoplePresets, planPresets, xrayPresets, type Preset } from "../../econ/presets";
 import type { Econ, ObjKind } from "../../econ/schema";
 import { SceneContent } from "../../VideoComposition";
 import { StyleProvider } from "../../scenes/shared";
@@ -29,6 +29,7 @@ export const library: Item[] = [
   { id: "slip", name: "Paper slip", about: "What just changed", words: "note sticky label", kind: "note", more: { look: "slip", text: "What changed" } },
   { id: "basket", name: "Basket of goods", about: "How many of each, times its price", words: "groceries shopping cpi inflation cost", kind: "breakdown", more: { view: "basket" } },
   ...presetItems("graph", graphPresets), ...presetItems("people", peoplePresets), ...presetItems("causes", causePresets), ...presetItems("chart", chartPresets),
+  ...presetItems("cash", cashPresets), ...presetItems("loan", loanPresets), ...presetItems("grow", growPresets), ...presetItems("plan", planPresets), ...presetItems("xray", xrayPresets), ...presetItems("choice", choicePresets), ...presetItems("breakdown", breakdownPresets),
   ...artIds.map((a): Item => ({ id: `prop-${a}`, name: artNames[a], about: "Prop", words: "picture drawing object prop", kind: "prop", more: { art: a, x: 0.5, y: 0.55, w: 0.4, h: 0.6 } })),
 ];
 
@@ -58,8 +59,8 @@ function Card({ item }: { item: Item }) {
 }
 
 export function EconLibrary() {
-  const [seek, setSeek] = useState(""), hit = (i: Item) => `${i.name} ${i.about} ${i.words}`.toLowerCase().includes(seek.trim().toLowerCase());
-  const list = library.filter(hit), groups = [["Money on this scene", ["tag", "breakdown", "figure", "bars", "note"]], ["Graphs that work themselves out", ["graph"]], ["People and shares", ["people"]], ["Causes", ["causes"]], ["Charts of data", ["chart"]], ["Props", ["prop"]]] as const;
+  const [seek, setSeek] = useState(""), asked = seek.toLowerCase().split(/\s+/).filter(Boolean), hit = (i: Item) => { const all = `${i.name} ${i.about} ${i.words}`.toLowerCase(); return asked.every((w) => all.includes(w)); };
+  const list = library.filter(hit), groups = [["Money on this scene", ["tag", "breakdown", "figure", "bars", "note"]], ["Your own money", ["cash", "loan", "grow", "plan", "xray", "choice"]], ["Graphs that work themselves out", ["graph"]], ["People and shares", ["people"]], ["Causes", ["causes"]], ["Charts of data", ["chart"]], ["Props", ["prop"]]] as const;
   return (
     <>
       <TextField label="Find something to add" value={seek} placeholder="Receipt, demand, burger…" onChange={setSeek} />

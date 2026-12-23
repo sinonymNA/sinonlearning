@@ -14,6 +14,7 @@ import { sceneAt } from "../../actions";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, Section, SelectField, SliderField, TextField, warn } from "../fields";
 import { useFrame, useStudio } from "../store";
 import { Actions } from "./Actions";
+import { CashForm, ChoiceForm, GrowForm, LoanForm, PlanForm, XrayForm } from "./MoneyForms";
 import { CausesForm, ChartForm, GraphForm, GraphMoves, PeopleForm } from "./MoreForms";
 import { ScenarioPicker } from "./NumbersPanel";
 import { Amount, BindField, small } from "./values";
@@ -153,6 +154,12 @@ function Content({ o, scenario }: { o: Obj; scenario: string }) {
     case "people": return <PeopleForm o={o} scenario={scenario} />;
     case "causes": return <CausesForm o={o} />;
     case "chart": return <ChartForm o={o} scenario={scenario} />;
+    case "cash": return <CashForm o={o} scenario={scenario} />;
+    case "loan": return <LoanForm o={o} scenario={scenario} />;
+    case "grow": return <GrowForm o={o} scenario={scenario} />;
+    case "plan": return <PlanForm o={o} />;
+    case "xray": return <XrayForm o={o} scenario={scenario} />;
+    case "choice": return <ChoiceForm o={o} scenario={scenario} />;
     case "breakdown": return <BreakdownForm o={o} scenario={scenario} />;
     case "bars": return (
       <>
