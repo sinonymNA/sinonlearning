@@ -33,7 +33,7 @@ function Bring({ open, onClose }: { open: Open; onClose: () => void }) {
     box.current?.close();
   };
   return (
-    <dialog ref={box} aria-label={was ? `Replace ${was.name}` : "Bring in data"} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(860px,96vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--ink)]/55">
+    <dialog ref={box} aria-label={was ? `Replace ${was.name}` : "Bring in data"} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(860px,96vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{was ? `A newer file for ${was.name}` : "Bring in data"}</h2><button type="button" className={iconButton} aria-label="Close" onClick={() => box.current?.close()}><X size={18} /></button></div>
         {plan && grid && (

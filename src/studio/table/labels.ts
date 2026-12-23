@@ -4,7 +4,7 @@ import type { FontPair } from "../themes.ts";
 import type { Meta } from "../schema.ts";
 import { fitSize, linesOf, smallWidth, widthOf } from "../type.ts";
 import { unstar } from "../text.ts";
-import { things } from "./things.ts";
+import { thingOf } from "./things.ts";
 import { camAt, figure, roomFor, seen, spotOf, stageAt, tableTimes, turns, type Label, type Table } from "./acts.ts";
 import type { LookId } from "./schema.ts";
 
@@ -36,7 +36,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
   tags = []; let settled = false;
   const most = (s.act === "voyage" ? (many > 3 ? 0.74 : 0.86) : many > 6 ? 0.82 : 1) * less, widest = (tall ? 280 : many > 5 ? 250 : 330) * k * (s.act === "stacks" && s.parts.length > 5 ? 0.8 : 1);
   // Those that stand in a row share its width.
-  const row = s.act === "stacks" || (s.act === "split" && things[s.thing].cut === "strips") ? many : s.act === "pass" ? (tall && many > 3 ? Math.ceil(many / 2) : many) : 1, share = (W - 2 * margin * k) / row - 14 * k - 34 * k;
+  const row = s.act === "stacks" || (s.act === "split" && thingOf(s, s.thing).cut === "strips") ? many : s.act === "pass" ? (tall && many > 3 ? Math.ceil(many / 2) : many) : 1, share = (W - 2 * margin * k) / row - 14 * k - 34 * k;
   for (const [key, l] of all) {
     const strong = l.strong, big0 = (strong ? 74 : 56) * most * k * (tall ? 0.94 : 1), small = Math.min((strong ? 34 : 31) * Math.max(0.9, most) * less * k, ...l.sub.split(/\s+/).map((x) => (30 * k * share) / Math.max(1, smallWidth(x, f, 30 * k)))), texts = ends.flatMap(([, m]) => (m.get(key) ? [m.get(key)!] : [])), nums = texts.map((x) => x.text);
     if (s.act === "price" && key === "now") nums.push(figure(Math.max(s.from ?? 0, s.to ?? 0), s, true));

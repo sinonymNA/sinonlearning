@@ -97,7 +97,7 @@ const grounds: [string, RegExp][] = [["sea", /sea|ocean|water|naval|lake|harbo/]
 function setTable(s: Raw): void {
   if (s.act !== undefined && !(acts as readonly unknown[]).includes(s.act)) s.act = actWords.find(([, w]) => w.test(String(s.act).toLowerCase()))?.[0] ?? "show";
   for (const k of ["from", "to", "goods", "goodsThen", "buyers", "buyersThen"]) if (k in s) { const n = said(s[k]); if (n === undefined) delete s[k]; else s[k] = /goods|buyers/.test(k) ? Math.round(n) : n; }
-  const dress = (x: Raw) => { for (const [k, f] of [["thing", thingFor], ["who", folkFor]] as const) if (k in x) { const id = f(String(x[k] ?? "")); if (id) x[k] = id; else delete x[k]; } };
+  const dress = (x: Raw) => { for (const [k, f] of [["thing", thingFor], ["who", folkFor]] as const) if (k in x) { if (k === "thing" && Array.isArray(s.own) && s.own.some((o) => isRaw(o) && o.id === x[k])) continue; const id = f(String(x[k] ?? "")); if (id) x[k] = id; else delete x[k]; } };
   dress(s);
   if (typeof s.number === "number") s.number = String(s.number);
   if (!Array.isArray(s.parts)) for (const k of ["stops", "sides"]) if (Array.isArray(s[k])) { s.parts = s[k]; delete s[k]; }

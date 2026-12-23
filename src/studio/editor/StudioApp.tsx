@@ -29,6 +29,7 @@ import { openNarrator } from "./reading";
 import { unread } from "../readers";
 import { History } from "./History";
 import { Keys } from "./Keys";
+import { Maker } from "./Maker";
 import { KeepButton } from "./Pieces";
 import { pieceOf, pieceSchema } from "../kit";
 import { grouped, mates, restack, withObjects } from "../econ/edit";
@@ -377,7 +378,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
         </div>
       )}
       {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[var(--act)] pt-20"><span className={button + " !border-[var(--act)] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
-      {s.snipping && <Scissors of={s.snipping} />}
+      {s.snipping && (s.snipping.url ? <Scissors of={s.snipping} /> : <Maker />)}
       {helping && <Keys onClose={() => setHelping(false)} />}
       {s.clean && <button type="button" className={button + " fixed right-3 top-3 z-40 shadow-lg"} onClick={() => s.setClean(false)}><X size={14} /> Back to editing</button>}
       {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}

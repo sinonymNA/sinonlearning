@@ -81,8 +81,8 @@ export function Trim({ url, start, uses, onChange }: { url: string; start: numbe
             <div className="pointer-events-none flex h-full">
               {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-full flex-1 bg-cover bg-center" style={{ backgroundImage: pictures[i] ? `url(${pictures[i]})` : undefined }} />)}
             </div>
-            <div className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--ink)]/70" style={{ width: `${(start / total) * 100}%` }} />
-            <div className="pointer-events-none absolute inset-y-0 right-0 bg-[var(--ink)]/70" style={{ width: `${Math.max(0, 1 - start / total - part) * 100}%` }} />
+            <div className="pointer-events-none absolute inset-y-0 left-0 bg-black/60" style={{ width: `${(start / total) * 100}%` }} />
+            <div className="pointer-events-none absolute inset-y-0 right-0 bg-black/60" style={{ width: `${Math.max(0, 1 - start / total - part) * 100}%` }} />
             <div className="pointer-events-none absolute inset-y-0 rounded-md border-[3px] border-[var(--accent)]" style={{ left: `${(start / total) * 100}%`, width: `${Math.min(part, 1 - start / total) * 100}%` }} />
           </div>
           <input type="range" aria-label="Start of the clip" className="w-full cursor-pointer accent-[var(--act-ink)]" min={0} max={last} step={0.1} value={Math.min(last, start)} onChange={(e) => move(Number(e.target.value))} />

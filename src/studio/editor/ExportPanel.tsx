@@ -109,7 +109,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
     </button>
   );
   return (
-    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--ink)]/55">
+    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Export</h2>

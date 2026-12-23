@@ -2,16 +2,20 @@
 // from point to point. The outline tightens onto them, and two brushes put
 // back or take away whatever it got wrong.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
-import { Eraser, Paintbrush, RotateCcw, Scissors as Icon, Undo2, X } from "lucide-react";
+import { Box, Eraser, Paintbrush, RotateCcw, Scissors as Icon, Undo2, X } from "lucide-react";
 import { addMedia, playable, refOf } from "../media";
 import { withScene } from "../actions";
 import { newLayer } from "../schema";
 import type { Pt } from "../lift";
-import { area, BRUSH, lookAt, outline, snip, type Dab } from "../snip";
+import { area, BRUSH, cutAlready, cutLines, lookAt, snip, type Dab } from "../snip";
+import { keepMine } from "../table/mine";
+import { edgeColor, idFor, standUp, withThing, wobbly, type Own } from "../table/own";
 import { button, iconButton, lime } from "./fields";
 import { useStudio } from "./store";
 
-export type Snipping = { url: string; name: string; credit?: string; layer?: string };
+// `make`: what is cut out becomes a thing on the table, at one of the scene's
+// parts or as what the scene is about. `own`: the address is a file just chosen.
+export type Snipping = { url: string; name: string; credit?: string; layer?: string; make?: { part?: number }; own?: boolean };
 
 const LOUPE = 132, NEAR = 0.05;
 
@@ -29,20 +33,23 @@ export function Scissors({ of }: { of: Snipping }) {
   const [border, setBorder] = useState(true);
   const [finger, setFinger] = useState<{ at: Pt; w: number; h: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<Pt[][] | null>(null); // the edge of a picture that came without a background
   const stroke = useRef<{ from: Pt; moved: boolean } | null>(null);
-  const src = playable(of.url);
+  const src = of.own ? of.url : playable(of.url), make = of.make;
+  const [name, setName] = useState(() => (/^(img|dsc|image|photo|picture|screenshot|pxl|\d)/i.test(of.name) ? "" : of.name.replace(/[_-]+/g, " ").trim().slice(0, 40)));
 
+  const leave = () => { setSnipping(null); if (of.own) setTimeout(() => URL.revokeObjectURL(of.url), 1000); };
   useEffect(() => dialog.current?.showModal(), []);
   useEffect(() => {
     let live = true;
     const i = new Image();
     if (/^https?:/.test(src)) i.crossOrigin = "anonymous";
     i.src = src;
-    i.decode().then(() => live && setImg(i), () => live && say("This picture could not be opened. Save it to your computer and upload it first.", true));
+    i.decode().then(() => { if (!live) return; setImg(i); if (!make) return; try { const c = cutAlready(i); if (c) { setPoints(c.lines[0]); setReady(c.lines); setClosed(true); } } catch { /* another site's picture */ } }, () => live && say("This picture could not be opened. Save it to your computer and upload it first.", true));
     return () => {
       live = false;
     };
-  }, [src, say]);
+  }, [src, say, make]);
   const look = useMemo(() => {
     try {
       return img && lookAt(img);
@@ -52,15 +59,15 @@ export function Scissors({ of }: { of: Snipping }) {
   }, [img]);
   // Finding the outline takes up to a second or two, so the loop as it stands is
   // shown first, and a new stroke waits for the finger to lift.
-  const [found, setFound] = useState<{ of: unknown; loop: Pt[] } | null>(null);
+  const [found, setFound] = useState<{ of: unknown; loops: Pt[][] } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const job = useMemo(() => (closed ? { points, snug, dabs } : null), [closed, points, snug, dabs]);
   useEffect(() => {
     if (!job || !look || drawing) return;
-    const t = setTimeout(() => setFound({ of: job, loop: outline(job.points, look, job.snug, job.dabs) }), 40);
+    const t = setTimeout(() => setFound({ of: job, loops: ready && !job.dabs.length ? ready : cutLines(job.points, look, job.snug, job.dabs, !!make) }), 40);
     return () => clearTimeout(t);
-  }, [job, look, drawing]);
-  const loop = closed ? found && found.loop.length ? found.loop : points : null;
+  }, [job, look, drawing, ready, make]);
+  const loops = closed ? (found?.loops.length ? found.loops : [points]) : null;
   const fitting = closed && found?.of !== job;
 
   const ratio = img ? (img.naturalWidth || 1) / (img.naturalHeight || 1) : 1;
@@ -105,6 +112,7 @@ export function Scissors({ of }: { of: Snipping }) {
   }
   function back() {
     if (dabs.length) return setDabs(dabs.slice(0, -1));
+    if (ready) { setReady(null); setPoints([]); setSteps([]); return setClosed(false); }
     if (closed) return setClosed(false);
     const n = steps[steps.length - 1] ?? 0;
     setPoints(points.slice(0, n));
@@ -112,10 +120,19 @@ export function Scissors({ of }: { of: Snipping }) {
   }
   async function cut() {
     if (!img || !look) return say("This site does not let its pictures be cut. Save it to your computer and upload it first.", true);
-    const path = found && found.of === job && job ? found.loop : outline(points, look, snug, dabs);
+    const [path = [], ...holes] = found && found.of === job && job ? found.loops : cutLines(points, look, snug, dabs, !!make);
     if (area(path) < 0.0008) return say("Draw all the way round what you want to keep.");
     setBusy(true);
     try {
+      if (make) {
+        const out = await snip(img, path, false, holes), called = name.trim() || "My thing", m = await addMedia(out.blob, `${called}, for the table.webp`, { credit: of.credit }), small = document.createElement("canvas"), g = small.getContext("2d", { willReadFrequently: true })!, bit = await createImageBitmap(out.blob), k = 240 / Math.max(bit.width, bit.height);
+        small.width = Math.max(8, Math.round(bit.width * k)); small.height = Math.max(8, Math.round(bit.height * k)); g.drawImage(bit, 0, 0, small.width, small.height); bit.close();
+        const shape = standUp([path, ...holes], ratio), thing: Own = { id: idFor(called, shape.line, refOf(m)), name: called, ...shape, mediaUrl: refOf(m), color: edgeColor(g.getImageData(0, 0, small.width, small.height).data, small.width, small.height), round: 0.6, stand: wobbly(shape.line) };
+        void keepMine(thing).catch(() => {});
+        update((x) => withScene(x, scene.id, (s) => (s.type === "tabletop" ? withThing(s, thing.id, make.part, thing) : s) as typeof s));
+        say(`${called} is on the table.`);
+        return leave();
+      }
       const out = await snip(img, path, border);
       const m = await addMedia(out.blob, `${of.name.replace(/\.\w+$/, "")} cut-out.webp`, { credit: of.credit });
       const l = scene.layers.find((x) => x.id === of.layer);
@@ -136,7 +153,7 @@ export function Scissors({ of }: { of: Snipping }) {
         select(scene.id, lifted.id, false);
       }
       say("Cut out. Now press Pop it.");
-      setSnipping(null);
+      leave();
     } catch (e) {
       say(`That did not work. ${(e as Error).message}`, true);
       setBusy(false);
@@ -144,17 +161,17 @@ export function Scissors({ of }: { of: Snipping }) {
   }
 
   const line = (p: Pt[]) => p.map(([x, y], i) => `${i ? "L" : "M"}${(x * 100).toFixed(2)} ${(y * 100).toFixed(2)}`).join("");
-  const shown = loop ?? points;
+  const shown = loops ?? [points];
   return (
-    <dialog ref={dialog} aria-label="Scissors" onClose={() => setSnipping(null)} className="m-0 h-dvh max-h-none w-screen max-w-none bg-[var(--ink)] p-0 text-white" style={{ fontFamily: '"Studio Hanken", system-ui, sans-serif' }}>
+    <dialog ref={dialog} aria-label="Scissors" onClose={leave} className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#12211F] p-0 text-white" style={{ fontFamily: '"Studio Hanken", system-ui, sans-serif' }}>
       <div className="flex h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <header className="flex items-center gap-1 px-3 py-2">
-          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Close the scissors" onClick={() => setSnipping(null)}><X size={20} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-white/15"} aria-label="Close the scissors" onClick={leave}><X size={20} /></button>
           <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug sm:text-center" aria-live="polite">
-            {fitting && !drawing ? "Finding the edge…" : closed ? "Missed a bit? Paint over it. Then cut it out." : points.length ? "Keep going, back round to the start." : "Draw round what you want to keep, or tap from point to point."}
+            {fitting && !drawing ? "Finding the edge…" : make && ready && !dabs.length ? "This picture has no background, so the edge is already there. Give it a name." : make && closed ? "Missed a bit? Paint over it. A gap you can see through, like a handle, is taken away with the brush." : closed ? "Missed a bit? Paint over it. Then cut it out." : points.length ? "Keep going, back round to the start." : "Draw round what you want to keep, or tap from point to point."}
           </p>
-          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Step back" title="Step back" disabled={!points.length} onClick={back}><Undo2 size={19} /></button>
-          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Start over" title="Start over" disabled={!points.length} onClick={() => { setPoints([]); setSteps([]); setClosed(false); setDabs([]); setFound(null); setKeep(true); }}><RotateCcw size={18} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-white/15"} aria-label="Step back" title="Step back" disabled={!points.length} onClick={back}><Undo2 size={19} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-white/15"} aria-label="Start over" title="Start over" disabled={!points.length} onClick={() => { setPoints([]); setSteps([]); setClosed(false); setDabs([]); setFound(null); setReady(null); setKeep(true); }}><RotateCcw size={18} /></button>
         </header>
         <div className="relative min-h-0 flex-1" style={{ containerType: "size" }}>
           <div className="absolute inset-3 flex items-center justify-center" style={{ containerType: "size" }}>
@@ -163,15 +180,15 @@ export function Scissors({ of }: { of: Snipping }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- a local picture */}
               {src && <img src={src} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full" />}
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full overflow-visible">
-                {loop && <path d={`M0 0H100V100H0Z${line(loop)}Z`} fillRule="evenodd" fill="#1F1A15" fillOpacity={0.72} />}
-                {shown.length > 1 && [["#1F1A15", 5], ["#F0BE4E", 2.5]].map(([c, w]) => <path key={c} d={line(shown) + (loop ? "Z" : "")} fill="none" stroke={c as string} strokeWidth={w} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />)}
+                {loops && <path d={`M0 0H100V100H0Z${loops.map((l) => line(l) + "Z").join("")}`} fillRule="evenodd" fill="#1F1A15" fillOpacity={0.72} />}
+                {shown[0].length > 1 && [["#1F1A15", 5], ["#F0BE4E", 2.5]].map(([c, w]) => <path key={c} d={shown.map((l) => line(l) + (loops ? "Z" : "")).join("")} fill="none" stroke={c as string} strokeWidth={w} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />)}
               </svg>
               {drawing && closed && dabs.length > 0 && (
                 <svg viewBox={`0 0 ${ratio} 1`} className="pointer-events-none absolute inset-0 size-full">
                   <path d={dabs[dabs.length - 1].path.map(([x, y], i) => `${i ? "L" : "M"}${x * ratio} ${y}`).join("") + "l0 0"} fill="none" stroke={keep ? "#F0BE4E" : "#FF5A4E"} strokeOpacity={0.6} strokeWidth={BRUSH * 2 * Math.max(1, ratio)} strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
-              {points[0] && !closed && <span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[var(--accent)] bg-[var(--ink)]" style={{ left: `${points[0][0] * 100}%`, top: `${points[0][1] * 100}%` }} />}
+              {points[0] && !closed && <span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[var(--accent)] bg-[#12211F]" style={{ left: `${points[0][0] * 100}%`, top: `${points[0][1] * 100}%` }} />}
               {!closed && steps.slice(1).map((n) => points[n] && <span key={n} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)]" style={{ left: `${points[n][0] * 100}%`, top: `${points[n][1] * 100}%` }} />)}
             </div>
           </div>
@@ -185,18 +202,19 @@ export function Scissors({ of }: { of: Snipping }) {
         </div>
         <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-3 py-3">
           {closed && (
-            <div role="group" aria-label="Touch up" className="flex overflow-hidden rounded-xl border border-[var(--strong-line)]">
+            <div role="group" aria-label="Touch up" className="flex overflow-hidden rounded-xl border border-white/35">
               {([[true, "Put back", Paintbrush], [false, "Take away", Eraser]] as const).map(([on, name, I]) => (
-                <button key={name} type="button" aria-pressed={keep === on} onClick={() => setKeep(on)} className={`flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 text-[13px] font-bold ${keep === on ? "bg-[var(--paper)] text-[var(--strong)]" : "text-white hover:bg-[var(--strong-2)]"}`}><I size={16} /> {name}</button>
+                <button key={name} type="button" aria-pressed={keep === on} onClick={() => setKeep(on)} className={`flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 text-[13px] font-bold ${keep === on ? "bg-white text-[#12302F]" : "text-white hover:bg-white/15"}`}><I size={16} /> {name}</button>
               ))}
             </div>
           )}
           <div className="flex gap-x-5">
             <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[var(--accent)]" checked={snug} onChange={(e) => setSnug(e.target.checked)} /> Snap to the edge</label>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[var(--accent)]" checked={border} onChange={(e) => setBorder(e.target.checked)} /> White paper edge</label>
+            {!make && <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[var(--accent)]" checked={border} onChange={(e) => setBorder(e.target.checked)} /> White paper edge</label>}
           </div>
           {points.length > 2 && !closed && <button type="button" className={button} onClick={() => setClosed(true)}>Join the ends</button>}
-          <button type="button" className={lime + " !min-h-11 !px-6"} disabled={points.length < 3 || busy || fitting} onClick={() => void cut()}><Icon size={16} /> {busy ? "Cutting…" : "Cut it out"}</button>
+          {make && closed && <input aria-label="What it is called" placeholder="What is it?" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy && !fitting) void cut(); }} className="min-h-11 w-44 rounded-xl border border-white/35 bg-transparent px-3 text-[16px] font-semibold text-white placeholder:text-white/60 focus-visible:outline-2 focus-visible:outline-[var(--accent)]" />}
+          <button type="button" className={lime + " !min-h-11 !px-6"} disabled={points.length < 3 || busy || fitting} onClick={() => void cut()}>{make ? <Box size={16} /> : <Icon size={16} />} {busy ? "Cutting…" : make ? "Make it a thing" : "Cut it out"}</button>
         </footer>
       </div>
     </dialog>

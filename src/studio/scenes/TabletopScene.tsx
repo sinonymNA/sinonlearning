@@ -6,6 +6,8 @@ import type { SceneOf } from "../schema";
 import { camAt, seen, stageAt, type Cam, type Stage } from "../table/acts";
 import { headFor, lookOfTable, subLines, tagsFor } from "../table/labels";
 import { looks } from "../table/looks";
+import { brighten, type Own } from "../table/own";
+import { playable } from "../media";
 import { standing } from "../table/standing";
 import type { LookId } from "../table/schema";
 import { unstar } from "../text";
@@ -16,7 +18,7 @@ import { musterOf } from "../table/history";
 import { Me } from "./Me";
 import { displayType, Dressed, fitLine, label, MovingType, progress, useStyle } from "./shared";
 
-type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number; clear?: boolean }) => void };
+type World = { wake: () => Promise<void>; lost: () => boolean; photos: Map<string, HTMLCanvasElement>; readyPhoto: (img: ImageBitmap, how: typeof brighten) => HTMLCanvasElement; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number; clear?: boolean }) => void };
 let world: World | null = null, waking: Promise<void> | null = null;
 export const table = { works: true, size: 1 }; // size: how large the file being made is, next to the film
 export const wakeTable = () => (waking ??= import("../table/world.js").then(async (m) => { await (m as unknown as World).wake(); world = m as unknown as World; }).catch((e) => { console.error("No 3D here: the table stays empty.", e); if ((e as Error).name === "ChunkLoadError") waking = null; /* the file did not arrive: another scene may ask again */ else table.works = false; }));
@@ -32,6 +34,32 @@ export function useWorld(): boolean {
   return !!world;
 }
 
+// The photos on things of the author's own. A picture that has gone missing
+// leaves the thing in one plain colour, which is better than leaving it out.
+const coming = new Map<string, Promise<void>>();
+function bringPhoto(o: Own): Promise<void> | null {
+  const key = o.mediaUrl, src = playable(o.mediaUrl);
+  if (!src || !world || world.photos.has(key)) return null;
+  let p = coming.get(key);
+  if (!p) coming.set(key, (p = (async () => {
+    try { const img = await createImageBitmap(await (await fetch(src)).blob()); world!.photos.set(key, world!.readyPhoto(img, brighten)); img.close(); } catch (e) { console.error("This picture did not open", e); }
+  })()));
+  return p;
+}
+function usePhotos(own: Own[], up: boolean): number {
+  const { delayRender, continueRender } = useDelayRender(), [, again] = useState(0), all = own.map((o) => o.mediaUrl).join("|");
+  useLayoutEffect(() => {
+    if (!up || !own.length) return;
+    const jobs = own.map(bringPhoto).filter((p) => p !== null);
+    if (!jobs.length) return;
+    const handle = delayRender("Painting"); let live = true, held = true; const go = () => { if (held) continueRender(handle); held = false; };
+    void Promise.all(jobs).then(() => { if (live) again((n) => n + 1); go(); });
+    return () => { live = false; go(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `all` says what is in `own`
+  }, [all, up, delayRender, continueRender]);
+  return own.filter((o) => world?.photos.has(o.mediaUrl)).length;
+}
+
 // The small pictures on the timeline are drawn one at a time, with a breath in
 // between, so that a film full of them never holds up the page.
 export const Small = createContext(false);
@@ -41,13 +69,13 @@ const queue = (who: object, job: () => void) => { line.delete(who); line.set(who
 
 const same = (was: unknown[], ...now: unknown[]) => now.every((v, i) => v === was[i]);
 const FINE = 16, pace = { at: 0, seconds: 0, samples: 6, slow: 0, fine: 1, scene: null as unknown };
-function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; seconds: number; look: LookId }) {
+function Picture3({ scene, seconds, look, painted }: { scene: SceneOf<"tabletop">; seconds: number; look: LookId; painted: number }) {
   const { width: W, height: H } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), drawn = useRef<unknown[]>([]), scale = useCurrentScale({ dontThrowIfOutsideOfRemotion: true }), { isRendering } = useRemotionEnvironment(), small = useContext(Small);
   useLayoutEffect(() => {
     const to = canvas.current?.getContext("2d");
     if (!to || !world || world.lost()) return;
     const draw = (px: number, samples: number) => {
-      const now = [scene, seconds, look, W, H, px, samples];
+      const now = [scene, seconds, look, W, H, px, samples, painted];
       if (now.every((v, i) => v === drawn.current[i])) return;
       drawn.current = now;
       world!.draw(to, stageAt(scene, seconds, W / H), camAt(scene, seconds, W / H), look, { W, H, px, samples, seconds });
@@ -104,7 +132,7 @@ function Words({ scene, look }: { scene: SceneOf<"tabletop">; look: LookId }) {
 }
 
 export function TabletopScene({ scene: alone }: { scene: SceneOf<"tabletop"> }) {
-  const up = useWorld(), { f, told } = useStyle(), { width: W, height: H, fps } = useVideoConfig(), detail = alone.act === "voyage" ? detailOf(alone) : null, map = useMap(detail), stood = standing(alone, told.host), scene = detail && map ? charted(stood, map.land, [...map.countries.values()], detail, W / H) : stood, frame = useCurrentFrame(), look = lookOfTable(scene, told), l = looks[look], k = Math.min(W, H) / 1080;
+  const up = useWorld(), painted = usePhotos(alone.own, up), { f, told } = useStyle(), { width: W, height: H, fps } = useVideoConfig(), detail = alone.act === "voyage" ? detailOf(alone) : null, map = useMap(detail), stood = standing(alone, told.host), scene = detail && map ? charted(stood, map.land, [...map.countries.values()], detail, W / H) : stood, frame = useCurrentFrame(), look = lookOfTable(scene, told), l = looks[look], k = Math.min(W, H) / 1080;
   // What is pushed about by hand moves in steps, as it does on film.
   const seconds = l.steps ? Math.floor((frame / fps) * l.steps + 1e-6) / l.steps : frame / fps;
   const stage = stageAt(scene, seconds, W / H), cam = camAt(scene, seconds, W / H), tags = tagsFor(scene, f, W, H, l.edge), dress = useMemo(() => ({ ink: l.ink, accent: l.accent, onAccent: l.onAccent, card: l.card, onCard: l.cardInk }), [l]);
@@ -113,7 +141,7 @@ export function TabletopScene({ scene: alone }: { scene: SceneOf<"tabletop"> }) 
   const foot = [each > 1 && `Each ${scene.ground === "sea" ? "ship" : "figure"} here stands for about ${each.toLocaleString("en-US")}`, scene.invented && "Illustrative example", scene.source.trim() && `Source: ${scene.source.trim()}`].filter(Boolean).join(" · ");
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${l.back[0]}, ${l.floor ?? l.back[1]})`, overflow: "hidden" }}>
-      {up && <Picture3 scene={scene} seconds={seconds} look={look} />}
+      {up && <Picture3 scene={scene} seconds={seconds} look={look} painted={painted} />}
       {me && scene.host && <Me host={scene.host} acting={me.acting} height={meTall} flip={me.flip} print={look === "banknote" ? [l.ink, l.card] : undefined} edge={look === "collage" ? "#FFFAF0" : look === "banknote" ? l.card : null} inked={look === "comic" ? "#111111" : undefined} style={{ position: "absolute", left: me.x * W - (meTall * ME.w) / ME.h / 2, top: me.foot * H - (meTall * ME.foot) / ME.h }} />}
       {scene.act === "voyage" && (
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>

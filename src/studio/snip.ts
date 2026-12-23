@@ -1,6 +1,6 @@
 // The scissors: turns a rough loop drawn around someone into a paper cut-out.
 // The geometry is pure; only `snip` touches a canvas.
-import { dab, edgeOf, fillLoop, hints, IN, lift, OUT, type Pt } from "./lift.ts";
+import { dab, depth, edgeOf, fillLoop, hints, IN, lift, OUT, pieces, type Pt } from "./lift.ts";
 
 const gap = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -62,7 +62,9 @@ export const BRUSH = 0.022; // its radius, as a part of the picture's longest si
 
 // The line the scissors will follow, in fractions of the picture: round what
 // is inside the loop (`snug`), or exactly where the loop was drawn.
-export function outline(loop: Pt[], look: Look, snug: boolean, dabs: Dab[] = []): Pt[] {
+export const outline = (loop: Pt[], look: Look, snug: boolean, dabs: Dab[] = []): Pt[] => cutLines(loop, look, snug, dabs)[0] ?? [];
+// The same, with whatever is seen through it: the handle of a cup, the arm on a hip.
+export function cutLines(loop: Pt[], look: Look, snug: boolean, dabs: Dab[] = [], through = false): Pt[][] {
   const { w, h, px } = look, r = BRUSH * Math.max(w, h);
   const scale = (p: Pt[]) => p.map(([x, y]): Pt => [x * w, y * h]);
   const drawn = scale(loop);
@@ -70,17 +72,63 @@ export function outline(loop: Pt[], look: Look, snug: boolean, dabs: Dab[] = [])
   const size = (of: Uint8Array) => of.reduce((n, v) => n + v, 0);
   if (snug) {
     const known = hints(drawn, w, h);
+    if (through) { const bare = backdrop(px, w, h, m); bare?.forEach((v, i) => { if (v) known[i] = OUT; }); }
     for (const d of dabs) dab(known, w, h, scale(d.path), r, d.keep ? IN : OUT);
     const found = lift(px, w, h, known);
     // If next to nothing stood out from its background, the drawing is the better guide.
     if (size(found) > size(m) * 0.12) m = found;
   }
   for (const d of dabs) dab(m, w, h, scale(d.path), r, d.keep ? 1 : 0);
-  const edge = snug || dabs.length ? edgeOf(m, w, h) : drawn;
-  return edge.length < 3 ? [] : smooth(even(edge, 2), snug ? 4 : 1).map(([x, y]) => [Math.min(1, Math.max(0, x / w)), Math.min(1, Math.max(0, y / h))]);
+  if (through && snug) m = Uint8Array.from(depth(m, w, h), (d) => (d > 1 ? 1 : 0)); // a hair inside, so that no backdrop comes along
+  const edge = snug || dabs.length ? edgeOf(m, w, h) : drawn, soft = (e: Pt[]) => smooth(even(e, 2), snug ? 4 : 1).map(([x, y]): Pt => [Math.min(1, Math.max(0, x / w)), Math.min(1, Math.max(0, y / h))]);
+  return edge.length < 3 ? [] : [soft(edge), ...(through ? holesIn(m, edge, w, h).map(soft) : [])];
+}
+// Things are often photographed on a plain sheet, a table or a wall. Its colour
+// changes only slowly from one side to the other, so it can be worked out for
+// every pixel from what lies outside the loop: whatever inside looks the same
+// is backdrop too. Null when what lies outside is not plain.
+export function backdrop(px: Uint8ClampedArray, w: number, h: number, inside: Uint8Array): Uint8Array | null {
+  const base = (i: number) => { const x = (i % w) / w - 0.5, y = Math.floor(i / w) / h - 0.5; return [1, x, y, x * x, x * y, y * y]; }, out: number[] = [], N = 6;
+  for (let i = 0; i < w * h; i += 3) if (!inside[i]) out.push(i);
+  if (out.length < 300) return null;
+  let use = out, fit: number[][] = [], spread = 0;
+  const off = (i: number, b = base(i)) => Math.hypot(...[0, 1, 2].map((c) => px[i * 4 + c] - fit[c].reduce((s, v, k) => s + v * b[k], 0)));
+  for (let go = 0; go < 4; go++) { // each time without what does not belong: a label, a ruler, a shadow
+    const A = Array.from({ length: N }, () => new Array(N + 3).fill(0));
+    for (const i of use) { const b = base(i); for (let r = 0; r < N; r++) { for (let c = 0; c < N; c++) A[r][c] += b[r] * b[c]; for (let c = 0; c < 3; c++) A[r][N + c] += b[r] * px[i * 4 + c]; } }
+    for (let r = 0; r < N; r++) { A[r][r] += 1e-3; const p = A[r][r]; for (let q = 0; q < N; q++) if (q !== r) { const f = A[q][r] / p; for (let c = r; c < N + 3; c++) A[q][c] -= A[r][c] * f; } }
+    fit = [0, 1, 2].map((c) => A.map((r, k) => r[N + c] / r[k]));
+    const far = out.map((i) => off(i)), mid = [...far].sort((a, b) => a - b)[Math.floor(far.length * 0.5)], most = Math.max(9, mid * 3);
+    use = out.filter((_, k) => far[k] < most); spread = mid;
+  }
+  if (use.length < out.length * 0.55 || spread > 11) return null;
+  const near = Math.max(13, spread * 3.4), like = new Uint8Array(w * h), sure = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!inside[i]) continue; const d = off(i), step = Math.max(...[0, 1, 2].map((c) => Math.max(Math.abs(px[(i + 1) * 4 + c] - px[(i - 1) * 4 + c]), Math.abs(px[(i + w) * 4 + c] - px[(i - w) * 4 + c])))); like[i] = d < near && step < 16 ? 1 : 0; sure[i] = d < near * 0.7 && step < 10 ? 1 : 0; }
+  // In from the outside it may go anywhere; shut in by the thing itself, only where it is large and surely the same.
+  const deep = depth(like, w, h), core = Uint8Array.from(deep, (d) => (d > 1.5 ? 1 : 0)), p = pieces(Uint8Array.from(core, (v, i) => (v || !inside[i] ? 1 : 0)), w, h), open = new Set<number>(), n = p.size.map(() => 0), sum = p.size.map(() => 0), size = inside.reduce((a, v) => a + v, 0);
+  p.of.forEach((k, i) => { if (!k) return; if (!inside[i]) open.add(k); else { n[k]++; sum[k] += sure[i]; } });
+  const bare = Uint8Array.from(p.of, (k, i) => (k && inside[i] && (open.has(k) || (n[k] > size * 0.006 && sum[k] > n[k] * 0.86)) ? 1 : 0)), back = depth(bare, w, h, 1);
+  return Uint8Array.from(back, (d, i) => (inside[i] && d <= 1.5 && like[i] ? 1 : 0));
+}
+// What is empty inside an edge. Glints and specks are not holes.
+export function holesIn(m: Uint8Array, edge: Pt[], w: number, h: number): Pt[][] {
+  const whole = fillLoop(edge, w, h), size = whole.reduce((n, v) => n + v, 0), open = Uint8Array.from(whole, (v, i) => (v && !m[i] ? 1 : 0)), p = pieces(open, w, h), out: { n: number; line: Pt[] }[] = [], deep = depth(open, w, h), most = new Float32Array(p.size.length);
+  p.of.forEach((k, i) => { if (deep[i] > most[k]) most[k] = deep[i]; });
+  p.size.forEach((n, k) => { if (k && n > size * 0.004 && most[k] > Math.max(w, h) * 0.009) { const line = edgeOf(Uint8Array.from(p.of, (v) => (v === k ? 1 : 0)), w, h); if (line.length > 8) out.push({ n, line }); } });
+  return out.sort((a, b) => b.n - a.n).slice(0, 8).map((x) => x.line);
+}
+// The outline of a picture that is already cut out, or null when it is not.
+export function cutAlready(img: HTMLImageElement): { look: Look; lines: Pt[][] } | null {
+  const k = Math.min(1, LOOK / Math.max(img.naturalWidth, img.naturalHeight)), { c, g } = canvas(img.naturalWidth * k, img.naturalHeight * k), { width: w, height: h } = c;
+  g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); let n = 0;
+  for (let i = 0; i < m.length; i++) n += m[i] = px[i * 4 + 3] > 127 ? 1 : 0;
+  if (n > m.length * 0.97 || n < m.length * 0.02) return null;
+  const edge = edgeOf(m, w, h), soft = (e: Pt[]) => smooth(even(e, 2), 2).map(([x, y]): Pt => [x / w, y / h]);
+  return edge.length < 8 ? null : { look: { w, h, px }, lines: [soft(edge), ...holesIn(m, edge, w, h).map(soft)] };
 }
 
-export async function snip(img: HTMLImageElement, loop: Pt[], border: boolean): Promise<Cut> {
+export async function snip(img: HTMLImageElement, loop: Pt[], border: boolean, holes: Pt[][] = []): Promise<Cut> {
   const xs = loop.map((p) => p[0]), ys = loop.map((p) => p[1]);
   const box = { x: Math.min(...xs), y: Math.min(...ys), w: 0, h: 0 };
   box.w = Math.max(...xs) - box.x;
@@ -105,7 +153,8 @@ export async function snip(img: HTMLImageElement, loop: Pt[], border: boolean): 
     }
   }
   g.save();
-  g.clip(path);
+  for (const o of holes) { o.forEach(([x, y], i) => path[i ? "lineTo" : "moveTo"]((x - box.x) * iw * k + pad, (y - box.y) * ih * k + pad)); path.closePath(); }
+  g.clip(path, "evenodd");
   g.imageSmoothingQuality = "high";
   g.drawImage(img, pad - box.x * iw * k, pad - box.y * ih * k, iw * k, ih * k);
   g.restore();

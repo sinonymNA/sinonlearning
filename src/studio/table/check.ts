@@ -1,5 +1,4 @@
 // What a careful friend would say about a tabletop scene before it is filmed.
-import { things } from "./things.ts";
 import { figure, sharesOf, turns, type Table } from "./acts.ts";
 import { fighterOf, winnerOf } from "./history.ts";
 
@@ -40,4 +39,3 @@ export function tableNotes(s: Table & { narrationText?: string }, year?: number)
   if (numbers && !s.invented && !s.source.trim()) out.push({ kind: "Proof", text: "Say where these numbers come from, or mark them as an example." });
   return out;
 }
-export const thingName = (id: keyof typeof things) => things[id].name;

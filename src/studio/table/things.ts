@@ -2,6 +2,9 @@
 // wood, written down as outlines. Pure data and sums; world.js gives it depth
 // and light. A round thing is cut like a pie, a flat one into upright strips,
 // and a share of it is always its true share.
+import { isOwn, thingFrom, type Own, type OwnId } from "./own.ts";
+export { thingFrom };
+
 export type Pt = [number, number];
 export type Part =
   | { kind: "turn"; line: Pt[]; color: string; inside?: string; ruffle?: number; corners?: number; rough?: number; seeds?: boolean; at?: Pt } // [distance from the middle, height] from the bottom up
@@ -96,15 +99,22 @@ const make = {
   apple: { name: "Apple", words: "fruit orchard food vegetable", cut: "pie", parts: [turn("#D6301F", soft([[0, 0.12], [0.3, 0], [0.62, 0.12], [0.86, 0.62], [0.84, 1.05], [0.6, 1.38], [0.3, 1.4], [0, 1.22]]), { inside: "#FBF0CF" }), turn("#6B4327", [[0, 1.2], [0.05, 1.2], [0.07, 1.66], [0, 1.66]])] },
   clock: { name: "Clock", words: "time hours hour minutes overtime schedule", cut: "strips", parts: [flat("#2B4C8C", disc(0, 0.98, 0.98), 0, 0.34, "#C9D5EC"), flat("#FBF7EE", disc(0, 0.98, 0.82), 0.16, 0.05), flat("#22252E", box(-0.045, 0.94, 0.09, 0.62, 0.03), 0.2, 0.05), flat("#D8402F", box(-0.04, 0.93, 0.48, 0.08, 0.03), 0.22, 0.05), ...Array.from({ length: 12 }, (_, i) => flat("#22252E", disc(Math.sin((i / 12) * 6.283) * 0.68, 0.98 + Math.cos((i / 12) * 6.283) * 0.68, i % 3 ? 0.03 : 0.055, undefined, 12), 0.2, 0.04))] },
 } satisfies Record<string, Thing>;
-export type ThingId = keyof typeof make;
-export const things: Record<ThingId, Thing> = make;
-export const thingIds = Object.keys(make) as [ThingId, ...ThingId[]];
+export type MadeId = keyof typeof make; // those that come with the studio
+export type ThingId = MadeId | OwnId; // and those the author made from a photo
+export const things: Record<MadeId, Thing> = make;
+export const thingIds = Object.keys(make) as [MadeId, ...MadeId[]];
+const parcel: Thing = { name: "Something", words: "", cut: "strips", parts: [flat("#C99A63", box(-0.8, 0, 1.6, 1.2, 0.05), 0, 0.9, "#E9CFA0")] }; // where a thing of the author's has gone missing
+export function thingOf(s: { own?: Own[] }, id: ThingId): Thing {
+  if (!isOwn(id)) return make[id];
+  const o = s.own?.find((x) => x.id === id);
+  return o ? thingFrom(o) : parcel;
+}
 
 // A chatbot or a person calls it what they like.
-export function thingFor(said: string): ThingId | null {
+export function thingFor(said: string): MadeId | null {
   const s = said.toLowerCase().replace(/[^a-z ]/g, " ").trim(), one = (w: string) => w.replace(/(?<=..)s$/, "");
   if (!s) return null;
-  if (s in things) return s as ThingId;
+  if (s in things) return s as MadeId;
   const all = s.split(/\s+/).map(one), known = thingIds.map((id) => ({ id, name: things[id].name.toLowerCase(), words: things[id].words.split(" ").map(one) }));
   const hit = known.map((k) => ({ id: k.id, n: (k.name === s ? 9 : 0) + all.reduce((n, w, i) => n + (one(k.id) === w || k.name.split(/[ -]/).map(one).includes(w) ? 3 : k.words.includes(w) ? 1 : 0) * (i === all.length - 1 ? 1.2 : 1), 0) })).sort((a, b) => b.n - a.n)[0];
   return hit.n > 0 ? hit.id : null;
@@ -128,7 +138,7 @@ export function between(line: Pt[], a: number, b: number): Pt[] {
   return clip(clip(line, a, 1), b, -1);
 }
 // How much of the front of a flat thing lies left of each upright.
-const COLUMNS = 480, fronts = new Map<Thing, { w: number; sum: number[] }>();
+const COLUMNS = 480, fronts = new WeakMap<Thing, { w: number; sum: number[] }>();
 export function frontOf(t: Thing) {
   const had = fronts.get(t);
   if (had) return had;

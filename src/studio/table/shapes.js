@@ -1,9 +1,10 @@
 // The outlines of things.ts given depth: turned, sawn, carved and painted. One
 // mesh for each piece, with its paint, shine and roughness kept in the points.
 import * as THREE from "three";
-import { mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { between, folk, sawAt, things } from "./things.ts";
+import { BASE, lighter, mould } from "./own.ts";
+import { between, folk, sawAt, thingFrom, thingOf } from "./things.ts";
 
 const TAU = Math.PI * 2, rgb = new Map();
 export const paint = (hex) => { if (!rgb.has(hex)) rgb.set(hex, new THREE.Color(hex).toArray()); return rgb.get(hex); };
@@ -94,8 +95,28 @@ function seeds(bench, part, a0, a1) {
 const kept = new Map();
 export const keep = (key, make) => { let g = kept.get(key); if (g) kept.delete(key); else { g = make(); if (kept.size > 240) { const [old, first] = kept.entries().next().value; first.dispose(); kept.delete(old); } } kept.set(key, g); return g; };
 
+// A thing made from a photo. The picture lies over it as it did over the real
+// one; where the saw went through, and round nothing at all, it is plain paint
+// (the bottom edge of its picture is kept white for that).
+export const WHITE = 1 / 48;
+export const ownShape = (o, cut, fine) => keep(`${o.id}:${o.round}:${o.color}:${o.stand}:${fine}:${cut.map((c) => c.toFixed(4))}`, () => {
+  const t = thingFrom(o), whole = cut[1] - cut[0] > 0.9995, lo = whole || cut[0] < 0.0005 ? -99 : sawAt(t, cut[0]), hi = whole || cut[1] > 0.9995 ? 99 : sawAt(t, cut[1]), m = mould(o, lo, hi, fine), n = m.cut.length, g = new THREE.BufferGeometry(), inside = paint(lighter(o.color)), color = new Float32Array(n * 3).fill(1), uv = new Float32Array(n * 2), finish = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { uv[i * 2] = m.uv[i * 2]; uv[i * 2 + 1] = m.cut[i] ? WHITE * 0.4 : WHITE + (1 - WHITE) * m.uv[i * 2 + 1]; if (m.cut[i]) { color.set(inside, i * 3); finish[i * 2 + 1] = 0.3; } }
+  for (const [name, a, k] of [["position", new Float32Array(m.position), 3], ["normal", new Float32Array(m.normal), 3], ["color", color, 3], ["uv", uv, 2], ["finish", finish, 2]]) g.setAttribute(name, new THREE.BufferAttribute(a, k));
+  g.setIndex(m.index);
+  if (!o.stand) { g.computeBoundingSphere(); return g; }
+  // The base: an oval board under it, sawn where the thing is.
+  g.translate(0, BASE.high * 0.72, 0);
+  const r = Math.max(...o.line.map((p) => Math.abs(p[0]))) * BASE.wide, side = (k) => { const out = []; for (let i = 0; i <= 28; i++) { const x = Math.max(lo, -r) + ((Math.min(hi, r) - Math.max(lo, -r)) * i) / 28; out.push([x, k * BASE.deep * Math.sqrt(Math.max(0.0004, 1 - (x / r) ** 2))]); } return out; };
+  if (Math.min(hi, r) - Math.max(lo, -r) < 0.05) { g.computeBoundingSphere(); return g; }
+  const board = solid([...side(-1), ...side(1).reverse()], BASE.high, 0.02), q = board.attributes.position.count, wood = paint("#B98652"); board.rotateX(-Math.PI / 2); board.translate(0, BASE.high / 2, 0);
+  const c = new Float32Array(q * 3), v = new Float32Array(q * 2).fill(0.5), f = new Float32Array(q * 2); for (let i = 0; i < q; i++) { c.set(wood, i * 3); v[i * 2 + 1] = WHITE * 0.4; f[i * 2 + 1] = 0.15; }
+  board.setAttribute("color", new THREE.BufferAttribute(c, 3)); board.setAttribute("uv", new THREE.BufferAttribute(v, 2)); board.setAttribute("finish", new THREE.BufferAttribute(f, 2));
+  const both = mergeGeometries([g.toNonIndexed(), board]); g.dispose(); board.dispose(); both.computeBoundingSphere();
+  return both;
+});
 export const pieceShape = (id, cut) => keep(`${id}:${cut.map((c) => c.toFixed(4))}`, () => {
-  const t = things[id], bench = new Bench(), whole = cut[1] - cut[0] > 0.9995;
+  const t = thingOf({}, id), bench = new Bench(), whole = cut[1] - cut[0] > 0.9995;
   if (t.cut === "pie") {
     const [a0, a1] = whole ? [0, TAU] : [cut[0] * TAU, cut[1] * TAU];
     for (const p of t.parts) {

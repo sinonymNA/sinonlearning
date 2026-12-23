@@ -2,7 +2,8 @@
 // each thing, person and coin is, what the labels say and where the camera
 // stands. A pure function of the time, for the editor, the export and the tests.
 import type { z } from "zod";
-import { boundsOf, folkFor, sawAt, things, type FolkId, type ThingId } from "./things.ts";
+import type { Own } from "./own.ts";
+import { boundsOf, folkFor, sawAt, thingOf, type FolkId, type ThingId } from "./things.ts";
 import type { tablePartSchema, tabletopFields } from "./schema.ts";
 import type { Chart } from "./chart.ts";
 import { clashAt, groundFor, leaves, voyageAt } from "./history.ts";
@@ -22,7 +23,7 @@ export type Board = { kind: "chart"; chart: Chart } | { kind: "ground"; ground: 
 export type Kit = { drop: (key: string, thing: ThingId, at: V3, size: number, when: number, more?: Partial<Piece>) => void; label: (key: string, at: V3, text: string, sub: string, when: number, strong?: boolean) => void; figure: (n: number) => string };
 export type Label = { key: string; at: V3; text: string; sub: string; show: number; strong: boolean };
 export type Standee = { x: number; foot: number; tall: number; flip: boolean; acting: Acting }; // the author, drawn flat in front of the table
-export type Stage = { pieces: Piece[]; people: Person[]; piles: Pile[]; planks: Plank[]; labels: Label[]; props: Prop[]; beads: Bead[]; board?: Board; me?: Standee };
+export type Stage = { pieces: Piece[]; people: Person[]; piles: Pile[]; planks: Plank[]; labels: Label[]; props: Prop[]; beads: Bead[]; board?: Board; me?: Standee; own?: Own[] };
 export type Cam = { target: V3; dist: number; el: number; az: number; shift: [number, number]; aspect: number };
 export type Room = { l: number; r: number; t: number; b: number }; // where the picture may be, from 0 to 1
 
@@ -63,7 +64,7 @@ const wooden = (s: Table) => !/[$€£¥₹]/.test(s.unit) && !/coin|silver|gold
 export const personTall = (size: number) => size * 0.96;
 
 function thingsAt(s: Table, time: number, aspect: number): Stage {
-  const t = Math.max(0, time), d = s.durationInSeconds, times = tableTimes(s), tall = aspect < 0.9, b = boundsOf(things[s.thing]), out: Stage = { pieces: [], people: [], piles: [], planks: [], labels: [], props: [], beads: [] };
+  const t = Math.max(0, time), d = s.durationInSeconds, times = tableTimes(s), tall = aspect < 0.9, b = boundsOf(thingOf(s, s.thing)), out: Stage = { pieces: [], people: [], piles: [], planks: [], labels: [], props: [], beads: [], own: s.own };
   const drop = (key: string, thing: ThingId, at: V3, size: number, when: number, more: Partial<Piece> = {}) => { const u = (t - when) / 0.55; if (u <= 0) return; const land = clamp((u - 0.5) / 0.35); out.pieces.push({ key, thing, cut: [0, 1], at: [at[0], at[1] + fall(u) * 4.2, at[2]], turn: 0, tilt: 0, size, squash: 1 - 0.1 * Math.sin(land * Math.PI) * (u < 1 ? 1 : 0), ...more }); };
   const walkIn = (key: string, who: FolkId, from: V3, to: V3, size: number, when: number, i: number, more: Partial<Person> = {}) => { const u = ease((t - when) / 0.75); if (t <= when) return; const h = u < 1 ? hop(u, 4) * 0.3 * (1 - u * 0.5) : 0; out.people.push({ key, who, at: [mix(from[0], to[0], u), to[1] + h, mix(from[2], to[2], u)], turn: clamp(-to[0] * 0.12, -0.5, 0.5), lean: u < 1 ? Math.sin(u * Math.PI * 4) * 0.08 : 0, size, skin: i, ...more }); };
   const label = (key: string, at: V3, text: string, sub: string, when: number, strong = false) => { const show = back((t - when) / 0.28); if (t > when && (text || sub)) out.labels.push({ key, at, text, sub, show, strong }); };
@@ -72,13 +73,14 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
 
   if (s.act === "show") {
     const size = 1.15 * Math.min(1.25, 1.5 / Math.max(b.w, b.h * 0.8)), u = clamp(t / d);
-    drop("hero", s.thing, [0, 0, 0], size, 0.05, { turn: things[s.thing].cut === "pie" ? u * 0.7 : mix(-0.42, 0.3, ease(u)) });
+    drop("hero", s.thing, [0, 0, 0], size, 0.05, { turn: thingOf(s, s.thing).cut === "pie" ? u * 0.7 : mix(-0.42, 0.3, ease(u)) });
     s.parts.slice(0, 6).forEach((p, i) => { const side = i % 2 ? 1 : -1, x = side * (b.w * size + 0.6 + Math.floor(i / 2) * 0.72), z = 0.35 + Math.floor(i / 2) * 0.32; walkIn(`p${i}`, personOf(p, i), [side * 6, 0, z], [x, 0, z], 1.15, times.parts[i], i, { turn: -side * 0.45 }); if (p.label || p.amount) label(`p${i}`, [x, personTall(1.15) + 0.42, z], p.amount ? figure(p.amount, s) : "", p.label, times.parts[i] + 0.6, p.keep); });
     return out;
   }
 
   if (s.act === "split") {
-    const { list, sum } = sharesOf(s), cents = centsIn(list.map((p) => p.amount)), pie = things[s.thing].cut === "pie", first = Math.min(...list.map((p) => times.parts[p.i]), d), size = pie ? 1.3 / b.w : 1.75 / b.w;
+    out.own = s.own?.map((o) => ({ ...o, stand: false })); // the base would be sawn up with it
+    const { list, sum } = sharesOf(s), cents = centsIn(list.map((p) => p.amount)), pie = thingOf(s, s.thing).cut === "pie", first = Math.min(...list.map((p) => times.parts[p.i]), d), size = pie ? 1.3 / b.w : 1.75 / b.w;
     if (!list.length) { drop("whole", s.thing, [0, 0, 0], size, 0); return out; }
     const born = fall(t / 0.55) * 4.2, alive = t > 0 || time === 0, arrive = (k: number) => Math.min(0.15 + k * 0.08, Math.max(0, first - 0.75));
     if (first > 0.9) { const gone = 1 - ease((t - first) / 0.25); if (gone > 0 && t > 0.45) out.labels.push({ key: "whole", at: [0, b.h * size + 0.25, 0], text: figure(sum, s, cents), sub: "", show: gone * back((t - 0.45) / 0.28), strong: true }); }
@@ -101,7 +103,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
       });
     } else {
       const gap = 0.24; let u0 = 0;
-      const strips = list.map((p) => { const lo = sawAt(things[s.thing], u0), hi = sawAt(things[s.thing], u0 + p.share); u0 += p.share; return { p, cut: [u0 - p.share, Math.min(1, u0)] as [number, number], mid: ((lo + hi) / 2) * size, half: ((hi - lo) / 2) * size }; });
+      const strips = list.map((p) => { const lo = sawAt(thingOf(s, s.thing), u0), hi = sawAt(thingOf(s, s.thing), u0 + p.share); u0 += p.share; return { p, cut: [u0 - p.share, Math.min(1, u0)] as [number, number], mid: ((lo + hi) / 2) * size, half: ((hi - lo) / 2) * size }; });
       const room = strips.map((x) => Math.max(x.half * 2, 0.62) + gap), wide = room.reduce((m, x) => m + x, 0); let x0 = -wide / 2;
       strips.forEach(({ p, cut, mid }, k) => {
         const seat = x0 + room[k] / 2; x0 += room[k];
@@ -119,7 +121,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
     const n = s.parts.length, most = Math.max(...s.parts.map((p) => p.amount), 1e-9), step = Math.min(1.5, (tall ? 4.4 : 7.6) / Math.max(1, n)), cents = centsIn(s.parts.map((p) => p.amount));
     s.parts.forEach((p, i) => {
       const x = (i - (n - 1) / 2) * step, high = (p.amount / most) * TALLEST, when = times.parts[i], u = ease((t - when) / Math.min(1.1, 0.35 + high * 0.4));
-      if (p.thing) { const q = boundsOf(things[p.thing]), k = 0.46 / Math.max(q.w, q.h / 1.8); drop(`t${i}`, p.thing, [x, 0, 1.02], k, Math.max(0, when - 0.5), { turn: -x * 0.06 }); }
+      if (p.thing) { const q = boundsOf(thingOf(s, p.thing)), k = 0.46 / Math.max(q.w, q.h / 1.8); drop(`t${i}`, p.thing, [x, 0, 1.02], k, Math.max(0, when - 0.5), { turn: -x * 0.06 }); }
       else walkIn(`p${i}`, personOf(p, i), [x * 2.2, 0, 5.5], [x, 0, 1.08], 1.05, Math.max(0, Math.min(when - 0.6, 0.1 + i * 0.08)), i, { keep: p.keep });
       out.piles.push({ key: `p${i}`, at: [x, 0, 0], tall: high, coins: Math.max(1, Math.round(high / COIN)), up: t > when ? u : 0, wood: wooden(s), tone: i, keep: p.keep });
       label(`p${i}`, [x, high + 0.2, 0], figure(p.amount, s, cents), p.note || p.label, when + 0.3, p.keep);
@@ -180,7 +182,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
   out.planks.push({ key: "wedge", at: [0, 0, 0], size: [0.9, top - 0.06, 1], tilt: 0, tone: "wedge" }, { key: "plank", at: [0, top, 0], size: [arm * 2 + 1.5, 0.13, 1.15], tilt, tone: "wood" });
   ([[l, -1], [r, 1]] as const).forEach(([p, side], i) => {
     if (!p) return;
-    const id = p.thing ?? (i ? "coin" : s.thing), q = boundsOf(things[id]), size = (tall ? 0.72 : 0.88) / Math.max(q.w, q.h * 0.62), x = side * arm, at: V3 = [Math.cos(tilt) * x - Math.sin(tilt) * 0.065, top + Math.sin(tilt) * x + Math.cos(tilt) * 0.065, 0], when = Math.max(0, times.parts[i] - 0.3);
+    const id = p.thing ?? (i ? "coin" : s.thing), q = boundsOf(thingOf(s, id)), size = (tall ? 0.72 : 0.88) / Math.max(q.w, q.h * 0.62), x = side * arm, at: V3 = [Math.cos(tilt) * x - Math.sin(tilt) * 0.065, top + Math.sin(tilt) * x + Math.cos(tilt) * 0.065, 0], when = Math.max(0, times.parts[i] - 0.3);
     drop(`t${i}`, id, at, size, when, { tilt, keep: p.keep }); label(`p${i}`, [at[0] - Math.sin(tilt) * q.h * size, at[1] + q.h * size + 0.18, 0], p.amount ? figure(p.amount, s, cents) : p.note ? p.label : p.label, p.amount ? p.note || p.label : p.note, when + 0.5, p.keep);
   });
   return out;
@@ -191,7 +193,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
 // whole figure is, all from 0 to 1 of the picture.
 export function spotOf(s: Table, aspect: number): { x: number; foot: number; tall: number } | null {
   if (!s.host || !s.side) return null;
-  const pie = s.act === "split" && things[s.thing].cut === "pie", spot = aspect < 0.9 ? (s.act === "voyage" || s.act === "clash" ? { x: 0.24, foot: 0.82, tall: 0.29 } : { x: 0.2, foot: 0.805, tall: 0.22 }) : aspect > 1.2 ? { x: pie ? 0.15 : 0.12, foot: 0.9, tall: pie ? 0.37 : 0.58 } : { x: 0.14, foot: 0.86, tall: 0.4 };
+  const pie = s.act === "split" && thingOf(s, s.thing).cut === "pie", spot = aspect < 0.9 ? (s.act === "voyage" || s.act === "clash" ? { x: 0.24, foot: 0.82, tall: 0.29 } : { x: 0.2, foot: 0.805, tall: 0.22 }) : aspect > 1.2 ? { x: pie ? 0.15 : 0.12, foot: 0.9, tall: pie ? 0.37 : 0.58 } : { x: 0.14, foot: 0.86, tall: 0.4 };
   return s.side === "left" ? spot : { ...spot, x: 1 - spot.x };
 }
 // What the host does by itself: it looks on, points at the first thing that
@@ -220,7 +222,7 @@ export function seen(c: Cam, [x, y, z]: V3): [number, number, number] {
   return [0.5 + ((dot(p, right) * k) / c.aspect + c.shift[0]) / 2, 0.5 - (dot(p, up) * k + c.shift[1]) / 2, deep];
 }
 export const FOV = (27 * Math.PI) / 180;
-const plainRoom = (s: Table, aspect: number): Room => { const words = s.headline.trim() || (s.act === "show" && s.number.trim()), tall = aspect < 0.9, big = s.act === "show" && !!s.number.trim(); if (aspect > 1.2 && s.act === "split" && things[s.thing].cut === "pie") return { l: words ? 0.36 : 0.12, r: words ? 0.93 : 0.88, t: 0.19, b: 0.855 }; return aspect > 1.2 && big ? { l: 0.46, r: 0.94, t: 0.13, b: 0.87 } : { l: tall ? 0.105 : 0.07, r: tall ? 0.895 : 0.93, t: (words ? (tall ? (big ? 0.4 : 0.27) : aspect > 1.2 ? 0.275 : 0.315) : 0.12) + (s.act === "show" && !s.parts.length ? 0 : 0.045), b: s.act === "crowd" ? 0.76 : tall ? 0.8 : 0.85 }; };
+const plainRoom = (s: Table, aspect: number): Room => { const words = s.headline.trim() || (s.act === "show" && s.number.trim()), tall = aspect < 0.9, big = s.act === "show" && !!s.number.trim(); if (aspect > 1.2 && s.act === "split" && thingOf(s, s.thing).cut === "pie") return { l: words ? 0.36 : 0.12, r: words ? 0.93 : 0.88, t: 0.19, b: 0.855 }; return aspect > 1.2 && big ? { l: 0.46, r: 0.94, t: 0.13, b: 0.87 } : { l: tall ? 0.105 : 0.07, r: tall ? 0.895 : 0.93, t: (words ? (tall ? (big ? 0.4 : 0.27) : aspect > 1.2 ? 0.275 : 0.315) : 0.12) + (s.act === "show" && !s.parts.length ? 0 : 0.045), b: s.act === "crowd" ? 0.76 : tall ? 0.8 : 0.85 }; };
 export function roomFor(s: Table, aspect: number): Room {
   const r = plainRoom(s, aspect), spot = spotOf(s, aspect);
   if (!spot) return r;
@@ -233,12 +235,12 @@ const cams = new WeakMap<Table, Map<number, Cam>>();
 export function camFor(s: Table, aspect: number): Cam {
   const had = cams.get(s)?.get(aspect);
   if (had) return had;
-  const pie = things[s.thing].cut === "pie", el = ({ show: pie ? 0.36 : 0.2, split: pie ? (aspect < 0.9 ? 0.86 : 0.76) : 0.36, stacks: 0.28, price: 0.26, pass: aspect < 0.9 && s.parts.length > 3 ? 0.52 : 0.4, crowd: 0.42, scale: 0.18, voyage: aspect < 0.9 ? 0.98 : 0.86, clash: aspect < 0.9 ? 0.6 : 0.5 } as const)[s.act], points: V3[] = [];
+  const pie = thingOf(s, s.thing).cut === "pie", el = ({ show: pie ? 0.36 : 0.2, split: pie ? (aspect < 0.9 ? 0.86 : 0.76) : 0.36, stacks: 0.28, price: 0.26, pass: aspect < 0.9 && s.parts.length > 3 ? 0.52 : 0.4, crowd: 0.42, scale: 0.18, voyage: aspect < 0.9 ? 0.98 : 0.86, clash: aspect < 0.9 ? 0.6 : 0.5 } as const)[s.act], points: V3[] = [];
   const t = tableTimes(s);
   for (const at of turns(s) ? [Math.max(1.6, t.turn - 0.01), s.durationInSeconds, s.durationInSeconds + 9] : [s.durationInSeconds, s.durationInSeconds + 9]) {
     const g = thingsAt(s, at, aspect);
     if (g.board) { const [w, d] = g.board.kind === "chart" ? [g.board.chart.w, g.board.chart.d] : groundFor(aspect), up = g.board.kind === "chart" ? 0.5 : 1.25; for (const x of [-w / 2, w / 2]) points.push([x, 0, d / 2], [x, up, -d / 2]); continue; }
-    for (const p of g.pieces) { const th = things[p.thing], b = boundsOf(th), part = p.cut[1] - p.cut[0] < 0.999;
+    for (const p of g.pieces) { const th = thingOf(s, p.thing), b = boundsOf(th), part = p.cut[1] - p.cut[0] < 0.999;
       if (part && th.cut === "pie") for (let i = 0; i <= 6; i++) { const a = (p.cut[0] + ((p.cut[1] - p.cut[0]) * i) / 6) * Math.PI * 2; for (const y of [0, b.h]) points.push([p.at[0] + Math.cos(a) * b.w * p.size, y * p.size, p.at[2] + Math.sin(a) * b.w * p.size]); }
       else { const [lo, hi] = part ? [sawAt(th, p.cut[0]), sawAt(th, p.cut[1])] : [-b.w, b.w]; for (const x of [lo, hi]) for (const y of [0, b.h]) for (const z of [-b.d, b.d]) points.push([p.at[0] + (Math.cos(p.tilt) * x - Math.sin(p.tilt) * y) * p.size, Math.min(p.at[1], 3) + (Math.sin(p.tilt) * x + Math.cos(p.tilt) * y) * p.size, p.at[2] + z * p.size]); } }
     for (const p of g.people) if (Math.abs(p.at[0]) < 6.5) for (const y of [0, personTall(p.size) + 0.12]) for (const x of [-0.2, 0.2]) points.push([p.at[0] + x * p.size, y, p.at[2]]);

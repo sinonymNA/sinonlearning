@@ -3,13 +3,13 @@
 // soft and the corners dark. The printed looks take the light found this way
 // and ink it. Nothing here decides anything; acts.ts says where it all is.
 import * as THREE from "three";
-import { beadShape, blockShape, chartShape, coinShape, groundShape, paint, personShape, pieceShape, plankShape, propShape } from "./shapes.js";
+import { beadShape, blockShape, chartShape, coinShape, groundShape, ownShape, paint, WHITE, personShape, pieceShape, plankShape, propShape } from "./shapes.js";
 import { GROUND, LAND, SEA } from "./history.ts";
 import { FOV } from "./acts.ts";
 import { looks } from "./looks.ts";
 import { sheetFor } from "./sheets.js";
 
-let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, quad, screen, passes, targets = {}, room, coins, blocks, coinsLow, blocksLow, beads, beadsLow, pool = [], sheets = new Map();
+let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, quad, screen, passes, targets = {}, room, coins, blocks, coinsLow, blocksLow, beads, beadsLow, pool = [], sheets = new Map(), skins = new Map();
 const COINS = 360, SAMPLES = 16, DUST = { wake: "#FFFFFF", track: "#C2342C", dust: "#D8C39C", smoke: "#F4F2EE" };
 const HASH = `float h3(ivec3 p){ uint h = uint(p.x)*374761393u ^ uint(p.y)*668265263u ^ uint(p.z)*2246822519u; h = (h ^ (h >> 13u))*1274126177u; return float((h ^ (h >> 16u)) & 0xffffffu)/16777215.0; }
 float vn(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); ivec3 q=ivec3(i); return mix(mix(mix(h3(q),h3(q+ivec3(1,0,0)),f.x),mix(h3(q+ivec3(0,1,0)),h3(q+ivec3(1,1,0)),f.x),f.y),mix(mix(h3(q+ivec3(0,0,1)),h3(q+ivec3(1,0,1)),f.x),mix(h3(q+ivec3(0,1,1)),h3(q+ivec3(1,1,1)),f.x),f.y),f.z); }`;
@@ -133,6 +133,30 @@ export async function wake() {
   };
   gl = made;
 }
+// The pictures on things made from photos: each has a coat of its own for the lit
+// and for the printed looks. `photo` is a canvas, or null when there is none.
+export const photos = new Map();
+const plain = (color) => { const c = document.createElement("canvas"); c.width = 4; c.height = 96; const g = c.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, 4, 94); g.fillStyle = "#FFFFFF"; g.fillRect(0, 94, 4, 2); return c; };
+function skinOf(o) {
+  const photo = photos.get(o.mediaUrl) ?? null, key = photo ? o.mediaUrl : o.color; let k = skins.get(key);
+  if (k) skins.delete(key);
+  else {
+    const map = new THREE.CanvasTexture(photo ?? plain(o.color)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+    k = { map, lit: dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, map, roughness: 0.4, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.18, envMap: room })), flat: new THREE.MeshBasicMaterial({ vertexColors: true, map }) };
+    if (skins.size > 14) { const [old, first] = skins.entries().next().value; first.map.dispose(); first.lit.dispose(); first.flat.dispose(); skins.delete(old); }
+  }
+  k.lit.clearcoat = paints.clearcoat; k.lit.envMapIntensity = paints.envMapIntensity; skins.set(key, k); return k;
+}
+// A photo made ready: the paint runs on past its edge, so that no dark line shows, and there is white under it for the sawn sides.
+export function readyPhoto(img, brighten) {
+  const k = Math.min(1, 1100 / Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width * k)), h = Math.max(8, Math.round(img.height * k)), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), strip = Math.ceil((h * WHITE) / (1 - WHITE)), all = document.createElement("canvas"), a = all.getContext("2d");
+  c.width = w; c.height = h; g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, h);
+  const was = g.getImageData(0, 0, w, h); was.data.set(brighten(was.data)); g.putImageData(was, 0, 0);
+  all.width = w; all.height = h + strip; a.imageSmoothingQuality = "high";
+  for (const r of [24, 12, 6, 3, 1.5]) for (let i = 0; i < 12; i++) a.drawImage(c, Math.cos(i * 0.5236) * r, Math.sin(i * 0.5236) * r);
+  a.drawImage(c, 0, 0); a.globalCompositeOperation = "destination-over"; a.fillStyle = "#8A8378"; a.fillRect(0, 0, w, h); a.globalCompositeOperation = "source-over"; a.fillStyle = "#FFFFFF"; a.fillRect(0, h, w, strip);
+  return all;
+}
 export const lost = () => !!gl && gl.getContext().isContextLost();
 
 const half = (i, b) => { let r = 0, f = 1; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -147,13 +171,14 @@ const pass = (m, to, clear) => { quad.material = m; gl.setRenderTarget(to); if (
 function build(stage, reflect) {
   let used = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const x of pool) { x.visible = false; x.userData.low.visible = false; }
-  const put = (shape, at, turn, tilt, lean, size, squash, tag) => {
+  const put = (shape, at, turn, tilt, lean, size, squash, tag, skin = null) => {
     let x = pool[used]; if (!x) { x = new THREE.Mesh(shape, paints); x.castShadow = x.receiveShadow = true; const low = new THREE.Mesh(shape, paints); x.userData.low = low; low.frustumCulled = false; scene.add(x); mirror.add(low); pool.push(x); }
-    x.geometry = x.userData.low.geometry = shape; x.position.set(...at); x.rotation.set(lean, turn, tilt, "ZYX"); const wide = 1 / Math.sqrt(squash); x.scale.set(size * wide, size * squash, size * wide); x.visible = true; x.userData.id = 0.02 + ((used * 37) % 89) / 100; x.userData.tag = tag; used++;
+    x.geometry = x.userData.low.geometry = shape; x.position.set(...at); x.rotation.set(lean, turn, tilt, "ZYX"); const wide = 1 / Math.sqrt(squash); x.scale.set(size * wide, size * squash, size * wide); x.visible = true; x.userData.id = 0.02 + ((used * 37) % 89) / 100; x.userData.tag = tag; x.userData.skin = skin; x.userData.low.material = skin?.lit ?? paints; used++;
     if (reflect) { const l = x.userData.low; l.position.copy(x.position); l.rotation.copy(x.rotation); l.scale.copy(x.scale); l.visible = true; }
   };
   if (stage.board) put(stage.board.kind === "chart" ? chartShape(stage.board.chart, SEA, LAND) : groundShape(stage.board.ground, stage.board.w, stage.board.d, SEA, GROUND), [0, 0, 0], 0, 0, 0, 1, 1, 0.5);
-  for (const p of stage.pieces) put(pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.tag ?? (p.keep ? 1 : 0.5));
+  const mine = stage.pieces.filter((p) => p.thing.startsWith("own:")).length > 4 ? 60 : 104;
+  for (const p of stage.pieces) { const o = p.thing.startsWith("own:") && stage.own?.find((x) => x.id === p.thing); put(o ? ownShape(o, p.cut, mine) : pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.tag ?? (p.keep ? 1 : 0.5), o ? skinOf(o) : null); }
   for (const p of stage.people) put(personShape(p.who, p.skin, p.coat, p.armed), p.at, p.turn, p.lean, 0, p.size, 1, p.tag ?? (p.keep ? 0.2 : 0.1));
   for (const p of stage.props) if (p.size > 0.01) put(propShape(p.kind, p.color, p.flip), p.at, p.turn, p.tilt, p.kind === "burst" ? -0.45 : 0, p.size, 1, p.kind === "burst" ? 1 : 0.6);
   for (const p of stage.planks) put(plankShape(p.tone, p.size), p.at, 0, p.tilt, 0, 1, 1, 0.3);
@@ -171,7 +196,7 @@ function build(stage, reflect) {
   sum(coins, coinsLow, a); sum(blocks, blocksLow, b); sum(beads, beadsLow, d);
 }
 const solidOnes = () => [...pool.filter((x) => x.visible), coins, blocks, beads];
-function wear(kind) { for (const x of solidOnes()) x.material = kind; floor.material = kind === light ? floor.userData.white : floor.userData.colour; floor.visible = kind === paints || kind === light; }
+function wear(kind) { for (const x of solidOnes()) x.material = (x.userData.skin && (kind === paints ? x.userData.skin.lit : kind === flat && x.userData.skin.flat)) || kind; floor.material = kind === light ? floor.userData.white : floor.userData.colour; floor.visible = kind === paints || kind === light; }
 
 export function draw(to, stage, cam, lookId, how) {
   const { W, H, px, samples = SAMPLES, seconds, clear = false } = how, look = looks[lookId], lit = look.kind === "lit", w = Math.max(16, Math.round(W * px)), h = Math.max(16, Math.round(H * px)), N = Math.max(1, samples), K = lit ? 0 : Math.max(2, Math.ceil(samples / 2.6));

@@ -1,7 +1,7 @@
 // The two acts of history on the table: a journey over a map, and two sides
 // that meet. Like acts.ts it only says where everything is at a moment.
 import { boats, onLeg, type Chart } from "./chart.ts";
-import { boundsOf, folkFor, things, type FolkId, type ThingId } from "./things.ts";
+import { boundsOf, folkFor, thingOf, type FolkId, type ThingId } from "./things.ts";
 import type { Bead, Kit, Prop, Stage, Table, V3 } from "./acts.ts";
 
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n)), ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -16,7 +16,7 @@ export const leaves = (parts: number[], i: number) => { const gap = parts[i] - p
 
 export function voyageAt(s: Table, t: number, times: { parts: number[] }, out: Stage, { drop, label, figure }: Kit) {
   const c: Chart | undefined = s.chart; if (!c || !c.stops.length) return;
-  const n = Math.min(s.parts.length, c.stops.length), at = times.parts, size = (th: ThingId, wide: number) => wide / (boundsOf(things[th]).w * 2), wide = c.w > 5 ? 1.12 : 0.86;
+  const n = Math.min(s.parts.length, c.stops.length), at = times.parts, size = (th: ThingId, wide: number) => wide / (boundsOf(thingOf(s, th)).w * 2), wide = c.w > 5 ? 1.12 : 0.86;
   out.board = { kind: "chart", chart: c };
   const floor = (x: number, z: number) => (c.wetAt(x, z) ? SEA : LAND);
   let leg = 0; while (leg + 1 < n && t >= leaves(at, leg + 1)) leg++; // on its way to stop `leg`, or resting there

@@ -8,10 +8,11 @@ import { boats, stopAt } from "../table/chart";
 import { tableExamples } from "../table/examples";
 import { fighterOf, mounted, musterOf, winnerOf } from "../table/history";
 import { acts, lookIds, tablePartSchema, type Act, type LookId, type TableGround, type TableRide } from "../table/schema";
-import { folkIds, thingIds, things, type FolkId, type ThingId } from "../table/things";
+import { folkIds, things, type FolkId } from "../table/things";
 import { CheckField, ChoiceField, NumberField, Section, SelectField, TextField } from "./fields";
 import { countryList, PlaceFinder } from "./forms";
 import { savedHost } from "../host";
+import { OwnThing, ThingField } from "./Maker";
 import { useStudio } from "./store";
 import { PosePicker } from "./You";
 
@@ -23,7 +24,7 @@ export const actNames: Record<Act, [string, string]> = {
 const rides: readonly (readonly [TableRide, string])[] = [["auto", "Ship at sea, camel on land"], ["sailship", "Sailing ship"], ["junk", "Chinese junk"], ["steamship", "Steamship"], ["ship", "Container ship"], ["camel", "Camel"], ["horse", "Horse"], ["wagon", "Wagon"], ["train", "Train"]];
 const grounds: readonly (readonly [TableGround, string])[] = [["field", "A green field"], ["sand", "Desert"], ["snow", "Snow"], ["sea", "At sea"], ["wall", "A city wall, defended from the right"]];
 const note = "text-[12px] leading-snug text-[var(--ink-2)]", small = "flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--act)]";
-const allThings = thingIds.map((id) => [id, things[id].name] as const).sort((a, b) => a[1].localeCompare(b[1])), people = folkIds.map((id) => [id, id[0].toUpperCase() + id.slice(1)] as const);
+const people = folkIds.map((id) => [id, id[0].toUpperCase() + id.slice(1)] as const);
 
 export function LookSwatches({ value, onPick, auto }: { value: LookId | "auto"; onPick: (v: LookId | "auto") => void; auto: string }) {
   return (
@@ -61,7 +62,7 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
           ))}
         </div>
         <SelectField label="Start from an example" value="" options={[["", "Choose one"], ...tableExamples.map((e) => [e.id, `${e.name}: ${e.about.toLowerCase()}`] as const)]} onChange={(id) => { const e = tableExamples.find((x) => x.id === id); if (e) example(e); }} />
-        {act !== "stacks" && !story && <SelectField label={act === "scale" ? "On the left, if not chosen below" : "The thing"} value={scene.thing} options={allThings} onChange={(thing) => set({ thing: thing as ThingId })} />}
+        {act !== "stacks" && !story && <><ThingField label={act === "scale" ? "On the left, if not chosen below" : "The thing"} value={scene.thing} /><OwnThing id={scene.thing} /></>}
         <TextField label="Headline" value={scene.headline} placeholder="*Star* words to highlight them" onChange={(headline) => set({ headline })} />
         {act === "show" && <TextField label="Big number" value={scene.number} placeholder="$15" onChange={(number) => set({ number })} />}
       </Section>
@@ -91,7 +92,7 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
                 {!at && p.label.trim() && <p className="text-[12px] font-bold leading-snug text-[var(--act-ink)]">“{p.label}” is not on my list of places, so it is left out until you say where it is.</p>}
                 {(!at && p.label.trim()) || p.coords ? <PlaceFinder label={p.coords ? "Move it to" : "It is near"} onPick={(q) => part(i, { coords: q.coords }, "c")} /> : null}
                 <TextField label="What happens here" value={p.note} placeholder="Opium comes aboard" onChange={(n) => part(i, { note: n }, "n")} />
-                <SelectField label="Picks up" value={p.thing ?? ""} options={[["", "Nothing"], ...allThings]} onChange={(v) => part(i, { thing: v || undefined }, "t")} />
+                <ThingField label="Picks up" value={p.thing} part={i} empty="Nothing" /><OwnThing id={p.thing} />
                 <CheckField label="This is the one that matters" checked={p.keep} onChange={(keep) => part(i, { keep }, "k")} />
               </div>
             );
@@ -130,9 +131,10 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
               {act !== "crowd" && <>
                 <div className="flex gap-2">
                   <NumberField label={act === "pass" ? "Price at this point" : "Amount"} value={p.amount} min={0} max={1e12} step={0.5} onChange={(amount) => part(i, { amount }, "a")} />
-                  {act === "scale" || act === "stacks" ? <SelectField label="Thing" value={p.thing ?? ""} options={[["", act === "scale" ? "The same" : "A person"], ...allThings]} onChange={(v) => part(i, { thing: v || undefined }, "t")} /> : null}
+                  {act === "scale" || act === "stacks" ? <ThingField label="Thing" value={p.thing} part={i} empty={act === "scale" ? "The same" : "A person"} /> : null}
                   {act !== "scale" && !p.thing && <SelectField label="Person" value={p.who ?? ""} options={[["", "From the name"], ...people]} onChange={(v) => part(i, { who: (v || undefined) as FolkId | undefined }, "w")} />}
                 </div>
+                {(act === "scale" || act === "stacks") && <OwnThing id={p.thing} />}
                 {act === "split" && whole > 0 && p.amount > 0 && <p className={note}>{Math.round((p.amount / whole) * 1000) / 10}% of {figure(whole, scene)}. The slice is cut to this size.</p>}
                 <CheckField label="This is the one that matters" checked={p.keep} onChange={(keep) => part(i, { keep }, "k")} />
               </>}

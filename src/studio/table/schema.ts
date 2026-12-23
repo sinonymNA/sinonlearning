@@ -3,6 +3,7 @@
 // worked out in acts.ts, and how it looks is a coat of paint (looks.ts).
 import { z } from "zod";
 import { poses } from "../host.ts";
+import { MOST, ownSchema } from "./own.ts";
 import { folkIds, thingIds } from "./things.ts";
 
 export const acts = ["show", "split", "stacks", "price", "pass", "crowd", "scale", "voyage", "clash"] as const;
@@ -16,11 +17,12 @@ export type TableRide = (typeof rideIds)[number];
 export const groundIds = ["field", "sand", "snow", "sea", "wall"] as const;
 export type TableGround = (typeof groundIds)[number];
 
+const aThing = z.union([z.enum(thingIds), ownSchema.shape.id]);
 export const tablePartSchema = z.object({
   label: z.string().default(""),
   amount: z.number().min(0).max(1e13).default(0),
   who: z.enum(folkIds).optional(), // who stands there; left out, it follows from the label
-  thing: z.enum(thingIds).optional(), // what lies there; for a side in a fight its kind of ship, or a horse to ride
+  thing: aThing.optional(), // what lies there; for a side in a fight its kind of ship, or a horse to ride
   note: z.string().default(""), // a few words under the number
   keep: z.boolean().default(false), // the share, stack or stop the story is about
   coords: z.tuple([z.number().min(-180).max(180), z.number().min(-85).max(85)]).optional(), // where a stop is; left out, it is looked up by its name
@@ -29,7 +31,8 @@ export const tablePartSchema = z.object({
 export const tabletopFields = {
   act: z.enum(acts).default("show"),
   look: z.enum(["auto", ...lookIds]).default("auto"), // auto: the look of the whole video
-  thing: z.enum(thingIds).default("coin"),
+  thing: aThing.default("coin"),
+  own: z.array(ownSchema).max(MOST).default([]), // the author's own things that stand in this scene
   headline: z.string().default(""),
   number: z.string().default(""), // set large, when a thing is shown
   unit: z.string().default("$"),
