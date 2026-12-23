@@ -597,6 +597,152 @@ const tests = {
     await other.close(); await close()
     return 'with no internet: a file brought in, a number changed, saved as one file and opened in an empty browser, the same to the letter'
   },
+  async captions() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    await tool(page, 'Script')
+    await page.locator('summary', { hasText: /^Captions/ }).click()
+    // Something that is not captions changes nothing.
+    const before = await board(page)
+    await tool(page, 'Script'); await page.locator('summary', { hasText: /^Captions/ }).click()
+    await page.getByLabel('Bring in captions, SRT or VTT').setInputFiles({ name: 'wrong.srt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+    await page.getByText('This is not a captions file').waitFor()
+    assert.deepEqual(await board(page), before)
+    await tool(page, 'Script'); await page.locator('summary', { hasText: /^Captions/ }).click()
+    await page.getByLabel('Bring in captions, SRT or VTT').setInputFiles({ name: 'mine.srt', mimeType: 'text/plain', buffer: Buffer.from('1\n00:00:01,000 --> 00:00:03,000\nA burger costs fifteen dollars.\n\n2\n00:00:10,000 --> 00:00:13,500\nMost of it is already spent.\n') })
+    await page.getByText('2 captions from mine.srt.').waitFor()
+    await seek(page, 2)
+    assert.match(await frame(page), /fifteen dollars/)
+    await seek(page, 11)
+    assert.match(await frame(page), /already spent/)
+    // Pulled along the timeline, and typed over.
+    const one = page.getByRole('button', { name: /^Caption at 10.0 seconds/ }), b = await one.boundingBox(), from = [b.x + b.width / 2, b.y + b.height / 2]
+    await drag(page, from, [from[0] + 60, from[1]])
+    const moved = (await board(page)).scenes.flatMap((x) => x.captions).find((c) => /already/.test(c.text))
+    assert.ok(moved.to - moved.at > 3.4 && moved.to - moved.at < 3.6)
+    await tool(page, 'Script')
+    await page.getByRole('textbox', { name: /^Caption at 0:01/ }).fill('Fifteen dollars, gone.')
+    await seek(page, 2)
+    assert.match(await frame(page), /Fifteen dollars, gone/)
+    const wait = page.waitForEvent('download')
+    await button(page, 'Save VTT').click()
+    const file = await (await (await wait).createReadStream()).toArray(), text = Buffer.concat(file).toString()
+    assert.match(text, /^WEBVTT\n\n00:00:01\.000 --> 00:00:03\.000\nFifteen dollars, gone\.\n/)
+    assert.doesNotMatch(text, /00:00:10\.000/)
+    await saved(page)
+    await close()
+    return 'a wrong file changes nothing; SRT brought in, seen, dragged, typed over, saved as WebVTT'
+  },
+  async rhythm() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    // A marker by keyboard, named, and something that snaps to it.
+    await seek(page, 6)
+    await page.keyboard.press('m')
+    await page.getByRole('button', { name: /^Marker without a name/ }).click()
+    await page.getByLabel('Name of the marker').fill('She pays')
+    await page.keyboard.press('Enter')
+    let sb = await board(page)
+    const mark = sb.scenes.flatMap((x) => x.markers)[0]
+    assert.equal(mark.name, 'She pays')
+    // One cut moves and nothing after it does.
+    const lengths = (x) => x.scenes.map((y) => y.durationInSeconds), was = lengths(sb), edge = async (n) => { const h = await page.locator('span[title="Drag to change the length"]').nth(n).boundingBox(); return [h.x + h.width / 2, h.y + h.height / 2] }
+    await button(page, 'Keep later scenes where they are').click()
+    let g = await edge(0)
+    await drag(page, g, [g[0] + 45, g[1]])
+    sb = await board(page)
+    assert.ok(lengths(sb)[0] > was[0]); assert.ok(Math.abs(lengths(sb)[0] + lengths(sb)[1] - was[0] - was[1]) < 0.02); assert.deepEqual(lengths(sb).slice(2), was.slice(2))
+    await page.keyboard.press('Control+z')
+    await button(page, 'Keep later scenes where they are').click()
+    g = await edge(0)
+    await drag(page, g, [g[0] + 45, g[1]])
+    sb = await board(page)
+    assert.ok(lengths(sb)[0] > was[0]); assert.deepEqual(lengths(sb).slice(1), was.slice(1))
+    // Round and round one scene.
+    await scene(page, 1)
+    await page.keyboard.press('l')
+    const seen = []
+    for (let i = 0; i < 24; i++) { await page.waitForTimeout(300); seen.push(await page.evaluate(() => 0) || Number((await page.locator('[data-strip]').locator('xpath=..').locator('span.tabular-nums').first().innerText()).split(':')[1].split('/')[0])) }
+    assert.ok(Math.max(...seen) <= Math.ceil(lengths(sb)[0]), `stayed inside: ${seen}`)
+    assert.ok(seen.some((v, i) => i && v < seen[i - 1]), `went round: ${seen}`)
+    await page.keyboard.press('l'); await page.keyboard.press('Space')
+    // One frame at a time, only the picture, guides, and the list of keys.
+    await button(page, 'One frame on').click()
+    await button(page, 'Guides').click(); await page.getByTestId('guides').waitFor()
+    await page.keyboard.press('p')
+    assert.equal(await page.getByRole('navigation', { name: 'Tools' }).isVisible(), false)
+    assert.equal(await page.getByTestId('guides').count(), 0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('?')
+    await page.getByRole('dialog', { name: 'Shortcuts' }).getByRole('button', { name: 'Close' }).click()
+    await saved(page)
+    await close()
+    return 'a named marker, one cut moved alone and one with everything after it, a loop, frames, clean picture, shortcuts'
+  },
+  async sounds() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    const wav = join(dir, 'till.wav')
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=3', '-ar', '44100', wav])
+    await seek(page, 5)
+    await tool(page, 'Sound')
+    await page.locator('summary', { hasText: 'Your own sounds' }).click()
+    await page.getByLabel('Add a sound here').setInputFiles(wav)
+    await page.getByRole('button', { name: /^Sound: till, at 5/ }).waitFor()
+    await page.getByLabel('Fade out, s').fill('1')
+    await page.locator('summary', { hasText: 'Volumes and fades' }).click()
+    await page.getByLabel(/^Sound effects:/).fill('0')
+    const sb = await board(page), clip = sb.scenes.flatMap((x) => x.sounds)[0]
+    assert.ok(Math.abs(clip.seconds - 3) < 0.05); assert.equal(clip.fadeOut, 1); assert.equal(sb.meta.mix.effects, 0)
+    // Short, so that it can be listened to: only the first two scenes are kept.
+    for (let n = sb.scenes.length; n > 2; n--) { await scene(page, n); await page.keyboard.press('Delete') }
+    const { path } = await render(page, 'sounds', '720p, faster'), level = (from, long) => { const out = execFileSync('sh', ['-c', `ffmpeg -hide_banner -ss ${from} -t ${long} -i '${path}' -af volumedetect -vn -f null - 2>&1`]).toString(); return Number(/max_volume: (-?[\d.]+|-inf)/.exec(out)[1]) }
+    assert.ok(level(5.4, 1) > -25, `the till is heard: ${level(5.4, 1)}`)
+    assert.ok(!(level(1, 2) > -60), `and nothing before it: ${level(1, 2)}`)
+    assert.ok(level(7.8, 0.15) < level(5.4, 1) - 8, 'fading')
+    // And with no sound at all.
+    await button(page, 'Export').click()
+    await page.getByLabel('No sound at all').check()
+    await page.getByLabel('Captions in the picture').uncheck()
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+    assert.equal((await board(page)).meta.captions, 'off')
+    await close()
+    return `a sound of my own at 5 s, faded, effects turned down, and heard in the exported film: ${path}`
+  },
+  async pieces() {
+    const { page, context, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    await scene(page, 3)
+    const three = (await board(page)).scenes[2], split = three.objects.find((o) => o.kind === 'breakdown')
+    await page.getByRole('list', { name: 'Things on this scene, in time' }).getByRole('button', { name: /goes|split|Total|price/i }).first().focus()
+    void split
+    await page.keyboard.press('Control+a')
+    await button(page, 'Keep to use again').click()
+    await page.getByLabel('A name for it').fill('My split')
+    await button(page, 'Keep').click()
+    await page.getByText(/“My split” is under Yours/).waitFor()
+    // Copied too, for another film.
+    await page.locator('[data-testid=stage]').focus()
+    await page.evaluate(() => { const d = new DataTransfer(); document.body.dispatchEvent(Object.assign(new ClipboardEvent('copy', { clipboardData: d, bubbles: true, cancelable: true }))); window.name = d.getData('text/plain') })
+    await saved(page)
+    await button(page, 'All episodes').click()
+    await film(page, 'Tickets for a pair of sneakers').catch(async () => { await page.getByRole('button', { name: /^New film from/ }).nth(1).click(); await page.getByTestId('stage').waitFor() })
+    const had = await board(page)
+    await tool(page, 'Add')
+    await button(page, 'Add My split').click()
+    let now = await board(page)
+    assert.equal(now.scenes[0].objects.length, had.scenes[0].objects.length + three.objects.length)
+    assert.ok(now.econ.variables.length > had.econ.variables.length)
+    await page.keyboard.press('Control+z')
+    await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', window.name); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) })
+    now = await board(page)
+    assert.equal(now.scenes[0].objects.length, had.scenes[0].objects.length + three.objects.length)
+    // A new tab still has it.
+    await saved(page)
+    const other = await context.newPage(); await other.goto(url + '/economics'); await other.getByRole('button', { name: /^New film from/ }).first().click(); await other.getByTestId('stage').waitFor(); await button(other, 'Add My split').waitFor(); await other.close()
+    await close()
+    return 'a scene’s things kept with their numbers, put in another film, copied and pasted too'
+  },
   async offline() {
     const { page, context, close } = await open()
     await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })

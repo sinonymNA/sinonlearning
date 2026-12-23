@@ -8,6 +8,7 @@ import { captionWords } from "./text";
 import type { World } from "./themes";
 import { themeOf } from "./look";
 import { cuesFor } from "./sound";
+import { loudness, ownCaptions } from "./strips";
 import { musicLevel, musicPlan, type Stretch } from "./music";
 import { cameraAt, cssOf } from "./camera";
 import { storyAt } from "./era";
@@ -133,14 +134,14 @@ function Watermark({ text }: { text: string }) {
 
 // One stretch of music. `level` is worked out for the whole episode, so the
 // same silence falls on every stretch it touches.
-function Music({ src, volume, quiet, plan, stretch }: { src: string; volume: number; quiet: [number, number][]; plan: ReturnType<typeof musicPlan>; stretch: Stretch }) {
+function Music({ src, volume, quiet, plan, stretch, fades }: { src: string; fades: Meta["mix"]; volume: number; quiet: [number, number][]; plan: ReturnType<typeof musicPlan>; stretch: Stretch }) {
   const { fps } = useVideoConfig();
   const from = Math.round(stretch.from * fps);
   const level = (f: number) => {
     const frame = f + from;
     // 0 away from speech, 1 inside it, with a third of a second to move between.
     const near = Math.max(0, ...quiet.map(([a, b]) => Math.min(1, Math.max(0, 1 - Math.max(a - frame, frame - b) / (fps / 3)))));
-    return volume * (1 - near * 0.7) * musicLevel(plan, stretch, frame / fps);
+    return volume * (1 - near * 0.7) * musicLevel(plan, stretch, frame / fps, fades);
   };
   return (
     <Sequence from={from} durationInFrames={Math.max(1, Math.round((stretch.to - stretch.from) * fps))} layout="none">
@@ -158,6 +159,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
   const total = starts[starts.length - 1] + sceneFrames(scenes[scenes.length - 1], fps);
   // Down for the whole of a take, not up and down between its words.
   const speech = scenes.flatMap((s, i): [number, number][] => (playable(s.voiceUrl) ? [[starts[i], starts[i] + (s.voiceSeconds ?? s.durationInSeconds) * fps]] : []));
+  const own = ownCaptions(storyboard);
   const quiet: [number, number][] = !meta.duckMusic ? [] : voice ? [[0, total]] : speech;
   return (
     <EconContext.Provider value={storyboard.econ}>
@@ -175,13 +177,17 @@ export function VideoComposition({ storyboard }: VideoProps) {
                 <Freeze frame={length - 1} active={(f) => f >= length}>
                   <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === scene.type ? before : null} />
                 </Freeze>
-                {meta.captions !== "off" && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} speech={scene.speech} style={meta.captions} />}
+                {meta.captions !== "off" && !own && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} speech={scene.speech} style={meta.captions} />}
               </Travel>
             </StyleProvider>
           </Sequence>
         );
       })}
       <StyleProvider meta={meta} length={total}>
+        {meta.captions !== "off" && own && scenes.flatMap((s, i) => s.captions.map((c) => {
+          const long = Math.max(1, Math.round((c.to - c.at) * fps));
+          return <Sequence key={`${s.id}-${c.id}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={long} layout="none"><StyleProvider meta={meta} length={long}><Captions text={c.text} seconds={c.to - c.at} style={meta.captions} /></StyleProvider></Sequence>;
+        }))}
         {meta.watermark && <Watermark text={meta.watermark} />}
         {meta.grain && <Grain />}
       </StyleProvider>
@@ -190,7 +196,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
         return (
           src && (
             <Sequence key={s.id} from={starts[i]} durationInFrames={sceneFrames(s, fps)} layout="none">
-              <Audio src={src} />
+              <Audio src={src} volume={meta.mix.voice} />
             </Sequence>
           )
         );
@@ -199,14 +205,22 @@ export function VideoComposition({ storyboard }: VideoProps) {
         scenes.flatMap((s, i) =>
           cuesFor(s, arrive[i] === "flow" ? "cut" : (arrive[i] as Transition), arrive[i] === "flow" ? scenes[i - 1] : null).map((c, k) => (
             <Sequence key={`${s.id}-${k}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={Math.round(fps * 1.9)} layout="none">
-              <Audio src={`/studio/sfx/${c.sound}.wav`} volume={c.volume} />
+              <Audio src={`/studio/sfx/${c.sound}.wav`} volume={c.volume * meta.mix.effects} />
             </Sequence>
           )),
         )}
-      {voice && <Audio src={voice} />}
+      {voice && <Audio src={voice} volume={meta.mix.voice} />}
+      {scenes.flatMap((s, i) => s.sounds.map((c) => {
+        const src = playable(c.url);
+        return src && (
+          <Sequence key={`${s.id}-${c.id}`} from={starts[i] + Math.round(c.at * fps)} durationInFrames={Math.max(1, Math.round(c.seconds * fps))} layout="none">
+            <Audio src={src} trimBefore={Math.round(c.skip * fps)} volume={(f) => loudness(c, f / fps)} />
+          </Sequence>
+        );
+      }))}
       {music.stretches.map((s, i) => {
         const src = s.track === "own" ? playable(meta.musicUrl) : `/studio/music/${s.track}.mp3`;
-        return src && <Music key={i} src={src} volume={meta.musicVolume} quiet={quiet} plan={music} stretch={s} />;
+        return src && <Music key={i} src={src} volume={meta.musicVolume} fades={meta.mix} quiet={quiet} plan={music} stretch={s} />;
       })}
     </AbsoluteFill>
     </EconContext.Provider>

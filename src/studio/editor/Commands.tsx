@@ -126,6 +126,6 @@ export function Commands({ outside, onClose }: { outside: Outside; onClose: () =
 }
 export const CommandsButton = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className={iconButton + " lg:!w-auto lg:gap-2 lg:border lg:border-[#D8CEBC] lg:px-3 lg:text-xs lg:font-semibold"} aria-label="Do anything" title="Do anything (Ctrl+K)" onClick={onClick}>
-    <Search size={18} className="lg:size-3.5" /> <span className="hidden lg:inline">Do anything</span> <kbd className="hidden font-sans text-[#A09381] lg:inline">Ctrl K</kbd>
+    <Search size={18} className="lg:size-3.5" /> <span className="hidden lg:inline">Do anything</span> <kbd className="hidden font-sans text-[#6B5F50] lg:inline">Ctrl K</kbd>
   </button>
 );

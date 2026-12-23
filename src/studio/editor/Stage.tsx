@@ -480,10 +480,18 @@ export function Stage() {
             <div ref={lens} className="pointer-events-none absolute inset-0" style={{ transformOrigin: "0 0" }}>
             {guides.x !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-[#FF5A4E]" style={{ left: `${guides.x * 100}%` }} />}
             {guides.y !== undefined && <div className="pointer-events-none absolute inset-x-0 h-px bg-[#FF5A4E]" style={{ top: `${guides.y * 100}%` }} />}
+            {s.guides && !s.clean && (
+              <div data-testid="guides" className="pointer-events-none absolute inset-0">
+                {[1 / 3, 2 / 3].flatMap((p) => [<span key={"x" + p} className="absolute inset-y-0 w-px bg-white/50 shadow-[0_0_0_0.5px_rgba(0,0,0,0.35)]" style={{ left: `${p * 100}%` }} />, <span key={"y" + p} className="absolute inset-x-0 h-px bg-white/50 shadow-[0_0_0_0.5px_rgba(0,0,0,0.35)]" style={{ top: `${p * 100}%` }} />])}
+                {height > width ? <>
+                  <span className="absolute inset-x-0 top-0 h-[7%] bg-[#CA4C2C]/20" /><span className="absolute inset-x-0 bottom-0 flex h-[17%] items-end bg-[#CA4C2C]/20 p-1 text-[10px] font-bold text-[#7A2413]">Apps put words and buttons about here</span><span className="absolute bottom-[17%] right-0 h-[38%] w-[13%] bg-[#CA4C2C]/20" />
+                </> : <span className="absolute inset-[5%] border border-dashed border-[#CA4C2C]" />}
+              </div>
+            )}
             {net && <div className="pointer-events-none absolute border border-[#2B2119] bg-[#F0BE4E]/25" style={{ left: `${net[0] * 100}%`, top: `${net[1] * 100}%`, width: `${(net[2] - net[0]) * 100}%`, height: `${(net[3] - net[1]) * 100}%` }} />}
-            {isEcon(scene) && s.things.length > 0 && !playing && <StageThings scene={scene} grip={grip} />}
+            {isEcon(scene) && s.things.length > 0 && !playing && !s.clean && <StageThings scene={scene} grip={grip} />}
             {scene.type === "battle" && s.unit && !playing && !s.outline && <Picked scene={scene} id={s.unit} grip={grip} />}
-            {layer && !playing && (
+            {layer && !playing && !s.clean && (
               <>
                 {layer.moveTo && (
                   <div data-grip="end" className="pointer-events-auto absolute flex cursor-move items-center justify-center rounded border-2 border-dashed border-[#FF5A4E] text-[11px] font-bold text-white"

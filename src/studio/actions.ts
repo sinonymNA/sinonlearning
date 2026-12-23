@@ -7,6 +7,7 @@ import { captionChunks } from "./text.ts";
 import { cameraAt } from "./camera.ts";
 import { fixDates, momentsOf, retime, shiftMoments } from "./moments.ts";
 import { themes, type FontPairId, type Theme, type ThemeId } from "./themes.ts";
+import { shared } from "./strips.ts";
 
 export const withMeta = (sb: Storyboard, p: Partial<Meta>): Storyboard => ({ ...sb, meta: { ...sb.meta, ...p } });
 // A look is a theme with the typeface that suits it.
@@ -90,6 +91,9 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
     Object.assign(first, retime(first, Object.fromEntries(momentsOf(s).filter((m) => m.own && m.at >= cut && /^(pins|routes|areas|fronts):\d+$/.test(m.key)).map((m) => [m.key, HIDDEN]))));
   }
   if (isEcon(s) && isEcon(first) && isEcon(second)) { [first.dates, second.dates] = splitDates(s.dates, cut); [first.objects, second.objects] = splitObjects(sb, s, cut); second.transition = sb.meta.transition === "auto" ? undefined : "auto"; }
+  const [mine, along] = shared(s, cut);
+  Object.assign(first, mine);
+  Object.assign(second, along);
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
   let rest = second;
   if (s.type === "dive") {

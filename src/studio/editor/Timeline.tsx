@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { sceneAt, withLayer, withScene } from "../actions";
 import { before as sceneBefore, isEcon, shifted, withObject } from "../econ/edit";
@@ -17,7 +17,9 @@ import { spoken } from "../type";
 import { creditOf } from "../credits";
 import { storyAt } from "../era";
 import type { Econ } from "../econ/schema";
+import { laid, roll } from "../strips";
 import { iconButton, lime } from "./fields";
+import { Markers, Strips } from "./Strips";
 import { clock } from "./Recorder";
 import { useFrame, usePlaying, useStudio } from "./store";
 
@@ -105,7 +107,7 @@ type Drag =
 
 // On a phone (`narrow`) the bar holds what is picked, within reach of a thumb,
 // and with a panel open only the bar stays (`bare`).
-export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; bare?: boolean }) {
+export function Timeline({ narrow = false, bare = false, tallest = false, onTaller, onOpen, onKeys }: { narrow?: boolean; bare?: boolean; tallest?: boolean; onTaller?: () => void; onOpen?: (tab: "script" | "sound") => void; onKeys?: () => void }) {
   const s = useStudio();
   const { sb, scene, layer, player } = s;
   const fps = sb.meta.fps;
@@ -115,6 +117,15 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
   const lane = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const playing = usePlaying(player);
+  const [ripple, setRipple] = useState(true); // whether a new length moves everything after it
+  const { loop } = s;
+  useEffect(() => {
+    const p = player.current;
+    if (!p || !loop) return;
+    const round = () => { const f = p.getCurrentFrame(); if (p.isPlaying() && (f >= loop[1] - 1 || f < loop[0] - 2)) p.seekTo(loop[0]); };
+    p.addEventListener("frameupdate", round);
+    return () => p.removeEventListener("frameupdate", round);
+  }, [loop, player]);
   const seconds = totalFrames(sb) / fps;
   const px = Math.max(narrow ? 15 : 8, ((room - 60) / seconds) * zoom);
   const later = useDeferredValue(sb); // thumbnails may lag behind typing
@@ -159,8 +170,9 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
     if (drag.kind === "seek") return seek(timeAt(e));
     const by = (e.clientX - drag.x) / px;
     if (drag.kind === "length") {
-      const v = tenth(Math.min(120, Math.max(1, drag.seconds + by)));
-      return s.update((x) => withScene(x, drag.id, (y) => ({ ...y, durationInSeconds: v })), "length" + drag.id);
+      const aim = drag.seconds + by, own = sb.scenes.find((x) => x.id === drag.id)!, near = e.altKey ? undefined : [...narrationTimes(own).map((w) => w.to), ...own.markers.map((m) => m.at), ...own.captions.map((c) => c.to)].filter((c) => c >= 1 && Math.abs(c - aim) * px < 7).sort((a, b) => Math.abs(a - aim) - Math.abs(b - aim))[0];
+      const v = near === undefined ? tenth(Math.min(120, Math.max(1, aim))) : Math.round(near * 100) / 100;
+      return s.update((x) => (ripple ? withScene(x, drag.id, (y) => ({ ...y, durationInSeconds: v })) : roll(x, drag.id, v) ?? x), "length" + drag.id);
     }
     if (drag.kind === "layer") {
       const max = scene.durationInSeconds, long = drag.end - drag.start;
@@ -191,8 +203,10 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
   }
 
   // Bars settle on the playhead and on the words of the narration when they are close.
-  const cues = isEcon(scene) && drag ? [sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds, ...narrationTimes(scene).map((w) => w.from - EARLY)] : [];
+  const cues = isEcon(scene) && drag ? [sceneAt(sb, player.current?.getCurrentFrame() ?? 0).seconds, ...narrationTimes(scene).map((w) => w.from - EARLY), ...scene.markers.map((m) => m.at), ...scene.captions.map((c) => c.at)] : [];
   function snapped(v: number) { const near = cues.filter((c) => Math.abs(c - v) * px < 7).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]; return Math.round((near ?? v) * 100) / 100; }
+  // The lanes snap to the cuts, the markers, the playhead and each other.
+  function stuck(t: number) { const near = [(player.current?.getCurrentFrame() ?? 0) / fps, ...places.map((p) => p.from), ...laid(sb, "markers").map((m) => m.from), ...laid(sb, "captions").map((c) => c.from)].filter((c) => Math.abs(c - t) > 0.0001 && Math.abs(c - t) * px < 6).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0]; return Math.round((near ?? t) * 100) / 100; }
   const mark = drag?.kind === "scene" && drag.to !== null ? (places[drag.to]?.from ?? seconds) * px : null;
   return (
     <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t border-[#E2DACB] bg-white">
@@ -201,6 +215,11 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
           {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
         </button>
         <Time />
+        {!narrow && <>
+          <button type="button" className={iconButton + " ml-1"} aria-label="One frame back" title="One frame back (←)" onClick={() => { player.current?.pause(); player.current?.seekTo(Math.max(0, player.current.getCurrentFrame() - 1)); }}><StepBack size={15} /></button>
+          <button type="button" className={iconButton} aria-label="One frame on" title="One frame on (→)" onClick={() => { player.current?.pause(); player.current?.seekTo(Math.min(totalFrames(sb) - 1, player.current.getCurrentFrame() + 1)); }}><StepForward size={15} /></button>
+        </>}
+        <button type="button" className={iconButton + (loop ? " !bg-[#F0BE4E] !text-[#1F1A15]" : "")} aria-pressed={!!loop} aria-label={s.things.length || layer ? "Loop around what is picked" : "Loop this scene"} title="Play this moment round and round (L)" onClick={s.toggleLoop}><Repeat size={16} /></button>
         <span className={narrow ? "flex-1" : "mx-2 h-5 w-px bg-[#E2DACB]"} />
         {layer?.kind === "image" && (
           <>
@@ -212,8 +231,16 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
         <button type="button" className={iconButton} aria-label={layer ? "Duplicate layer" : s.things.length ? "Duplicate what is picked" : "Duplicate scene"} title="Duplicate (Ctrl+D)" onClick={s.duplicate}><Copy size={16} /></button>
         <button type="button" className={iconButton} aria-label={layer ? "Delete layer" : s.things.length ? "Delete what is picked" : "Delete scene"} title="Delete" onClick={s.remove}><Trash2 size={16} /></button>
         {!narrow && <button type="button" className={iconButton} aria-label="Full screen" title="Full screen" onClick={() => player.current?.requestFullscreen()}><Maximize size={16} /></button>}
-        {!narrow && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#6B5F50]">
-          Timeline zoom
+        {!narrow && <>
+          <button type="button" className={iconButton} aria-label="Put a marker here" title="Put a marker here (M)" onClick={s.mark}><Flag size={16} /></button>
+          <button type="button" className={iconButton + (ripple ? "" : " !bg-[#F0BE4E] !text-[#1F1A15]")} aria-pressed={!ripple} aria-label="Keep later scenes where they are" title={ripple ? "A new length moves everything after it. Press to keep later scenes where they are." : "Only this cut moves. Press to let everything after it follow again."} onClick={() => setRipple(!ripple)}>{ripple ? <Unlink2 size={16} /> : <Link2 size={16} />}</button>
+          <button type="button" className={iconButton + (s.guides ? " !bg-[#F0BE4E] !text-[#1F1A15]" : "")} aria-pressed={s.guides} aria-label="Guides" title="Thirds, and the edges that apps cover" onClick={() => s.setGuides(!s.guides)}><Grid3x3 size={16} /></button>
+          <button type="button" className={iconButton} aria-label="Only the picture" title="Only the picture (P)" onClick={() => s.setClean(true)}><Eye size={16} /></button>
+          {onKeys && <button type="button" className={iconButton} aria-label="Shortcuts" title="Shortcuts (?)" onClick={onKeys}><Keyboard size={16} /></button>}
+          {onTaller && <button type="button" className={iconButton} aria-pressed={tallest} aria-label={tallest ? "Make the timeline shorter" : "Make the timeline taller"} title={tallest ? "Shorter" : "Taller"} onClick={onTaller}>{tallest ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>}
+        </>}
+        {!narrow && <label title="Timeline zoom" className="ml-auto flex items-center gap-1.5 text-[#6B5F50]">
+          <ZoomIn size={15} aria-hidden /><span className="sr-only">Timeline zoom</span>
           <input type="range" min={1} max={6} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 cursor-pointer accent-[#9A3B26]" />
         </label>}
       </div>
@@ -223,7 +250,9 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
             {Array.from({ length: Math.floor(seconds / (px > 26 ? 2 : px > 12 ? 5 : 10)) + 1 }, (_, i) => i * (px > 26 ? 2 : px > 12 ? 5 : 10)).map((t) => (
               <span key={t} className="pointer-events-none absolute top-0 border-l border-[#D8CEBC] pl-1 text-[11px] tabular-nums text-[#6B5F50]" style={{ left: t * px }}>{clock(t)}</span>
             ))}
+            {loop && <span aria-hidden className="pointer-events-none absolute bottom-0 h-1 rounded bg-[#F0BE4E]" style={{ left: (loop[0] / fps) * px, width: ((loop[1] - loop[0]) / fps) * px }} />}
           </div>
+          <Markers px={px} snap={stuck} />
           <ol aria-label="Scenes" className="relative h-[74px]">
             {places.map(({ scene: x, from }, i) => {
               const { icon: Icon } = kinds[x.type];
@@ -264,6 +293,7 @@ export function Timeline({ narrow = false, bare = false }: { narrow?: boolean; b
             })}
             {mark !== null && <li aria-hidden className="absolute -top-1 bottom-0 z-10 w-1 rounded bg-[#B4472E]" style={{ left: mark - 4 }} />}
           </ol>
+          <Strips px={px} snap={stuck} onOpen={onOpen} />
           {isEcon(scene) && scene.objects.length > 0 && (
             <ul aria-label="Things on this scene, in time" className="relative mt-1 space-y-1">
               {scene.objects.map((o) => {

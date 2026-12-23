@@ -30,8 +30,9 @@ export const eased = (kind: Ease, p: number): number => {
 
 // A wide frame has things side by side; a tall one has them one above the
 // other. This is where an object goes until it is given a place of its own.
+const main = (o: Obj) => ["graph", "chart", "people"].includes(o.kind) && o.w > 0.6 && o.h > 0.65; // the only thing worth looking at
 export function recomposed(o: Obj): { x: number; y: number; w: number; h: number } {
-  const w = Math.min(0.9, o.w * 1.65), h = "cues" in o ? Math.min(0.66, o.h * 0.76) : Math.min(0.5, o.h * (o.kind === "prop" || o.kind === "tag" ? 0.52 : 0.6));
+  const w = Math.min(0.9, o.w * 1.65), h = "cues" in o ? Math.min(0.66, o.h * 0.76) : main(o) ? Math.min(0.62, o.h * 0.76) : Math.min(0.5, o.h * (o.kind === "prop" || o.kind === "tag" ? 0.52 : 0.6));
   const x = clamp(0.5 + (o.y - 0.5) * 0.35 + (o.x - 0.5) * 0.35, Math.min(0.5, w / 2 + 0.04), Math.max(0.5, 0.96 - w / 2));
   return { x, y: clamp(0.5 + (o.x - 0.5) * 0.72 + (o.y - 0.5) * 0.28, h / 2 + 0.07, 0.86 - h / 2), w, h };
 }

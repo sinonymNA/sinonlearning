@@ -12,6 +12,7 @@ import { StyleProvider } from "../../scenes/shared";
 import { EconContext } from "../../scenes/econ/context";
 import { note, Section, TextField, tile } from "../fields";
 import { SceneStill } from "../Timeline";
+import { YourPieces } from "../Pieces";
 import { useStudio } from "../store";
 
 export type Item = { id: string; name: string; about: string; words: string; kind: ObjKind; more?: Record<string, unknown> };
@@ -64,6 +65,7 @@ export function EconLibrary() {
   return (
     <>
       <TextField label="Find something to add" value={seek} placeholder="Receipt, demand, burger…" onChange={setSeek} />
+      {!seek.trim() && <YourPieces />}
       {groups.map(([title, kinds]) => { const l = list.filter((i) => (kinds as readonly string[]).includes(i.kind)); return l.length > 0 && <Section key={title} title={title} open={!!seek.trim() || title === groups[0][0] || title === "Props"}><div className="grid grid-cols-2 gap-2">{l.map((i) => <Card key={i.id} item={i} />)}</div></Section>; })}
       {!list.length && <p className={note}>Nothing here is called that.</p>}
       <p className={note}>Click to add, or drag it to its place. New things use the numbers your episode already has.</p>

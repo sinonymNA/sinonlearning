@@ -6,7 +6,7 @@ import { isMissing, packProject } from "../media";
 import { checkSupport, download, exportPoster, exportSlides, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
 import { creditsOf } from "../credits";
 import { notesOf, sourceGaps } from "../econ/report";
-import { srt } from "../text";
+import { captionRows, writeCaptions } from "../strips";
 import { forAudience } from "../actions";
 import { SheetView } from "./Sheet";
 import { ShortCut } from "./ShortCut";
@@ -17,15 +17,16 @@ import { useStudio } from "./store";
 type Job = { state: "idle" } | { state: "rendering"; progress: number } | { state: "done"; note: string; file: File } | { state: "failed"; note: string };
 
 export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (sb: Storyboard) => void }) {
-  const { sb: whole, player, say } = useStudio();
+  const { sb: whole, player, say, setMeta } = useStudio();
   const forClass = whole.scenes.some((s) => s.audience === "class");
   const [who, setWho] = useState<"all" | "class">("all");
   const [sheet, setSheet] = useState(false);
   const [cutting, setCutting] = useState(false);
   const [slide, setSlide] = useState("");
   const sb = useMemo(() => forAudience(whole, who), [whole, who]);
-  const { width, height, fps, title } = sb.meta;
-  const muted = !hasSound(sb);
+  const { meta } = sb, { width, height, fps, title } = meta;
+  const [silent, setSilent] = useState(false);
+  const muted = silent || !hasSound(sb);
   const [scale, setScale] = useState(innerWidth < 1024 ? 2 / 3 : 1); // a phone renders the smaller size in half the time
   const [support, setSupport] = useState<Support | null>(null);
   const [job, setJob] = useState<Job>({ state: "idle" });
@@ -69,7 +70,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
     player.current?.pause();
     setJob({ state: "rendering", progress: 0 });
     try {
-      const blob = await exportVideo(sb, { format, scale, signal: ctrl.signal, onProgress: (progress) => setJob((j) => (j.state === "rendering" ? { state: "rendering", progress } : j)) });
+      const blob = await exportVideo(sb, { format, scale, silent, signal: ctrl.signal, onProgress: (progress) => setJob((j) => (j.state === "rendering" ? { state: "rendering", progress } : j)) });
       const name = `${file}.${format.container}`;
       download(blob, name);
       setJob({ state: "done", note: `Saved ${name} (${(blob.size / 1e6).toFixed(1)} MB) to your downloads.`, file: new File([blob], name, { type: blob.type || `video/${format.container}` }) });
@@ -92,14 +93,6 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
     setSlide("");
   }
   const text = (s: string, type = "text/plain") => new Blob([s], { type });
-  const subtitles = () => {
-    let start = 0;
-    return srt(sb.scenes.map((s) => {
-      const row = { start, length: s.voiceSeconds ?? s.durationInSeconds, text: s.narrationText, speech: s.voiceUrl ? s.speech : undefined };
-      start += s.durationInSeconds;
-      return row;
-    }));
-  };
   const credits = creditsOf(sb, true), gaps = sb.econ ? sourceGaps(sb) : [];
   const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
   const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length;
@@ -136,6 +129,10 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
             </select>
             {support?.format && <span className="text-xs text-[#DCCDB4]">{support.format.name}</span>}
           </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[#F0BE4E]" disabled={rendering} checked={meta.captions !== "off"} onChange={(e) => setMeta({ captions: e.target.checked ? "bar" : "off" })} /> Captions in the picture</label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[#F0BE4E]" disabled={rendering || !hasSound(sb)} checked={muted} onChange={(e) => setSilent(e.target.checked)} /> No sound at all</label>
+          </div>
           {rendering && (
             <div className="flex items-center gap-2">
               <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#4A3A2C]">
@@ -151,7 +148,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
                 {navigator.canShare?.({ files: [job.file] }) && <button type="button" className={button + " mt-2"} onClick={() => navigator.share({ files: [job.file], title }).catch(() => {})}><Share2 size={15} /> Share, or save to Photos</button>}
               </>
             )}
-            {job.state === "failed" && <p className="text-[#FFB4AE]">The render stopped: {job.note}</p>}
+            {job.state === "failed" && <><p className="text-[#FFB4AE]">The render stopped: {job.note}</p>{scale > 0.5 && <button type="button" className={button + " mt-2"} onClick={() => { setScale(scale > 1 ? 1 : 2 / 3); setJob({ state: "idle" }); }}>Set it to {Math.round(short * (scale > 1 ? 1 : 2 / 3))}p, then render again</button>}</>}
           </div>
           {support && !support.format && (
             <div role="alert" className="text-[13px]">
@@ -172,7 +169,8 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
           {extra(<Frame size={18} />, "Poster", "Your title and best picture, for the wall", () => void save(() => exportPoster(sb), "-poster.png"))}
           {extra(<Presentation size={18} />, "Slides", "PowerPoint: scenes as pictures, your script as notes", () => void slides())}
           {extra(<Smartphone size={18} />, "Vertical short", "Pick the best scenes for a 9:16 cut", () => setCutting(true), whole.scenes.length < 2)}
-          {extra(<Captions size={18} />, "Subtitles", "An SRT file for YouTube", () => void save(() => text(subtitles()), ".srt"), !sb.scenes.some((s) => s.narrationText.trim()))}
+{extra(<Captions size={18} />, "Subtitles", "SRT, for YouTube", () => void save(() => text(writeCaptions(sb, "srt")), ".srt"), !captionRows(sb).length)}
+          {extra(<Captions size={18} />, "Subtitles for the web", "WebVTT", () => void save(() => text(writeCaptions(sb, "vtt"), "text/vtt"), ".vtt"), !captionRows(sb).length)}
           {sb.econ && extra(<ScrollText size={18} />, "Numbers", "Every number, source and assumption used", () => void save(() => text(notesOf(sb)), "-numbers.txt"))}
           {extra(<ScrollText size={18} />, "Credits", credits.length ? `${credits.length} source${credits.length > 1 ? "s" : ""} for the description` : "No sources yet", () => void save(() => text(["Sources and credits", ...credits].join("\n")), "-credits.txt"), !credits.length)}
           {extra(<GraduationCap size={18} />, "Class sheet", "One page: questions, dates, sources. Print or PDF", () => setSheet(true))}

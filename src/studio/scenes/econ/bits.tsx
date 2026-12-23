@@ -23,10 +23,11 @@ export const useInk = (): Ink => {
   return useMemo(() => ({ ink: theme.econ ? theme.ink : theme.landSide, paper: look.sheet, red: look.series[0], blue: look.series[1] ?? look.series[0], gold: look.series[2] ?? look.good, mint: look.good, line: look.line, dots: look.dots }), [theme, look]);
 };
 
-type WordsProps = { x: number; y: number; size: number; children: string; align?: "left" | "center" | "right"; color?: string; weight?: number; display?: boolean; room?: number; opacity?: number; style?: CSSProperties; lines?: number };
+type WordsProps = { x: number; y: number; size: number; children: string; align?: "left" | "center" | "right"; color?: string; weight?: number; display?: boolean; room?: number; opacity?: number; style?: CSSProperties; lines?: number; plate?: boolean };
+// `plate` puts the paper behind the words, where they cannot keep off a line.
 // Words around a point: `y` is the middle of the line. Given a `room`, they
 // break onto up to `lines` lines, and then shrink, sooner than leave it.
-export function Words({ x, y, size, children, align = "left", color, weight = 700, display, room, opacity, style, lines = 1 }: WordsProps) {
+export function Words({ x, y, size, children, align = "left", color, weight = 700, display, room, opacity, style, lines = 1, plate }: WordsProps) {
   const { theme, f } = useEcon();
   const { set, s } = useMemo(() => {
     const wide = (text: string, px: number) => (display ? widthOf(text, f, px) : smallWidth(text, f, px) * (weight > 700 ? 1.03 : 1));
@@ -36,7 +37,7 @@ export function Words({ x, y, size, children, align = "left", color, weight = 70
   const lh = s * 1.12 * (display ? f.scale : 1);
   return (
     <div data-words style={{ position: "absolute", left: align === "left" ? x : align === "center" ? x - 2000 : x - 4000, top: y - (lh * set.length) / 2, width: 4000, textAlign: align, whiteSpace: "nowrap", fontFamily: display ? f.display : f.text, fontWeight: display ? f.weight : weight, fontSize: display ? s * f.scale : s, lineHeight: `${lh}px`, color: color ?? theme.ink, opacity, textTransform: display && f.upper ? "uppercase" : undefined, pointerEvents: "none", ...style }}>
-      {set.map((line, i) => <div key={i} style={{ height: lh }}><span>{line}</span></div>)}
+      {set.map((line, i) => <div key={i} style={{ height: lh }}><span style={plate ? { background: theme.bg, padding: `0 ${s * 0.14}px`, margin: `0 ${-s * 0.14}px` } : undefined}>{line}</span></div>)}
     </div>
   );
 }

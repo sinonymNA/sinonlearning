@@ -12,6 +12,7 @@ import { arriving, withPartAt } from "../../econ/parts";
 import { arrivesAt, ENTER, partTimes } from "../../econ/stage";
 import { sceneAt } from "../../actions";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, Section, SelectField, SliderField, TextField, warn } from "../fields";
+import { KeepButton } from "../Pieces";
 import { useFrame, useStudio } from "../store";
 import { Actions } from "./Actions";
 import { CashForm, ChoiceForm, GrowForm, LoanForm, PlanForm, XrayForm } from "./MoneyForms";
@@ -252,7 +253,7 @@ function Place({ o, scene }: { o: Obj; scene: EScene }) {
 export function ThingInspector({ scene }: { scene: EScene }) {
   const { sb, thing: o, things, setThing: set, select, update } = useStudio(), e = econOf(sb);
   const back = <button type="button" className="mb-2 min-h-10 cursor-pointer text-xs font-semibold text-[#9A3B26] hover:underline lg:min-h-0" onClick={() => select(scene.id, null, false)}>‹ Back to the scene</button>;
-  if (!o) return <>{back}<h2 className="mb-2 text-[15px] font-bold">{things.length} things</h2><Tools scene={scene} ids={things} /><p className={note}>Drag one and they all move. Shift and click adds or takes away.</p></>;
+  if (!o) return <>{back}<h2 className="mb-2 text-[15px] font-bold">{things.length} things</h2><Tools scene={scene} ids={things} /><KeepButton scene={scene} ids={things} /><p className={note + " mt-3"}>Drag one and they all move. Shift and click adds or takes away.</p></>;
   const scenario = o.scenario ?? scene.scenario, many = scenesWith(sb, o.id);
   return (
     <div key={o.id}>
@@ -264,6 +265,7 @@ export function ThingInspector({ scene }: { scene: EScene }) {
       <Section title="What it says"><Content o={o} scenario={scenario} />{(o.kind !== "prop" && e.scenarios.length > 0) && <ScenarioPicker econ={e} label="Reads its numbers from" value={scenario} onChange={(s) => set({ scenario: s === scene.scenario ? undefined : s })} />}</Section>
       <When o={o} scene={scene} />
       <Place o={o} scene={scene} />
+      <div className="border-t border-[#EBE4D6] py-3"><KeepButton scene={scene} ids={[o.id]} /></div>
       <Section title="Name" open={false}>
         <TextField label="What you call it" value={o.name} placeholder={thingName({ ...o, name: "" } as Obj)} onChange={(name) => update((x) => everywhere(x, o.id, (y) => ({ ...y, name: name.slice(0, 80) })), "name" + o.id)} />
         <p className={note}>{many > 1 ? `It is the same thing in ${many} scenes, so it moves from one to the next.` : "Copy this scene and it carries on into the copy."}</p>

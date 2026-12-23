@@ -166,17 +166,3 @@ export function captionWords(text: string, maxChars: number, seconds: number = 1
   let at = 0;
   return captionChunks(text, maxChars).map((line) => line.split(" ").map(() => { const w = times[at++]; return { text: w.text, from: w.from / seconds, to: w.to / seconds }; }));
 }
-
-const stamp = (s: number, sep: string) => {
-  const ms = Math.round(s * 1000);
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
-  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
-};
-// Subtitles for YouTube, from { start, length, text } per scene in seconds.
-export function srt(scenes: { start: number; length: number; text: string; speech?: [number, number][] }[]): string {
-  const out: string[] = [];
-  for (const s of scenes)
-    for (const g of captionWords(s.text, 60, s.length, s.speech))
-      out.push(`${out.length + 1}\n${stamp(s.start + g[0].from * s.length, ",")} --> ${stamp(s.start + g[g.length - 1].to * s.length, ",")}\n${g.map((w) => w.text).join(" ")}\n`);
-  return out.join("\n");
-}

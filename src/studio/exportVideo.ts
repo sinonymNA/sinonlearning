@@ -23,7 +23,7 @@ const formats: Format[] = [
 
 export const hasSound = ({ meta, scenes }: Storyboard) =>
   meta.soundEffects || !!meta.voiceoverUrl || hasMusic({ meta, scenes }) ||
-  scenes.some((s) => !!s.voiceUrl || ((s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" && !s.muted) || s.layers.some((l) => l.kind === "image" && l.mediaType === "video" && !l.muted));
+  scenes.some((s) => !!s.voiceUrl || s.sounds.length > 0 || ((s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" && !s.muted) || s.layers.some((l) => l.kind === "image" && l.mediaType === "video" && !l.muted));
 
 export async function checkSupport(width: number, height: number, scale: number, muted: boolean): Promise<Support> {
   const problems = new Set<string>();
@@ -105,7 +105,7 @@ export async function exportSlides(sb: Storyboard, onSlide: (n: number, of: numb
 
 export async function exportVideo(
   storyboard: Storyboard,
-  { format, scale, signal, onProgress }: { format: Format; scale: number; signal: AbortSignal; onProgress: (p: number) => void },
+  { format, scale, silent = false, signal, onProgress }: { format: Format; scale: number; silent?: boolean; signal: AbortSignal; onProgress: (p: number) => void },
 ): Promise<Blob> {
   await loadStudioFonts(storyboard);
   const { getBlob } = await renderMediaOnWeb({
@@ -114,7 +114,7 @@ export async function exportVideo(
     container: format.container,
     videoCodec: format.videoCodec,
     videoBitrate: "high",
-    muted: !hasSound(storyboard),
+    muted: silent || !hasSound(storyboard),
     scale,
     signal,
     licenseKey,

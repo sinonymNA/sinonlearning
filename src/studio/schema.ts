@@ -127,6 +127,10 @@ const base = {
   audience: z.enum(["all", "class"]).default("all"), // "class" scenes are only in the classroom version
   transition: z.enum(transitions).optional(), // how the scene arrives; left out: the episode's choice
   effects: z.array(z.enum(effects)).default([]),
+  // Beside the pictures (strips.ts), in seconds from the start of the scene.
+  captions: z.array(z.object({ id: z.string(), at: z.number().min(0), to: z.number().min(0), text: z.string().max(400).default("") })).max(1500).default([]), // the author's own, in place of the narration's words
+  markers: z.array(z.object({ id: z.string(), at: z.number().min(0), name: z.string().max(60).default("") })).max(60).default([]),
+  sounds: z.array(z.object({ id: z.string(), url: z.string(), name: z.string().default("Sound"), at: z.number().min(0), seconds: z.number().min(0.05).max(3600).default(2), skip: z.number().min(0).default(0), volume: z.number().min(0).max(2).default(0.8), fadeIn: z.number().min(0).max(30).default(0), fadeOut: z.number().min(0).max(30).default(0) })).max(40).default([]),
   layers: z.array(layerSchema).default([]),
 };
 
@@ -475,6 +479,8 @@ export const metaSchema = z.object({
   musicUrl: z.string().optional(), // or the owner's, which comes first
   musicName: z.string().optional(),
   musicVolume: z.number().min(0).max(1).default(0.35),
+  // How loud each kind of sound is, 1 as recorded, and how the music starts and ends.
+  mix: z.object({ voice: z.number().min(0).max(2).default(1), effects: z.number().min(0).max(2).default(1), musicIn: z.number().min(0).max(20).default(0.5), musicOut: z.number().min(0).max(20).default(1.2) }).prefault({}),
   duckMusic: z.boolean().default(true), // quieter while someone speaks
   watermark: z.string().optional(),
   captions: z.enum(["pop", "bar", "off"]).default("pop"),

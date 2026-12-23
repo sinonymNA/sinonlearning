@@ -78,15 +78,27 @@ export function GraphObject({ st, W, H }: { st: State; W: number; H: number; ent
   }
   if (ghost?.market?.free && faded > 0 && (shifts.length || opened > 0)) { const q = ghost.market.free; if (inX(q[0]) && inY(q[1])) dots.push({ p: at(q), seen: faded * 0.8, hollow: true }); }
 
-  // The name of a point goes on whichever side of it has the fewest lines.
-  const inked = g.curves.filter((c) => !c.hidden).flatMap((c) => (b.runs.get(c.id)?.pts ?? []).filter(([x, y]) => inX(x) && inY(y)).map(at)), spots = g.marks.flatMap((k) => { const q = pointOf(k, g, b, books, st.to.scenario); return "p" in q ? [at(q.p)] : []; });
-  const beside = (q: Pt, text: string): [number, number, "left" | "right"] => {
-    const w = smallWidth(text, f, 38 * u) * 1.05, h = 44 * u, pick = ([[1, -36], [-1, -36], [1, 36], [-1, 36], [1, 0], [-1, 0]] as const).map(([side, dy], i) => {
-      const x = q[0] + side * 24 * u, l = side > 0 ? x : x - w, y = q[1] + dy * u, box = (v: Pt, n: number) => v[0] > l - 4 * u && v[0] < l + w + 4 * u && Math.abs(v[1] - y) < h / 2 + 2 * u ? n : 0;
-      return { x, y, side, bad: i * 0.4 + inked.reduce((n, v) => n + box(v, 1), 0) + spots.reduce((n, v) => n + (v[0] === q[0] && v[1] === q[1] ? 0 : box(v, 6)), 0) + (l < x0 + 6 * u || l + w > W ? 50 : 0) + (y > y1 - 20 * u || y < y0 ? 50 : 0) };
+  // ---- Names keep off the lines. Every curve as dots close together, and how
+  // many of them a name would cover where it is thought of.
+  const inked = g.curves.filter((c) => !c.hidden).flatMap((c) => dotted(visibleRun(b.runs.get(c.id), X, Y).map(at), 9 * u) /* where they end up, so that no name jumps on the way */);
+  const covers = (l: number, y: number, w: number, h = 46 * u) => inked.reduce((n, v) => n + (v[0] > l - 5 * u && v[0] < l + w + 5 * u && Math.abs(v[1] - y) < h / 2 ? 1 : 0), 0);
+  const spots = g.marks.flatMap((k) => { const q = pointOf(k, g, b, books, st.to.scenario); return "p" in q ? [at(q.p)] : []; });
+  const beside = (q: Pt, text: string): { x: number; y: number; align: "left" | "right" | "center"; plate: boolean } => {
+    const w = smallWidth(text, f, 38 * u) * 1.05, h = 44 * u, pick = ([[1, -36], [-1, -36], [1, 36], [-1, 36], [1, 0], [-1, 0], [0, -48], [0, 50]] as const).map(([side, dy], i) => {
+      const x = q[0] + side * 24 * u, l = side > 0 ? x : side ? x - w : x - w / 2, y = q[1] + dy * u, box = (v: Pt, n: number) => v[0] > l - 4 * u && v[0] < l + w + 4 * u && Math.abs(v[1] - y) < h / 2 + 2 * u ? n : 0;
+      const crossed = covers(l, y, w); return { x, y, side, crossed, bad: i * 0.4 + crossed + (side ? 0 : 2) + spots.reduce((n, v) => n + (v[0] === q[0] && v[1] === q[1] ? 0 : box(v, 6)), 0) + (l < x0 + 6 * u || l + w > W ? 50 : 0) + (y > y1 - 20 * u || y < y0 ? 50 : 0) };
     }).sort((m, n) => m.bad - n.bad)[0];
-    return [pick.x, pick.y, pick.side > 0 ? "left" : "right"];
+    return { x: pick.x, y: pick.y, align: pick.side > 0 ? "left" : pick.side ? "right" : "center", plate: pick.crossed > 0 };
   };
+  // A name for an area too small to write in: near it, in the clear, with a line to it.
+  const outside = (pts: Pt[], text: string, taken: Pt[]) => {
+    const w = smallWidth(text, f, 36 * u) * 1.05, xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), L = Math.min(...xs), R = Math.max(...xs), T = Math.min(...ys), B = Math.max(...ys), cx = (L + R) / 2, tries: Pt[] = [];
+    for (const dy of [60, 100, 150, 210, 280]) for (const dx of [-0.5, -0.15, -0.85]) tries.push([cx + w * dx, T - dy * u], [cx + w * dx, B + dy * u]);
+    for (const dy of [-60, 0, 60, -110, 110]) tries.push([R + 40 * u, (T + B) / 2 + dy * u], [L - w - 40 * u, (T + B) / 2 + dy * u]);
+    const best = tries.map(([l, y]) => ({ l, y, far: Math.hypot(l + w / 2 - cx, y - (T + B) / 2), bad: covers(l, y, w) * 3 + (l < x0 + 8 * u || l + w > W || y < y0 || y > y1 - 24 * u ? 200 : 0) + taken.reduce((n, q) => n + (q[0] > l - 160 * u && q[0] < l + w && Math.abs(q[1] - y) < 50 * u ? 60 : 0), 0) })).sort((m, n) => m.bad + m.far / (22 * u) - n.bad - n.far / (22 * u))[0];
+    return { ...best, w, plate: covers(best.l, best.y, w) > 0, to: [cx, (T + B) / 2] as Pt };
+  };
+  const taxAt: Pt | null = tax ? [Math.max(px(tax.q), px(m?.free?.[0] ?? tax.q)) + 64 * u, (py(tax.lo) + py(tax.hi)) / 2] : null;
 
   // ---- Names at the ends of the curves, kept apart
   const ends = g.curves.filter((c) => !c.hidden && c.name).flatMap((c) => { const r = visible(now.runs.get(c.id)); if (r.length < 2) return []; const e = r.reduce((q, v) => (v[0] > q[0] + 1e-9 || (Math.abs(v[0] - q[0]) < 1e-9 && v[1] > q[1]) ? v : q)); const [x, y] = at(e), upright = Math.abs(px(r[0][0]) - px(r[r.length - 1][0])) < 8 * u; return [{ c, x: upright ? x + 12 * u : x + 14 * u, y: upright ? y0 + 18 * u : y }]; }).sort((q, r) => q.y - r.y);
@@ -138,19 +150,20 @@ export function GraphObject({ st, W, H }: { st: State; W: number; H: number; ent
       {apart(chipsX, 92 * u).map((c) => <Flip key={`x-${c.key}`} a={c.a} b={c.b} p={p} x={c.at} y={y1 + 42 * u} size={46 * u} display align="center" opacity={c.seen} />)}
       {chipsX.filter((c) => c.name).map((c, _, l) => { const o = l.find((x) => x !== c), near = o && Math.abs(o.at - c.at) < 140 * u, left = near && c.at < o.at; return <Words key={`n-${c.key}`} x={c.at + (near ? (left ? 34 : -34) * u : 0)} y={y1 + 90 * u} size={36 * u} weight={700} align={near ? (left ? "right" : "left") : "center"} opacity={c.seen}>{c.name ?? ""}</Words>; })}
       {apart(chipsY, 50 * u).map((c) => <Flip key={`y-${c.key}`} a={c.a} b={c.b} p={p} x={x0 - 20 * u} y={c.at} size={46 * u} display align="right" room={142 * u - 20 * u} opacity={c.seen} />)}
-      {ends.map((e) => <Words key={e.c.id} x={e.x} y={e.y} size={40 * u} weight={800} color={standOut(theme.bg, colorOf(e.c.id), theme.ink)} room={Math.max(120 * u, W - e.x)} lines={2} opacity={seen(e.c.id, 0.9) > 0.85 ? 1 : 0}>{books.text(e.c.name, st.to.scenario)}</Words>)}
+      {ends.map((e) => <Words key={e.c.id} x={e.x} y={e.y} size={40 * u} weight={800} color={standOut(theme.bg, colorOf(e.c.id), theme.ink)} room={Math.max(120 * u, W - e.x)} lines={2} plate={covers(e.x, e.y, Math.min(W - e.x, smallWidth(e.c.name, f, 40 * u))) > 0} opacity={seen(e.c.id, 0.9) > 0.85 ? 1 : 0}>{books.text(e.c.name, st.to.scenario)}</Words>)}
       {setPrice > 0.6 && now.price !== null && g.priceName && inY(now.price) && <Words x={x1} y={py(now.price) - 30 * u} size={38 * u} weight={700} align="right" opacity={setPrice}>{books.text(g.priceName, st.to.scenario)}</Words>}
-      {gap && gapText && opened > 0.6 && <Words x={(px(gap.s) + px(gap.d)) / 2} y={py(gap.y) + (below ? 74 : -74) * u} size={46 * u} weight={800} align="center" color={standOut(theme.bg, look.bad, theme.ink)} opacity={span(opened, 0.6, 0.4)}>{gapText}</Words>}
-      {tax && taxed > 0.6 && <Words x={Math.max(px(tax.q), px(m?.free?.[0] ?? tax.q)) + 64 * u} y={(py(tax.lo) + py(tax.hi)) / 2} size={40 * u} weight={800} color={standOut(theme.bg, look.bad, theme.ink)} opacity={span(taxed, 0.6, 0.4)}>{`${(taxes[1] || taxes[0]) > 0 ? "Tax" : "Subsidy"} ${sayY(Math.abs(taxes[1] || taxes[0]))}`}</Words>}
-      {tags.map((k) => { const [x, y, align] = beside(k.p, k.text); return <Words key={k.key} x={x} y={y} size={38 * u} weight={700} align={align} opacity={k.seen}>{k.text}</Words>; })}
+      {gap && gapText && opened > 0.6 && <Words x={(px(gap.s) + px(gap.d)) / 2} y={py(gap.y) + (below ? 74 : -74) * u} size={46 * u} weight={800} align="center" plate={(() => { const w = smallWidth(gapText, f, 46 * u) * 1.05; return covers((px(gap.s) + px(gap.d) - w) / 2, py(gap.y) + (below ? 74 : -74) * u, w) > 0; })()} color={standOut(theme.bg, look.bad, theme.ink)} opacity={span(opened, 0.6, 0.4)}>{gapText}</Words>}
+      {tax && taxAt && taxed > 0.6 && <Words x={taxAt[0]} y={taxAt[1]} plate={covers(taxAt[0], taxAt[1], 200 * u) > 0} size={40 * u} weight={800} color={standOut(theme.bg, look.bad, theme.ink)} opacity={span(taxed, 0.6, 0.4)}>{`${(taxes[1] || taxes[0]) > 0 ? "Tax" : "Subsidy"} ${sayY(Math.abs(taxes[1] || taxes[0]))}`}</Words>}
+      {tags.map((k) => { const b = beside(k.p, k.text); return <Words key={k.key} x={b.x} y={b.y} size={38 * u} weight={700} align={b.align} plate={b.plate} opacity={k.seen}>{k.text}</Words>; })}
       {shades.map(({ s, on, area }) => { if (!area.ok || on <= 0.3) return null; const [x, y] = at(area.middle), text = books.text(s.name || areaNames[s.kind], st.to.scenario), wide = smallWidth(text, f, 34 * u), xs = area.pts.map((q) => px(q[0])), room = Math.max(...xs) - Math.min(...xs); return (
         <Fragment key={`n-${s.id}`}>
-          {wide * 0.55 > room ? <Words x={Math.max(...xs) + 18 * u} y={y - 60 * u} size={36 * u} weight={700} opacity={on}>{text}</Words> : <Words x={x} y={y} size={34 * u} weight={700} align="center" room={room * 0.72} lines={2} opacity={on}>{text}</Words>}
+          {wide * 0.55 > room ? (() => { const end = areaOf(s, g, b.runs, b.market, books, st.to.scenario), o0 = outside((end.ok ? end : area).pts.map(at), text, taxAt ? [taxAt] : []), here = area.pts.map(at), mid = (n: 0 | 1) => (Math.min(...here.map((q) => q[n])) + Math.max(...here.map((q) => q[n]))) / 2, o = { ...o0, l: o0.l + mid(0) - o0.to[0], y: o0.y + mid(1) - o0.to[1], to: [mid(0), mid(1)] as Pt }, up = o.y < o.to[1], beside_ = o.l > o.to[0] || o.l + o.w < o.to[0]; return <>{!beside_ && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${o.to[0]} ${o.y + (up ? 26 : -26) * u}V${o.to[1]}`} stroke={theme.ink} strokeWidth={sw * 0.8} opacity={on} /></svg>}<Words x={o.l} y={o.y} size={36 * u} weight={700} plate={o.plate} opacity={on}>{text}</Words></>; })() : <Words x={x} y={y} size={34 * u} weight={700} align="center" room={room * 0.6} lines={2} opacity={on}>{text}</Words>}
         </Fragment>
       ); })}
     </>
   );
 }
+const dotted = (r: Pt[], step: number): Pt[] => r.flatMap((q, i) => { const a = r[i - 1]; if (!a) return [q]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / step)); return Array.from({ length: n }, (_, k): Pt => [a[0] + ((q[0] - a[0]) * (k + 1)) / n, a[1] + ((q[1] - a[1]) * (k + 1)) / n]); });
 const lengthOf = (r: Pt[]) => r.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - r[i - 1][0], q[1] - r[i - 1][1]) : 0), 0);
 // The stretch of a line inside the axes, with its ends cut exactly at the edge.
 export function visibleRun(r: Run | undefined, X: Axis, Y: Axis): Pt[] {

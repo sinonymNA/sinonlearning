@@ -26,9 +26,11 @@ export function musicPlan({ meta, scenes }: Storyboard): { stretches: Stretch[];
 
 // How loud a stretch is at a moment, 0..1: eased in and out at its ends, and
 // cut short before a big line.
-export function musicLevel(plan: ReturnType<typeof musicPlan>, s: Stretch, t: number): number {
+export function musicLevel(plan: ReturnType<typeof musicPlan>, s: Stretch, t: number, fades = { musicIn: 0.5, musicOut: 1.2 }): number {
   const ramp = (x: number, over: number) => Math.min(1, Math.max(0, x / over));
-  const edge = Math.min(ramp(t - s.from + (s.from ? 0.3 : 0), 0.5), ramp(s.to - t, 1.2));
+  // The fades the author chose are for the start and the end of the film.
+  const end = Math.max(...plan.stretches.map((x) => x.to)), over = (v: number) => Math.max(0.01, v);
+  const edge = Math.min(ramp(t - s.from + (s.from ? 0.3 : 0), s.from ? 0.5 : over(fades.musicIn)), ramp(s.to - t, s.to === end ? over(fades.musicOut) : 1.2));
   const hush = Math.max(0, ...plan.hushes.map(([a, b]) => Math.min(ramp(t - a, 0.18), ramp(b - t, 0.5))));
   return edge * (1 - hush);
 }

@@ -7,7 +7,8 @@ import { feature, mesh } from "topojson-client";
 import { prepare, simplifyFor } from "../../src/studio/lod.ts";
 import { aspects, blankScene, effects, enters, exits, iconNames, marks, motions, newLayer, parseStoryboard, readStoryboard, versusLayouts, sceneStarts, totalFrames, transitions, withAspect } from "../../src/studio/schema.ts";
 import { demoStoryboard } from "../../src/studio/demo.ts";
-import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred, unstar } from "../../src/studio/text.ts";
+import { writeCaptions } from "../../src/studio/strips.ts";
+import { captionAt, captionChunks, captionWords, drawnTo, metricAt, starred, unstar } from "../../src/studio/text.ts";
 import { copyScene, withLook, insertScenes, moveLayer, moveScene, popIt, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
@@ -201,8 +202,9 @@ test("captions keep every word, fit the line and cover the whole scene", () => {
 });
 
 test("subtitles are numbered, in order and timed", () => {
-  const out = srt([{ start: 0, length: 3, text: "First line." }, { start: 3, length: 2, text: "" }, { start: 3661.5, length: 2, text: "Second line." }]);
-  assert.match(out, /^1\n00:00:00,000 --> 00:00:03,000\nFirst line\.\n\n2\n01:01:01,500 --> 01:01:03,500\nSecond line\./);
+  const scene = (seconds, narrationText) => blankScene("canvas", { durationInSeconds: seconds, narrationText, voiceUrl: "media:x", voiceSeconds: seconds });
+  const out = writeCaptions({ meta: {}, scenes: [scene(3, "First line."), ...Array.from({ length: 30 }, () => scene(120, "")), scene(61.5, ""), scene(2, "Second line.")] }, "srt");
+  assert.match(out, /^1\n00:00:00,000 --> 00:00:03,000\nFirst line\.\n\n2\n01:01:04,500 --> 01:01:06,500\nSecond line\./);
 });
 
 test("starred words are marked and can be unmarked", () => {

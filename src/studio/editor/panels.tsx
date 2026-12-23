@@ -25,6 +25,8 @@ import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, no
 import { countryList, transitionNames } from "./forms";
 import { kinds, titleOf } from "./Timeline";
 import { EconLibrary } from "./econ/Library";
+import { CaptionsSection, MixSection, SoundsSection } from "./Along";
+import { YourPieces } from "./Pieces";
 import { NarratorButton } from "./Narrator";
 import { Teleprompter } from "./Recorder";
 import { useStudio } from "./store";
@@ -61,7 +63,7 @@ export function AddPanel() {
   const { scene, addScene, addLayer, placeMedia: place, addFiles } = useStudio();
   return (
     <>
-      {scene.type === "econ" && <EconLibrary />}
+      {scene.type === "econ" ? <EconLibrary /> : <YourPieces />}
       <Section title="Scene">
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
           {(Object.keys(kinds) as SceneType[]).map((k) => {
@@ -227,6 +229,7 @@ export function ScriptPanel() {
         <Copy label="Copy: lay out my script" text={layoutPrompt(text || sb.scenes.map((s) => s.narrationText.trim()).filter(Boolean).join("\n\n"))} />
         <p className={note}>Already have a finished script? The second one asks only for scenes, with your words left exactly as they are. Paste either answer above.</p>
       </Section>
+      <CaptionsSection />
       <Section title="Narration">
         <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>
         <NarratorButton wide />
@@ -501,6 +504,8 @@ export function SoundPanel() {
       <Section title="Sound effects">
         <CheckField label="Whooshes, pops and pencil scratches" checked={meta.soundEffects} onChange={(soundEffects) => setMeta({ soundEffects })} />
       </Section>
+      <SoundsSection />
+      <MixSection />
     </>
   );
 }

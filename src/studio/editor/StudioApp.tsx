@@ -23,6 +23,11 @@ import { NarratorDesk, readScenes } from "./Narrator";
 import { openNarrator } from "./reading";
 import { unread } from "../readers";
 import { History } from "./History";
+import { Keys } from "./Keys";
+import { KeepButton } from "./Pieces";
+import { pieceOf, pieceSchema } from "../kit";
+import { grouped, mates, restack, withObjects } from "../econ/edit";
+import { totalFrames, withAspect, type Meta } from "../schema";
 import { workOffline } from "./offline";
 import { useView, useWide } from "./screen";
 import { Stage } from "./Stage";
@@ -125,6 +130,8 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
   const [asking, setAsking] = useState(false);
   const [looking, setLooking] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const [tallest, setTallest] = useState(false);
   useLibrary(); // pictures and sounds appear the moment they are added
 
   const live = useRef(s);
@@ -152,11 +159,20 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       if (mod && k === "z") (e.shiftKey ? x.redo : x.undo)();
       else if (mod && k === "y") x.redo();
       else if (mod && k === "d") x.duplicate();
+      else if (mod && k === "a" && isEcon(x.scene)) x.pickThings(x.scene.objects.map((o) => o.id));
       else if (mod || (e.altKey && nudge)) return;
       else if (k === " " && !button) p?.toggle();
       else if (k === "delete" || k === "backspace") { if (!x.picking) x.remove(); }
-      else if (k === "escape") x.select(x.scene.id, null, false);
+      else if (k === "escape") { if (x.clean) x.setClean(false); else x.select(x.scene.id, null, false); }
       else if (k === "s") x.split();
+      else if (k === "m") x.mark();
+      else if (k === "l") x.toggleLoop();
+      else if (k === "p") x.setClean(!x.clean);
+      else if (k === "f") void p?.requestFullscreen();
+      else if (k === "home" || k === "end") p?.seekTo(k === "home" ? 0 : totalFrames(x.sb) - 1);
+      else if (e.key === "?") setHelping(true);
+      else if (k === "g" && x.things.length > 1) { const s = x.scene, ids = x.things; x.update((y) => (isEcon(s) && mates(s, ids[0]).length === ids.length && s.objects.find((o) => o.id === ids[0])?.group ? withObjects(y, s.id, (l) => l.map((o) => (ids.includes(o.id) ? { ...o, group: undefined } : o))) : grouped(y, s.id, ids))); }
+      else if ((k === "[" || k === "]") && x.things.length === 1) x.update((y) => restack(y, x.scene.id, x.things[0], k === "]" ? 1 : -1));
       else if (nudge && x.layer) {
         const by = e.shiftKey ? 0.05 : 0.005;
         x.setLayer({ x: Math.round((x.layer.x + nudge[0] * by) * 1000) / 1000, y: Math.round((x.layer.y + nudge[1] * by) * 1000) / 1000 }, "nudge");
@@ -167,7 +183,21 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       else return;
       e.preventDefault();
     };
+    // Things travel between scenes, and between films, on the clipboard with their numbers.
+    const copy = (e: ClipboardEvent) => {
+      const x = live.current;
+      if (typing(e) || !x.things.length || getSelection()?.toString()) return;
+      e.clipboardData?.setData("text/plain", JSON.stringify(pieceOf(x.sb, x.scene, x.things, "Copied", "copied")));
+      e.preventDefault();
+      x.say(`Copied ${x.things.length === 1 ? "it" : `${x.things.length} things`}. Paste on any economics scene, in this film or another.`);
+    };
     const paste = (e: ClipboardEvent) => {
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (!typing(e) && text.startsWith('{"id":"copied"')) {
+        let got; try { got = pieceSchema.safeParse(JSON.parse(text)); } catch { return; }
+        if (got.success) { e.preventDefault(); live.current.place(got.data); }
+        return;
+      }
       const files = [...(e.clipboardData?.files ?? [])];
       // A copied link to a picture works like the picture.
       const words = e.clipboardData?.getData("text/plain").trim() ?? "", link = /\s/.test(words) ? "" : linkIn(words);
@@ -181,9 +211,11 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
     };
     addEventListener("keydown", key);
     addEventListener("paste", paste);
+    addEventListener("copy", copy);
     return () => {
       removeEventListener("keydown", key);
       removeEventListener("paste", paste);
+      removeEventListener("copy", copy);
     };
   }, []);
 
@@ -208,6 +240,11 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
     { name: "Narrator voice", also: "text to speech tts read aloud ai voiceover pronounce say names", run: () => { player.current?.pause(); openNarrator(); } },
     ...(scene.narrationText.trim() ? [{ name: "Read this scene for me", also: "text to speech tts narrator voice aloud", run: () => readScenes([scene.id]) }] : []),
     ...(unread(sb.scenes, sb.meta).length ? [{ name: "Read the whole episode for me", also: "text to speech tts narrator voice all", run: () => readScenes(unread(sb.scenes, sb.meta).map((x) => x.id)) }] : []),
+    { name: "Shortcuts", also: "keys keyboard help", run: () => setHelping(true) },
+    { name: "Put a marker here", also: "flag cue timeline", run: s.mark },
+    { name: s.loop ? "Stop going round" : "Loop this moment", also: "repeat play again beat", run: s.toggleLoop },
+    { name: s.guides ? "Hide the guides" : "Show the guides", also: "thirds safe area grid lines", run: () => s.setGuides(!s.guides) },
+    { name: "Only the picture", also: "clean preview hide panels", run: () => s.setClean(true) },
     { name: "Go back to an earlier version", also: "history versions restore", run: () => { player.current?.pause(); setLooking(true); } },
     ...(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => ({ name: `Open ${tabs[k].name}`, also: `panel ${{ add: "scenes stickers icons", numbers: "variables scenarios formula price data source", script: "words teleprompter record", media: "pictures museum search upload clips", style: "theme fonts captions", sound: "music voice effects", coach: "notes check advice", json: "storyboard text" }[k]}`, run: () => setTab(k) })),
   ];
@@ -229,6 +266,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
         <button type="button" className={iconButton} aria-label="Move scene later" title="Move later" disabled={at === sb.scenes.length - 1} onClick={() => s.reorder(scene.id, at + 2)}><ChevronRight size={18} /></button>
       </h2>
       <SceneInspector key={scene.id} />
+      <div className="border-t border-[#EBE4D6] py-3"><KeepButton scene={scene} ids={[]} /></div>
     </>
   );
   // With the keyboard up there is only room for the video and what is being typed.
@@ -242,12 +280,15 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       onDropCapture={() => setDropping(false)}
       onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void s.addFiles([...e.dataTransfer.files]); }}
     >
-      <header className={`${typing ? "hidden" : "flex"} items-center gap-0.5 border-b border-[#E2DACB] bg-white px-1.5 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] lg:gap-1.5 lg:px-3 lg:py-2`}>
+      <header className={`${typing || s.clean ? "hidden" : "flex"} items-center gap-0.5 border-b border-[#E2DACB] bg-white px-1.5 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] lg:gap-1.5 lg:px-3 lg:py-2`}>
         <button type="button" className={iconButton} aria-label="All episodes" title="All episodes" disabled={!s.saved} onClick={onHome}><ArrowLeft size={18} /></button>
         <input aria-label="Episode title" value={sb.meta.title} onChange={(e) => s.setMeta({ title: e.target.value })} style={{ fontFamily: '"Studio DM Serif", serif' }}
           className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-base hover:border-[#D8CEBC] focus:border-[#B4472E] focus:outline-none sm:max-w-md lg:text-[15px]" />
         <span aria-live="polite" className="hidden items-center gap-1 text-xs text-[#6B5F50] sm:flex">{s.saved ? <><Check size={13} /> Saved</> : "Saving…"}</span>
         <span className="hidden flex-1 sm:block" />
+        <select aria-label="Shape of the video" title="Shape of the video" value={sb.meta.aspectRatio} onChange={(e) => s.update((x) => withAspect(x, e.target.value as Meta["aspectRatio"]))} className="hidden cursor-pointer rounded-lg border border-[#D8CEBC] bg-white px-2 py-1.5 text-[13px] font-semibold text-[#1F1A15] focus-visible:outline-2 focus-visible:outline-[#B4472E] lg:block">
+          <option value="16:9">Wide 16:9</option><option value="9:16">Tall 9:16</option><option value="1:1">Square 1:1</option>
+        </select>
         <CommandsButton onClick={() => setAsking(true)} />
         <button type="button" className={iconButton + " hidden sm:inline-flex"} aria-label="Earlier versions" title="Earlier versions" onClick={() => { player.current?.pause(); setLooking(true); }}><HistoryIcon size={18} /></button>
         <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={s.undo}><Undo2 size={18} /></button>
@@ -255,7 +296,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
         <button type="button" className={lime + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
       </header>
       <div className={`flex min-h-0 flex-1 lg:flex-row ${side ? "flex-row" : "flex-col"}`}>
-        <nav aria-label="Tools" className={`${typing ? "hidden" : "flex"} ${side ? "w-16 flex-col overflow-y-auto border-r pl-[env(safe-area-inset-left)]" : "order-3 border-t pb-[env(safe-area-inset-bottom)]"} shrink-0 border-[#E2DACB] bg-white lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:border-t-0 lg:py-2`}>
+        <nav aria-label="Tools" className={`${typing || s.clean ? "hidden" : "flex"} ${side ? "w-16 flex-col overflow-y-auto border-r pl-[env(safe-area-inset-left)]" : "order-3 border-t pb-[env(safe-area-inset-bottom)]"} shrink-0 border-[#E2DACB] bg-white lg:order-none lg:w-[68px] lg:flex-col lg:border-r lg:border-t-0 lg:py-2`}>
           {([...(wide ? [] : ["edit"]), ...Object.keys(tabs)] as Tab[]).map((k) => {
             const { icon: I, name: n } = k === "edit" ? { icon: SlidersHorizontal, name: "Edit" } : tabs[k];
             return (
@@ -266,7 +307,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
             );
           })}
         </nav>
-        {wide ? Panel && <aside aria-label={tabs[tab as keyof typeof tabs].name} className="relative w-[290px] shrink-0 overflow-y-auto border-r border-[#E2DACB] bg-white p-3.5"><Panel key={tab === "media" ? asked : tab} /></aside>
+        {s.clean ? null : wide ? Panel && <aside aria-label={tabs[tab as keyof typeof tabs].name} className="relative w-[290px] shrink-0 overflow-y-auto border-r border-[#E2DACB] bg-white p-3.5"><Panel key={tab === "media" ? asked : tab} /></aside>
           : tab && (
             <Sheet key={tab} name={tab === "edit" ? "Settings" : tabs[tab].name} title={tab === "edit" ? "Edit" : tabs[tab].name} full={typing} side={side} onClose={() => setTab(null)}>
               {tab === "edit" ? settings : Panel && <Panel key={tab === "media" ? asked : tab} />}
@@ -274,9 +315,9 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
           )}
         <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col lg:order-none">
           <div className="relative min-h-0 flex-1 p-2 lg:p-4"><Stage /></div>
-          <div className={typing ? "hidden" : `shrink-0 ${wide ? "h-[236px]" : tab ? "" : side ? "h-[128px]" : "h-[196px]"}`}><Timeline narrow={!wide} bare={!wide && !!tab} /></div>
+          <div className={typing ? "hidden" : `shrink-0 ${s.clean ? "h-[52px] overflow-hidden" : wide ? (tallest ? "h-[min(420px,48dvh)]" : "h-[236px]") : tab ? "" : side ? "h-[128px]" : "h-[196px]"}`}><Timeline narrow={!wide} bare={(!wide && !!tab) || s.clean} tallest={tallest} onTaller={() => setTallest(!tallest)} onOpen={setTab} onKeys={() => setHelping(true)} /></div>
         </div>
-        {wide && <aside id="inspector" aria-label="Settings" className="relative w-[310px] shrink-0 overflow-y-auto border-l border-[#E2DACB] bg-white p-3.5">{settings}</aside>}
+        {wide && !s.clean && <aside id="inspector" aria-label="Settings" className="relative w-[310px] shrink-0 overflow-y-auto border-l border-[#E2DACB] bg-white p-3.5">{settings}</aside>}
       </div>
       {s.notice && (
         <div role="status" className={`fixed left-1/2 top-16 z-40 w-max lg:bottom-60 lg:top-auto flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[#A8231D]" : "bg-[#2B2119]"}`}>
@@ -286,6 +327,8 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       )}
       {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[#B4472E] pt-20"><span className={button + " !border-[#B4472E] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
       {s.snipping && <Scissors of={s.snipping} />}
+      {helping && <Keys onClose={() => setHelping(false)} />}
+      {s.clean && <button type="button" className={button + " fixed right-3 top-3 z-40 shadow-lg"} onClick={() => s.setClean(false)}><X size={14} /> Back to editing</button>}
       {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}
       {looking && <History project={id} onClose={() => setLooking(false)} />}
       <NarratorDesk />

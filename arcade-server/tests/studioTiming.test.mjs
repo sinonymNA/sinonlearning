@@ -13,7 +13,8 @@ import { blankScene, newLayer, parseStoryboard, totalFrames } from '../../src/st
 import { sheetHtml } from '../../src/studio/sheet.ts'
 import { cuesFor, HIDDEN, questionTimes } from '../../src/studio/sound.ts'
 import { boardFrom } from '../../src/studio/templates.ts'
-import { srt, wordTimes } from '../../src/studio/text.ts'
+import { wordTimes } from '../../src/studio/text.ts'
+import { writeCaptions } from '../../src/studio/strips.ts'
 import { trackIds } from '../../src/studio/tracks.ts'
 import { speechSpans } from '../../src/studio/voice.ts'
 
@@ -45,7 +46,7 @@ test('words follow the pauses that were really made', () => {
   // Without a recording it still covers the scene.
   assert.equal(wordTimes(text, 8)[0].from, 0)
   // Subtitles use the same clock.
-  assert.match(srt([{ start: 10, length: 8, text, speech }]), /00:00:1[03],\d+ --> /)
+  assert.match(writeCaptions({ meta: {}, scenes: [blankScene('canvas', { durationInSeconds: 10 }), blankScene('canvas', { durationInSeconds: 8, narrationText: text, voiceUrl: 'media:x', voiceSeconds: 8, speech })] }, 'srt'), /00:00:1[03],\d+ --> /)
 })
 
 const map = () => blankScene('map', {

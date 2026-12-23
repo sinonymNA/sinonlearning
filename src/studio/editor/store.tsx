@@ -6,13 +6,16 @@ import { groundKinds, blankScene, newLayer, sceneFrames, sceneStarts, type Area,
 import { phaseNow, planned, restOf } from "../battle";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { creditsOf } from "../credits";
+import { freshId, laid, putAt } from "../strips";
+import { placePiece, type Piece } from "../kit";
+import { arrivesAt } from "../econ/stage";
 import { isFull } from "../keep";
 import { makeRoom, remember } from "../versions";
 import { landsNow, loadLands } from "../geo";
 import { landInside, withLand } from "../lands";
 import { followed } from "../scenes/follow";
 import type { Picking } from "./picking";
-import { addObject, duplicateObjects, isEcon, placed, restTime, removeObjects, whereNow, withEcon, withObject } from "../econ/edit";
+import { addObject, before, duplicateObjects, isEcon, placed, restTime, removeObjects, whereNow, withEcon, withObject } from "../econ/edit";
 import type { Econ, Obj, ObjKind } from "../econ/schema";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
@@ -61,6 +64,14 @@ type Studio = {
   addThing: (kind: ObjKind, more?: Record<string, unknown>) => void;
   setEcon: (f: (e: Econ) => Econ, key?: string) => void;
   nudge: (dx: number, dy: number) => void;
+  loop: [number, number] | null; // frames played round and round
+  toggleLoop: () => void;
+  mark: () => void; // a marker at the playhead
+  guides: boolean; // thirds and safe edges over the picture
+  setGuides: (on: boolean) => void;
+  clean: boolean; // only the picture: no panels, no handles
+  setClean: (on: boolean) => void;
+  place: (p: Piece) => void; // a saved piece, onto this scene or after it
   go: (sb: Storyboard, scene: string, things?: string[], seconds?: number) => void; // a finished edit, and where to look afterwards
   showPhase: (k: number) => void; // the battle at rest in a phase; -1 is the start
   sketch: Sketched | null; // what the outline is for, when it is not land
@@ -139,6 +150,9 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
   const [unit, setUnit] = useState<string | null>(null);
   const [fresh, setFresh] = useState(waiting);
   const [things, setThings] = useState<string[]>([]);
+  const [loop, setLoop] = useState<[number, number] | null>(null);
+  const [guides, setGuides] = useState(false);
+  const [clean, setClean] = useState(false);
   const [sketch, setSketch] = useState<Sketched | null>(null);
   const [landing, setPickedLand] = useState<Picking | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
@@ -381,6 +395,27 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
         apply(next, target);
         setThings([made]);
       },
+      loop, guides, setGuides, clean, setClean,
+      toggleLoop: () => {
+        if (loop) return setLoop(null);
+        // Around what is picked, with a breath before it; otherwise the whole scene.
+        const from = sceneStarts(sb)[sb.scenes.indexOf(scene)], max = scene.durationInSeconds, picked = chosen.map((tid) => arrivesAt(scene as never, isEcon(scene) ? before(sb, scene.id) : null, mine.find((o) => o.id === tid)!)), start = layer ? layer.start : picked.length ? Math.min(...picked) : null;
+        const [a, b] = start === null ? [0, max] : [Math.max(0, start - 0.6), Math.min(max, (picked.length ? Math.max(...picked) : start) + 2.4)], range: [number, number] = [from + Math.round(a * sb.meta.fps), from + Math.round(b * sb.meta.fps)];
+        setLoop(range);
+        player.current?.seekTo(range[0]);
+        player.current?.play();
+      },
+      mark: () => {
+        const t = (player.current?.getCurrentFrame() ?? 0) / sb.meta.fps;
+        if (laid(sb, "markers").some((m) => Math.abs(m.from - t) < 0.02)) return say("There is a marker here already.");
+        update((x) => putAt(x, "markers", [{ from: t, it: { id: freshId("m", x.scenes.flatMap((y) => y.markers.map((m) => m.id))), at: t, name: "" } }], true));
+        say("Marker set. Click it to give it a name; things on the timeline snap to it.");
+      },
+      place: (p) => {
+        const onto = p.scene || isEcon(scene) ? sb : insertScenes(sb, scene.id, [blankScene("econ")]), target = onto === sb ? scene.id : onto.scenes.find((x) => !sb.scenes.includes(x))!.id, [next, at, ids] = placePiece(onto, target, p);
+        apply(next, at);
+        setThings(ids);
+      },
       setEcon: (f, key) => update((x) => withEcon(x, f), key ? "econ" + key : ""),
       nudge: (dx, dy) => { if (isEcon(scene)) { const t = secondsIn(), tall = sb.meta.height > sb.meta.width; update((x) => chosen.reduce((y, tid) => withObject(y, scene.id, tid, (o) => { if (o.locked) return o; const at = whereNow(sb, scene, o, t); return placed(o, t, tall, { x: at.x + dx, y: at.y + dy }); }), x), "nudge"); } },
       go: (next, sid, ids = [], seconds) => { apply(next, sid, null, seconds); setThings(ids); },
@@ -513,7 +548,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
+  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
   useEffect(() => {
     here.current = value;
   });

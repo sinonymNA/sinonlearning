@@ -26,7 +26,9 @@ export function WorldObject({ st, W, H }: { st: State; W: number; H: number; ent
     const proj = makeProjection(kind, cam, W, H), at = (c: [number, number]) => screenPoint(kind, proj, cam, c) as P | null;
     if (!world) return { land: "", borders: "", lands: new globalThis.Map<string, string>(), at };
     const view = viewOf(kind, proj, cam, W, H), d = geoPath(proj), s = simplifyFor(world.prepared, view);
-    return { land: d(s.land) ?? "", borders: cam.zoom > 2 ? (d(s.borders) ?? "") : "", at, lands: new globalThis.Map(o.lands.map((x) => { const c = world.countries.get(x.country); return [x.id, c ? (d(thinLand(c.strands, view)) ?? "") : ""]; })) };
+    // Nobody trades with Antarctica, and flat maps smear it along the bottom.
+    const ground = kind === "orthographic" ? s.land : { ...s.land, coordinates: s.land.coordinates.filter((rings) => rings[0].some((c) => c[1] > -60)) };
+    return { land: d(ground) ?? "", borders: cam.zoom > 2 ? (d(s.borders) ?? "") : "", at, lands: new globalThis.Map(o.lands.map((x) => { const c = world.countries.get(x.country); return [x.id, c ? (d(thinLand(c.strands, view)) ?? "") : ""]; })) };
     // The camera is its three numbers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, kind, cam.lon, cam.lat, cam.zoom, W, H, o.lands]);
