@@ -153,7 +153,7 @@ test('a date is a moment that can be moved, and a scene cut in two keeps its tim
   assert.ok(Math.abs(nowAt(a, null, 2.9).v - nowAt(s, null, 2.9).v) < 0.01)
 })
 test('follow, come closer and step through each make a scene of their own', () => {
-  const sb = productFilm(), at = sb.scenes[2].id, [near, id] = edit.comeCloser(sb, at, 'town', 'home')
+  const sb = productFilm(), at = sb.scenes.find((s) => s.objects.some((o) => o.id === 'town')).id, [near, id] = edit.comeCloser(sb, at, 'town', 'home')
   assert.equal(near.scenes.find((s) => s.id === id).objects[0].near, 'home')
   const last = sb.scenes.at(-1), [steps, first] = edit.stepThrough(sb, last.id, 'ways')
   assert.equal(steps.scenes.length, sb.scenes.length + 2)

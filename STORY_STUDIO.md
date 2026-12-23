@@ -192,6 +192,25 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 `diveTimes` in `sound.ts` is the only clock: the set comes on, the camera goes, it arrives in the static, the static clears, and it may leave again. The scene, its sound effects, the trimmer, the Coach and splitting all read it. The way in never takes more than 60% of a scene. The clip starts, and is first heard, when the static clears (a painting shows its picture all along). The set is drawn from one camera in frame pixels rather than with a CSS scale, so it stays sharp close up.
 
+## Everyday Economics
+
+`/studio/economics` is a second front door to the same studio, for economics and personal finance. How to make a film: `docs/economics-guide.md`. What was built, decided and checked: `docs/economics-progress.md`.
+
+## Beside the pictures
+
+| What | Where |
+|---|---|
+| Captions | Made from the narration, or the author's own: **Script > Captions**, SRT and VTT in and out, drag them on the timeline. In or out of the picture: **Style**, or the export window |
+| Markers | **M**. They have names, and everything on the timeline snaps to them |
+| Own sounds | **Sound > Your own sounds**: volume, fades, how long, how much to skip |
+| Volumes | **Sound > Volumes and fades**: voice, effects, how the music comes in and goes out |
+| Loop | **L**, around what is picked, or the scene |
+| Length without moving the rest | the broken link above the timeline (`roll`) |
+| Saved pieces | **Keep to use again**, then **Add > Yours**, in any episode; also as a file |
+| No sound at all, captions out | the export window |
+
+They live in the scene they start in (`strips.ts`), so they follow it when it is moved, copied or cut.
+
 ## Rules for scenes
 
 - Everything is a function of the frame number. No timers, CSS animations, `Date.now` or `Math.random`, or the export will not match the preview. Use `dice(seed)` for scatter.

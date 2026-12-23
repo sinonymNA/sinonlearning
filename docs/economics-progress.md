@@ -23,8 +23,8 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 | 2 | Economics in motion: graph editor, causes, objects into charts; sneaker, basket, income | Done, see below |
 | 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Done, see below |
 | 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | Done, see below |
-| 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | Next |
-| 6 | Release checks, guide | |
+| 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | Done, see below |
+| 6 | Release checks, guide | Under way |
 
 ### Milestone 1: what was checked
 
@@ -74,6 +74,18 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 
 Measured: 35 s of 1080p film exported in 84 s in headless Chromium with software rendering on 4 shared cores. A laptop with a hardware encoder has not been measured.
 
+### Milestone 5: what was built and checked
+
+- **Ten looks** with their own paper, colours and pattern; colours an author picked are matched to the look (`dressed`). Contact sheets of all ten viewed; burger, sneaker and product fit in the nine new ones in both shapes (1,080 pictures).
+- **Timeline lanes** (`strips.ts`, `editor/Strips.tsx`): captions, the shape of the voice, own sounds, camera moves, named markers. Everything can be dragged and moved with Alt and the arrows, and snaps to cuts, markers and captions. Loop a moment, step a frame, move one cut without moving the rest, a taller timeline.
+- **Captions**: SRT and WebVTT in and out; a file that is not captions changes nothing.
+- **Sound**: own sounds with volume, fades and trimming; volumes for voice and effects; music fades; export with no sound.
+- **Saved pieces** (`kit.ts`) with the numbers they need, across films, as files, and with copy and paste.
+- **Editor**: shape of the video in the top bar, guides (thirds, title edge, what phones cover), only the picture, a list of shortcuts, one-press lower size after a failed export.
+- **Every template looked at again** in both shapes. Fixed: names of points, areas, taxes and gaps no longer sit on a curve; a graph that is the main thing is a quarter taller in vertical films; Antarctica left out of flat maps.
+- **Accessibility**: axe-core (WCAG 2 A and AA) on the home page, all eight panels with every section open, a thing's inspector, shortcuts and the export window: one contrast fault, fixed. The canvas itself is not covered by it.
+- Tests: `studioStrips.test.mjs`. Browser parts `captions`, `rhythm`, `sounds` (listens to the exported file), `pieces`.
+
 ## Resume here
 
-Milestone 5: timeline, sound, captions, shortcuts, accessible controls, ten styles, both shapes, a library of saved things; look at every template again.
+Milestone 6: release checks. The weakest film is `product` in vertical: the labels on its map crowd each other.

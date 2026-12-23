@@ -203,6 +203,7 @@ export function productFilm(): Storyboard {
   const shoe = (more: Loose) => ({ id: "shoe", kind: "prop", name: "Product", art: "sneaker", ...more });
   const sale = (view: string, more: Loose) => ({ id: "sale", kind: "breakdown", name: "What the price covers", view, title: "Order 0207", item: "Shoes", totalName: "Total", total: "price", lines, restName: "Left over", lossName: "Short by", ...more });
   const room = at(0.6, 0.52, 0.72, 0.84, [0.52, 0.55, 0.88, 0.6]);
+  const globe = { id: "map", kind: "world", projection: "naturalEarth1", ...at(0.5, 0.5, 1, 1, [0.5, 0.5, 1, 0.56]) }, made = { id: "made", name: "Factory", says: "Example factory", lon: 113, lat: 32, side: "above" };
   return film("One product, many places", {
     variables: [
       money("price", "Price of one pair", 60, { min: 0 }), money("stuff", "Cotton and rubber for one pair", 11, { min: 0 }), money("making", "Making one pair", 14, { min: 0 }), money("ship", "Shipping one pair", 6, { min: 0 }), money("store", "Running the store, for one pair", 20, { min: 0 }),
@@ -214,10 +215,13 @@ export function productFilm(): Storyboard {
     { headline: "One pair of shoes", durationInSeconds: 4, ground: "counter", objects: [
       shoe({ ...at(0.4, 0.57, 0.48, 0.5, [0.47, 0.55, 0.84, 0.32]), enter: "rise", at: 0.1 }), { id: "tag", kind: "tag", name: "Price tag", value: "price", ...at(0.78, 0.36, 0.28, 0.32, [0.68, 0.26, 0.48, 0.18]), rotation: 5, at: 0.9 },
     ] },
-    { headline: "Where it has been", durationInSeconds: 10, objects: [{
-      id: "map", kind: "world", projection: "naturalEarth1", lon: 12, lat: 22, zoom: 1.12, tallZoom: 1.5, ...at(0.5, 0.5, 1, 1, [0.5, 0.5, 1, 0.56]), enter: "fade", at: 0,
-      stops: [{ id: "cotton", name: "Cotton", says: "Example farm", lon: 76, lat: 21, side: "left", at: 0.9 }, { id: "rubber", name: "Rubber", says: "Example farm", lon: 102, lat: 1, side: "below", at: 1.5 }, { id: "made", name: "Factory", says: "Example factory", lon: 113, lat: 32, at: 2.4 }, { id: "port", name: "Port", says: "Example town", lon: -81, lat: 32, side: "above", at: 5 }],
-      legs: [{ id: "in1", from: "cotton", to: "made", name: "Cloth", what: "goods", by: "sea", days: "days_in", bend: 0.35, at: 2.8, takes: 1.6 }, { id: "in2", from: "rubber", to: "made", name: "Soles", what: "goods", by: "sea", bend: -0.35, at: 3.1, takes: 1.4 }, { id: "out", from: "made", to: "port", name: "Shoes", what: "goods", by: "sea", prop: "ship", days: "days_out", bend: 0.24, at: 5, takes: 2.2 }, { id: "paid", from: "port", to: "made", name: "Payment", what: "pay", by: "wire", bend: 0.34, at: 7.5, takes: 1.3 }],
+    { headline: "What it is made of", durationInSeconds: 5, objects: [{ ...globe, lon: 96, lat: 17, zoom: 3.4, tallZoom: 4.6, enter: "fade", at: 0,
+      stops: [{ id: "cotton", name: "Cotton", says: "Example farm", lon: 76, lat: 21, at: 0.7 }, { id: "rubber", name: "Rubber", says: "Example farm", lon: 102, lat: 1, side: "below", at: 1.2 }, { ...made, at: 2 }],
+      legs: [{ id: "in1", from: "cotton", to: "made", name: "Cloth", what: "goods", by: "sea", days: "days_in", bend: 0.35, at: 2.3, takes: 1.4 }, { id: "in2", from: "rubber", to: "made", name: "Soles", what: "goods", by: "sea", bend: -0.35, at: 2.6, takes: 1.2 }],
+    }] },
+    { headline: "The long way to the shelf", durationInSeconds: 5, objects: [{ ...globe, lon: 12, lat: 22, zoom: 1.12, tallZoom: 1.5, at: 0,
+      stops: [made, { id: "port", name: "Port", says: "Example town", lon: -81, lat: 32, side: "above", at: 0.9 }],
+      legs: [{ id: "out", from: "made", to: "port", name: "Shoes", what: "goods", by: "sea", prop: "ship", days: "days_out", bend: 0.24, at: 1.1, takes: 1.6 }, { id: "paid", from: "port", to: "made", name: "Payment", what: "pay", by: "wire", bend: 0.42, at: 2.8, takes: 1.1 }],
     }] },
     { headline: "Into the neighborhood", durationInSeconds: 8, objects: [{
       id: "town", kind: "flow", view: "town", name: "The neighborhood", ...at(0.5, 0.52, 0.94, 0.94, [0.5, 0.51, 0.94, 0.74]), at: 0.1,
