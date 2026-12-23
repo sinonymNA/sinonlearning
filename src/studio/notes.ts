@@ -1,5 +1,6 @@
 // Notes on a draft, the way a demanding producer would give them. Fixed rules,
 // no AI: they look at the opening, the pace, the variety and the proof.
+import { choppy } from "./text.ts";
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
 import { fieldAt } from "./battle.ts";
@@ -12,7 +13,7 @@ import { diveTimes, questionTimes, versusTimes } from "./sound.ts";
 import { FH, FW, landOf, seaAt, WATER } from "./terrain.ts";
 import { comparable, todoIn, wanted } from "./type.ts";
 
-export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
+export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Flow" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
 const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles" };
@@ -58,6 +59,8 @@ export function notesFor(sb: Storyboard): Note[] {
     const still = Math.max(...gaps.slice(1).map((b, k) => b - gaps[k]));
     if (still >= 6.5 && !moving(s) && s.type !== "question") add(s, "Pace", `Nothing new appears for ${Math.round(still)} s. Circle something, drop in a picture, or split the scene.`);
     if (!s.voiceUrl && s.narrationText.trim() && readingTime(s.narrationText) > s.durationInSeconds + 0.5) add(s, "Pace", `The words need about ${readingTime(s.narrationText)} s and the scene is ${s.durationInSeconds} s.`);
+    const told = [s.narrationText, ...(s.type === "battle" ? [s.intro, ...s.phases.map((p) => p.title), s.outcomeNote] : [])].map(choppy).find(Boolean);
+    if (told) add(s, "Flow", `This stops and starts: “${told}” Join it into one sentence and read it aloud.`);
     if (i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
@@ -105,6 +108,6 @@ export function notesFor(sb: Storyboard): Note[] {
   if (dives.length > 2) add(dives[2], "Variety", "Third dive into a screen. It is a trick that works once or twice.");
   const total = scenes.filter((s) => s.audience !== "class").reduce((n, s) => n + s.durationInSeconds, 0);
   if (meta.aspectRatio === "9:16" && total > 90) add(null, "Pace", `A tall video of ${Math.round(total)} s is long. Could the best 60 stand alone?`);
-  const order = ["Hook", "Missing", "Pace", "Proof", "Variety"];
+  const order = ["Hook", "Missing", "Pace", "Flow", "Proof", "Variety"];
   return notes.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }

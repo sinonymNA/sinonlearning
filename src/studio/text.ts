@@ -30,6 +30,15 @@ export function captionChunks(text: string, maxChars: number): string[] {
     });
 }
 
+// A sentence, then a short punchy one: "They attack the walls. Twice they are
+// pushed back." Once is style, but it is what every chatbot does. Gives back the
+// pair, or null. Questions are left alone: they ask for something.
+export function choppy(text: string): string | null {
+  const all = text.trim().split(/(?<=[a-z\d)]{2}[.!]["”’)]?)\s+(?=["“‘]?[A-Z\d])/).filter((s) => !/^\W*$/.test(s)), long = (s: string) => s.split(/\s+/).length;
+  for (let i = 1; i < all.length; i++) if (long(all[i]) <= 6 && long(all[i - 1]) >= 3 && !/\?/.test(all[i] + all[i - 1]) && !/\b(Dr|Mr|Mrs|Ms|St|Gen|Col|Capt|Lt|Sgt|Jr|Sr|vs|No)\.$/.test(all[i - 1])) return `${all[i - 1]} ${all[i]}`;
+  return null;
+}
+
 // The line on screen at t (0..1) through the scene; longer lines stay longer.
 export function captionAt(text: string, maxChars: number, t: number): string {
   const chunks = captionChunks(text, maxChars);

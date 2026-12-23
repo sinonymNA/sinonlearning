@@ -12,6 +12,11 @@ import { cuesFor } from '../../src/studio/sound.ts'
 import { boardFrom } from '../../src/studio/templates.ts'
 import { fontPairs } from '../../src/studio/themes.ts'
 import { metrics } from '../../src/studio/metrics.ts'
+import { demoStoryboard } from '../../src/studio/demo.ts'
+import { notesFor } from '../../src/studio/notes.ts'
+import { promptExample } from '../../src/studio/prompt.ts'
+import { beats } from '../../src/studio/story.ts'
+import { choppy } from '../../src/studio/text.ts'
 import { smallWidth, widthOf } from '../../src/studio/type.ts'
 
 const near = (a, b, d = 0.002) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`)
@@ -116,6 +121,16 @@ test('the examples say who, why and who won, in short plain sentences', () => {
     ;[s.intro, ...s.phases.map((p) => p.title), s.outcomeNote].forEach((text, i) => assert.ok(times[i + 1] - times[i] >= text.split(/\s+/).length / 4.2 + 0.4, `${b.id}: ${(times[i + 1] - times[i]).toFixed(1)} s for "${text}"`))
     assert.ok(creditsOf(boardFrom(b.name, [b.scene()])).some((x) => x.includes(s.source.slice(0, 12))), `${b.id} is credited`)
   }
+})
+
+test('nothing in a video stops and starts', () => {
+  assert.ok(choppy('They attack the walls. Twice they are pushed back.'))
+  assert.ok(choppy('Rome did not fall in a day. First, its money died.'))
+  for (const fine of ['They attack the walls twice and are pushed back both times.', 'He met Gen. Lee at the farm.', 'It was 1730. What would you have paid?', 'The J. P. Morgan bank paid.', '']) assert.equal(choppy(fine), null, fine)
+  const told = [...battles.flatMap((b) => { const s = b.scene(); return [s.intro, ...s.phases.map((p) => p.title), s.outcomeNote] }), ...demoStoryboard.scenes.map((s) => s.narrationText), ...promptExample.scenes.map((s) => s.narrationText), ...beats.map((b) => b.example)]
+  for (const text of told) assert.ok(!/[a-z\d][.!?] +[A-Z]/.test(text), `one sentence at a time: "${text}"`)
+  const s = battles[0].scene()
+  assert.ok(notesFor(boardFrom('x', [{ ...s, phases: s.phases.map((p, i) => (i ? p : { ...p, title: 'They attack the walls. Twice they are pushed back.' })) }])).some((n) => n.kind === 'Flow'))
 })
 
 test('the camera has everybody it talks about in the picture, in every shape', () => {

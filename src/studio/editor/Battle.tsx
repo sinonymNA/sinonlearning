@@ -35,8 +35,8 @@ export function BattleForm({ scene }: { scene: Battle }) {
       <Section title="The battle">
         <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => setScene({ headline: v || undefined })} />
         <TextField label="It begins" value={scene.opens} placeholder="Morning, 2 August 216 BCE" onChange={(opens) => setScene({ opens })} />
-        <TextField label="Who is fighting, and why" value={scene.intro} placeholder="Hannibal has invaded Italy. Rome sends a huge army to stop him." onChange={(intro) => setScene({ intro })} />
-        <p className={note}>For somebody who has never heard of this battle. One or two short sentences.</p>
+        <TextField label="Who is fighting, and why" value={scene.intro} placeholder="Hannibal has invaded Italy, so Rome sends a huge army to stop him." onChange={(intro) => setScene({ intro })} />
+        <p className={note}>One sentence, for somebody who has never heard of this battle.</p>
         <ChoiceField label="They carry" value={scene.dress} options={[["shields", "Shields"], ["muskets", "Muskets"], ["modern", "Modern arms"]] as const} onChange={(dress) => setScene({ dress }, "")} />
         <ChoiceField label="Drawn as" value={scene.troops === "blocks" ? "blocks" : scene.look} options={[["model", "Scale model"], ["flat", "Drawing"], ["blocks", "Map maker’s blocks"]] as const} onChange={(v) => setScene(v === "blocks" ? { troops: "blocks" } : { troops: "men", look: v }, "")} />
         {scene.troops === "men" && scene.look === "model" && (

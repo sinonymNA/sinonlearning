@@ -19,7 +19,7 @@ const res = parseStoryboard({
     },
     {
       id: "osaka-map", type: "map", durationInSeconds: 7, projection: "orthographic", focusCoords: [136.4, 35.3], zoom: 13, headline: "Osaka", subtitle: "The nation's kitchen",
-      narrationText: "In Tokugawa Japan, samurai were paid in rice. Osaka, the nation's kitchen, is where that rice became money.",
+      narrationText: "In Tokugawa Japan, samurai were paid in rice, and Osaka is the city where that rice became money.",
       highlights: [{ country: "Japan" }],
       pins: [{ label: "Osaka", coords: osaka }, { label: "Edo", coords: edo, style: "flag" }],
       routes: [{ from: osaka, to: edo, label: "Goods and credit", traveller: "ship", bend: 0.35, style: "dashed" }],
@@ -27,7 +27,7 @@ const res = parseStoryboard({
     {
       id: "tickets", type: "framedClip", durationInSeconds: 6.5, frameStyle: "torn", mediaUrl: "/studio/rice-ticket.svg", mediaType: "image", fit: "cover",
       sourceLabel: "Illustration: Sinon Learning", caption: "Rice tickets and the bales behind them", highlightQuote: "A paper promise, traded like the rice itself.",
-      narrationText: "Merchants did not haul bales. They traded rice tickets: paper promises for rice in a warehouse.",
+      narrationText: "Instead of hauling bales around, merchants traded rice tickets, which were promises for rice in a warehouse.",
       layers: [
         { kind: "mark", shape: "circle", x: 0.503, y: 0.405, w: 0.19, aspect: 0.72, start: 2.4, enter: "draw", thickness: 12 },
         { kind: "text", font: "hand", text: "worth real rice!", x: 0.235, y: 0.18, w: 0.28, size: 0.075, rotation: -5, start: 3, enter: "type" },
@@ -36,7 +36,7 @@ const res = parseStoryboard({
     },
     {
       id: "swap", type: "versus", durationInSeconds: 7, headline: "One ticket, two jobs",
-      narrationText: "One ticket, two jobs. Swap it for rice, or sell it to someone who never wanted rice.",
+      narrationText: "You could swap a ticket for rice, or sell it to someone who never wanted rice at all.",
       left: { label: "Hand it in", note: "Collect rice from the warehouse", mediaUrl: "/studio/stickers/kura-warehouse.svg", mediaType: "image" },
       right: { label: "Sell it on", note: "Profit if the price has risen", mediaUrl: "/studio/stickers/gold-koban.svg", mediaType: "image" },
       layers: [{ kind: "text", font: "hand", text: "no rice needed!", x: 0.87, y: 0.3, w: 0.2, size: 0.065, rotation: 7, fill: "tape", start: 3.6, enter: "bounce", motion: "swing" }],
@@ -44,7 +44,7 @@ const res = parseStoryboard({
     {
       id: "news", type: "dive", durationInSeconds: 9, screen: "tv", label: "CH 3", mediaUrl: "/studio/rice-news.mp4", mediaType: "video", look: "bw",
       caption: "If Osaka had had the evening news", sourceLabel: "Animation: Sinon Learning",
-      narrationText: "What if Osaka had had television? In 1730, one story would have led the evening news.",
+      narrationText: "If Osaka had had television in 1730, one story would have led the evening news.",
     },
     {
       id: "futures", type: "dataCallout", durationInSeconds: 7, headline: "The market goes official", metric: "1730", sublabel: "The shogunate recognises trading at Dojima",
@@ -54,7 +54,7 @@ const res = parseStoryboard({
     },
     {
       id: "years", type: "timeline", durationInSeconds: 8, headline: "From warehouse to exchange",
-      narrationText: "The market moved to Dojima in 1697. In 1730 it won approval. Chicago followed in 1848.",
+      narrationText: "The market moved to Dojima in 1697 and won approval in 1730, over a century before Chicago built its own.",
       events: [
         { date: "1697", label: "The rice market moves to Dojima", mediaUrl: "/studio/stickers/kura-warehouse.svg" },
         { date: "1730", label: "The shogunate approves it", mediaUrl: "/studio/stickers/rice-ticket.svg" },
@@ -63,7 +63,7 @@ const res = parseStoryboard({
     },
     {
       id: "end", type: "title", durationInSeconds: 4.5, hushAt: 1.9, effects: ["money"], align: "center", backdrop: "contours", title: "A promise is worth *what people believe*",
-      narrationText: "Rice was the product. Trust was what they traded.",
+      narrationText: "What the merchants were really trading was trust.",
       layers: [{ kind: "mark", shape: "underline", x: 0.5, y: 0.7, w: 0.42, aspect: 9, start: 1.6, enter: "draw", thickness: 12 }],
     },
     {
