@@ -406,6 +406,10 @@ export function StylePanel() {
       </Section>
       <Section title="Video">
         <ChoiceField label="Shape" value={meta.aspectRatio} options={(Object.keys(aspects) as (keyof typeof aspects)[]).map((a) => [a, { "16:9": "Wide 16:9", "9:16": "Tall 9:16", "1:1": "Square 1:1" }[a]] as const)} onChange={(a) => update((x) => withAspect(x, a))} />
+        {(meta.fps !== 30 || sb.scenes.every((x) => x.type === "econ" || x.type === "credits")) && <>
+          <SelectField label="Frames a second" value={String(meta.fps)} options={[...new Set([24, 25, 30, 60, meta.fps])].sort((x, y) => x - y).map((n) => [String(n), n === 30 ? "30, as most videos" : n === 24 ? "24, like cinema" : n === 60 ? "60, smoother and twice the wait" : String(n)] as const)} onChange={(v) => setMeta({ fps: Number(v) })} />
+          {meta.fps !== 30 && sb.scenes.some((x) => x.type !== "econ" && x.type !== "credits") && <p className={warn}>Story scenes are timed for 30 frames a second. At {meta.fps} they move {meta.fps > 30 ? "faster" : "slower"} than you see them planned.</p>}
+        </>}
         <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
         <SelectField label="Between scenes" value={meta.transition} options={transitions.map((t) => [t, transitionNames[t]] as const)} onChange={(transition) => setMeta({ transition })} />
         <TextField label="Corner name" value={meta.watermark ?? ""} placeholder="@yourchannel" onChange={(v) => setMeta({ watermark: v || undefined })} />

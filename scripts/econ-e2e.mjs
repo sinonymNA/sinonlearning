@@ -803,6 +803,28 @@ const tests = {
     await close()
     return `too large is told apart from not at all; cancelled at once; and a broken encoder says: ${said}`
   },
+  async rate() {
+    const { page, close } = await open()
+    await film(page, 'Where a $15 burger goes')
+    const total = await length(page), pictures = {}
+    await tool(page, 'Style'); await page.getByLabel('Film grain').uncheck() // new on every frame, as grain is
+    for (const fps of ['30', '60', '24']) {
+      await tool(page, 'Style')
+      await page.getByLabel('Frames a second').selectOption(fps)
+      await page.waitForTimeout(300)
+      assert.equal(await length(page), total, 'as long as before')
+      // Whole seconds, one of them while a scene is changing into the next.
+      await page.getByTestId('stage').focus(); await page.keyboard.press('Home')
+      pictures[fps] = []
+      for (let t = 1; t <= 22; t++) { await page.keyboard.press('Shift+ArrowRight'); if ([5, 12, 22].includes(t)) { await page.waitForTimeout(250); pictures[fps].push(await drawn(page)) } }
+    }
+    assert.deepEqual(pictures['60'], pictures['30']); assert.deepEqual(pictures['24'], pictures['30'])
+    for (let n = (await board(page)).scenes.length; n > 1; n--) { await scene(page, n); await page.keyboard.press('Delete') }
+    const { path } = await render(page, 'rate', '720p, faster'), v = probe(path).streams.find((s) => s.codec_type === 'video')
+    assert.equal(v.r_frame_rate, '24/1'); assert.equal(Number(v.nb_read_packets), 4 * 24)
+    await close()
+    return 'the same pictures at the same seconds at 24, 30 and 60 frames a second; a 24 frame file'
+  },
   async offline() {
     const { page, context, close } = await open()
     await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })

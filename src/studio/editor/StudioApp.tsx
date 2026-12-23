@@ -179,7 +179,7 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
       } else if (nudge && x.things.length) {
         const by = e.shiftKey ? 0.05 : 0.005;
         x.nudge(nudge[0] * by, nudge[1] * by);
-      } else if (nudge && nudge[0] && p && !(e.target instanceof HTMLInputElement)) p.seekTo(Math.max(0, p.getCurrentFrame() + nudge[0] * (e.shiftKey ? 30 : 1)));
+      } else if (nudge && nudge[0] && p && !(e.target instanceof HTMLInputElement)) p.seekTo(Math.max(0, p.getCurrentFrame() + nudge[0] * (e.shiftKey ? x.sb.meta.fps : 1)));
       else return;
       e.preventDefault();
     };
