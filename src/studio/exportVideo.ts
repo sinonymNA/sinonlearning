@@ -1,4 +1,5 @@
 // Renders the episode to a video file inside this tab (WebCodecs).
+import { table } from "./scenes/TabletopScene";
 import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from "@remotion/web-renderer";
 import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-renderer";
 import { VideoComposition } from "./VideoComposition";
@@ -108,20 +109,25 @@ export async function exportVideo(
   { format, scale, silent = false, signal, onProgress }: { format: Format; scale: number; silent?: boolean; signal: AbortSignal; onProgress: (p: number) => void },
 ): Promise<Blob> {
   await loadStudioFonts(storyboard);
-  const { getBlob } = await renderMediaOnWeb({
-    composition: compositionOf(storyboard),
-    inputProps: { storyboard },
-    container: format.container,
-    videoCodec: format.videoCodec,
-    videoBitrate: "high",
-    muted: silent || !hasSound(storyboard),
-    scale,
-    signal,
-    licenseKey,
-    ...(process.env.NEXT_PUBLIC_STUDIO_PIECES ? (window as { __studioPiece?: object }).__studioPiece : {}), // builds that render one video in several browsers
-    onProgress: (p) => onProgress(p.progress),
-  });
-  return getBlob();
+  table.size = scale;
+  try {
+    const { getBlob } = await renderMediaOnWeb({
+      composition: compositionOf(storyboard),
+      inputProps: { storyboard },
+      container: format.container,
+      videoCodec: format.videoCodec,
+      videoBitrate: "high",
+      muted: silent || !hasSound(storyboard),
+      scale,
+      signal,
+      licenseKey,
+      ...(process.env.NEXT_PUBLIC_STUDIO_PIECES ? (window as { __studioPiece?: object }).__studioPiece : {}), // builds that render one video in several browsers
+      onProgress: (p) => onProgress(p.progress),
+    });
+    return await getBlob();
+  } finally {
+    table.size = 1;
+  }
 }
 
 export function download(blob: Blob, filename: string) {

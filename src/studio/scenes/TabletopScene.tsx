@@ -12,7 +12,7 @@ import { displayType, Dressed, fitLine, label, MovingType, progress, useStyle } 
 
 type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number }) => void };
 let world: World | null = null, waking: Promise<void> | null = null;
-export const table = { works: true };
+export const table = { works: true, size: 1 }; // size: how large the file being made is, next to the film
 export const wakeTable = () => (waking ??= import("../table/world.js").then(async (m) => { await (m as unknown as World).wake(); world = m as unknown as World; }).catch((e) => { console.error("No 3D here: the table stays empty.", e); table.works = false; }));
 function useWorld(): boolean {
   const { delayRender, continueRender } = useDelayRender(), [, again] = useState(0), ready = !!world || !table.works;
@@ -38,7 +38,7 @@ function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; second
       drawn.current = now;
       world!.draw(to, stageAt(scene, seconds, W / H), camAt(scene, seconds, W / H), look, { W, H, px, samples, seconds });
     };
-    if (isRendering) return draw(1, FINE);
+    if (isRendering) return draw(table.size, FINE);
     // No finer than the screen can show, and quicker while it plays. As soon
     // as it stands still it is drawn exactly as it will be in the finished film.
     const px = Math.min(1, Math.max(0.1, Math.round(scale * Math.min(2, devicePixelRatio || 1) * 20) / 20)), now = performance.now(), gap = now - pace.at, moves = scale > 0.15 && gap < 1500 && (scene !== pace.scene || (seconds > pace.seconds && seconds - pace.seconds < 1));
