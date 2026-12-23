@@ -5,6 +5,7 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import type { FramedClipScene as FramedClipData } from "../schema";
 import { playable } from "../media";
 import { isNote, spoken, wanted } from "../type";
+import { clipFrame } from "../upright";
 import { displayType, fill, lift, MapBackdrop, MovingType, Paper, Picture, progress, Strip, Tape, torn, usePop, usePortrait, useShape, useStyle } from "./shared";
 
 function Media({ scene }: { scene: FramedClipData }) {
@@ -151,11 +152,8 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
       </AbsoluteFill>
     );
   }
-  const most = square ? [quote ? 760 : 900, quote ? 500 : 640] : portrait ? [t.world ? 850 : 960, quote ? 800 : 1080] : [quote ? 1080 : 1240, hung ? 610 : quote ? 680 : 730];
   // A frame takes the shape of its picture, as a framer would cut it.
-  const cut = scene.aspect && (style === "torn" || style === "evidenceCard") ? Math.min(2.4, Math.max(0.55, scene.aspect)) : 0;
-  const w = cut ? Math.min(most[0], (most[1] - 50) * cut + 50) : most[0];
-  const h = cut ? (w - 50) / cut + 50 : portrait ? (quote ? 760 : 900) : most[1];
+  const { w, h } = clipFrame(scene, { tall: portrait, square }, t.world);
   // A cut-out standing on the scene takes the place of an empty frame.
   const bare = !playable(scene.mediaUrl) && scene.layers.some((l) => l.kind === "image");
   const s = hung ? 1 : pop(1);

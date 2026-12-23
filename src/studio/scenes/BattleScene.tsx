@@ -9,6 +9,7 @@ import { mapColors, mix, wordsOn } from "../palette";
 import { aroundPoint, clash, place, type Box, type Places } from "../place";
 import { mapSceneSchema } from "../schema";
 import { fitSize, linesOf, smallWidth, widthOf } from "../type";
+import { FLOOR } from "../upright";
 import { BattleGround, middlesOf } from "./BattleGround";
 import { FieldModel, useModel } from "./FieldModel";
 import { crowdOf, reachOf } from "../ranks";
@@ -69,7 +70,8 @@ function Field({ scene }: { scene: Battle }) {
   const rows = scene.sides.map((s, i) => ({ name: s.name, i, total: totals[i] })).filter((r) => r.name.trim()), rowH = tall ? 54 : 44, rowSize = tall ? 34 : 28;
   const keyW = Math.min(tall ? 620 : 520, Math.max(0, ...rows.map((r) => smallWidth(r.name, f, rowSize) + (r.total === null ? 0 : smallWidth("0,000,000", f, rowSize)))) + 110), keyB = low && !tall ? m.y + m.h * 0.96 : tall ? m.y + m.h * 0.94 : 0;
   const rests = useMemo(() => [-1, ...scene.phases.map((_, i) => i)].map((p) => { const at = restOf(scene, p); return { p, v: viewAt(scene, at, m, W, H, base), eyes: new Set(scene.phases[p]?.focus ?? []), here: fieldAt(scene, at).filter((n) => n.show > 0) }; }), [scene, m, W, H, base]);
-  const keyL = low ? m.x + 40 : m.x + m.w - 44 - keyW, keyH = rows.length * rowH + 22, keyT = low ? keyB - keyH : titleY, keyBox: Box | null = rows.length ? { l: keyL, r: keyL + keyW, t: keyT, b: keyT + keyH } : null;
+  const keyL = low ? m.x + 40 : m.x + m.w - 44 - keyW, keyH = rows.length * rowH + 22, keyT = !low ? titleY : tall && keyB - keyH < 1716 ? FLOOR - keyH : keyB - keyH, // clear of the captions
+    keyBox: Box | null = rows.length ? { l: keyL, r: keyL + keyW, t: keyT, b: keyT + keyH } : null;
   const wide = (n: Pick<Now, "unit" | "men">) => { const full = n.unit.men; return n.unit.w * 1600 * view.k * (scene.troops === "blocks" && full && n.men !== undefined ? Math.max(0.45, Math.sqrt(Math.min(1.6, n.men / full))) : 1); };
 
   const banners = scene.sides.map((x) => { const a = tall ? 48 : low ? 36 : 46, most = tall ? 400 : 430, full = Math.max(smallWidth(x.name, f, a), smallWidth(x.note, f, a * 0.62)), g = Math.min(1, most / Math.max(1, full)) * a; return { size: g, w: (full * g) / a + 44, h: g * 1.25 + (x.note.trim() ? g * 0.62 * 1.3 : 0) + 18 }; });

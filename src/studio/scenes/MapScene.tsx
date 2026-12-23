@@ -16,6 +16,7 @@ import { icons } from "../icons";
 import type { Box } from "../place";
 import type { FontPair } from "../themes";
 import { fitSize, linesOf, widthOf } from "../type";
+import { FLOOR } from "../upright";
 import { contrast } from "../tidy";
 import { cutTimes, followed } from "./follow";
 import { besideLine, drawnLine, keepIn, lerp, lineOf, lineThrough, marchOf, nameBox, nowAt, routeTag, shotsOf, tagWide, travelled, along, type P, type Shot } from "./labels";
@@ -160,12 +161,12 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const clockBox = useMemo((): Box | null => {
     if (!dated) return null;
     const wide = Math.max(...[...scene.areas.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.fronts.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.pins.map((p) => p.year), ...scene.routes.map((r) => r.year)].filter((y) => y !== undefined).map((y) => clockSize(y, f, clockType)));
-    const x = portrait ? width / 2 - wide / 2 : mount.x + mount.w - (t.world ? 40 : 70) - wide, y = portrait ? mount.y + mount.h * 0.86 : mount.y + (t.world ? 40 : 76);
+    const x = portrait ? width / 2 - wide / 2 : mount.x + mount.w - (t.world ? 40 : 70) - wide, y = portrait ? Math.min(mount.y + mount.h * 0.86, FLOOR - clockType * 1.5) : mount.y + (t.world ? 40 : 76);
     return { l: x, t: y, r: x + wide, b: y + clockType * 1.5 };
   }, [dated, scene, f, clockType, portrait, width, mount.x, mount.y, mount.w, mount.h, t.world]);
   const shots = useMemo((): Shot[] => {
     const title = titleBox(scene, f, titleX, titleY, titleW, portrait), centres = scene.highlights.map((h) => world?.countries.get(h.country)?.center ?? null);
-    const fixed = [title, clockBox, keyBox(scene, { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, portrait, height), { l: width * 0.12, r: width * 0.88, t: height * 0.87, b: height }].filter((b): b is Box => !!b);
+    const fixed = [title, clockBox, keyBox(scene, { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, portrait, height), { l: width * 0.12, r: width * 0.88, t: height * (portrait ? 0.825 : 0.87), b: height }].filter((b): b is Box => !!b);
     return shotsOf({
       scene, domains, centres, fronts: lines, f, frame: { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, tall: portrait, letters, fixed, arrive: mapArrival(scene),
       breaks: [...lines.flatMap((x) => x.at.slice(1)), ...domains.flatMap((x) => x.stages.map((s) => s.at)), ...cutTimes(scene, lands, width, height)],

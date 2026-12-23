@@ -250,10 +250,13 @@ export function DiveScene({ scene }: { scene: Data }) {
             {frame >= alive && (
               <Sequence from={alive} layout="none">
                 {src ? (
-                  <Picture
-                    src={src} type={scene.mediaType} look={scene.look} crop={scene} startFrom={scene.startFromSeconds} speed={scene.speed} muted={scene.muted} volume={scene.volume} until={(scene.ending === "stay" ? length : f(d.leave)) - alive} since={f(d.arrive) - alive}
-                    style={{ left: jump, transform: scene.mediaType === "video" ? undefined : `scale(${1.02 + Math.max(0, frame - f(d.clear)) * 0.0006})` }}
-                  />
+                  <>
+                    {scene.fit === "contain" && <Picture src={src} type={scene.mediaType} look={scene.look} startFrom={scene.startFromSeconds} speed={scene.speed} style={{ filter: "blur(38px) brightness(0.55)", transform: "scale(1.16)" }} />}
+                    <Picture
+                      src={src} type={scene.mediaType} look={scene.look} crop={scene} fit={scene.fit} startFrom={scene.startFromSeconds} speed={scene.speed} muted={scene.muted} volume={scene.volume} until={(scene.ending === "stay" ? length : f(d.leave)) - alive} since={f(d.arrive) - alive}
+                      style={{ left: jump, transform: scene.mediaType === "video" ? undefined : `scale(${1.02 + Math.max(0, frame - f(d.clear)) * 0.0006})` }}
+                    />
+                  </>
                 ) : <Missing scene={scene} w={vw} />}
               </Sequence>
             )}

@@ -28,7 +28,7 @@ export function Section({ title, open = true, children }: { title: string; open?
     <details open={open} className="group border-t border-[var(--line)] py-3 first:border-t-0">
       <summary className={`flex min-h-10 cursor-pointer lg:min-h-0 list-none items-center justify-between rounded text-[13px] font-bold text-[var(--ink)] ${focus}`}>
         {title}
-        <span aria-hidden className="text-[var(--ink-3)] transition-transform group-open:rotate-90">›</span>
+        <span aria-hidden className="text-[var(--ink-2)] transition-transform group-open:rotate-90">›</span>
       </summary>
       <div className="mt-3 space-y-3">{children}</div>
     </details>

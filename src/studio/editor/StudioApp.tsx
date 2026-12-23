@@ -330,8 +330,8 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
           <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={s.undo}><Undo2 size={18} /></button>
           <button type="button" className={iconButton + " max-sm:!hidden"} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!s.canRedo} onClick={s.redo}><Redo2 size={18} /></button>
           <span className="max-sm:hidden"><Lamp lights={lights} onClick={flip} /></span>
-          <button type="button" className={(wide ? button : lime) + " ml-1"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
-          {wide && <button type="button" className={lime + " !px-4"} onClick={() => { player.current?.pause(); onStep("publish"); }}><Send size={15} /> Publish</button>}
+          <button type="button" className={button + " ml-1 max-sm:!hidden"} onClick={() => { player.current?.pause(); setExporting(true); }}><Clapperboard size={16} /> Export</button>
+          <button type="button" className={lime + " !px-3 lg:!px-4"} onClick={() => { player.current?.pause(); onStep("publish"); }}><Send size={15} /> Publish</button>
         </div>
       </header>
       <div className={`flex min-h-0 flex-1 lg:flex-row lg:gap-3 lg:p-3 ${side ? "flex-row" : "flex-col"}`}>

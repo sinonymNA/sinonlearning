@@ -1,12 +1,13 @@
 // The number that matters: it counts up big, beside a chart on a paper card
 // that draws itself, or points that land one by one.
 import { Sheet } from "./Sheet";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { DataCalloutScene as DataCalloutData } from "../schema";
 import { bulletTime, metricTime } from "../sound";
 import { drawnTo, metricAt } from "../text";
 import { metricParts, spoken } from "../type";
+import { chartRoom, FLOOR } from "../upright";
 import { ContourBackdrop, displayType, fitLine, Lines, MovingType, Paper, progress, smooth, Strip, Tape, usePop, usePortrait, useShape, useStyle } from "./shared";
 
 type ChartProps = { points: number[]; names?: string[]; color: string; ink: string; faint: string; w: number; h: number; t: number };
@@ -90,7 +91,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const bulletAt = (i: number) => bulletTime(scene, i) * fps;
   const hung = t.world === "museum"; // already on the wall
   const card = hung ? 1 : pop(4);
-  const cw = stack ? 920 : 840, ch = portrait ? 640 : square ? (bullets.length ? 300 : 400) : bullets.length ? 440 : 580;
+  const cw = stack ? 920 : 840, room = useMemo(() => (portrait ? chartRoom(scene, f) : null), [portrait, scene, f]), ch = room ? room.ch : square ? (bullets.length ? 300 : 400) : bullets.length ? 440 : 580;
   // The chart's own colour has to show on white paper.
   const ink = t.world ? t.onCard : "#0B2E21";
   // With no chart beside the number, the points have the side to themselves.
@@ -99,7 +100,7 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   return (
     <AbsoluteFill>
       <ContourBackdrop />
-      <AbsoluteFill style={{ display: "flex", flexDirection: stack ? "column" : "row", alignItems: stack ? "flex-start" : "center", justifyContent: "center", gap: portrait ? 56 : square ? 36 : 90, padding: portrait ? "0 80px 330px" : square ? "0 80px 110px" : "0 90px 130px" }}>
+      <AbsoluteFill style={{ display: "flex", flexDirection: stack ? "column" : "row", alignItems: stack ? "flex-start" : "center", justifyContent: "center", gap: portrait ? 56 : square ? 36 : 90, padding: portrait ? `120px 80px ${1920 - FLOOR + (room?.under ?? 0)}px` : square ? "0 80px 110px" : "0 90px 130px" }}>
         <div style={{ width: colW }}>
           <MovingType text={scene.headline} w={colW} h={metric ? (portrait ? 260 : square ? 110 : 190) : square && hasSide ? 230 : 460} max={metric ? (portrait ? 104 : 84) : 150} />
           {metric && (

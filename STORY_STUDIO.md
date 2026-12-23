@@ -249,6 +249,10 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 The author as an original flat graphic (`scenes/Me.tsx`): shapes drawn for this studio, in a golf polo and khakis, never a photograph and never made by an image model. There are four ways to draw it (cut paper, screen print, ink line, bold), and each table look adds its own finish. No picture of the author is in the project. It stands at the table in `tabletop` scenes and reacts to what happens (`acts.ts`), or on any other scene as a `host` layer. Pressing a pose there looks at what is on the picture and stands the figure where it covers the least, smaller if it must be, facing the middle (`standing.ts`). Choices are in **You** and are kept for the next film.
 
+### The tall cut
+
+`upright.ts` turns a wide scene into a tall one for Shorts, TikTok and Reels (`shortOf` uses it; a film of the author's own is never touched). Scenes lay themselves out again, and what was placed by hand is carried along: a ring round something in a picture stays round it (the frame keeps the picture's shape), a line under a word stays with that word, stickers beside a title or a quote stand under it in the same arrangement, what stood on the right of two sides goes to the lower half, crowded labels become two rows, and a wide clip inside a screen is shown whole on a soft copy of itself (`fit: "contain"` on the dive scene, also a choice in its form). `FLOOR` is where captions start in a tall picture; every scene keeps its words above it. `node scripts/studio-fit-check.mjs <dev>/studio cuts` checks the real films (no words under captions, off the picture or under something placed by hand), and `arcade-server/tests/studioUpright.test.mjs` the rules.
+
 ## Publishing
 
 One press makes both cuts and sends them. A cut that has not changed is not made twice, and one place failing does not hold up the others.

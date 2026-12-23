@@ -88,18 +88,18 @@ function Split({ scene }: { scene: Data }) {
         {t.world && <Img src={t.world === "journal" ? "/studio/worlds/paper.webp" : `/studio/worlds/${t.world}-square.webp`} style={{ position: "absolute", left: 0, top: 0, width, height, maxWidth: "none", objectFit: "cover", opacity: t.world === "journal" && first ? 0.5 : 0.14 }} />}
         <div
           style={{
-            position: "absolute", left: portrait ? 60 : first ? 0 : width / 2, width: portrait ? width - 120 : width / 2, top: portrait && !first ? height / 2 + 30 : 0, height: portrait ? height / 2 - (first ? 0 : 320) : height,
+            position: "absolute", left: portrait ? 60 : first ? 0 : width / 2, width: portrait ? width - 120 : width / 2, top: portrait && !first ? height / 2 + 30 : 0, height: portrait ? height / 2 - (first ? 0 : 390) : height,
             padding: portrait ? `${first ? (scene.headline ? 280 : 110) : 60}px 0 ${first ? 95 : 0}px` : height === width ? (first ? "150px 70px 170px 40px" : "150px 40px 170px 70px") : first ? "150px 110px 170px 80px" : "150px 80px 170px 110px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: portrait ? 14 : 20, textAlign: "center", opacity: 1 - lost * 0.65,
           }}
         >
           {src && (
-            <div style={{ position: "relative", width: "100%", flex: "0 1 auto", height: value ? 240 : portrait ? 330 : 380, transform: `scale(${arrive}) rotate(${first ? -3 : 3}deg)` }}>
+            <div style={{ position: "relative", width: "100%", flex: "0 1 auto", height: value ? 240 : portrait ? 330 : 380, minHeight: portrait && value ? 140 : undefined, transform: `scale(${arrive}) rotate(${first ? -3 : 3}deg)` }}>
               <Picture src={src} type={s.mediaType} fit="contain" />
             </div>
           )}
-          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? (t.bright ?? t.accent) : t.highlight, t.bright ?? t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, from + 14, from + 50))}</div>}
+          {value && <div style={{ ...displayType(f, fitLine(figure, f, room, portrait ? (src ? 170 : scene.headline ? 220 : 270) : 230)), lineHeight: 1, color: standOut(bg, first ? (t.bright ?? t.accent) : t.highlight, t.bright ?? t.accent, ink), whiteSpace: "nowrap" }}>{metricAt(figure, progress(frame, from + 14, from + 50))}</div>}
           {unit && <Lines text={unit} w={room} h={110} max={92} style={{ color: standOut(bg, first ? (t.bright ?? t.accent) : t.highlight, t.bright ?? t.accent, ink) }} />}
-          <Lines text={s.label} w={room} h={value ? 200 : 300} max={value ? 100 : 150} style={{ color: ink, opacity: Math.min(1, arrive) }} />
+          <Lines text={s.label} w={room} h={value ? (portrait && src ? 120 : 200) : 300} max={value ? (portrait && src ? 84 : 100) : 150} style={{ color: ink, opacity: Math.min(1, arrive) }} />
           {spoken(s.note) && <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 46 : 38, lineHeight: 1.25, color: ink, opacity: progress(frame, from + 26, from + 42) * 0.86 }}>{spoken(s.note)}</div>}
         </div>
       </AbsoluteFill>

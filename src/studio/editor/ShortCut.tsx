@@ -1,16 +1,18 @@
 // Choosing the scenes of a vertical short. It opens as an episode of its own,
 // so the long one stays as it is.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Smartphone, X } from "lucide-react";
 import { shortOf, shortPick } from "../formats";
 import type { Storyboard } from "../schema";
 import { iconButton, lime, note } from "./fields";
 import { SceneStill, titleOf } from "./Timeline";
+import { upright } from "../upright";
 import { useStudio } from "./store";
 
 export function ShortCut({ onNew, onClose }: { onNew: (sb: Storyboard) => void; onClose: () => void }) {
   const { sb } = useStudio();
   const [ids, setIds] = useState(() => shortPick(sb));
+  const stood = useMemo(() => new Map(sb.scenes.map((s) => [s.id, sb.meta.width > sb.meta.height ? upright(s, sb.meta) : s])), [sb.scenes, sb.meta]);
   const tall = shortOf(sb, []).meta, seconds = sb.scenes.reduce((n, s) => n + (ids.includes(s.id) ? s.durationInSeconds : 0), 0);
   return (
     <div role="dialog" aria-label="Vertical short" className="absolute inset-0 z-10 flex flex-col bg-[var(--paper)]">
@@ -26,7 +28,7 @@ export function ShortCut({ onNew, onClose }: { onNew: (sb: Storyboard) => void; 
           return (
             <button key={s.id} type="button" aria-pressed={on} onClick={() => setIds(on ? ids.filter((x) => x !== s.id) : [...ids, s.id])}
               className={`flex cursor-pointer flex-col items-center rounded-xl border-2 p-1 text-left ${on ? "border-[var(--act)] bg-[var(--sunk)]" : "border-[var(--line)] opacity-60 hover:opacity-100"}`}>
-              <span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={s} meta={tall} width={88} /></span>
+              <span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={stood.get(s.id) ?? s} meta={tall} width={88} /></span>
               <span className="mt-1 line-clamp-2 w-full px-0.5 text-[11px] font-semibold leading-tight">{titleOf(s)}</span>
             </button>
           );

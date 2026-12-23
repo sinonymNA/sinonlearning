@@ -3,6 +3,7 @@
 import { newId, sceneStarts, withAspect, type Scene, type Storyboard } from "./schema.ts";
 import { spoken } from "./type.ts";
 import { unstar } from "./text.ts";
+import { upright } from "./upright.ts";
 
 type Poster = { title: string; kicker?: string; question?: string; by?: string; picture?: { url: string; aspect?: number }; place?: [number, number] };
 export function posterOf(sb: Storyboard): Poster {
@@ -53,6 +54,6 @@ export function shortPick(sb: Storyboard, most = 50): string[] {
   return sb.scenes.filter((s) => picked.has(s.id)).map((s) => s.id);
 }
 export function shortOf(sb: Storyboard, ids: string[]): Storyboard {
-  const scenes = sb.scenes.filter((s) => ids.includes(s.id)).map((s) => ({ ...s, id: newId("scene") }));
+  const scenes = sb.scenes.filter((s) => ids.includes(s.id)).map((s) => ({ ...(sb.meta.width > sb.meta.height ? upright(s, sb.meta) : s), id: newId("scene") }));
   return withAspect({ ...(sb.econ ? { econ: sb.econ } : {}), meta: { ...sb.meta, title: `${sb.meta.title} (short)` }, scenes: scenes.length ? scenes : sb.scenes }, "9:16");
 }

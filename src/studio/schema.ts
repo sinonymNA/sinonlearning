@@ -407,6 +407,7 @@ export const diveSceneSchema = z.object({
   volume: z.number().min(0).max(1).default(1),
   muted: z.boolean().default(true),
   look: z.enum(looks).default("none"),
+  fit: z.enum(["cover", "contain"]).default("cover"), // "contain" shows all of the clip, on a soft copy of itself
   overlay: z.boolean().default(true), // scan lines, curved glass or film dirt over the clip
   label: z.string().default(""), // on the screen: a channel, a date
   caption: z.string().default(""),

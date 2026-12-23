@@ -1,7 +1,7 @@
 // The last room: both cuts on show, what goes out with them, and one button.
 import { Player, Thumbnail, type PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Clapperboard, Download, ExternalLink, Loader2, Send, Share2, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Download, ExternalLink, Loader2, Pause, Play, Send, Share2, X } from "lucide-react";
 import { walk, type StepId } from "../../path";
 import { poseNames, poses } from "../../host";
 import { ExportDialog } from "../ExportPanel";
@@ -9,7 +9,7 @@ import { button, CheckField, ChoiceField, iconButton, lime, note, Section, Selec
 import { Lamp } from "../Lamp";
 import { useLights } from "../lights";
 import { useWide } from "../screen";
-import { useStudio } from "../store";
+import { useFrame, usePlaying, useStudio } from "../store";
 import { SceneStill, titleOf } from "../Timeline";
 import { TrackBar } from "../Track";
 import { You } from "../You";
@@ -18,6 +18,7 @@ import { totalFrames, type Post, type Sent, type Storyboard } from "../../schema
 import { ThumbComposition, thumbFrame } from "../../Thumb";
 import { VideoComposition } from "../../VideoComposition";
 import { clock, cutOf, cutsOf, isTall, placeIds, places, postOf, seconds, snagsOf, tagsOf, theShort, underIt, withSent, type PlaceId } from "../../publish/post";
+import { upright } from "../../upright";
 import { makeFilm } from "../../publish/making";
 import { about as aboutSocial, connect, leave, nothing, send as sendSocial, type About, type Social } from "../../publish/social";
 import * as youtube from "../../publish/youtube";
@@ -40,7 +41,7 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
   const post = useMemo(() => postOf(sb), [sb]), set = useCallback((p: Partial<Post>, key?: string) => update((x) => ({ ...x, post: { ...postOf(x), ...p } }), key && `post${key}`), [update]);
   const [to, setTo] = useState<PlaceId[]>(() => picksKept(isTall(sb))), [social, setSocial] = useState<About>(nothing), [client, setClient] = useState(youtube.clientId), [setting, setSetting] = useState(false), [exporting, setExporting] = useState(false), [scale, setScale] = useState(1);
   const [lines, setLines] = useState<Line[] | null>(null), stop = useRef<AbortController | null>(null), film = useRef<PlayerRef>(null), [problem, setProblem] = useState(""), [tags, setTags] = useState(() => post.tags.join(", "));
-  const tall = isTall(sb), short = useMemo(() => theShort(sb), [sb]), picked = useMemo(() => cutOf(sb), [sb]), going = !!lines?.some((l) => l.state === "going" || l.state === "waiting"), out = !!lines && !going && lines.some((l) => l.state === "done");
+  const tall = isTall(sb), short = useMemo(() => theShort(sb), [sb]), stood = useMemo(() => new Map(sb.scenes.map((s) => [s.id, tall ? s : upright(s, sb.meta)])), [sb.scenes, sb.meta, tall]), picked = useMemo(() => cutOf(sb), [sb]), going = !!lines?.some((l) => l.state === "going" || l.state === "waiting"), out = !!lines && !going && lines.some((l) => l.state === "done");
   const chosen = to.filter((id) => !(tall && id === "youtube")), snags = snagsOf(sb, post, chosen), stuck = snags.some((s) => s.stop);
   useEffect(() => {
     void aboutSocial().then(setSocial);
@@ -148,7 +149,7 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
             <section aria-label="Scenes in the tall cut" className="rounded-[22px] bg-[var(--paper)] p-4 shadow-[var(--lift)]">
               <div className="mb-2 flex flex-wrap items-baseline gap-x-3"><h2 className="display text-[19px]">What goes in the tall cut</h2><p className={note}><b className="tabular-nums text-[var(--ink)]">{clock(seconds(short))}</b>, tap a scene to put it in or leave it out. Open on the one that makes somebody stop scrolling.</p></div>
               <ul className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
-                {sb.scenes.map((s) => { const on = picked.includes(s.id); return <li key={s.id} className="shrink-0"><button type="button" aria-pressed={on} disabled={going} onClick={() => { const next = sb.scenes.map((x) => x.id).filter((id) => (id === s.id ? !on : picked.includes(id))); if (next.length) set({ cut: next }); }} className={`block w-[92px] cursor-pointer rounded-xl border-[2.5px] p-1 text-left focus-visible:outline-2 focus-visible:outline-[var(--act)] ${on ? "border-[var(--publish)] bg-[var(--sunk)]" : "border-transparent opacity-45 hover:opacity-90"}`}><span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={s} meta={short.meta} width={80} /></span><span className="mt-1 block truncate px-0.5 text-[11px] font-semibold">{titleOf(s)}</span></button></li>; })}
+                {sb.scenes.map((s) => { const on = picked.includes(s.id); return <li key={s.id} className="shrink-0"><button type="button" aria-pressed={on} disabled={going} onClick={() => { const next = sb.scenes.map((x) => x.id).filter((id) => (id === s.id ? !on : picked.includes(id))); if (next.length) set({ cut: next }); }} className={`block w-[92px] cursor-pointer rounded-xl border-[2.5px] p-1 text-left focus-visible:outline-2 focus-visible:outline-[var(--act)] ${on ? "border-[var(--publish)] bg-[var(--sunk)]" : "border-transparent opacity-45 hover:opacity-90"}`}><span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={stood.get(s.id) ?? s} meta={short.meta} width={80} /></span><span className="mt-1 block truncate px-0.5 text-[11px] font-semibold">{titleOf(s)}</span></button></li>; })}
               </ul>
             </section>
           )}
@@ -178,8 +179,11 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
               </ul>
               {snags.length > 0 && <ul className="space-y-1.5 rounded-2xl bg-[var(--tint)] p-3.5 text-[13px] leading-snug text-[var(--warn)]">{snags.map((s) => <li key={s.text}>{s.text}</li>)}</ul>}
               {problem && <p role="alert" className="rounded-2xl bg-[var(--tint)] p-3.5 text-[13px] text-[var(--warn)]">{problem}</p>}
-              <button type="button" disabled={!chosen.length || stuck || chosen.some((id) => (id === "youtube" || id === "shorts") && !client)} onClick={() => void send()} className="flex min-h-15 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--act)] px-6 text-[17px] font-bold leading-tight text-[var(--on-act)] transition-transform hover:scale-[1.01] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--act)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40"><Send size={19} />{label}</button>
-              <p className={note}>Nothing leaves this device until you press it. {chosen.some((id) => id === "youtube" || id === "shorts") && <>By sending it to YouTube you agree to its <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">terms</a>.</>}</p>
+              {/* The one button this room is for never scrolls away. */}
+              <div className="sticky bottom-0 z-10 -mx-5 space-y-2 bg-[var(--paper)] px-5 pb-4 pt-3 shadow-[0_-14px_18px_-16px_rgba(0,0,0,.55)] lg:-bottom-5">
+                <button type="button" disabled={!chosen.length || stuck || chosen.some((id) => (id === "youtube" || id === "shorts") && !client)} onClick={() => void send()} className="flex min-h-15 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--act)] px-6 text-[17px] font-bold leading-tight text-[var(--on-act)] transition-transform hover:scale-[1.01] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--act)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40"><Send size={19} />{label}</button>
+                <p className={note}>Nothing leaves this device until you press it. {chosen.some((id) => id === "youtube" || id === "shorts") && <>By sending it to YouTube you agree to its <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">terms</a>.</>}</p>
+              </div>
               <Section title="More choices" open={false}>
                 <ChoiceField label="On YouTube, who can see it" value={post.who} options={[["public", "Everyone"], ["unlisted", "With the link"], ["private", "Only me"]]} onChange={(who) => set({ who })} />
                 <CheckField label="It is made for children" checked={post.kids} onChange={(kids) => set({ kids })} />
@@ -198,14 +202,22 @@ export function PublishScreen({ onHome, onStep, onNew }: { onHome: () => void; o
   );
 }
 
+// A cut on show. Its play button and its line are under it, where they cover nothing.
 function Premiere({ board, name, player, className }: { board: Storyboard; name: string; player?: React.RefObject<PlayerRef | null>; className: string }) {
-  const { meta } = board, props = useMemo(() => ({ storyboard: board }), [board]), n = totalFrames(board);
+  const { meta } = board, props = useMemo(() => ({ storyboard: board }), [board]), n = totalFrames(board), mine = useRef<PlayerRef>(null), ref = player ?? mine, first = Math.min(n - 1, Math.floor(meta.fps * 2.2));
+  const at = useFrame(ref), playing = usePlaying(ref), shown = Math.min(at, n - 1);
+  // The first press plays it from the start: what is on show before that is only its picture.
+  const press = () => { const p = ref.current; if (!p) return; if (playing) return p.pause(); if (at === first || at >= n - 1) p.seekTo(0); p.play(); };
   return (
     <figure className={className}>
-      <div className="overflow-hidden rounded-[18px] shadow-[0_30px_70px_-24px_rgba(0,0,0,.65)] ring-1 ring-black/20" style={{ aspectRatio: `${meta.width} / ${meta.height}` }}>
-        <Player ref={player} component={VideoComposition} inputProps={props} durationInFrames={n} fps={meta.fps} compositionWidth={meta.width} compositionHeight={meta.height} controls initialFrame={Math.min(n - 1, Math.floor(meta.fps * 2.2))} style={{ width: "100%", height: "100%" }} errorFallback={({ error }) => <div style={{ padding: 40, fontSize: 32 }}>This could not be drawn: {error.message}</div>} />
+      <div className="cursor-pointer overflow-hidden rounded-[18px] shadow-[0_30px_70px_-24px_rgba(0,0,0,.65)] ring-1 ring-black/20" style={{ aspectRatio: `${meta.width} / ${meta.height}` }} onClick={press}>
+        <Player ref={ref} component={VideoComposition} inputProps={props} durationInFrames={n} fps={meta.fps} compositionWidth={meta.width} compositionHeight={meta.height} clickToPlay={false} spaceKeyToPlayOrPause={false} initialFrame={first} style={{ width: "100%", height: "100%" }} errorFallback={({ error }) => <div style={{ padding: 40, fontSize: 32 }}>This could not be drawn: {error.message}</div>} />
       </div>
-      <figcaption className="mt-2 text-center text-[13px] font-bold">{name} <span className="font-medium tabular-nums text-[var(--ink-2)]">{clock(seconds(board))}</span></figcaption>
+      <figcaption className="mt-2.5 flex flex-wrap items-center gap-x-2.5 text-[13px] font-bold">
+        <button type="button" aria-label={`${playing ? "Pause" : "Play"} ${name.toLowerCase()}`} onClick={press} className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--act)] text-[var(--on-act)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--act)] lg:size-9">{playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}</button>
+        <span className="min-w-0 flex-1 leading-tight"><span className="block">{name}</span><span className="font-medium tabular-nums text-[var(--ink-2)]">{playing || at !== first ? `${clock(shown / meta.fps)} of ` : ""}{clock(seconds(board))}</span></span>
+        <input type="range" aria-label={`Where you are in ${name.toLowerCase()}`} min={0} max={n - 1} value={shown} onChange={(e) => ref.current?.seekTo(Number(e.target.value))} className="mt-1 h-5 w-full cursor-pointer accent-[var(--act)]" />
+      </figcaption>
     </figure>
   );
 }

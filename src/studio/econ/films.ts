@@ -100,8 +100,8 @@ export function sneakerFilm(): Storyboard {
       note("why", "More are wanted at every price, so the whole curve moves", at(0.845, 0.2, 0.26, 0.26, [0.5, 0.125, 0.9, 0.07]), { at: 3 }),
     ] },
     { headline: "Two different changes", durationInSeconds: 3.5, scenario: "hype", objects: [
-      graph({ ...room, ghost: "base" }), shoe({ ...at(0.845, 0.8, 0.2, 0.22, [0.2, 0.82, 0.3, 0.13]) }), tag("price", { ...at(0.86, 0.6, 0.13, 0.15, [0.2, 0.93, 0.22, 0.08]), rotation: 0 }),
-      { id: "up", kind: "figure", value: "price", was: "price@base", label: "price", size: 84, ...at(0.845, 0.17, 0.27, 0.16, [0.68, 0.79, 0.54, 0.08]), at: 0.4 }, { id: "sold", kind: "figure", value: "pairs", was: "pairs@base", label: "pairs sold", size: 84, ...at(0.845, 0.37, 0.27, 0.16, [0.68, 0.91, 0.54, 0.08]), at: 0.9 },
+      graph({ ...room, ghost: "base" }), shoe({ ...at(0.845, 0.8, 0.2, 0.22, [0.2, 0.79, 0.3, 0.12]) }), tag("price", { ...at(0.86, 0.6, 0.13, 0.15, [0.2, 0.875, 0.22, 0.07]), rotation: 0 }),
+      { id: "up", kind: "figure", value: "price", was: "price@base", label: "price", size: 84, ...at(0.845, 0.17, 0.27, 0.16, [0.68, 0.77, 0.54, 0.075]), at: 0.4 }, { id: "sold", kind: "figure", value: "pairs", was: "pairs@base", label: "pairs sold", size: 84, ...at(0.845, 0.37, 0.27, 0.16, [0.68, 0.855, 0.54, 0.075]), at: 0.9 },
     ] },
   ]);
 }

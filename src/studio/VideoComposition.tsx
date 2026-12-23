@@ -69,7 +69,7 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   const size = pop ? (portrait ? 74 : 60) : portrait ? 44 : 38;
   const land = progress(frame, group[0].from * span, group[0].from * span + 5), said = readableOn(t.accent, t.landSide);
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 210 : 42, display: "flex", justifyContent: "center" }}>
+    <div data-captions style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 210 : 42, display: "flex", justifyContent: "center" }}>
       <div
         style={{
           maxWidth: portrait ? 960 : 1600, padding: pop ? "10px 26px 14px" : "12px 28px 14px", backgroundColor: t.landSide, color: "#FFFFFF", borderRadius: t.world ? 4 : pop ? 16 : 8,

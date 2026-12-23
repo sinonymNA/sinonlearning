@@ -318,6 +318,7 @@ function DiveForm({ scene }: { scene: SceneOf<"dive"> }) {
       </Section>
       <Section title="Look">
         <SelectField label="Colour" value={scene.look} options={lookOptions} onChange={(look) => set({ look })} />
+        <ChoiceField label="Once you are inside" value={scene.fit} options={[["cover", "Fill the picture"], ["contain", "Show all of it"]]} onChange={(fit) => set({ fit })} />
         {scene.screen !== "painting" && <CheckField label={scene.screen === "cinema" ? "Scratches and dust" : "Curved glass and scan lines"} checked={scene.overlay} onChange={(overlay) => set({ overlay })} />}
         <TextField label="Caption" value={scene.caption} onChange={(caption) => set({ caption })} />
         <TextField label="Source" value={scene.sourceLabel} placeholder="Archive, year, licence" onChange={(sourceLabel) => set({ sourceLabel })} />

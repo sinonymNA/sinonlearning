@@ -50,7 +50,7 @@ export function basisOf(econ: Econ | undefined, scene: Scene): Evidence | null {
 }
 
 export function EconScene({ scene: given, previous: before }: { scene: Scene; previous: Scene | null }) {
-  const { t: theme } = useStyle(), scene = useMemo(() => dressed(given, lookOf(theme), theme.ink), [given, theme]), previous = useMemo(() => dressed(before, lookOf(theme), theme.ink), [before, theme]);
+  const { t: theme, told } = useStyle(), scene = useMemo(() => dressed(given, lookOf(theme), theme.ink), [given, theme]), previous = useMemo(() => dressed(before, lookOf(theme), theme.ink), [before, theme]);
   const econ = useContext(EconContext), frame = useCurrentFrame(), { fps, width: W, height: H } = useVideoConfig(), t = frame / fps, tall = H > W;
   const world = useMemo((): Omit<World, "t" | "now"> => ({ W, H, u: Math.min(W, H) / 1080, tall, books: booksOf(econ), scene, previous }), [W, H, tall, econ, scene, previous]);
   const list = onStage(scene, previous, t, tall), now = nowAt(scene, previous, t), dated = useMemo(() => speaksOfNow([scene.objects, econ?.variables]), [scene.objects, econ]);
@@ -59,7 +59,10 @@ export function EconScene({ scene: given, previous: before }: { scene: Scene; pr
       <AbsoluteFill style={{ overflow: "hidden" }}>
         <Ground kind={scene.ground} />
         {previous && previous.ground !== scene.ground && t < 0.7 && <AbsoluteFill style={{ opacity: 1 - t / 0.7 }}><Ground kind={previous.ground} /></AbsoluteFill>}
-        {list.map((st) => <Item key={st.o.id} st={st} />)}
+        {/* Standing up, words being said take the foot of the picture, so what is on the page moves up. */}
+        <AbsoluteFill style={tall && told.captions !== "off" && given.narrationText.trim() && (scene.ground === "paper" || scene.ground === "grid") ? { transform: "scale(0.93)", transformOrigin: "50% 0%" } : undefined}>
+          {list.map((st) => <Item key={st.o.id} st={st} />)}
+        </AbsoluteFill>
       </AbsoluteFill>
     </WorldContext.Provider>
   );

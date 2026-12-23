@@ -3,6 +3,7 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../schema";
 import { questionTimes } from "../sound";
+import { FLOOR, heading } from "../upright";
 import { ContourBackdrop, displayType, inkOn, Lines, MovingType, progress, smooth, Strip, usePop, useStyle, Vignette } from "./shared";
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -16,18 +17,21 @@ export function QuestionScene({ scene }: { scene: SceneOf<"question"> }) {
   const n = scene.choices.length, right = scene.choices.findIndex((c) => same(c, scene.answer));
   const told = scene.answer.trim() ? progress(frame, q.up * fps, q.up * fps + 12) : 0;
   const w = tall || square ? 920 : n ? 860 : 1560, side = !tall && !square && n > 0;
-  const cw = tall || square ? 920 : 800, ch = tall ? Math.min(190, 760 / Math.max(1, n)) : square ? Math.min(100, 400 / Math.max(1, n)) : Math.min(150, 540 / Math.max(1, n));
+  const sentence = scene.answer.trim() && right < 0;
+  // On a phone the answers share what the question leaves above the captions.
+  const above = tall && n ? heading(scene.question || "Your question", f, w, 400, 150) : null, left0 = above ? FLOOR - 110 - (scene.kicker.trim() ? 126 : 0) - above.lines.length * above.line - 120 - (sentence ? 250 : 130) - 26 * (n - 1) : 0;
+  const cw = tall || square ? 920 : 800, ch = tall ? Math.min(190, Math.max(96, left0 / Math.max(1, n))) : square ? Math.min(100, 400 / Math.max(1, n)) : Math.min(150, 540 / Math.max(1, n));
   const left = 1 - progress(frame, q.ready * fps, q.up * fps, (x) => x), seconds = Math.max(0, Math.ceil(q.up - frame / fps));
-  const bar = tall || square ? 920 : 1560, sentence = scene.answer.trim() && right < 0;
+  const bar = tall || square ? 920 : 1560;
   return (
     <AbsoluteFill>
       <ContourBackdrop />
       <Vignette />
-      <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: tall ? 60 : square ? 26 : 44, padding: tall ? "150px 80px 300px" : square ? "50px 80px 80px" : "80px 180px 130px" }}>
+      <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: tall ? 60 : square ? 26 : 44, padding: tall ? `110px 80px ${H - FLOOR}px` : square ? "50px 80px 80px" : "80px 180px 130px" }}>
         <div style={{ display: "flex", flexDirection: side ? "row" : "column", alignItems: side ? "center" : "flex-start", gap: side ? 60 : tall ? 60 : 26, width: bar }}>
           <div style={{ width: side ? 700 : w }}>
             {scene.kicker.trim() && <Strip start={2} kind="accent" size={tall ? 48 : 40} style={{ marginBottom: tall ? 34 : 22 }}>{scene.kicker}</Strip>}
-            <MovingType text={scene.question || "Your question"} w={side ? 700 : w} h={tall ? (n ? 520 : 760) : square ? (n ? 270 : 460) : n ? 560 : 420} max={tall ? 150 : square ? 100 : n ? 116 : 150} start={5} />
+            <MovingType text={scene.question || "Your question"} w={side ? 700 : w} h={tall ? (n ? 400 : 760) : square ? (n ? 270 : 460) : n ? 560 : 420} max={tall ? 150 : square ? 100 : n ? 116 : 150} start={5} />
           </div>
           {n > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: tall ? 26 : 18 }}>

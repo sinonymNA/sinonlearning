@@ -4,7 +4,8 @@ import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../schema";
 import { playable } from "../media";
 import { eventTimes } from "../sound";
-import { linesOf, spoken } from "../type";
+import { linesOf, smallWidth, spoken } from "../type";
+import { quoteTop } from "../upright";
 import { ContourBackdrop, displayType, fitLine, fitSize, MapBackdrop, MovingType, Paper, PaperBackdrop, Picture, PictureBackdrop, progress, smooth, Strip, usePop, usePortrait, useShape, useStyle, Vignette } from "./shared";
 import { useWorld, makeProjection } from "../geo";
 import { geoGraticule10, geoPath } from "d3-geo";
@@ -94,12 +95,13 @@ export function QuoteScene({ scene }: { scene: SceneOf<"quote"> }) {
   const s = hung ? 1 : pop(2);
   const square = useShape() === "square";
   const w = portrait ? 900 : square ? (src ? 520 : 920) : src ? 1040 : 1500;
+  const high = portrait && quoteTop(scene); // room for what stands under the words
   const end = 14 + scene.quote.split(/\s+/).length * 2.2;
   return (
     <AbsoluteFill>
       <ContourBackdrop />
       <Vignette />
-      <AbsoluteFill style={{ display: "flex", flexDirection: portrait ? "column" : "row", alignItems: "center", justifyContent: "center", gap: portrait || square ? 50 : 90, padding: portrait ? "130px 80px 340px" : square ? "30px 80px 130px" : hung ? "50px 90px 150px" : "0 90px 130px" }}>
+      <AbsoluteFill style={{ display: "flex", flexDirection: portrait ? "column" : "row", alignItems: "center", justifyContent: high ? "flex-start" : "center", gap: portrait || square ? 50 : 90, padding: high ? "110px 80px 340px" : portrait ? "130px 80px 340px" : square ? "30px 80px 130px" : hung ? "50px 90px 150px" : "0 90px 130px" }}>
         {src && (
           <div style={{ opacity: Math.min(1, s * 1.5), transform: `translateX(${(1 - s) * -200}px) rotate(${hung ? 0 : -2.5 - (1 - s) * 8 + (frame / fps) * 0.15}deg)` }}>
             <Paper w={portrait ? 560 : square ? 350 : hung ? 540 : 600} h={portrait ? 600 : square ? 440 : hung ? 660 : 740} pad={22} rough={13}>
@@ -111,7 +113,7 @@ export function QuoteScene({ scene }: { scene: SceneOf<"quote"> }) {
           <svg width={150} height={104} viewBox="0 0 150 104" style={{ display: "block", marginBottom: 22, transform: `scale(${pop(5)})` }}>
             <path d="M0 104V58Q0 8 54 0V26Q32 32 32 54H60V104ZM84 104V58Q84 8 138 0V26Q116 32 116 54H144V104Z" fill={t.bright ?? t.accent} />
           </svg>
-          <MovingType text={scene.quote} w={w} h={portrait ? (src ? 470 : 860) : 520} max={portrait ? 136 : square ? 104 : 124} start={10} />
+          <MovingType text={scene.quote} w={w} h={portrait ? (src ? 470 : high ? 560 : 860) : 520} max={portrait ? 136 : square ? 104 : 124} start={10} />
           {scene.speaker && (
             <div style={{ marginTop: 36 }}>
               <Strip start={end} kind="card" fit={[w, 90, portrait ? 62 : 52]}>
@@ -148,7 +150,8 @@ export function TimelineScene({ scene }: { scene: SceneOf<"timeline"> }) {
   const headLines = head ? linesOf(scene.headline ?? "", f, 920 - head * 0.96, head).length : 0;
   // On a phone the first date starts below however many lines the headline takes.
   const first = head ? 150 + head * (0.6 + headLines * f.scale * 1.12) + 150 : 330;
-  const gap = portrait ? (slides ? 330 : Math.min(430, (1360 - first) / Math.max(1, n - 1))) : slides ? (square ? 480 : 700) : Math.min(620, (width - (square ? 110 : 200)) / n);
+  const lastRows = Math.max(1, Math.ceil(smallWidth(scene.events[n - 1]?.label ?? "", f, 58) / 790));
+  const gap = portrait ? (slides ? 330 : Math.min(430, (1345 - (lastRows - 1) * 74 - first) / Math.max(1, n - 1))) : slides ? (square ? 480 : 700) : Math.min(620, (width - (square ? 110 : 200)) / n);
   const x0 = portrait ? 150 : slides ? width * 0.3 - along * gap : (width - gap * n) / 2 + 40;
   const y0 = portrait ? first + (slides ? 330 - along * gap : 0) : height * 0.56;
   const rim = t.world === "journal" ? 72 : t.world === "newsreel" ? 60 : 0; // the line stays on the page

@@ -4,17 +4,19 @@
 // node scripts/studio-fit-check.mjs [http://localhost:3161/studio]   (a development server)
 // Add 1:1 (or any shapes, with commas) to check only those, and the word table
 // to check the tabletop scenes instead (their words only, so with 3D switched off).
+// The word cuts checks the tall cut of the real films, as Publish makes it.
 import { chromium } from 'playwright'
 import { blankScene } from '../src/studio/schema.ts'
 import { planned } from '../src/studio/battle.ts'
 import { fontPairIds, themes } from '../src/studio/themes.ts'
-const table = process.argv.includes('table'), shapesAsked = process.argv.slice(3).find((a) => a.includes(':'))
+const cuts = process.argv.includes('cuts'), table = cuts || process.argv.includes('table'), shapesAsked = process.argv.slice(3).find((a) => a.includes(':'))
 const url = process.argv[2] ?? 'http://localhost:3161/studio'
 const pic = (n) => ({ mediaUrl: `/studio/pack/${n}.webp`, mediaType: 'image' })
 const long = 'Industrialization transformed Constantinople and Massachusetts forever'
 const vs = (layout, more) => ({ type: 'versus', layout, durationInSeconds: 4, headline: 'Constantinople against Massachusetts', left: { label: 'Constantinople and the empire', value: '1,250,000 soldiers', note: 'Counted by the government in 1914' }, right: { label: 'Massachusetts', value: '$9,875,000,000', note: 'A long note about where this comes from' }, ...more })
 const onTable = (act, more) => ({ type: 'tabletop', act, headline: 'Industrialization *transformed* Constantinople', source: 'Bureau of Labor Statistics of the Commonwealth of Massachusetts, 1912', parts: [{ label: 'Transportation and industrialization', amount: 1250000 }, { label: 'Massachusetts', amount: 990000.5 }, { label: 'Labor', amount: 400000 }, { label: 'Constantinople', amount: 1900000, keep: true }], ...more })
-const scenes = (table ? [...['show', 'split', 'stacks', 'price', 'pass', 'crowd', 'scale'].map((a) => onTable(a, { thing: 'burger', from: 1250000, to: 7300000.25, goods: 3, goodsThen: 12, buyers: 5, buyersThen: 20, number: '$7,300,000 million' })), onTable('split', { thing: 'paycheck' }), onTable('split', { thing: 'bill', parts: Array.from({ length: 8 }, (_, i) => ({ label: `Department ${i + 1} of Massachusetts`, amount: 10 + i * 7 })) }), onTable('scale', { headline: '', parts: [{ label: 'Four years of university in Massachusetts', amount: 250000, thing: 'book' }, { label: 'Four years of wages', amount: 160000, thing: 'coin' }] })] : [
+const scenes = (table ? [...['show', 'split', 'stacks', 'price', 'pass', 'crowd', 'scale'].map((a) => onTable(a, { thing: 'burger', from: 1250000, to: 7300000.25, goods: 3, goodsThen: 12, buyers: 5, buyersThen: 20, number: '$7,300,000 million' })), onTable('split', { thing: 'paycheck' }), onTable('split', { thing: 'bill', parts: Array.from({ length: 8 }, (_, i) => ({ label: `Department ${i + 1} of Massachusetts`, amount: 10 + i * 7 })) }), onTable('scale', { headline: '', parts: [{ label: 'Four years of university in Massachusetts', amount: 250000, thing: 'book' }, { label: 'Four years of wages', amount: 160000, thing: 'coin' }] }),
+  onTable('voyage', { parts: [{ label: 'Constantinople', note: 'Transportation and industrialization begin' }, { label: 'Alexandria', note: 'Unquestionably expensive' }, { label: 'Calicut' }, { label: 'Canton', note: 'Everything is sold for silver', keep: true }] }), onTable('clash', { ground: 'field', tips: 'left', parts: [{ label: 'Massachusetts Volunteers', amount: 1250000 }, { label: 'Constantinople', amount: 190000 }] }), onTable('clash', { ground: 'sea', parts: [{ label: 'The combined Mediterranean fleet' }, { label: 'Commonwealth of Massachusetts' }] })] : [
   { type: 'title', kicker: 'Constantinople, 1453', title: long, subtitle: 'What everybody gets wrong about the Industrial Revolution', backdrop: 'map' },
   { type: 'title', title: 'Antidisestablishmentarianism', align: 'center' },
   { type: 'map', focusCoords: [29, 41], zoom: 5, headline: 'Constantinople, the Ottoman Empire', subtitle: 'After the conquest', pins: [{ label: 'Constantinople', coords: [29, 41] }] },
@@ -42,7 +44,33 @@ const scenes = (table ? [...['show', 'split', 'stacks', 'price', 'pass', 'crowd'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium', args: table ? ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] : [] })
 const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([['letterpress', 'journal'], ['gallery', 'museum'], ...['warroom', 'newsreel', 'comic', 'casefile'].map((w) => [themes[w].fonts ?? 'letterpress', w])].map(([fonts, theme]) => ({ fonts, theme })))
 if (table) looks.push(...['toys', 'clay', 'studio', 'banknote', 'collage', 'comic'].map((t) => ({ table: t })))
-let bad = 0, seen = 0
+let bad = 0, tight = 0, seen = 0
+if (cuts) {
+  const { shortOf } = await import('../src/studio/formats.ts'), { demoStoryboard } = await import('../src/studio/demo.ts'), { opiumStoryboard } = await import('../src/studio/opium.ts'), { films } = await import('../src/studio/econ/films.ts'), { tableFilm } = await import('../src/studio/table/film.ts')
+  const boards = [demoStoryboard, opiumStoryboard, ...['atlas', 'museum', 'comic'].map((theme) => ({ ...demoStoryboard, meta: { ...demoStoryboard.meta, theme, own: undefined } })), tableFilm('toys'), ...films.map((f) => f.make()).map((b) => ({ ...b, scenes: b.scenes.map((s) => ({ ...s, narrationText: s.narrationText || 'These words are being said over it.' })) }))].map((b) => shortOf(b, b.scenes.map((s) => s.id)))
+  await Promise.all([0, 1, 2].map(async (lane) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); await page.goto(url); await page.getByRole('button', { name: /^See a finished one/ }).click(); await page.getByRole('button', { name: 'Code', exact: true }).click()
+    for (const b of boards.filter((_, i) => i % 3 === lane)) {
+      await page.getByLabel('Storyboard JSON').fill(JSON.stringify({ ...b, meta: { ...b.meta, captions: 'bar', grain: false, transition: 'cut' } })); await page.waitForTimeout(700)
+      let at = 0; const stops = b.scenes.flatMap((s) => { const n = Math.round(s.durationInSeconds * b.meta.fps), from = at; at += n; return s.type === 'credits' ? [] : [[s, from + Math.round(n * 0.6)], [s, from + n - 8]] })
+      const found = await page.evaluate(async (stops) => {
+        const p = window.__studioPlayer.current, view = p.getContainerNode(), out = []; await document.fonts.ready
+        for (const [i, f, says, floor, kinds] of stops) {
+          p.seekTo(f); await new Promise((r) => setTimeout(r, 60)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+          const box = view.getBoundingClientRect(), walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
+          // What the author put there by hand may lie over a picture, never over the scene's own words.
+          const mine = [...view.querySelectorAll('[data-layer]')].filter((x) => kinds[x.dataset.layer] && kinds[x.dataset.layer] !== 'mark' && x.checkVisibility({ opacityProperty: true })).map((x) => { if (kinds[x.dataset.layer] !== 'text') return [x, x.getBoundingClientRect()]; const r = document.createRange(); r.selectNodeContents(x); return [x, r.getBoundingClientRect()] })
+          for (let t; (t = walk.nextNode()); ) { const own = t.parentElement.closest('[data-layer]'); if (t.data.trim() && !own && !t.parentElement.closest('[data-captions], [data-econ], svg') && t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) { const r = document.createRange(); r.selectNodeContents(t); for (const q of r.getClientRects()) for (const [x, b] of mine) { const w = Math.min(q.right, b.right) - Math.max(q.left, b.left), h = Math.min(q.bottom - q.height * 0.2, b.bottom) - Math.max(q.top + q.height * 0.2, b.top); if (w > box.width * 0.012 && h > box.height * 0.004) out.push([i, `${t.data.slice(0, 30)} under ${kinds[x.dataset.layer]} ${x.textContent.slice(0, 20)}`, Math.round((w / box.width) * 1000), Math.round((h / box.height) * 1000)]) } }
+          if (!t.data.trim() || t.parentElement.closest('[data-captions]') || !t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; const r = document.createRange(); r.selectNodeContents(t); for (const q of r.getClientRects()) { const top = (q.top + q.height * 0.22 - box.top) / box.height, end = (q.bottom - q.height * 0.22 - box.top) / box.height, l = (q.left - box.left) / box.width, e = (q.right - box.left) / box.width; if ((says && top < 0.891 && end > floor) || top < 0.03 || end > 0.985 || l < -0.001 || e > 1.001) out.push([i, t.data.slice(0, 40), ...[l, e, top, end].map((v) => Math.round(v * 1000))]) } }
+        }
+        return out
+      }, stops.map(([s, f], i) => [i, f, !!s.narrationText.trim(), b.meta.captions === 'bar' ? 0.848 : 0.83, Object.fromEntries(s.layers.map((l) => [l.id, l.kind]))]))
+      seen += stops.length
+      for (const [i, text, ...where] of found) { bad++; console.log(b.meta.title, b.meta.theme, stops[i][0].type, stops[i][0].id, JSON.stringify(text), 'left right top bottom in thousandths:', where.join(' ')) }
+    }
+  }))
+  await browser.close(); console.log(bad ? `${bad} pieces of text are hidden or cut in the tall cuts` : `Every word can be read in ${seen} moments of the tall cuts`); process.exit(bad ? 1 : 0)
+}
 await Promise.all((shapesAsked ?? '9:16,16:9,1:1').split(',').map(async (aspectRatio) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   await page.goto(url)
@@ -51,8 +79,8 @@ await Promise.all((shapesAsked ?? '9:16,16:9,1:1').split(',').map(async (aspectR
   for (const look of looks) {
     await page.getByLabel('Storyboard JSON').fill(JSON.stringify({ meta: { title: 'Fit', aspectRatio, captions: 'off', grain: false, transition: 'cut', ...look }, scenes }))
     await page.waitForTimeout(500)
-    const out = await page.evaluate(async ({ n }) => {
-      const p = window.__studioPlayer.current, view = p.getContainerNode(), out = []
+    const { out, crowded } = await page.evaluate(async ({ n, tall }) => {
+      const p = window.__studioPlayer.current, view = p.getContainerNode(), out = [], crowded = []
       await document.fonts.ready
       for (let i = 0; i < n; i++) {
         p.seekTo(i * 120 + 112)
@@ -63,15 +91,19 @@ await Promise.all((shapesAsked ?? '9:16,16:9,1:1').split(',').map(async (aspectR
           if (!t.data.trim()) continue
           const r = document.createRange(); r.selectNodeContents(t)
           // Tall glyph boxes overhang their letters, so only the sides are held to the pixel.
+          // Standing up, captions have their own place, and the top edge belongs to the phone.
+          if (tall && getComputedStyle(t.parentElement).opacity !== '0') for (const q of r.getClientRects()) { const top = (q.top + q.height * 0.22 - box.top) / box.height, end = (q.bottom - q.height * 0.22 - box.top) / box.height; if ((top < 0.895 && end > 0.822) || top < 0.022) crowded.push([i, t.data.slice(0, 40), Math.round(top * 1000), Math.round(end * 1000)]) }
           for (const q of r.getClientRects()) if (q.left < box.left - k * 0.001 || q.right > box.right + k * 0.001 || q.top + q.height * 0.25 < box.top || q.bottom - q.height * 0.25 > box.bottom) { out.push([i, t.data.slice(0, 40), Math.round(((q.left - box.left) / k) * 1000), Math.round(((q.right - box.left) / k) * 1000), Math.round(((q.top - box.top) / box.height) * 1000), Math.round(((q.bottom - box.top) / box.height) * 1000)]); break }
         }
       }
-      return out
-    }, { n: scenes.length })
+      return { out, crowded }
+    }, { n: scenes.length, tall: aspectRatio === '9:16' })
     seen += scenes.length
+    for (const [i, text, ...at] of crowded) { tight++; console.log(aspectRatio, look.theme ?? look.table, look.fonts ?? '', scenes[i].type, scenes[i].layout ?? scenes[i].frameStyle ?? '', JSON.stringify(text), 'under the captions or the top edge:', at.join(' ')) }
     for (const [i, text, ...at] of out) { bad++; console.log(aspectRatio, look.theme, look.fonts, scenes[i].type, scenes[i].layout ?? '', JSON.stringify(text), 'left right top bottom in thousandths:', at.join(' ')) }
   }
 }))
 await browser.close()
+if (tight) console.log(`${tight} pieces of text sit under the captions or the top edge`)
 console.log(bad ? `${bad} pieces of text leave the frame` : `All text stays in the frame in ${seen} scenes`)
-process.exitCode = bad ? 1 : 0
+process.exitCode = bad || tight ? 1 : 0
