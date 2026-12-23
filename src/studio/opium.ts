@@ -169,6 +169,8 @@ const res = parseStoryboard({
         "Silver dollar, Canton letter: Smithsonian, CC0",
         "Queen Victoria, Léon-Noël after Winterhalter, 1855: National Portrait Gallery, Smithsonian, CC0",
         "Opium den: illustration, Sinon Learning",
+        "Maps: Natural Earth, public domain",
+        "Narration: a computer voice, Kokoro, Apache 2.0",
       ],
     },
   ].map(voiced),

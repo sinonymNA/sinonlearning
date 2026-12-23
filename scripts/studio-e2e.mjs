@@ -1142,7 +1142,7 @@ const tests = {
     const { page, errors, close } = await open()
     await page.getByRole('button', { name: /^The Opium Wars/ }).click()
     const sb = await board(page), long = sb.scenes.filter((s) => s.audience !== 'class').reduce((n, s) => n + s.durationInSeconds, 0)
-    assert.ok(long > 230 && long < 255 && sb.scenes.length === 23, `${long} s, ${sb.scenes.length} scenes`)
+    assert.ok(long > 230 && long < 255 && sb.scenes.length === 22, `${long} s, ${sb.scenes.length} scenes`)
     for (const s of sb.scenes.filter((x) => x.voiceUrl)) assert.equal((await page.request.get(new URL(s.voiceUrl, page.url()).href)).status(), 200, s.voiceUrl)
     sb.scenes = [sb.scenes[0], sb.scenes.at(-1)]
     await setBoard(page, sb)

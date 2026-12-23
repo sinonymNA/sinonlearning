@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { vesselOf } from '../../src/studio/battle.ts'
+import { creditsOf } from '../../src/studio/credits.ts'
 import { yearsIn } from '../../src/studio/era.ts'
 import { ownFiles } from '../../src/studio/files.ts'
 import { notesFor } from '../../src/studio/notes.ts'
@@ -45,6 +46,7 @@ test('every picture and take is on the disk, kept for offline, and credited', ()
     if (path.endsWith('.webp')) assert.ok(credits.includes(path.split('/').pop()), path)
   }
   assert.equal(sb.scenes.at(-1).type, 'credits')
+  for (const line of creditsOf(sb).filter((x) => /^(Maps|Narration)/.test(x))) assert.ok(sb.scenes.at(-1).sources.includes(line), line)
 })
 
 test('a unit of ships sails what it is given, or what suits its age', () => {
