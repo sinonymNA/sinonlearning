@@ -216,7 +216,7 @@ function Premiere({ board, name, player, className }: { board: Storyboard; name:
       <figcaption className="mt-2.5 flex flex-wrap items-center gap-x-2.5 text-[13px] font-bold">
         <button type="button" aria-label={`${playing ? "Pause" : "Play"} ${name.toLowerCase()}`} onClick={press} className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--act)] text-[var(--on-act)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--act)] lg:size-9">{playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}</button>
         <span className="min-w-0 flex-1 leading-tight"><span className="block">{name}</span><span className="font-medium tabular-nums text-[var(--ink-2)]">{playing || at !== first ? `${clock(shown / meta.fps)} of ` : ""}{clock(seconds(board))}</span></span>
-        <input type="range" aria-label={`Where you are in ${name.toLowerCase()}`} min={0} max={n - 1} value={shown} onChange={(e) => ref.current?.seekTo(Number(e.target.value))} className="mt-1 h-5 w-full cursor-pointer accent-[var(--act)]" />
+        <input type="range" aria-label={`Where you are in ${name.toLowerCase()}`} min={0} max={n - 1} value={shown} onChange={(e) => ref.current?.seekTo(Number(e.target.value))} className="mt-2.5 h-5 w-full cursor-pointer accent-[var(--act)]" />
       </figcaption>
     </figure>
   );

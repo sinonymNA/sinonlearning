@@ -130,6 +130,8 @@ The author asked for the most appealing screen possible, one press to publish, t
 - **Publish:** both cuts from one press, to YouTube, TikTok, Instagram or a phone's own share sheet, and where viewers left, over the timeline.
 - **History on the table:** voyages that keep to the sea and two sides that meet, in the same six looks.
 - **Things from a photo:** outlined, blown up into one closed body and used in every act, with true shares.
+- **The tall cut** (`upright.ts`): what was placed by hand travels with what it belongs to, and no words sit under captions. Checked on every real film (214 moments) and in 60 exported pictures.
+- **Clips:** an added file is copied at once (over 100 MB, read from the browser's storage), so moving or saving over the original no longer stops an export.
 
 Not checked: sending a film to the real YouTube, TikTok or Instagram. All three were tested against stand-ins. TikTok and Instagram also need developer apps that only the author can register.
 
