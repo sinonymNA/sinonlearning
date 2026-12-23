@@ -1467,6 +1467,12 @@ const tests = {
     near(big.w / l.w, 1.3, 0.05, 'pinched larger')
     near(big.x, l.x, 0.02, 'still in place')
     await button(page, 'Done').tap()
+    // Publishing is one tap away, plays there, and its button never leaves the screen.
+    await button(page, 'Publish').tap(); await page.getByRole('heading', { name: 'Ready to go out?' }).waitFor()
+    await page.getByRole('button', { name: /^Play the/ }).last().tap(); await page.waitForTimeout(700); await page.getByRole('button', { name: /^Pause the/ }).tap()
+    await page.getByRole('heading', { name: 'Ready to go out?' }).evaluate((x) => x.scrollIntoView({ block: 'start' })); await page.waitForTimeout(300)
+    const go = await page.getByRole('button', { name: /^(Send to|Pick a place)/ }).boundingBox(); assert.ok(go.y > 0 && go.y + go.height <= page.viewportSize().height, JSON.stringify(go))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'publishing fits across'); await button(page, 'Back to the film').tap(); await page.getByTestId('stage').waitFor()
     // Turned on its side, everything still fits.
     await page.setViewportSize({ width: 844, height: 390 })
     await page.waitForTimeout(300)
@@ -1474,7 +1480,7 @@ const tests = {
     assert.ok((await page.getByTestId('stage').boundingBox()).height > 90)
     assert.deepEqual(errors, [])
     await close()
-    return 'video always in view, thumb-sized controls, panel steps aside, pinch, sideways'
+    return 'video always in view, thumb-sized controls, panel steps aside, pinch, publishing, sideways'
   },
 
   async limits() {
