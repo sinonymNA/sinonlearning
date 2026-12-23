@@ -15,7 +15,7 @@ import type { CountryInfo } from "./places";
 import type { MapScene } from "./schema";
 
 export type Country = CountryInfo & { strands: Strand[][] };
-export type World = { prepared: Prepared; countries: Map<string, Country> };
+export type World = { prepared: Prepared; countries: Map<string, Country>; land: number[][][][] };
 export type Detail = "110m" | "50m";
 
 const loading = new Map<Detail, Promise<World>>();
@@ -46,7 +46,7 @@ export function loadWorld(detail: Detail): Promise<World> {
             strands,
           });
         }
-        const world: World = { prepared: prepare(land, borders), countries };
+        const world: World = { prepared: prepare(land, borders), countries, land: land.coordinates };
         loaded.set(detail, world);
         return world;
       })
@@ -64,9 +64,10 @@ export const detailFor = (zoom: number): Detail => (zoom >= 3 ? "50m" : "110m");
 
 // Returns the world once loaded. An export waits on the delayRender handle, so
 // no exported frame is ever missing its land.
-export function useWorld(detail: Detail): World | null {
-  return useLoaded(loaded.get(detail) ?? null, () => loadWorld(detail), detail);
+export function useWorld(detail: Detail | null): World | null {
+  return useLoaded(detail ? (loaded.get(detail) ?? null) : NONE, () => (detail ? loadWorld(detail) : Promise.resolve()), detail ?? "none") as World | null;
 }
+const NONE = { prepared: null, countries: new Map(), land: [] }; // for a scene without a map: nothing to wait for
 function useLoaded<T>(have: T | null, load: () => Promise<unknown>, what: string): T | null {
   const { delayRender, continueRender } = useDelayRender();
   const [, refresh] = useState(0);

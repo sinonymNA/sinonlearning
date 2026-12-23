@@ -2,9 +2,14 @@
 // land sawn out and glued down. It finds the way from stop to stop so that a
 // ship keeps to the water and a caravan to the land. Pure: the coastlines are
 // handed in, and the same stops always give the same board.
+import { placeNamed, type CountryInfo } from "../places.ts";
+import type { ThingId } from "./things.ts";
+
 export type LonLat = [number, number];
 type Pt = [number, number];
 export type Ride = "ship" | "land";
+export const boats = ["sailship", "junk", "steamship", "ship"] as const satisfies readonly ThingId[];
+export const wayOf = (ride: "auto" | ThingId): "auto" | Ride => (ride === "auto" ? "auto" : (boats as readonly string[]).includes(ride) ? "ship" : "land");
 export type Leg = { points: Pt[]; along: number[]; wet: boolean[]; long: number }; // `along`: how far each point is from the start
 export type Isle = { outline: Pt[]; holes: Pt[][] };
 export type Chart = { key: string; w: number; d: number; stops: { at: Pt; port: Pt }[]; legs: Leg[]; land: Isle[]; waves: Pt[]; rose: Pt | null; wetAt: (x: number, z: number) => boolean };
@@ -182,4 +187,29 @@ export function onLeg(leg: Leg, u: number): { at: Pt; toward: Pt; wet: boolean }
   let i = 0; while (i < leg.along.length - 1 && leg.along[i] < want) i++;
   const [a, b] = [spot(want - 0.22), spot(want + 0.3)];
   return { at: spot(want), toward: [b[0] - a[0], b[1] - a[1]], wet: leg.wet[i] ?? false };
+}
+
+// Where a stop is: as it was picked, or by its name when that is a place the
+// studio knows. A name it does not know is left off the board, never guessed.
+export function stopAt(p: { label: string; coords?: LonLat }, countries: CountryInfo[] = []): LonLat | null {
+  return p.coords ?? (p.label.trim() ? (placeNamed(p.label, countries)?.coords ?? null) : null);
+}
+
+// A scene with its map worked out. The same scene and map give the same object
+// back, because the camera and the labels are worked out once for each.
+type Voyage = { act: string; parts: { label: string; coords?: LonLat; at?: number }[]; ride: "auto" | ThingId };
+export type Charted = { chart?: Chart };
+const charts = new Map<string, Chart>(), laidOut = new WeakMap<object, Map<string, object>>();
+export const detailOf = (s: Voyage, countries: CountryInfo[] = []): "110m" | "50m" => (spanOf(s.parts.map((p) => stopAt(p, countries)).filter((p): p is LonLat => !!p)) > 75 ? "110m" : "50m");
+export function charted<T extends Voyage>(s: T, land: number[][][][], countries: CountryInfo[], detail: string, aspect: number): T & Charted {
+  const found = s.parts.map((p) => ({ p, at: stopAt(p, countries) })).filter((x): x is { p: Voyage["parts"][number]; at: LonLat } => !!x.at);
+  if (!found.length || !land.length) return s;
+  const ride = wayOf(s.ride), names = found.map((x) => x.p.label), key = JSON.stringify([found.map((x) => x.at), names.filter((n) => /suez|panama/i.test(n)), ride, detail, Math.round(aspect * 100)]), had = laidOut.get(s)?.get(key);
+  if (had) return had as T & Charted;
+  let chart = charts.get(key);
+  if (!chart) { chart = chartOf(found.map((x) => x.at), names, land, aspect, ride); if (charts.size > 16) charts.delete(charts.keys().next().value!); charts.set(key, chart); }
+  const got = { ...s, parts: found.map((x) => x.p), chart }; // a stop nobody can find is not put just anywhere
+  if (!laidOut.has(s)) laidOut.set(s, new Map());
+  laidOut.get(s)!.set(key, got);
+  return got;
 }

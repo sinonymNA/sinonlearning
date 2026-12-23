@@ -1,180 +1,131 @@
-// The author, drawn by hand from their own photograph and moved like a paper
-// puppet: every part is a flat shape, the arms bend at the shoulder and the
-// elbow, and the mouth, the brows and the blink follow the words. One drawing
-// serves the editor, the preview and the finished film.
+// The author as a graphic: a few flat shapes, designed for this studio and
+// moved like a paper puppet. The arms bend at the shoulder and the elbow, and
+// the mouth, the brows and the head follow the words. The four styles share the
+// shapes and differ in paint. One drawing serves the editor, the preview and
+// the finished film.
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { armsAt, ME, type Acting, type Arm, type Hand, type Host, type Pt } from "../host";
 
-type Tone = (hex: string) => string;
-const HAIR = "#241B17", LOCK = "#4F3C31", BEARD = "#5E3A29", WARM = "#855034", SKIN = "#E2AA87", SHADE = "#C68A68", DEEP = "#9C5F43", INK = "#1C1512", FRAME = "#15171D", WHITE = "#FFFDF8", MAW = "#5B1D1B", TONGUE = "#E0665E", LIP = "#CC7C6E";
-
-// ---- The head, traced at the size of the photograph and then made small.
-const FACE = "M372 1010 C362 1110 366 1230 384 1335 C404 1452 508 1544 640 1548 C774 1544 876 1452 894 1335 C910 1230 914 1110 906 1010 C894 860 790 806 640 806 C484 806 386 860 372 1010 Z";
-const EARS = ["M390 1124 C350 1098 324 1132 332 1190 C338 1248 360 1288 394 1280 Z", "M892 1130 C920 1106 942 1138 934 1192 C930 1244 914 1282 890 1276 Z"];
-const BEARDED = "M377 1150 C370 1236 376 1312 390 1372 C414 1482 512 1554 640 1557 C768 1554 866 1482 890 1372 C906 1312 910 1236 905 1150 C897 1176 893 1206 888 1240 C882 1288 868 1322 840 1346 C822 1362 806 1376 786 1392 C764 1410 736 1418 712 1414 C704 1402 670 1402 662 1414 C630 1420 588 1412 560 1396 C536 1382 516 1366 490 1352 C444 1326 418 1290 404 1240 C396 1206 388 1176 377 1150 Z";
-const TASH = "M538 1322 C548 1294 576 1270 612 1261 C642 1254 668 1257 688 1270 C706 1257 736 1252 766 1260 C798 1269 816 1288 824 1312 C802 1304 776 1301 750 1303 C726 1305 706 1309 688 1315 C666 1309 640 1307 612 1309 C586 1311 560 1316 538 1322 Z";
-const WAVES = "M392 1184 C378 1150 368 1104 366 1056 C360 1004 364 956 382 918 C376 884 398 850 430 846 C426 812 456 786 490 794 C500 756 548 736 586 754 C610 722 668 718 698 744 C730 722 782 734 800 768 C838 764 870 794 868 832 C900 850 916 890 908 930 C924 968 924 1010 917 1054 C916 1104 908 1150 896 1184 C893 1140 893 1092 890 1056 C888 1022 882 996 870 970 C858 976 846 976 838 970 C842 954 838 938 828 926 C812 942 790 950 768 948 C774 932 770 918 758 906 C734 926 704 930 676 922 C684 910 684 900 676 890 C646 908 610 910 578 898 C586 890 588 882 584 874 C552 884 516 902 490 930 C464 960 446 1002 436 1040 C422 1070 406 1120 392 1184 Z";
-const STRANDS = "M432 880 C410 896 402 922 406 946 M486 830 C460 848 444 876 442 906 M556 790 C522 800 498 826 494 858 M616 772 C586 786 566 814 566 846 M596 846 C620 834 644 836 660 850 M692 780 C664 794 648 820 652 850 M770 796 C742 804 722 828 722 858 M700 880 C726 868 752 872 768 886 M826 838 C802 846 790 866 792 890 M866 888 C854 904 854 926 862 942 M884 956 C880 976 882 996 888 1014";
-
-function Head({ acting, hat, line, q }: { acting: Acting; hat: Host["hat"]; line: string; q: Tone }) {
-  const being = (p: string) => (acting.to === p ? acting.u : acting.from === p ? 1 - acting.u : 0), wow = being("wow"), aside = Math.max(being("point"), being("explain")), think = being("think"), happy = Math.max(being("thumb"), 0.3 * being("rest")), brow = -30 * wow - 10 * being("explain") - 6 * acting.mouth, bare = hat === "none";
-  const ex = 9 * aside + 9 * think, ey = -10 * think, tall = 27 + 12 * wow - 5 * happy;
-  return (
-    <g strokeLinejoin="round" strokeLinecap="round">
-      {EARS.map((d) => <path key={d} d={d} fill={q(SKIN)} stroke={line} strokeWidth={16} />)}
-      <path d="M376 1154 C354 1148 348 1178 356 1204 C360 1224 366 1236 376 1242" fill="none" stroke={q(SHADE)} strokeWidth={11} />
-      <path d={FACE} fill={q(SKIN)} stroke={line} strokeWidth={17} />
-      <path d="M868 950 C880 1080 880 1220 850 1330 C884 1310 900 1200 898 1040 Z" fill={q(SHADE)} opacity={0.4} />
-      <path d="M440 1010 C470 960 520 936 584 920 L690 930 L764 950 L870 970 L880 1010 C850 984 800 990 770 1000 C720 984 640 972 590 962 C530 966 480 984 440 1010 Z" fill={q(SHADE)} opacity={bare ? 0.4 : 0} />
-      <ellipse cx={462} cy={1248} rx={42} ry={25} fill={q("#E07F66")} opacity={0.28} /><ellipse cx={838} cy={1242} rx={34} ry={24} fill={q("#E07F66")} opacity={0.28} />
-      {/* a short beard along the jaw, darker at the sides and red-brown on the chin */}
-      <path d={BEARDED} fill={q(BEARD)} />
-      <path d="M470 1440 C520 1504 580 1528 640 1530 C708 1528 770 1500 816 1436 C776 1446 744 1450 712 1440 C690 1428 676 1430 660 1442 C600 1456 530 1454 470 1440 Z" fill={q(WARM)} opacity={0.6} />
-      <path d="M404 1262 q8 14 18 24 M414 1330 q14 26 30 44 M466 1366 q12 22 28 38 M540 1404 q12 20 24 30 M872 1300 q-6 20 -16 34 M856 1362 q-12 24 -28 40 M800 1408 q-10 18 -22 30 M600 1470 q8 18 20 28 M676 1462 q2 20 6 32 M744 1464 q-4 16 -12 28" fill="none" stroke={q(HAIR)} strokeWidth={8} opacity={0.5} />
-      <path d={FACE} fill="none" stroke={line} strokeWidth={17} />
-      <Mouth acting={acting} wow={wow} grin={being("thumb") > 0.5} line={line} q={q} />
-      <path d={TASH} fill={q(BEARD)} /><path d="M566 1296 q24 -16 52 -20 M640 1272 q22 0 40 12 M716 1282 q24 -12 48 -8 M784 1282 q16 8 24 18" fill="none" stroke={q(HAIR)} strokeWidth={7} opacity={0.5} />
-      <path d="M662 1120 C654 1160 634 1180 618 1196 C598 1218 612 1244 642 1239 C662 1254 718 1253 734 1237 C764 1240 776 1214 752 1192 C738 1176 728 1158 722 1124 Z" fill={q("#D99A75")} /><path d="M622 1190 C598 1214 612 1244 642 1239 C662 1254 716 1254 734 1237 C764 1240 776 1212 752 1188" fill="none" stroke={q(DEEP)} strokeWidth={10} /><ellipse cx={696} cy={1186} rx={19} ry={12} fill={q("#F5D0B2")} opacity={0.8} />
-      {[564, 796].map((x, i) => (
-        <g key={x}>
-          {acting.blink ? <path d={`M${x - 40} 1112 q40 22 80 0`} fill="none" stroke={line} strokeWidth={13} /> : <>
-            <ellipse cx={x} cy={1112} rx={41} ry={tall} fill={q(WHITE)} /><circle cx={x + ex} cy={1111 + ey} r={24} fill={q("#3A2418")} /><circle cx={x + ex} cy={1111 + ey} r={13} fill={line} /><circle cx={x + ex - 8} cy={1102 + ey} r={7.5} fill={q("#FFFFFF")} />
-            <path d={`M${x - 46} ${1112 - 6 * wow} C${x - 30} ${1080 - 16 * wow + 5 * happy} ${x + 30} ${1080 - 16 * wow + 5 * happy} ${x + 46} ${1110 - 6 * wow}`} fill="none" stroke={line} strokeWidth={13} />
-            <path d={`M${x - 36} ${1137 - 7 * happy + 14 * wow} q36 ${14 - 16 * happy} 72 -2`} fill="none" stroke={q(happy > 0.4 ? SKIN : SHADE)} strokeWidth={happy > 0.4 ? 14 : 7} />{happy > 0.4 && <path d={`M${x - 38} ${1134} q38 -9 76 0`} fill="none" stroke={q(SHADE)} strokeWidth={7} />}
-          </>}
-          <path d={i ? `M718 ${1016 + brow - 10 * think} C756 ${994 + brow - 16 * think} 820 ${990 + brow - 16 * think} 868 ${1018 + brow}` : `M646 ${1016 + brow} C606 ${992 + brow} 540 ${990 + brow} 490 ${1018 + brow}`} fill="none" stroke={q(HAIR)} strokeWidth={25} />
-        </g>
-      ))}
-      <path d="M464 1082 L374 1126" stroke={q(FRAME)} strokeWidth={19} />
-      {[[464, 658], [710, 900]].map(([a, b]) => <g key={a}><path d={`M${a + 44} 1046 L${b - 44} 1046 C${b - 12} 1046 ${b} 1062 ${b} 1092 C${b} 1156 ${b - 26} 1190 ${b - 74} 1190 L${a + 74} 1190 C${a + 26} 1190 ${a} 1156 ${a} 1092 C${a} 1062 ${a + 12} 1046 ${a + 44} 1046 Z`} fill={q("#D4E8F2")} fillOpacity={0.14} stroke={q(FRAME)} strokeWidth={15} /><path d={`M${a + 24} 1049 C${a + 60} 1042 ${b - 60} 1042 ${b - 24} 1049`} fill="none" stroke={q(FRAME)} strokeWidth={20} /><path d={`M${b - 56} 1160 L${b - 28} 1102`} stroke="#FFFFFF" strokeWidth={10} opacity={0.55} /></g>)}
-      <path d="M658 1084 Q684 1066 710 1084" fill="none" stroke={q(FRAME)} strokeWidth={18} />
-      {bare ? <><path d={WAVES} fill={q(HAIR)} stroke={line} strokeWidth={13} /><path d={STRANDS} fill="none" stroke={q(LOCK)} strokeWidth={13} /></> : <>
-        <path d="M392 1184 C366 1110 356 1030 366 950 L432 930 C424 990 430 1020 430 1044 C418 1074 406 1120 392 1184 Z M896 1184 C918 1110 922 1030 912 950 L850 930 C868 980 886 1014 888 1054 C892 1092 892 1140 896 1184 Z" fill={q(HAIR)} stroke={line} strokeWidth={12} />
-        <HatOf hat={hat} line={line} q={q} />
-      </>}
-    </g>
-  );
-}
-
-function Mouth({ acting, wow, grin, line, q }: { acting: Acting; wow: number; grin: boolean; line: string; q: Tone }) {
-  if (wow > 0.5) return <g><path d="M628 1330 C634 1308 742 1308 750 1330 C762 1384 738 1430 690 1430 C642 1430 616 1384 628 1330 Z" fill={q(MAW)} stroke={line} strokeWidth={11} /><path d="M650 1410 C662 1386 718 1386 730 1408 C714 1426 668 1426 650 1410 Z" fill={q(TONGUE)} /></g>;
-  if (acting.mouth === 2) return <g><path d="M584 1322 C636 1332 746 1330 796 1312 C792 1370 748 1404 692 1404 C634 1404 590 1374 584 1322 Z" fill={q(MAW)} stroke={line} strokeWidth={11} /><path d="M596 1328 C650 1336 736 1334 786 1319 C782 1334 776 1341 768 1345 C716 1353 662 1353 614 1347 C604 1342 598 1336 596 1328 Z" fill={q(WHITE)} /><path d="M634 1388 C654 1364 730 1364 750 1385 C726 1402 658 1403 634 1388 Z" fill={q(TONGUE)} /></g>;
-  if (acting.mouth === 1 || grin) return <g><path d="M572 1322 C632 1336 750 1334 808 1310 C798 1362 746 1384 692 1384 C634 1384 584 1366 572 1322 Z" fill={q(grin ? WHITE : MAW)} stroke={line} strokeWidth={11} />{grin ? <path d="M600 1352 q92 20 186 -10" fill="none" stroke={q("#D9D3C8")} strokeWidth={5} /> : <path d="M588 1329 C646 1340 740 1338 796 1318 C790 1334 782 1342 772 1346 C716 1354 662 1354 610 1348 C598 1343 592 1337 588 1329 Z" fill={q(WHITE)} />}<path d="M556 1316 q8 12 18 16 M824 1300 q-6 12 -16 18" fill="none" stroke={q(DEEP)} strokeWidth={9} /></g>;
-  return <g><path d="M604 1338 C650 1352 740 1348 786 1328 C770 1364 734 1378 694 1378 C652 1378 622 1366 604 1338 Z" fill={q(LIP)} /><path d="M574 1324 C632 1354 748 1350 808 1310" fill="none" stroke={line} strokeWidth={11} /><path d="M562 1314 q4 12 14 18 M822 1300 q-4 10 -14 16" fill="none" stroke={q(DEEP)} strokeWidth={8} /></g>;
-}
-
-function HatOf({ hat, line, q }: { hat: Host["hat"]; line: string; q: Tone }) {
-  const s = { stroke: line, strokeWidth: 16 };
-  if (hat === "cap") return <g {...s}><path d="M356 976 C348 820 470 728 640 726 C812 728 928 822 918 972 Z" fill={q("#2B4C8C")} /><path d="M640 726 C600 790 590 880 596 968 M640 726 C700 790 720 880 716 968" fill="none" stroke={q("#1C3563")} strokeWidth={10} /><path d="M420 960 C560 916 760 916 930 956 C1010 976 1040 1010 1010 1022 C880 984 560 984 440 1010 C410 1012 400 976 420 960 Z" fill={q("#23407A")} /><circle cx={640} cy={724} r={18} fill={q("#23407A")} /></g>;
-  if (hat === "top") return <g {...s}><path d="M430 940 C440 820 430 640 412 540 C540 512 744 512 868 540 C850 640 840 820 850 940 Z" fill={q("#2A2E38")} /><path d="M428 860 C560 890 724 890 852 860 L850 940 L430 940 Z" fill={q("#C2342C")} /><path d="M280 960 C400 900 880 900 1000 960 C1000 1012 280 1012 280 960 Z" fill={q("#2A2E38")} /></g>;
-  if (hat === "bowler") return <g {...s}><path d="M404 950 C384 720 500 640 640 640 C782 640 896 720 876 950 Z" fill={q("#5B4030")} /><path d="M400 880 C560 910 724 910 880 880 L878 950 L402 950 Z" fill={q("#241812")} /><path d="M296 950 C420 908 860 908 984 950 C1000 1010 900 1006 640 1000 C380 1006 280 1010 296 950 Z" fill={q("#5B4030")} /></g>;
-  if (hat === "straw") return <g {...s}><path d="M430 930 C420 760 520 700 640 700 C762 700 862 760 850 930 Z" fill={q("#E9C46A")} /><path d="M426 866 C560 896 724 896 854 866 L850 936 L430 936 Z" fill={q("#B5452F")} /><path d="M210 966 C380 890 900 890 1070 966 C1080 1024 900 1000 640 996 C380 1000 200 1024 210 966 Z" fill={q("#E9C46A")} /><path d="M280 972 C420 930 860 930 1000 972 M470 800 C560 772 720 772 810 800" fill="none" stroke={q("#B98F35")} strokeWidth={9} /></g>;
-  if (hat === "hard") return <g {...s}><path d="M366 958 C356 780 480 690 640 690 C802 690 924 780 914 958 Z" fill={q("#F2B01E")} /><path d="M580 700 C584 660 696 660 700 700 L706 950 L574 950 Z" fill={q("#F7C64A")} /><path d="M320 964 C480 920 800 920 960 964 C968 1014 860 1000 640 994 C420 1000 312 1014 320 964 Z" fill={q("#F2B01E")} /></g>;
-  if (hat === "helmet") return <g {...s}><path d="M352 838 C330 660 480 566 640 566 C802 566 952 660 928 838 C880 740 780 700 640 700 C500 700 400 740 352 838 Z" fill={q("#C2342C")} /><path d="M412 740 L386 676 M476 704 L456 612 M556 688 L546 582 M640 684 L640 572 M724 688 L734 582 M804 704 L826 612 M868 740 L894 676" stroke={q("#8F1F1A")} strokeWidth={10} /><path d="M356 1000 C340 800 470 690 640 690 C812 690 940 800 924 1000 L874 1000 C860 960 850 950 830 946 L450 946 C430 950 420 960 406 1000 Z" fill={q("#D3AC52")} /><path d="M364 1000 L352 1236 C384 1256 414 1240 424 1206 L408 1000 Z M916 1000 L926 1236 C900 1256 878 1240 868 1206 L874 1000 Z" fill={q("#D3AC52")} /><path d="M420 868 C560 836 720 836 860 868" fill="none" stroke={q("#8F6E26")} strokeWidth={12} /></g>;
-  if (hat === "chef") return <g {...s}><path d="M430 860 C340 850 310 730 400 684 C420 590 540 560 610 610 C680 550 830 570 860 670 C960 700 950 840 852 860 Z" fill={q("#FFFFFF")} /><path d="M424 842 L856 842 L862 960 C720 990 560 990 418 960 Z" fill={q("#FFFFFF")} /><path d="M530 700 q-10 60 6 110 M650 690 q0 60 0 116 M766 706 q8 56 -8 104" fill="none" stroke={q("#C9CED6")} strokeWidth={11} /></g>;
-  if (hat === "grad") return <g {...s}><path d="M392 976 L408 820 L872 820 L888 976 C720 930 560 930 392 976 Z" fill={q("#2A2E38")} /><path d="M640 660 L1030 786 L640 896 L250 786 Z" fill={q("#363B48")} /><path d="M640 780 L950 826 L950 960" fill="none" stroke={q("#EDB92E")} strokeWidth={14} /><path d="M930 950 L970 950 L982 1050 L920 1050 Z" fill={q("#EDB92E")} strokeWidth={10} /></g>;
-  if (hat === "crown") return <g {...s}><path d="M384 960 L352 700 L496 806 L640 650 L784 806 L928 700 L896 960 C740 924 540 924 384 960 Z" fill={q("#F2B933")} /><path d="M384 960 L378 900 C540 866 740 866 902 900 L896 960 C740 924 540 924 384 960 Z" fill={q("#C9861D")} /><circle cx={640} cy={650} r={24} fill={q("#C2342C")} /><circle cx={352} cy={700} r={20} fill={q("#2F6FB5")} /><circle cx={928} cy={700} r={20} fill={q("#2F6FB5")} /><circle cx={640} cy={830} r={26} fill={q("#C2342C")} strokeWidth={9} /></g>;
-  return null;
-}
-// The outline of each hat, for the paper round it.
-const hatEdge: Partial<Record<Host["hat"], string>> = {
-  cap: "M356 976 C348 820 470 728 640 706 C812 728 928 822 918 960 C1010 976 1040 1010 1010 1022 L440 1010 Z", top: "M430 940 L412 540 L868 540 L850 940 L1000 960 L1000 1000 L280 1000 L280 960 Z", bowler: "M404 950 C384 720 500 640 640 640 C782 640 896 720 876 950 L990 960 L980 1000 L300 1000 L290 960 Z", straw: "M430 930 C420 760 520 700 640 700 C762 700 862 760 850 930 L1070 966 L1050 1000 L230 1000 L210 966 Z", hard: "M366 958 C356 780 480 690 640 672 C802 690 924 780 914 958 L960 990 L320 990 Z",
-  helmet: "M352 838 C330 660 480 566 640 566 C802 566 952 660 928 838 L924 1000 L926 1236 L352 1236 L356 1000 Z", chef: "M430 860 C340 850 310 730 400 684 C420 590 540 560 610 610 C680 550 830 570 860 670 C960 700 950 840 852 860 L862 960 L418 960 Z", grad: "M640 660 L1030 786 L982 1050 L920 1050 L888 976 L392 976 L400 850 L250 786 Z", crown: "M384 960 L352 690 L496 806 L640 636 L784 806 L928 690 L896 960 Z",
+const SKULL = "M238,112 C237,72 262,50 302,50 C343,50 365,73 364,113 C364,148 358,176 341,194 C330,205 316,210 303,210 C289,210 273,205 261,193 C245,176 239,148 238,112 Z";
+const HAIR = "M240,150 C233,138 229,120 230,102 C226,92 229,80 237,74 C237,60 248,50 260,50 C266,38 284,32 298,36 C310,28 332,28 342,40 C356,42 366,54 365,68 C373,80 373,100 369,114 C368,126 366,134 363,142 C361,130 360,116 354,104 C350,99 346,94 344,88 C339,93 330,94 322,89 C312,92 302,88 298,82 C288,88 275,87 266,92 C255,100 249,116 247,136 C247,142 244,148 240,150 Z";
+const WAVES = ["M252,76 C262,62 280,58 292,68", "M296,56 C310,45 328,48 336,62", "M312,78 C324,68 342,70 351,86"];
+// Kept short: it follows the jaw and leaves the cheeks clear.
+const BEARD = "M239,132 C241,154 247,178 261,193 C273,205 289,211 303,211 C316,211 330,205 341,194 C355,179 361,156 363,136 C360,152 355,166 347,176 C340,185 331,191 320,193 C309,195 296,195 286,193 C274,191 264,186 257,177 C249,166 243,150 239,132 Z";
+const TASH = "M303,166 C296,160 284,161 277,169 C274,173 276,177 280,175 C287,171 296,171 303,173 C310,171 319,171 326,175 C330,177 332,173 329,169 C322,161 310,160 303,166 Z";
+const EARS = ["M242,122 C231,113 219,119 220,134 C221,149 231,160 243,156 Z", "M361,124 C370,118 377,124 375,136 C373,148 366,156 359,153 Z"];
+const LENSES = ["M258,117 C268,113 288,113 297,117 C299,130 296,141 290,145 C281,148 270,148 264,145 C258,140 256,128 258,117 Z", "M314,117 C323,113 343,113 352,117 C354,129 351,140 346,145 C338,148 327,148 320,145 C314,140 312,129 314,117 Z"];
+const TORSO = "M272,232 C250,240 224,244 212,254 C206,262 208,276 214,290 C220,330 230,390 234,468 L366,468 C370,390 380,330 386,290 C392,276 394,262 388,254 C376,244 350,240 328,232 Z";
+const LEGS = "M233,476 C229,560 236,690 244,808 L290,808 C293,735 297,655 301,578 C305,655 309,735 312,808 L358,808 C366,690 371,560 367,476 Z";
+const SHOE = "M-24,806 L22,806 C24,818 34,822 46,828 C54,832 54,844 48,844 L-24,844 C-29,830 -28,816 -24,806 Z", SOLE = "M-26,838 L50,838 C51,844 50,848 46,848 L-24,848 C-27,845 -27,841 -26,838 Z";
+const COLLAR = ["M275,208 C267,216 262,226 260,236 L281,280 L303,259 C290,248 280,230 275,208 Z", "M331,208 C339,216 344,226 346,236 L325,280 L303,259 C316,248 326,230 331,208 Z"];
+// Hands reach to the right from the wrist, with the thumb on the upper side.
+const HANDS: Record<Hand, string> = {
+  open: "M-8,-13 C4,-15 11,-17 16,-22 L23,-37 C27,-44 37,-41 35,-33 L31,-18 L57,-26 C65,-27 67,-17 60,-15 L38,-8 L66,-10 C74,-10 74,0 66,1 L39,2 L62,8 C69,11 66,19 59,18 L35,12 L50,21 C56,26 51,33 44,30 L22,18 C12,15 4,14 -8,13 Z",
+  point: "M-8,-13 C4,-15 10,-17 15,-21 L20,-37 C23,-43 32,-41 31,-34 L28,-18 L66,-18 C75,-18 75,-5 66,-5 L38,-4 C45,-2 46,4 41,6 C44,9 43,14 38,15 C37,20 32,21 28,20 C16,19 6,15 -8,13 Z",
+  hip: "M-8,-13 C6,-14 18,-14 28,-10 L46,-2 C52,1 49,9 43,7 L34,5 L44,15 C48,20 42,25 37,21 L28,13 L32,22 C34,29 27,31 24,26 L16,15 C8,14 0,14 -8,13 Z",
+  fist: "M-8,-13 C6,-15 18,-17 28,-15 C40,-14 44,-6 42,2 C42,12 34,18 24,17 C12,16 2,14 -8,13 Z",
+  thumb: "M-8,-13 C0,-16 6,-19 14,-20 L54,-22 C64,-22 64,-8 54,-7 L36,-5 C43,-1 42,17 32,19 C20,23 2,20 -8,13 Z",
+  chin: "M-8,-13 C4,-15 12,-18 18,-20 L40,-30 C47,-33 50,-24 44,-21 L33,-14 L40,-13 C47,-12 47,-4 41,-3 C45,1 43,8 37,8 C38,13 33,17 27,16 C14,17 4,15 -8,13 Z",
+  down: "M-8,-13 C6,-14 12,-15 18,-19 L31,-23 C38,-24 39,-15 33,-13 L28,-10 L48,-10 C58,-9 59,4 50,6 L44,14 C38,18 22,17 -8,13 Z",
 };
+const CREASES: Partial<Record<Hand, string>> = { thumb: "M9,-2 L10,13 M18,-3 L19,16 M27,-3 L28,15" };
+const HEAD = "translate(303 214) scale(1.2) translate(-303 -212)";
 
-// ---- The body.
-const TEE = "M222 312 C204 317 184 322 176 344 L184 420 L184 460 C222 470 298 470 336 460 L336 420 L344 344 C336 322 316 317 298 312 C286 330 234 330 222 312 Z";
-const dark1 = ["M176 330 q30 -16 50 6 q16 24 -10 34 q-30 6 -44 -12 z", "M270 340 q30 -20 56 -4 q22 20 0 38 q-26 6 -36 24 q-26 2 -26 -20 z", "M196 402 q26 -16 48 2 q10 24 -16 32 q-34 4 -42 -14 z", "M288 420 q26 -8 40 10 q6 30 -22 32 q-32 -4 -18 -42 z", "M136 372 q22 -12 34 6 q4 24 -18 26 q-22 -8 -16 -32 z", "M350 362 q26 -12 40 8 q2 26 -24 26 q-22 -8 -16 -34 z", "M238 446 q18 -8 32 4 q2 18 -18 18 q-18 -4 -14 -22 z"];
-const light1 = ["M228 344 q20 -12 36 4 q6 20 -18 24 q-26 -6 -18 -28 z", "M246 392 q20 -14 38 0 q6 20 -18 22 q-26 -2 -20 -22 z", "M192 440 q20 -10 38 2 q0 20 -22 20 q-20 -4 -16 -22 z", "M314 384 q18 -8 28 6 q-2 20 -20 18 q-16 -8 -8 -24 z", "M156 344 q18 -10 28 6 q0 18 -18 18 q-16 -8 -10 -24 z", "M334 330 q16 -8 26 6 q0 16 -16 16 q-16 -6 -10 -22 z"];
-const lerp = (a: Pt, b: Pt, u: number): Pt => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], P = (p: Pt) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+type Paint = { ink?: string; w: number; dots?: string; skin: string; shade: string; deep: number; blush?: string; nose: string; hair: string; wave: string; brow: string; beard: string; mouth: string; eye: string; rim: string; glass: string; glassy: number; polo: string; collar: string; trim: string; seam: string; khaki: string; fold: string; belt: string; buckle: string; shoe: string; sole: string };
 export const dim = (hex: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("")}`;
-// A sleeve. Its sides and cuff are inked; where it joins the shirt it is not.
-function sleeveOf(s: Pt, e: Pt, i: number, long: boolean): { shape: string; ink: string } {
-  const l = Math.hypot(e[0] - s[0], e[1] - s[1]) || 1, d: Pt = [(e[0] - s[0]) / l, (e[1] - s[1]) / l], out = i ? -1 : 1, n: Pt = [-d[1] * out, d[0] * out], at = (along: number, k: number): Pt => [s[0] + d[0] * along + n[0] * k, s[1] + d[1] * along + n[1] * k], end = l * (long ? 0.7 : 0.82), [a, b] = long ? [21, 19.5] : [22, 25];
+const bright = (hex: string) => [0.3, 0.59, 0.11].reduce((n, k, i) => n + (k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)) / 255, 0);
+function paintOf(host: Host): Paint {
+  const polo = host.polo, pale = bright(polo) > 0.72, dark = bright(polo) < 0.3, trim = pale ? "#1F3350" : "#F7F1E3", shirt = { polo, collar: dim(polo, 0.88), trim, seam: dim(polo, 0.74) };
+  if (host.style === "print") return { ink: "#1F3350", w: 3.5, dots: "#1F3350", skin: "#F3E7CC", shade: "#1F3350", deep: 0, nose: "#1F3350", hair: "#1F3350", wave: "#F3E7CC", brow: "#1F3350", beard: "#1F3350", mouth: "#1F3350", eye: "#1F3350", rim: "#1F3350", glass: "#FFFFFF", glassy: 0.6, ...shirt, collar: polo, seam: dark ? "#F3E7CC" : "#1F3350", khaki: "#E9C46A", fold: "#1F3350", belt: "#1F3350", buckle: "#F3E7CC", shoe: "#1F3350", sole: "#F3E7CC" };
+  if (host.style === "line") return { ink: "#211B1A", w: 4.5, skin: "#FBF8F1", shade: "#211B1A", deep: 0.07, nose: "#211B1A", hair: "#211B1A", wave: "#FBF8F1", brow: "#211B1A", beard: "#B9AFA3", mouth: "#211B1A", eye: "#211B1A", rim: "#211B1A", glass: "#FFFFFF", glassy: 0, ...shirt, collar: polo, seam: dark ? "#FBF8F1" : "#211B1A", khaki: "#FBF8F1", fold: "#211B1A", belt: "#211B1A", buckle: "#FBF8F1", shoe: "#211B1A", sole: "#FBF8F1" };
+  if (host.style === "bold") return { w: 0, skin: "#E3A078", shade: "#3A1420", deep: 0.18, nose: "#BE7453", hair: "#1B1B2B", wave: "#1B1B2B", brow: "#1B1B2B", beard: "#5F3A34", mouth: "#5F3A34", eye: "#1B1B2B", rim: "#1B1B2B", glass: "#FFFFFF", glassy: 0.94, ...shirt, khaki: "#EAD7AE", fold: "#C9B284", belt: "#1B1B2B", buckle: "#F2B63C", shoe: "#1B1B2B", sole: "#FFFFFF" };
+  return { w: 0, skin: "#E9AE85", shade: "#7A2E2A", deep: 0.15, blush: "#D77E63", nose: "#C97F5E", hair: "#2C1F1E", wave: "#4B3632", brow: "#2C1F1E", beard: "#7B4F37", mouth: "#A8443C", eye: "#231A1C", rim: "#1C2430", glass: "#FFFFFF", glassy: 0.3, ...shirt, khaki: "#D8BE8C", fold: "#B79A66", belt: "#6B4029", buckle: "#E5C15C", shoe: "#6B4029", sole: "#F7F1E3" };
+}
+
+const P = (p: Pt) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+// A short sleeve down to a little above the elbow. `edge` is its outline, open
+// where it joins the shirt, and `band` the stripe near its hem.
+function sleeveOf(a: Arm, left: boolean) {
+  const l = Math.hypot(a.elbow[0] - a.shoulder[0], a.elbow[1] - a.shoulder[1]) || 1, d: Pt = [(a.elbow[0] - a.shoulder[0]) / l, (a.elbow[1] - a.shoulder[1]) / l], o = left ? 1 : -1, end = l * 0.6;
+  const at = (along: number, side: number) => P([a.shoulder[0] + d[0] * along - d[1] * side * o, a.shoulder[1] + d[1] * along + d[0] * side * o]);
   return {
-    shape: `M${P(at(0, a))} C${P(at(-20, a))} ${P(at(-20, -a))} ${P(at(0, -a))} L${P(at(end, -b))} Q${P(at(end + 5, 0))} ${P(at(end, b))} Z`,
-    ink: `M${P(at(-11, a * 0.86))} Q${P(at(-6, a))} ${P(at(0, a))} L${P(at(end, b))} ${long ? "M" : `Q${P(at(end + 5, 0))} `}${P(at(end, -b))} L${P(at(l * 0.3, -a - 0.6))}`,
+    shape: `M${at(-2, 19)} L${at(end, 22)} L${at(end, -22)} L${at(-2, -19)} C${at(-18, -17)} ${at(-18, 17)} ${at(-2, 19)} Z`,
+    edge: `M${at(-14, 0)} C${at(-14, 9)} ${at(-10, 18)} ${at(-2, 19)} L${at(end, 22)} L${at(end, -22)} L${at(l * 0.3, -20)}`,
+    band: `M${at(end - 9.5, 20.4)} L${at(end - 9.5, -20.4)}`,
   };
 }
-// Fingers are fat rounded strokes. All the ink goes first and all the skin
-// after it, so that a hand grows out of its arm without a seam.
-type Finger = [Pt, Pt, number];
-const hands: Record<Hand, { palm: string; fingers: Finger[]; creases?: string }> = {
-  down: { palm: "M-3 -13 C10 -17 26 -14 28 0 C28 13 12 17 -3 13 Z", fingers: [[[18, -8], [35, -7], 11], [[20, 0], [39, 1], 11], [[17, 8], [33, 8], 11], [[4, -11], [18, -20], 11]] },
-  hip: { palm: "M-3 -12 C10 -17 22 -13 24 0 C24 12 10 15 -3 12 Z", fingers: [[[12, 6], [22, 12], 11], [[14, -4], [29, 0], 12]] },
-  point: { palm: "M-4 -15 C8 -20 27 -16 28 -2 C29 14 12 19 -4 15 Z", fingers: [[[16, -9], [58, -12], 13], [[4, -12], [19, -21], 12]], creases: "M28 0 Q19 3 12 1 M25 9 Q18 12 11 9" },
-  thumb: { palm: "M-23 -14 C-27 6 -22 25 0 26 C22 26 27 12 25 -6 C22 -18 -6 -22 -23 -14 Z", fingers: [[[-11, -8], [-13, -46], 18]], creases: "M26 -5 Q8 -9 -1 -4 M27 5 Q8 1 -1 5 M24 15 Q8 11 0 14" },
-  open: { palm: "M-4 -14 C8 -21 25 -18 28 -2 C29 14 12 20 -4 14 Z", fingers: [[[20, -10], [45, -21], 11], [[24, -3], [51, -7], 11], [[23, 5], [48, 9], 11], [[16, 12], [37, 22], 10], [[2, -12], [13, -34], 12]] },
-  chin: { palm: "M-4 -14 C8 -20 26 -17 28 -2 C28 14 12 18 -4 14 Z", fingers: [[[14, 8], [36, 17], 13], [[14, -8], [27, -21], 12]], creases: "M28 -3 Q19 -1 13 -4" },
-};
-const big = (a: Arm) => (a.hand === "thumb" ? 1.16 : 1), handAt = (a: Arm) => `translate(${P(a.wrist)}) rotate(${a.turn.toFixed(1)}) scale(${big(a)} ${a.flip ? -big(a) : big(a)})`;
-const boneOf = (a: Arm, from = 0.45) => `M${P(lerp(a.shoulder, a.elbow, from))} L${P(a.elbow)} L${P(a.wrist)}`;
+const handAt = (a: Arm) => `translate(${P(a.wrist)}) rotate(${a.turn.toFixed(1)}) scale(0.86 ${a.flip ? -0.86 : 0.86})`, boneOf = (a: Arm) => `M${P(a.shoulder)} L${P(a.elbow)} L${P(a.wrist)}`;
 
-function ArmOf({ a, i, host, base, line, q, id }: { a: Arm; i: number; host: Host; base: string; line: string; q: Tone; id: string }) {
-  const h = hands[a.hand], long = host.wear === "suit" || host.wear === "hoodie", sleeve = sleeveOf(a.shoulder, a.elbow, i, long), folded = a.hand === "chin", from = folded ? (long ? 0.62 : 0.78) : 0.45, cuff = [lerp(a.wrist, a.elbow, 0.04), lerp(a.wrist, a.elbow, 0.24)];
-  const shirt = (
-    <g key="shirt">
-      <path d={sleeve.shape} fill={q(base)} />{host.wear === "camo" && <g clipPath={`url(#${id}${i})`}><Camo q={q} /></g>}
-      <path d={sleeve.ink} stroke={line} strokeWidth={5} />
-    </g>
-  ), below = (
-    <g key="arm">
-      {!long && <path d={boneOf(a, from)} stroke={line} strokeWidth={33} />}
-      <g transform={handAt(a)}>{h.fingers.map(([m, n, w], k) => <path key={k} d={`M${P(m)} L${P(n)}`} stroke={line} strokeWidth={w + 8} />)}<path d={h.palm} fill={q(SKIN)} stroke={line} strokeWidth={8} /></g>
-      {!long && <path d={boneOf(a, from)} stroke={q(SKIN)} strokeWidth={25} />}
-      <g transform={handAt(a)}><path d={h.palm} fill={q(SKIN)} />{h.fingers.map(([m, n, w], k) => <path key={k} d={`M${P(m)} L${P(n)}`} stroke={q(SKIN)} strokeWidth={w} />)}{h.creases && <path d={h.creases} stroke={q(DEEP)} strokeWidth={3} />}</g>
-      {long && <g strokeLinecap="butt"><path d={boneOf(a, from)} stroke={line} strokeWidth={44} /><path d={`M${P(cuff[0])} L${P(cuff[1])}`} stroke={q(host.wear === "suit" ? "#FFFFFF" : dim(base, 0.66))} strokeWidth={34} /><path d={`M${P(lerp(a.shoulder, a.elbow, from))} L${P(a.elbow)} L${P(cuff[1])}`} stroke={q(base)} strokeWidth={34} /></g>}
-    </g>
-  );
-  // A folded arm lies on its sleeve; any other comes out of it.
-  return <g strokeLinecap="round" strokeLinejoin="round" fill="none">{folded ? [shirt, below] : [below, shirt]}</g>;
-}
-const Camo = ({ q }: { q: Tone }) => <>{dark1.map((d) => <path key={d} d={d} fill={q("#3B472B")} />)}{light1.map((d) => <path key={d} d={d} fill={q("#8C9B63")} />)}</>;
+type Tone = (hex: string) => string;
+const both = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-function Trunk({ host, base, line, q, id, breath }: { host: Host; base: string; line: string; q: Tone; id: string; breath: number }) {
-  const trim = host.wear === "camo" ? "#2D3724" : dim(base, 0.68);
+function Face({ acting, c, q, faceless, fill }: { acting: Acting; c: Paint; q: Tone; faceless: boolean; fill: string }) {
+  const now = acting.u < 0.5 ? acting.from : acting.to, wow = now === "wow", think = now === "think", point = now === "point", look: Pt = think ? [3.5, -4] : point ? [3, -1] : [0, 0], raise = wow ? -6 : acting.mouth ? -acting.mouth : 0, open = acting.mouth, stroke = { fill: "none", ...both };
   return (
-    <g strokeLinejoin="round" strokeLinecap="round" transform={`translate(0 ${(-breath * 0.6).toFixed(2)})`}>
-      <path d={TEE} fill={q(base)} stroke={line} strokeWidth={5} />
-      {host.wear === "camo" && <g clipPath={`url(#${id}t)`}><Camo q={q} /></g>}
-      <path d="M336 460 L336 420 L343 350 C330 400 318 440 292 466 Z" fill="#000000" opacity={0.14} /><path d={TEE} fill="none" stroke={line} strokeWidth={5} />
-      {host.wear === "suit" ? <><path d="M224 311 L260 396 L296 311 C284 326 236 326 224 311 Z" fill={q("#FFFFFF")} stroke={line} strokeWidth={4} /><path d="M253 328 L267 328 L273 388 L260 404 L247 388 Z" fill={q("#B9322B")} stroke={line} strokeWidth={4} /><path d="M222 309 L236 360 L260 414 L222 374 L212 344 Z M298 309 L284 360 L260 414 L298 374 L308 344 Z" fill={q(trim)} stroke={line} strokeWidth={4} /><path d="M260 414 L260 466" stroke={line} strokeWidth={4} /></>
-        : host.wear === "hoodie" ? <><path d="M212 310 C218 344 302 344 308 310 C324 326 306 356 260 356 C214 356 196 326 212 310 Z" fill={q(trim)} stroke={line} strokeWidth={5} /><path d="M243 354 L241 386 M277 354 L279 386" stroke={q(WHITE)} strokeWidth={5} /><path d="M220 414 L300 414 L314 450 L206 450 Z" fill={q(dim(base, 0.88))} stroke={line} strokeWidth={4} /></>
-        : <><path d="M224 313 C236 335 284 335 296 313" fill="none" stroke={line} strokeWidth={15} /><path d="M224 312 C236 334 284 334 296 312" fill="none" stroke={q(trim)} strokeWidth={8} /></>}
-    </g>
+    <>
+      <path d={BEARD} fill={fill} /><path d={TASH} fill={q(c.dots ? c.hair : c.beard)} />
+      {c.blush && <g fill={q(c.blush)} fillOpacity={0.4}><ellipse cx={262} cy={156} rx={10} ry={6} /><ellipse cx={345} cy={155} rx={8} ry={6} /></g>}
+      {wow ? <ellipse cx={303} cy={187} rx={9.5} ry={open ? 10 : 8.5} fill={q(faceless ? c.beard : c.ink ?? "#5A1F22")} />
+        : open ? <><path d={open === 2 ? "M288,178 C297,181 310,181 318,177 C319,190 312,197 303,197 C294,197 287,190 288,178 Z" : "M289,179 C297,182 310,182 317,178 C317,187 311,190 303,190 C295,190 289,187 289,179 Z"} fill={q(faceless ? c.beard : c.ink ?? "#5A1F22")} />{!faceless && <path d="M291,181 C299,183 309,183 316,180.5" stroke={q("#FFFFFF")} strokeWidth={3.4} {...stroke} />}</>
+          : now === "thumb" ? <><path d="M285,177 C296,182 311,182 321,176 C319,190 311,194 303,194 C294,194 287,189 285,177 Z" fill={q(faceless ? c.beard : "#FFFFFF")} stroke={q(c.mouth)} strokeWidth={3} strokeLinejoin="round" /></>
+            : !faceless && <path d={think ? "M292,183 C299,180 309,180 316,182" : "M287,179 C295,186 311,186 319,178"} stroke={q(c.mouth)} strokeWidth={4} {...stroke} />}
+      <path d="M308,131 C313,141 321,148 316,154 C312,157 306,157 302,155" stroke={q(c.nose)} strokeWidth={4.5} {...stroke} />
+      <g fill={q(c.glass)} fillOpacity={c.glassy} stroke={q(c.rim)} strokeWidth={6} strokeLinejoin="round">{LENSES.map((d) => <path key={d} d={d} />)}</g>
+      <g stroke={q(c.rim)} {...stroke}><path d="M297,121 C302,117 309,117 314,121" strokeWidth={5.5} /><path d="M258,119 L240,126" strokeWidth={6} /><path d="M257,116 C268,112 288,112 298,116 M313,116 C323,112 343,112 353,116" strokeWidth={8} /></g>
+      {!faceless && (acting.blink ? <path d="M274,131 q6,3 12,0 M327,131 q6,3 12,0" stroke={q(c.eye)} strokeWidth={4} {...stroke} /> : <g fill={q(c.eye)}><circle cx={280 + look[0]} cy={130.5 + look[1]} r={wow ? 5.6 : 4.7} /><circle cx={333 + look[0]} cy={130.5 + look[1]} r={wow ? 5.6 : 4.7} /></g>)}
+      <g stroke={q(c.brow)} strokeWidth={7.5} {...stroke}><path d="M266,101 C274,95 285,95 294,99" transform={`translate(0 ${raise}) rotate(${think ? 9 : 0} 279 98)`} /><path d="M316,100 C324,95 334,95 342,99" transform={`translate(0 ${think ? -5 : raise})`} /></g>
+    </>
   );
 }
 
-const LEGS = [[236, 228], [284, 292]] as const, HEAD = "translate(260 312) scale(0.232) translate(-640 -1548)";
-// `edge`: the paper left round the figure where it was cut out. `print`: the
-// two inks of a banknote, when the picture has no other colours.
-export function Me({ host, acting, height, flip = false, edge = "#FFFAF0", print, style }: { host: Host; acting: Acting; height: number; flip?: boolean; edge?: string | null; print?: [string, string]; style?: CSSProperties }) {
-  const id = "me" + useId().replace(/[^\w-]/g, ""), q: Tone = print ? (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), k = Math.min(1, ((0.3 * r + 0.59 * g + 0.11 * b) / 255) * 1.12); return `#${[1, 3, 5].map((i) => Math.round(parseInt(print[0].slice(i, i + 2), 16) * (1 - k) + parseInt(print[1].slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`; } : (hex) => hex;
-  const long = host.wear === "suit" || host.wear === "hoodie", line = print ? print[0] : INK, base = host.wear === "camo" ? "#6B7845" : host.coat, pants = host.wear === "suit" ? dim(host.coat, 0.82) : "#3A4A6B", { left, right, over } = armsAt(acting), arms = [left, right], turn = `translate(0 ${(-acting.up * ME.tall * 0.55).toFixed(2)}) rotate(${(acting.lean * 57.3).toFixed(2)} 260 470)`, nod = `rotate(${(acting.lean * 80 + (acting.to === "think" ? 5 * acting.u : 0) - (acting.mouth ? 1 : 0)).toFixed(2)} 260 306)`;
-  const draw = (a: Arm, i: number): ReactNode => <ArmOf key={i} {...{ a, i, host, base, line, q, id }} />;
-  const paper = edge && (
-    <g fill={edge} stroke={edge} strokeLinejoin="round" strokeLinecap="round">
-      {LEGS.map(([a, c]) => <path key={a} d={`M${a} 450 L${c} 520`} strokeWidth={56} strokeLinecap="butt" fill="none" />)}{LEGS.map(([, c]) => <path key={c} d={`M${c - 27} 549 C${c - 30} 526 ${c - 16} 518 ${c} 518 C${c + 16} 518 ${c + 30} 526 ${c + 27} 549 Z`} strokeWidth={16} />)}
-      <g transform={turn}>
-        <path d={TEE} strokeWidth={17} /><path d="M260 290 L260 320" strokeWidth={70} />
-        {arms.map((a, i) => <g key={i} fill="none"><path d={boneOf(a)} strokeWidth={long ? 56 : 44} /><path d={sleeveOf(a.shoulder, a.elbow, i, long).shape} fill={edge} strokeWidth={17} /><g transform={handAt(a)}><path d={hands[a.hand].palm} fill={edge} strokeWidth={19} />{hands[a.hand].fingers.map(([m, n, w], k) => <path key={k} d={`M${P(m)} L${P(n)}`} strokeWidth={w + 19} />)}</g></g>)}
-        <g transform={nod}><g transform={HEAD} strokeWidth={70}>{[FACE, ...EARS, BEARDED, host.hat === "none" ? WAVES : hatEdge[host.hat] ?? WAVES].map((d) => <path key={d} d={d} />)}</g></g>
+// `edge` is a rim of paper round the whole figure, for busy pictures; `print`
+// draws it in the two inks of a banknote; `inked` outlines
+// it as in a comic; `half` shows it from the belt up.
+export function Me({ host, acting, height, flip = false, half = false, edge, print, inked, style }: { host: Host; acting: Acting; height: number; flip?: boolean; half?: boolean; edge?: string | null; print?: [string, string]; inked?: string; style?: CSSProperties }) {
+  const id = "me" + useId().replace(/[^\w-]/g, ""), c = { ...paintOf(print ? { ...host, style: "print" } : host), ...(inked && !print ? { ink: inked, w: 5, dots: host.style === "print" ? "#1F3350" : undefined } : {}) }, faceless = host.style === "bold" && !print, tall = half ? 520 : ME.h;
+  const q: Tone = print ? (hex) => { const k = Math.min(1, bright(hex) * 1.12); return `#${[1, 3, 5].map((i) => Math.round(parseInt(print[0].slice(i, i + 2), 16) * (1 - k) + parseInt(print[1].slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`; } : (hex) => hex;
+  const line = c.ink ? { stroke: q(c.ink), strokeWidth: c.w, ...both } : {}, thin = { fill: "none", ...both }, shade = (d: string): ReactNode => <path d={d} fill={c.dots ? `url(#${id})` : q(c.shade)} fillOpacity={c.dots ? 1 : c.deep} />;
+  const { left, right, over } = armsAt(acting), turn = `translate(0 ${(-acting.up * 200).toFixed(2)}) rotate(${(acting.lean * 40).toFixed(2)} 300 470)`, nod = `translate(0 ${(-acting.breath * 0.8).toFixed(2)}) rotate(${(acting.lean * 70 + (acting.to === "think" ? 4 : acting.to === "wow" ? -3 : acting.to === "point" ? 2 : 0) * Math.min(1, acting.u) - acting.mouth * 0.8).toFixed(2)} 303 216)`;
+  const armOf = (a: Arm, isLeft: boolean) => {
+    const s = sleeveOf(a, isLeft), bone = boneOf(a);
+    return (
+      <g key={isLeft ? "left" : "right"}>
+        {c.ink && <path d={bone} stroke={q(c.ink)} strokeWidth={27 + c.w * 2} {...thin} />}<path d={bone} stroke={q(c.skin)} strokeWidth={27} {...thin} />
+        <g transform={handAt(a)}><path d={HANDS[a.hand]} fill={q(c.skin)} {...line} />{CREASES[a.hand] && <path d={CREASES[a.hand]} stroke={q(c.nose)} strokeWidth={2.6} {...thin} />}</g>
+        {c.ink && <path d={`M${P(a.elbow)} L${P(a.wrist)}`} stroke={q(c.skin)} strokeWidth={27} {...thin} />}
+        <path d={s.shape} fill={q(c.polo)} /><path d={s.band} stroke={q(c.trim)} strokeWidth={5} fill="none" />{!isLeft && shade(s.shape)}{c.ink && <path d={s.edge} fill="none" {...line} />}
       </g>
-    </g>
+    );
+  };
+  const head = (
+    <g transform={nod}><g transform={HEAD}>
+      <path d={EARS[0]} fill={q(c.skin)} {...line} /><path d="M238,128 C230,126 227,134 230,142" stroke={q(c.blush ?? c.nose)} strokeWidth={3.5} {...thin} /><path d={EARS[1]} fill={q(c.skin)} {...line} /><path d={SKULL} fill={q(c.skin)} {...line} />
+      {shade("M346,96 C352,130 344,168 318,186 C330,186 352,172 360,150 C366,128 364,110 361,100 Z")}
+      <Face acting={acting} c={c} q={q} faceless={faceless} fill={c.dots ? `url(#${id})` : q(c.beard)} />
+      <path d={HAIR} fill={q(c.hair)} {...line} />{!faceless && <g stroke={q(c.wave)} strokeWidth={3.5} {...thin}>{WAVES.map((d) => <path key={d} d={d} />)}</g>}
+    </g></g>
   );
   return (
-    <svg viewBox={`0 0 ${ME.w} ${ME.h}`} width={(height * ME.w) / ME.h} height={height} style={{ display: "block", ...style }} aria-hidden>
-      <defs>{[["t", TEE], ...arms.map((a, i) => [String(i), sleeveOf(a.shoulder, a.elbow, i, long).shape])].map(([k, d]) => <clipPath key={k} id={id + k}><path d={d} /></clipPath>)}</defs>
-      <ellipse cx={260} cy={548} rx={96} ry={9} fill="#000000" opacity={0.22} />
-      <g transform={flip ? `translate(${ME.w} 0) scale(-1 1)` : undefined}>
-        {paper}
-        {LEGS.map(([a, c], i) => <g key={a} strokeLinejoin="round"><path d={`M${a - 23} 448 L${c - 20} 526 L${c + 20} 526 L${a + 23} 448 Z`} fill={q(pants)} stroke={line} strokeWidth={5} />{!i && <path d="M236 448 L284 448 L284 468 L236 468 Z" fill={q(pants)} />}<path d={`M${c - 27} 549 C${c - 30} 526 ${c - 16} 518 ${c} 518 C${c + 16} 518 ${c + 30} 526 ${c + 27} 549 Z`} fill={q(host.wear === "suit" ? "#3B2A20" : "#F4F1EA")} stroke={line} strokeWidth={5} /><path d={`M${c - 25} 542 L${c + 25} 542`} stroke={q(host.wear === "suit" ? "#1C1512" : "#8C9B63")} strokeWidth={5} /></g>)}
+    <svg viewBox={`${ME.x} ${ME.y} ${ME.w} ${tall}`} width={(height * ME.w) / tall} height={height} style={{ display: "block", ...style }} aria-hidden>
+      {c.dots && <defs><pattern id={id} width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><circle cx={3.5} cy={3.5} r={2.05} fill={q(c.dots)} /></pattern></defs>}
+      <ellipse cx={300} cy={847} rx={92} ry={9} fill="#000000" opacity={0.16} />
+      <g transform={flip ? "translate(600 0) scale(-1 1)" : undefined}>
+        {edge && (
+          <g fill={edge} stroke={edge} strokeWidth={18} {...both}>
+            <path d={LEGS} />{[-1, 1].map((f) => <path key={f} d={SHOE} transform={`translate(${f < 0 ? 270 : 331} 0) scale(${f} 1)`} />)}
+            <g transform={turn}><path d={TORSO} />{[left, right].map((a, i) => <g key={i}><path d={boneOf(a)} fill="none" strokeWidth={45} /><path d={sleeveOf(a, !i).shape} /><path d={HANDS[a.hand]} transform={handAt(a)} strokeWidth={21} /></g>)}{COLLAR.map((d) => <path key={d} d={d} />)}<g transform={nod}><g transform={HEAD} strokeWidth={15}>{[SKULL, HAIR, ...EARS].map((d) => <path key={d} d={d} />)}</g></g></g>
+          </g>
+        )}
+        {[-1, 1].map((f) => <g key={f} transform={`translate(${f < 0 ? 270 : 331} 0) scale(${f} 1)`}><path d={SHOE} fill={q(c.shoe)} {...line} /><path d={SOLE} fill={q(c.sole)} {...(c.ink ? { ...line, strokeWidth: 2.5 } : {})} /></g>)}
+        <path d={LEGS} fill={q(c.khaki)} {...line} />{shade("M348,480 C350,590 346,705 341,808 L358,808 C366,690 371,560 367,480 Z")}{shade("M301,578 C297,655 293,735 290,808 L276,808 C279,705 282,625 301,578 Z")}
+        <path d="M300,486 L300,560 M243,488 C246,506 252,518 262,524 M357,488 C354,506 348,518 338,524" stroke={q(c.fold)} strokeWidth={2.5} {...thin} />
         <g transform={turn}>
-          <path d="M234 284 L234 314 C244 330 276 330 286 314 L286 284 Z" fill={q(SHADE)} stroke={line} strokeWidth={5} strokeLinejoin="round" />
-          <Trunk {...{ host, base, line, q, id }} breath={acting.breath} />
-          {draw(left, 0)}{!over && draw(right, 1)}
-          <g transform={nod}><g transform={HEAD}><Head acting={acting} hat={host.hat} line={line} q={q} /></g></g>
-          {over && draw(right, 1)}
+          <path d="M274,206 C284,218 322,218 332,206 L338,240 L268,240 Z" fill={q(c.collar)} {...line} /><path d="M278,190 L328,190 L330,238 L276,238 Z" fill={q(c.skin)} {...line} />{shade("M278,196 L328,196 L329,218 C314,232 292,230 278,216 Z")}
+          <path d={TORSO} fill={q(c.polo)} {...line} />{shade("M334,236 C350,240 376,244 388,254 C394,262 392,276 386,290 C380,330 370,390 366,468 L330,468 C348,400 352,320 334,236 Z")}
+          <path d="M276,226 L303,266 L330,226 Z" fill={q(c.skin)} /><path d="M293,258 L313,258 L312,338 L294,338 Z" fill={q(c.polo)} stroke={q(c.seam)} strokeWidth={2.5} />{[278, 300, 322].map((y) => <circle key={y} cx={303} cy={y} r={3.1} fill={q(c.trim)} />)}
+          {COLLAR.map((d) => <path key={d} d={d} fill={q(c.collar)} {...line} />)}<path d="M266,238 L282,270 L296,257 M340,238 L324,270 L310,257" stroke={q(c.trim)} strokeWidth={3} {...thin} />
+          <path d="M232,464 L368,464 L368,481 L232,481 Z" fill={q(c.belt)} {...line} /><rect x={289} y={462} width={22} height={21} rx={3} fill="none" stroke={q(c.buckle)} strokeWidth={4} />
+          {armOf(left, true)}{!over && armOf(right, false)}{head}{over && armOf(right, false)}
         </g>
       </g>
     </svg>

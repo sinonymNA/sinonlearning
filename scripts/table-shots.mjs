@@ -1,5 +1,5 @@
 // Tabletop scenes as the studio's own player draws them, on one sheet.
-// node scripts/table-shots.mjs <dev>/studio <out.png> [--ids burger,gas] [--looks toys,comic|all] [--shape 16:9|9:16|1:1] [--at 0.3,0.6,1] [--fonts chunky] [--width 480] [--cols 3] [--host '{"wear":"suit"}']
+// node scripts/table-shots.mjs <dev>/studio <out.png> [--ids burger,gas] [--looks toys,comic|all] [--shape 16:9|9:16|1:1] [--at 0.3,0.6,1] [--fonts chunky] [--width 480] [--cols 3] [--host '{"style":"print"}']
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

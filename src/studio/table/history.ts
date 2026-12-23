@@ -1,15 +1,13 @@
 // The two acts of history on the table: a journey over a map, and two sides
 // that meet. Like acts.ts it only says where everything is at a moment.
-import { onLeg, type Chart } from "./chart.ts";
+import { boats, onLeg, type Chart } from "./chart.ts";
 import { boundsOf, folkFor, things, type FolkId, type ThingId } from "./things.ts";
 import type { Bead, Kit, Prop, Stage, Table, V3 } from "./acts.ts";
 
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n)), ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, u: number) => a + (b - a) * u;
 const back = (t: number) => { const u = clamp(t) - 1; return 1 + 2.5 * u ** 3 + 1.5 * u ** 2; };
 export const SEA = 0.06, LAND = 0.17, GROUND = 0.12;
-const afloat = new Set<ThingId>(["sailship", "junk", "steamship", "ship"]);
-export const boats = ["sailship", "junk", "steamship", "ship"] as const satisfies readonly ThingId[];
-export const wayOf = (ride: Table["ride"]): "auto" | "ship" | "land" => (ride === "auto" ? "auto" : afloat.has(ride) ? "ship" : "land");
+const afloat = new Set<ThingId>(boats);
 // Where a load is carried, next to the middle of what carries it.
 const deck: Partial<Record<ThingId, [number, number]>> = { sailship: [0.46, 0.4], junk: [0.46, 0.42], steamship: [0.92, 0.3], ship: [1.1, 0.1], camel: [1.4, 0], wagon: [1.7, 0], horse: [1.05, 0], train: [1.55, 0] };
 
@@ -67,7 +65,7 @@ export function musterOf(s: Table, aspect: number): { counts: [number, number]; 
 export const groundFor = (aspect: number): [number, number] => (aspect < 0.9 ? [4.9, 4.2] : aspect > 1.2 ? [8.6, 3.9] : [6.4, 4.1]);
 const chance = (i: number, n: number) => { const v = Math.sin(i * 127.1 + n * 311.7 + 7.3) * 43758.5453; return v - Math.floor(v); };
 
-export function clashAt(s: Table, t: number, times: { parts: number[]; turn: number }, aspect: number, out: Stage, { drop, label, figure }: Kit) {
+export function clashAt(s: Table, t: number, times: { parts: number[]; turn: number }, aspect: number, out: Stage, { label, figure }: Kit) {
   const tall = aspect < 0.9, sea = s.ground === "sea", wall = s.ground === "wall", [W, D] = groundFor(aspect), { counts } = musterOf(s, aspect), won = winnerOf(s), v = t - times.turn, base = sea ? SEA - 0.04 : GROUND;
   out.board = { kind: "ground", ground: s.ground, w: W, d: D };
   const kinds = [0, 1].map((i) => fighterOf(s, i)), guns = sea || kinds.some((k) => gunners.has(k)), open = (tall ? 0.7 : 1.35), meet = sea ? 0.75 : wall ? 0.4 : guns ? 0.62 : 0.3;

@@ -45,7 +45,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
     const at = ends.map(([t, m]) => (m.get(key) ? seen(camAt(s, t, aspect), m.get(key)!.at) : null)).filter(Boolean) as [number, number, number][], [ax, ay] = [at[at.length - 1][0] * W, at[at.length - 1][1] * H];
     tags.push({ key, w: wide, h: high, big, small, lines, strong, dx: 0, dy: 0, ax, ay, x: ax, y: ay - high / 2 });
   }
-  const head = s.headline.trim() || s.number.trim() ? headFor(s, f, W, H).box : null, me = spotOf(s, aspect), host = me && { l: me.x * W - me.tall * H * 0.4, r: me.x * W + me.tall * H * 0.4, t: (me.foot - me.tall) * H, b: me.foot * H }, edge = margin * k, foot = H - (tall ? 345 : 156) * k /* the captions go below */, gap = 12 * k;
+  const head = s.headline.trim() || s.number.trim() ? headFor(s, f, W, H).box : null, me = spotOf(s, aspect), host = me && { l: me.x * W - me.tall * H * 0.27, r: me.x * W + me.tall * H * 0.27, t: (me.foot - me.tall) * H, b: me.foot * H }, edge = margin * k, foot = H - (tall ? 345 : 156) * k /* the captions go below */, gap = 12 * k;
   const inside = (t: (typeof tags)[number]) => { t.x = Math.min(W - edge - t.w / 2, Math.max(edge + t.w / 2, t.x)); t.y = Math.min(foot - t.h / 2, Math.max(edge + t.h / 2, t.y)); };
   for (let go = 0; go < 320; go++) {
     let still = true;

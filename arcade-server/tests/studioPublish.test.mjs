@@ -14,13 +14,13 @@ import * as social from '../../lib/studioSocial.ts'
 const again = (sb) => { const r = parseStoryboard(JSON.parse(JSON.stringify(sb))); assert.ok(r.ok, r.ok ? '' : r.errors.join()); return r.storyboard }
 
 test('a topic is a film from the start, and every step is only done when the film shows it', () => {
-  const sb = again(planFilm({ topic: 'Why eggs got so expensive', minutes: 3, subject: 'money' }, { shape: '9:16', host: { coat: '#E8553A', hat: 'cap' } }))
-  assert.ok(onlyPlanned(sb)); assert.equal(sb.meta.title, 'Why eggs got so expensive'); assert.equal(sb.meta.height, 1920); assert.equal(sb.meta.host.hat, 'cap')
+  const sb = again(planFilm({ topic: 'Why eggs got so expensive', minutes: 3, subject: 'money' }, { shape: '9:16', host: { style: 'print', polo: '#1F4E8C' } }))
+  assert.ok(onlyPlanned(sb)); assert.equal(sb.meta.title, 'Why eggs got so expensive'); assert.equal(sb.meta.height, 1920); assert.equal(sb.meta.host.polo, '#1F4E8C')
   assert.equal(walk(sb).at, 'learn'); assert.equal(nextUp(sb), 'Read up on it')
   const told = { ...sb, plan: { ...sb.plan, at: 'choose', telling: 'So picture this.' } }
   assert.deepEqual([walk(told).at, walk(told).done.tell, walk(told).done.build], ['choose', true, false])
   const film = again(filled(told, { ...demoStoryboard }))
-  assert.equal(film.plan.telling, 'So picture this.'); assert.equal(film.meta.host.hat, 'cap'); assert.equal(film.scenes.length, demoStoryboard.scenes.length)
+  assert.equal(film.plan.telling, 'So picture this.'); assert.equal(film.meta.host.polo, '#1F4E8C'); assert.equal(film.scenes.length, demoStoryboard.scenes.length)
   const w = walk(film); assert.equal(w.done.build, true); assert.equal(w.at, 'voice'); assert.equal(w.done.publish, false)
   // One recorded scene is not a finished voice.
   const half = { ...film, scenes: film.scenes.map((s, i) => (i === film.scenes.findIndex((x) => x.narrationText.trim()) ? { ...s, voiceUrl: 'media:x' } : s)) }

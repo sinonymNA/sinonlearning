@@ -3,13 +3,14 @@
 // soft and the corners dark. The printed looks take the light found this way
 // and ink it. Nothing here decides anything; acts.ts says where it all is.
 import * as THREE from "three";
-import { blockShape, coinShape, paint, personShape, pieceShape, plankShape } from "./shapes.js";
+import { beadShape, blockShape, chartShape, coinShape, groundShape, paint, personShape, pieceShape, plankShape, propShape } from "./shapes.js";
+import { GROUND, LAND, SEA } from "./history.ts";
 import { FOV } from "./acts.ts";
 import { looks } from "./looks.ts";
 import { sheetFor } from "./sheets.js";
 
-let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, quad, screen, passes, targets = {}, room, coins, blocks, coinsLow, blocksLow, pool = [], sheets = new Map();
-const COINS = 360, SAMPLES = 16;
+let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, quad, screen, passes, targets = {}, room, coins, blocks, coinsLow, blocksLow, beads, beadsLow, pool = [], sheets = new Map();
+const COINS = 360, SAMPLES = 16, DUST = { wake: "#FFFFFF", track: "#C2342C", dust: "#D8C39C", smoke: "#F4F2EE" };
 const HASH = `float h3(ivec3 p){ uint h = uint(p.x)*374761393u ^ uint(p.y)*668265263u ^ uint(p.z)*2246822519u; h = (h ^ (h >> 13u))*1274126177u; return float((h ^ (h >> 16u)) & 0xffffffu)/16777215.0; }
 float vn(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); ivec3 q=ivec3(i); return mix(mix(mix(h3(q),h3(q+ivec3(1,0,0)),f.x),mix(h3(q+ivec3(0,1,0)),h3(q+ivec3(1,1,0)),f.x),f.y),mix(mix(h3(q+ivec3(0,0,1)),h3(q+ivec3(1,0,1)),f.x),mix(h3(q+ivec3(0,1,1)),h3(q+ivec3(1,1,1)),f.x),f.y),f.z); }`;
 const uni = { uRough: { value: 0.4 }, uMetal: { value: 0.5 }, uLumps: { value: 0 }, uWood: { value: 0 }, uBoil: { value: 0 }, uFull: { value: 1 }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uFloor: { value: new THREE.Color() }, uTable: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uLit: { value: 1 }, uFar: { value: 1 } }, uClear = { value: 0 }; // 1: only what stands there, on nothing
@@ -115,8 +116,8 @@ export async function wake() {
   const plane = new THREE.PlaneGeometry(90, 90); plane.rotateX(-Math.PI / 2);
   floor = new THREE.Mesh(plane, null); floor.receiveShadow = true; floor.userData = { colour: ground(false), white: ground(true), ground: true }; floor.renderOrder = 5; scene.add(floor);
   const many = (g) => { const m = new THREE.InstancedMesh(g, paints, COINS); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); return m; };
-  coins = many(coinShape()); blocks = many(blockShape()); coinsLow = many(coinShape()); blocksLow = many(blockShape()); scene.add(coins, blocks); mirror.add(coinsLow, blocksLow);
-  coins.userData = { id: 0.93, tag: 0.5 }; blocks.userData = { id: 0.95, tag: 0.5 };
+  coins = many(coinShape()); blocks = many(blockShape()); coinsLow = many(coinShape()); blocksLow = many(blockShape()); beads = many(beadShape()); beadsLow = many(beadShape()); scene.add(coins, blocks, beads); mirror.add(coinsLow, blocksLow, beadsLow);
+  coins.userData = { id: 0.93, tag: 0.5 }; blocks.userData = { id: 0.95, tag: 0.5 }; beads.userData = { id: 0.97, tag: 0.5 };
   quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); quad.frustumCulled = false; screen = new THREE.Scene(); screen.add(quad);
   const T = () => ({ value: null });
   passes = {
@@ -151,10 +152,12 @@ function build(stage, reflect) {
     x.geometry = x.userData.low.geometry = shape; x.position.set(...at); x.rotation.set(lean, turn, tilt, "ZYX"); const wide = 1 / Math.sqrt(squash); x.scale.set(size * wide, size * squash, size * wide); x.visible = true; x.userData.id = 0.02 + ((used * 37) % 89) / 100; x.userData.tag = tag; used++;
     if (reflect) { const l = x.userData.low; l.position.copy(x.position); l.rotation.copy(x.rotation); l.scale.copy(x.scale); l.visible = true; }
   };
-  for (const p of stage.pieces) put(pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.keep ? 1 : 0.5);
-  for (const p of stage.people) put(personShape(p.who, p.skin), p.at, p.turn, p.lean, 0, p.size, 1, p.keep ? 0.2 : 0.1);
+  if (stage.board) put(stage.board.kind === "chart" ? chartShape(stage.board.chart, SEA, LAND) : groundShape(stage.board.ground, stage.board.w, stage.board.d, SEA, GROUND), [0, 0, 0], 0, 0, 0, 1, 1, 0.5);
+  for (const p of stage.pieces) put(pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.tag ?? (p.keep ? 1 : 0.5));
+  for (const p of stage.people) put(personShape(p.who, p.skin, p.coat, p.armed), p.at, p.turn, p.lean, 0, p.size, 1, p.tag ?? (p.keep ? 0.2 : 0.1));
+  for (const p of stage.props) if (p.size > 0.01) put(propShape(p.kind, p.color, p.flip), p.at, p.turn, p.tilt, p.kind === "burst" ? -0.45 : 0, p.size, 1, p.kind === "burst" ? 1 : 0.6);
   for (const p of stage.planks) put(plankShape(p.tone, p.size), p.at, 0, p.tilt, 0, 1, 1, 0.3);
-  let [a, b] = [0, 0]; const tints = ["#D8543C", "#3E8CC7", "#EDB92E", "#4E9E74", "#8A5BB0", "#EE8A3B", "#5B8DB8", "#D65A7A"], colour = new THREE.Color();
+  let [a, b, d] = [0, 0, 0]; const tints = ["#D8543C", "#3E8CC7", "#EDB92E", "#4E9E74", "#8A5BB0", "#EE8A3B", "#5B8DB8", "#D65A7A"], colour = new THREE.Color();
   for (const p of stage.piles) {
     const each = p.tall / p.coins, shown = p.up * p.coins;
     for (let i = 0; i < p.coins && i < shown; i++) {
@@ -163,10 +166,11 @@ function build(stage, reflect) {
       if (p.wood) { if (b < COINS) { blocks.setMatrixAt(b, m); blocks.setColorAt(b, colour.fromArray(paint(tints[p.tone % 8])).multiplyScalar(1 + 0.05 * wob)); b++; } } else if (a < COINS) { coins.setMatrixAt(a, m); coins.setColorAt(a, colour.setRGB(1, 1 - 0.03 * (i % 2), 1)); a++; }
     }
   }
+  for (const p of stage.beads) { if (d >= COINS || p.size <= 0) continue; m.compose(V(...p.at), q.identity(), V(p.size, p.size, p.size)); beads.setMatrixAt(d, m); beads.setColorAt(d, colour.fromArray(paint(DUST[p.tone]))); d++; }
   const sum = (big, low, n) => { big.count = n; big.visible = n > 0; low.visible = reflect && n > 0; if (!n) return; big.instanceMatrix.needsUpdate = big.instanceColor.needsUpdate = true; if (reflect) { low.count = n; low.instanceMatrix.copy(big.instanceMatrix); low.instanceMatrix.needsUpdate = true; low.instanceColor.copy(big.instanceColor); low.instanceColor.needsUpdate = true; } };
-  sum(coins, coinsLow, a); sum(blocks, blocksLow, b);
+  sum(coins, coinsLow, a); sum(blocks, blocksLow, b); sum(beads, beadsLow, d);
 }
-const solidOnes = () => [...pool.filter((x) => x.visible), coins, blocks];
+const solidOnes = () => [...pool.filter((x) => x.visible), coins, blocks, beads];
 function wear(kind) { for (const x of solidOnes()) x.material = kind; floor.material = kind === light ? floor.userData.white : floor.userData.colour; floor.visible = kind === paints || kind === light; }
 
 export function draw(to, stage, cam, lookId, how) {

@@ -68,7 +68,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
   const walkIn = (key: string, who: FolkId, from: V3, to: V3, size: number, when: number, i: number, more: Partial<Person> = {}) => { const u = ease((t - when) / 0.75); if (t <= when) return; const h = u < 1 ? hop(u, 4) * 0.3 * (1 - u * 0.5) : 0; out.people.push({ key, who, at: [mix(from[0], to[0], u), to[1] + h, mix(from[2], to[2], u)], turn: clamp(-to[0] * 0.12, -0.5, 0.5), lean: u < 1 ? Math.sin(u * Math.PI * 4) * 0.08 : 0, size, skin: i, ...more }); };
   const label = (key: string, at: V3, text: string, sub: string, when: number, strong = false) => { const show = back((t - when) / 0.28); if (t > when && (text || sub)) out.labels.push({ key, at, text, sub, show, strong }); };
 
-  if (s.act === "voyage" || s.act === "clash") { const kit: Kit = { drop, label, figure: (n) => figure(n, s) }; if (s.act === "voyage") voyageAt(s, t, times, out, kit); else clashAt(s, t, times, aspect, out, kit); return out; }
+  if (s.act === "voyage" || s.act === "clash") { const kit: Kit = { drop, label, figure: (n) => figure(n, s.act === "clash" ? { ...s, unit: s.unit === "$" ? "" : s.unit } : s) }; if (s.act === "voyage") voyageAt(s, t, times, out, kit); else clashAt(s, t, times, aspect, out, kit); return out; }
 
   if (s.act === "show") {
     const size = 1.15 * Math.min(1.25, 1.5 / Math.max(b.w, b.h * 0.8)), u = clamp(t / d);
@@ -191,7 +191,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
 // whole figure is, all from 0 to 1 of the picture.
 export function spotOf(s: Table, aspect: number): { x: number; foot: number; tall: number } | null {
   if (!s.host || !s.side) return null;
-  const pie = s.act === "split" && things[s.thing].cut === "pie", spot = aspect < 0.9 ? { x: 0.235, foot: 0.8, tall: 0.155 } : aspect > 1.2 ? { x: pie ? 0.165 : 0.122, foot: 0.895, tall: pie ? 0.33 : 0.335 } : { x: 0.18, foot: 0.855, tall: 0.25 };
+  const pie = s.act === "split" && things[s.thing].cut === "pie", spot = aspect < 0.9 ? { x: 0.2, foot: 0.8, tall: 0.2 } : aspect > 1.2 ? { x: pie ? 0.15 : 0.12, foot: 0.9, tall: pie ? 0.37 : 0.58 } : { x: 0.14, foot: 0.86, tall: 0.4 };
   return s.side === "left" ? spot : { ...spot, x: 1 - spot.x };
 }
 // What the host does by itself: it looks on, points at the first thing that
@@ -225,7 +225,7 @@ export function roomFor(s: Table, aspect: number): Room {
   const r = plainRoom(s, aspect), spot = spotOf(s, aspect);
   if (!spot) return r;
   if (aspect < 0.9) return { ...r, b: spot.foot - spot.tall - 0.015 };
-  const wide = (spot.tall / aspect) * 0.46 + 0.012; // the arms reach out this far
+  const wide = (spot.tall / aspect) * 0.29 + 0.012; // the arms reach out this far
   return s.side === "left" ? { ...r, l: Math.max(r.l, spot.x + wide) } : { ...r, r: Math.min(r.r, spot.x - wide) };
 }
 // The camera stands where everything that is ever on the table fits its room.

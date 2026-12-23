@@ -266,6 +266,12 @@ export function searchPlaces(text: string, countries: CountryInfo[], limit = 6):
   return pool.map((p) => ({ p, r: rank(p) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.p.name.length - b.p.name.length).slice(0, limit).map((x) => x.p);
 }
 
+// The one place a name stands for, or nothing: a name that could be several is not guessed at.
+export function placeNamed(text: string, countries: CountryInfo[]): Place | null {
+  const q = plain(text), [first, second] = searchPlaces(text, countries, 2);
+  return first && (plain(first.name) === q || first.name === countryAliases[q] || !second) ? first : null;
+}
+
 // Common English words that are also places in the lists.
 const ambiguous = new Set(["turkey", "chad", "jordan", "georgia", "guinea", "mali", "cuba libre"]);
 
