@@ -22,8 +22,8 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 | 1 | One film, fully editable: format, sums, bindings, editor, save, export, the burger | Done, see below |
 | 2 | Economics in motion: graph editor, causes, objects into charts; sneaker, basket, income | Done, see below |
 | 3 | Personal finance: calendar, loans, ownership, saving, comparisons; payday, car, saving | Done, see below |
-| 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | Next |
-| 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | |
+| 4 | Connected worlds: neighbourhood, supply chain, datasets, sources, playback | Done, see below |
+| 5 | Production polish: timeline, sound, captions, shortcuts, ten styles, both shapes | Next |
 | 6 | Release checks, guide | |
 
 ### Milestone 1: what was checked
@@ -60,10 +60,20 @@ A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same pr
 - `studioMoney.test.mjs`: 17 tests against answers from a separate decimal calculation. Browser part `money` builds loans and a month from a blank film, a rate of nothing, an earlier due date, and opens it again.
 - Fit check on the three films and all new ready-made things: 148 pictures, no faults.
 
-Left for the next milestone: tax schedules read from a dataset with its year, place and source. Deductions can be typed by hand today.
+### Milestone 4: what was built and checked
+
+- **A town** (`flow`, drawn in `Flow.tsx`; sums in `ledger.ts`, streets in `town.ts`): eleven kinds of place, eleven kinds of payment. The same payments can be a neighbourhood, a web of ribbons (gross, or only the difference), or everybody's account. A loan is not income and paying it back is not spending. What does not add up is said beside the controls. Only the author can close a building; a count over a roof says "Measured" or carries the author's own claim.
+- **The world** (`world`, `WorldMap.tsx`): stops, goods and payments in different line styles, amounts, days, shaded countries, circles, insets, a globe. A line is broken, and says so on the map, until its author ticks that it is the way really taken. It uses the map data and thinning the history side uses.
+- **Dates** (`dates.ts`): one clock for a chart's marker, a map's layers, a counter and any formula with `now`. Years pass at an even pace and stand still when told to. A chart can be set against an earlier date.
+- **Data** (`data.ts`, `DataPanel.tsx`): CSV or JSON, with columns, decimals, date order and missing marks shown before anything is kept; the file as it came and the list of steps stay with it; a newer file shows what it would change. `look(data, column, date)` never makes up a reading between two; `tax(income, data)` works band by band.
+- **Sources** (`report.ts`): credits, a page of numbers and assumptions, and a list of what is unsettled in the export window. Real numbers name their publisher on the picture.
+- **Causes** can name the scene that shows each arrow, and "Step through it" makes a scene for each.
+- **Films:** one product, many places (40 s, invented); two kinds of work (40 s): monthly construction and manufacturing jobs, U.S. Bureau of Labor Statistics, public domain, taken from vega-datasets 3.3.1 without changing a number.
+- `studioWorld.test.mjs`: 18 tests. One found that job counts such as 7,601 were being read as years when a file was brought in; fixed.
+- Browser parts: `data` (an empty file changes nothing; brought in, charted, replaced, undone), `worlds`, `playback` (also: the same frame reached from the end is the same picture), `restore` (network off: import, edit, save as one file, open in an empty browser, identical).
 
 Measured: 35 s of 1080p film exported in 84 s in headless Chromium with software rendering on 4 shared cores. A laptop with a hardware encoder has not been measured.
 
 ## Resume here
 
-Milestone 4: neighbourhood, supply chain on the map, datasets with import, sources, historical playback, then the last two films.
+Milestone 5: timeline, sound, captions, shortcuts, accessible controls, ten styles, both shapes, a library of saved things; look at every template again.

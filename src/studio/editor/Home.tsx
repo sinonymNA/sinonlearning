@@ -68,7 +68,7 @@ function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew:
   return (
     <section aria-label="Everyday Economics" className={first ? "" : "max-lg:order-3"}>
       <h2 className="text-lg font-bold">Everyday Economics</h2>
-      <p className={note + " mb-3"}>Follow the money. Start from an example, change one number, and every scene follows. All of these use invented numbers and say so.</p>
+      <p className={note + " mb-3"}>Follow the money. Start from an example, change one number, and every scene follows. Invented numbers say so, and real ones name their source.</p>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
         <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withAspect(blankEcon(), shape))}><Plus size={20} className="text-[#9A3B26]" /><span className="mt-2 block font-bold">New economics film</span><span className={note}>An empty table and your own numbers.</span></button>
         {boards.map((f) => (

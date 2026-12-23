@@ -36,6 +36,8 @@ const shot = (page) => page.getByTestId('stage').screenshot({ scale: 'css' })
 const at = async (page, x, y) => { const b = await page.getByTestId('stage').boundingBox(); return [b.x + b.width * x, b.y + b.height * y] }
 const drag = async (page, from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200) }
 const amount = async (page, name, value) => { await tool(page, 'Numbers'); const f = page.getByRole('list', { name: 'Shared numbers' }).getByRole('textbox', { name, exact: true }); await f.fill(String(value)); await f.blur(); await page.waitForTimeout(250) }
+// The panel closes its sections when it is left.
+const numbers = async (page) => { await tool(page, 'Numbers'); const d = page.locator('details', { has: page.locator('summary', { hasText: /^Data/ }) }).first(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').first().click() }
 const saved = async (page) => { await page.getByText('Saved', { exact: true }).waitFor(); await page.waitForTimeout(100) }
 const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-show_streams', '-show_format', '-of', 'json', f]))
 export async function render(page, name, size) {
@@ -456,6 +458,144 @@ const tests = {
     assert.deepEqual(now.scenes.filter((s) => s.type !== 'econ'), sb.scenes)
     await close()
     return 'a history episode opens as it was, and can hold an economics scene'
+  },
+  // A file brought in, a bad one turned away, a newer one looked at first.
+  async data() {
+    const { page, close } = await open(), works = page.locator('#inspector'), csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+    await page.getByRole('button', { name: /^New economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    await numbers(page)
+    const bring = page.getByLabel('Bring in a CSV or JSON file'), dialog = page.getByRole('dialog', { name: /Bring in data|^Replace/ })
+    const before = await board(page)
+    await numbers(page)
+    await bring.setInputFiles(csv('broken.csv', '   \n'))
+    await page.waitForTimeout(300)
+    if (await dialog.count()) { assert.ok(await dialog.getByRole('button', { name: 'Keep it' }).isDisabled(), 'an empty file must not be kept'); await dialog.getByRole('button', { name: 'Cancel' }).click() }
+    assert.deepEqual(await board(page), before, 'a bad file changes nothing')
+    await numbers(page)
+    await bring.setInputFiles(csv('rents.csv', 'Year;Rent in town;Town\n2001;1.200,50;Example\n2002;;Example\n2003;1.350,00;Example\n'))
+    await page.getByTestId('read').waitFor()
+    assert.match(await page.getByTestId('read').innerText(), /3 rows/)
+    await page.screenshot({ path: join(dir, 'data-in.png') })
+    await dialog.getByRole('button', { name: 'Keep it' }).click()
+    let d = (await board(page)).econ.datasets[0]
+    assert.deepEqual(d.rows.map((r) => r.slice(0, 2)), [['2001', 1200.5], ['2002', null], ['2003', 1350]])
+    await numbers(page)
+    await page.getByText('(3 rows)').click()
+    await button(page, 'Make a chart').click()
+    await page.waitForTimeout(500)
+    await seek(page, 3.5)
+    await page.getByTestId('stage').screenshot({ path: join(dir, 'data-chart.png') })
+    const chart = (await board(page)).scenes[0].objects.at(-1)
+    assert.equal(chart.series[0].data, d.id)
+    await works.getByLabel('Compare with an earlier date').waitFor()
+    // A newer file for the same data.
+    await numbers(page)
+    if (!(await page.getByLabel(/^A newer file for/).count())) await page.getByText('(3 rows)').click()
+    await page.getByLabel(/^A newer file for/).setInputFiles(csv('rents2.csv', 'Year;Rent in town;Town\n2002;1.275,00;Example\n2003;1.350,00;Example\n2004;1.400,00;Example\n'))
+    await page.getByTestId('diff').waitFor()
+    const diff = await page.getByTestId('diff').innerText()
+    assert.match(diff, /2002[^\n]*missing → 1,?275/); assert.match(diff, /New rows: 2004/); assert.match(diff, /no longer there: 2001/)
+    await page.screenshot({ path: join(dir, 'data-diff.png') })
+    await dialog.getByRole('button', { name: 'Put it in place' }).click()
+    const after = await board(page)
+    assert.deepEqual([after.econ.datasets.length, after.econ.datasets[0].id, after.econ.datasets[0].rows.length, after.scenes[0].objects.at(-1).series[0].data], [1, d.id, 3, d.id])
+    await button(page, 'Undo').click()
+    assert.equal((await board(page)).econ.datasets[0].rows[0][0], '2001')
+    await saved(page)
+    await close()
+    return 'an empty file changes nothing; a semicolon file with decimal commas read, charted, replaced by a newer one after a look at the changes, and undone'
+  },
+  async worlds() {
+    const { page, close } = await open(), works = page.locator('#inspector')
+    await page.getByRole('button', { name: /^New economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    const find = async (words, name) => { await tool(page, 'Add'); await page.getByLabel('Find something to add').fill(words); await button(page, `Add ${name}`).click(); await page.waitForTimeout(300) }
+    await find('town', 'Neighborhood')
+    assert.match(await page.getByTestId('ledger').innerText(), /Household/)
+    await button(page, 'Follow a payment').click()
+    await button(page, 'Make the scene').click()
+    let sb = await board(page)
+    assert.equal(sb.scenes.length, 2)
+    assert.ok(sb.scenes[1].objects[0].focus.length >= 3)
+    await works.getByRole('combobox', { name: 'Come closer to' }).first().selectOption({ label: 'Household' })
+    sb = await board(page)
+    assert.equal(sb.scenes[2].objects[0].near, 'home')
+    await seek(page, sb.scenes[0].durationInSeconds + sb.scenes[1].durationInSeconds + 3)
+    await page.getByTestId('stage').screenshot({ path: join(dir, 'worlds-near.png') })
+    await button(page, 'Turn into…').click()
+    await works.getByRole('button', { name: /account/i }).first().click()
+    await page.waitForTimeout(600)
+    sb = await board(page)
+    assert.equal(sb.scenes.at(-1).objects[0].view, 'accounts')
+    // A route over the world, with a stop found by name.
+    await tool(page, 'Add')
+    await page.getByLabel('Find something to add').fill('')
+    await button(page, 'Add Economics scene').click()
+    await page.waitForTimeout(400)
+    await find('trade route', 'Where it is made')
+    await works.getByLabel('Add a place by name').fill('Osaka')
+    await works.getByRole('button', { name: /^Osaka/ }).click()
+    await button(page, 'Fit it to these places').click()
+    sb = await board(page)
+    const map = sb.scenes.at(-1).objects[0]
+    assert.equal(map.stops.at(-1).name, 'Osaka'); assert.equal(map.legs.at(-1).to, map.stops.at(-1).id); assert.equal(map.legs.at(-1).known, false)
+    await seek(page, sb.scenes.reduce((n, s) => n + s.durationInSeconds, 0) - 1.4)
+    await page.getByTestId('stage').screenshot({ path: join(dir, 'worlds-map.png') })
+    assert.match(await frame(page), /not the way taken/)
+    await saved(page); await page.reload()
+    await page.getByRole('button', { name: /^Open Untitled economics film/ }).click()
+    await page.getByTestId('stage').waitFor()
+    assert.deepEqual(await board(page), sb)
+    await close()
+    return 'a town, a payment followed, a closer look, the accounts, a route with a place found by name; saved and opened'
+  },
+  async playback() {
+    const { page, close } = await open()
+    await film(page, 'Two kinds of work, month by month')
+    const years = []
+    for (const t of [0.5, 3, 5.3, 8, 15, 19]) { await seek(page, t); years.push((await frame(page)).match(/(January|February|March|April|May|June|July|August|September|October|November|December)( \d+,)? (\d{4})/)?.[0]) }
+    assert.equal(years[0], 'January 2006'); assert.equal(years[2], 'August 2008'); assert.equal(years[3], 'September 15, 2008'); assert.equal(years[5], 'January 2011')
+    await seek(page, 25)
+    assert.match(await frame(page), /[\u2212-]2,299/)
+    await scene(page, 5)
+    await page.waitForTimeout(400)
+    // The same second again, reached from the end.
+    const shot = async (t) => { await seek(page, t); await page.waitForTimeout(500); return page.getByTestId('stage').screenshot() }
+    const a = await shot(12), b = (await shot(39), await shot(12))
+    assert.ok(a.equals(b), 'a frame looks the same however it is reached')
+    await close()
+    return `two lines, a map and the date go together: ${years.join(', ')}; 2,299 thousand fewer`
+  },
+  // Everything without the internet, carried to a browser that has never seen it.
+  async restore() {
+    const { page, context, close } = await open(), other = await open()
+    for (const p of [page, other.page]) await p.locator('html[data-offline=ready]').waitFor({ timeout: 90000 })
+    await context.setOffline(true); await other.context.setOffline(true)
+    await page.reload(); await other.page.reload()
+    await film(page, 'One product, many places')
+    await numbers(page)
+    await page.getByLabel('Bring in a CSV or JSON file').setInputFiles({ name: 'boxes.csv', mimeType: 'text/csv', buffer: Buffer.from('Month,Boxes\n2020-01,12\n2020-02,15\n') })
+    await page.getByRole('dialog', { name: 'Bring in data' }).getByRole('button', { name: 'Keep it' }).click()
+    await amount(page, 'Shipping one pair', 7)
+    await saved(page)
+    const sb = await board(page)
+    await button(page, 'Export').click()
+    const wait = page.waitForEvent('download')
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: /^Project file/ }).click()
+    const d = await wait, path = join(dir, 'product.story')
+    await d.saveAs(path)
+    assert.equal(await other.page.getByRole('button', { name: /^Open One product/ }).count(), 0, 'the other browser starts empty')
+    await other.page.getByLabel('Open a project file').setInputFiles(path)
+    await other.page.getByTestId('stage').waitFor()
+    assert.deepEqual(await board(other.page), sb)
+    assert.equal(sb.econ.datasets[0].original, 'Month,Boxes\n2020-01,12\n2020-02,15\n')
+    await seek(other.page, 13)
+    await other.page.getByTestId('stage').screenshot({ path: join(dir, 'restored.png') })
+    await saved(other.page); await other.page.reload()
+    await other.page.getByRole('button', { name: /^Open One product/ }).waitFor()
+    await other.close(); await close()
+    return 'with no internet: a file brought in, a number changed, saved as one file and opened in an empty browser, the same to the letter'
   },
   async offline() {
     const { page, context, close } = await open()

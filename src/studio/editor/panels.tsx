@@ -170,17 +170,19 @@ export function PartnerPrompt() {
 }
 
 // The worlds come first: they change how the whole video is staged.
+const money: ThemeId[] = ["everyday", "wallstreet", "papermoney", "miniature", "forensics", "economicatlas", "whiteboard", "retrocapitalism", "glasssteel", "consumer"];
 const looks: ThemeId[] = ["journal", "museum", "casefile", "warroom", "newsreel", "comic", "atlas", "daylight", "midnight", "classic"];
-export function LookPicker({ value, onPick, dark }: { value?: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean }) {
+export function LookPicker({ value, onPick, dark, econ }: { value?: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean; econ?: boolean }) {
+  const list = dark ? looks.slice(0, 7) : econ ? [...money, ...looks] : [...looks, ...money];
   return (
     <div role="group" aria-label="Look" className={dark ? "-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0" : "grid grid-cols-2 gap-2"}>
-      {(dark ? looks.slice(0, 7) : looks).map((id) => {
+      {list.map((id) => {
         const t: Theme = themes[id], f = fontPairs[(t.fonts ?? "chunky") as keyof typeof fontPairs];
         return (
           <button key={id} type="button" aria-pressed={value === id} aria-label={`${t.name} look`} onClick={() => onPick(id)}
             className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${dark ? "w-40 shrink-0 bg-[#4A3A2C] text-white sm:w-auto" : "bg-white text-[#1F1A15]"} ${t.world && !dark ? "col-span-2" : ""} ${value === id ? (dark ? "border-[#F0BE4E]" : "border-[#B4472E]") : dark ? "border-transparent hover:border-[#6B5540]" : "border-[#E2DACB] hover:border-[#B4472E]"}`}>
             <span className="flex h-16 w-full shrink-0 items-center justify-center bg-cover bg-center px-2" style={{ backgroundColor: t.bg, backgroundImage: t.world ? `url(/studio/worlds/${t.world}-wide.webp)` : undefined }}>
-              <span className="px-2 py-0.5 leading-tight" style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale, color: t.onAccent, backgroundColor: t.accent }}>1776</span>
+              <span className="px-2 py-0.5 leading-tight" style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale, color: t.onAccent, backgroundColor: t.accent }}>{t.econ ? "$15" : "1776"}</span>
             </span>
             <span className="block px-2.5 py-1.5">
               <span className="block text-[13px] font-bold">{t.name}</span>
@@ -382,7 +384,7 @@ export function StylePanel() {
   return (
     <>
       <Section title="Look">
-        <LookPicker value={meta.own ? undefined : meta.theme} onPick={(id) => update((x) => withLook(x, id))} />
+        <LookPicker econ={!!sb.econ} value={meta.own ? undefined : meta.theme} onPick={(id) => update((x) => withLook(x, id))} />
         <OwnLook />
         <ColorField label="Accent" value={meta.accent} fallback={themeOf({ ...meta, accent: undefined }).accent} onChange={(accent) => setMeta({ accent })} />
       </Section>

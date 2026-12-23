@@ -5,6 +5,7 @@ import { Captions, Clapperboard, Download, Frame, GraduationCap, FileJson, Image
 import { isMissing, packProject } from "../media";
 import { checkSupport, download, exportPoster, exportSlides, exportStill, exportVideo, hasSound, slug, type Support } from "../exportVideo";
 import { creditsOf } from "../credits";
+import { notesOf, sourceGaps } from "../econ/report";
 import { srt } from "../text";
 import { forAudience } from "../actions";
 import { SheetView } from "./Sheet";
@@ -99,7 +100,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
       return row;
     }));
   };
-  const credits = creditsOf(sb, true);
+  const credits = creditsOf(sb, true), gaps = sb.econ ? sourceGaps(sb) : [];
   const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
   const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length;
   const short = Math.min(width, height);
@@ -116,6 +117,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
           <h2 className="text-lg font-bold">Export</h2>
           <button type="button" className={iconButton} aria-label="Close" disabled={rendering} onClick={() => dialog.current?.close()}><X size={18} /></button>
         </div>
+        {gaps.length > 0 && <details className="rounded-lg border border-[#D9A441] bg-[#FFF7E3] p-2.5 text-[13px]"><summary className="cursor-pointer font-bold">Before you publish: {gaps.length} thing{gaps.length === 1 ? "" : "s"} about your sources</summary><ul className="mt-1.5 list-disc space-y-1 pl-4">{gaps.slice(0, 12).map((g) => <li key={g}>{g}</li>)}</ul></details>}
         {forClass && (
           <div className={rendering ? "pointer-events-none opacity-50" : ""}>
             <ChoiceField label="Which version?" value={who} options={[["all", "For everyone"], ["class", "For class, with questions"]]} onChange={setWho} />
@@ -171,6 +173,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
           {extra(<Presentation size={18} />, "Slides", "PowerPoint: scenes as pictures, your script as notes", () => void slides())}
           {extra(<Smartphone size={18} />, "Vertical short", "Pick the best scenes for a 9:16 cut", () => setCutting(true), whole.scenes.length < 2)}
           {extra(<Captions size={18} />, "Subtitles", "An SRT file for YouTube", () => void save(() => text(subtitles()), ".srt"), !sb.scenes.some((s) => s.narrationText.trim()))}
+          {sb.econ && extra(<ScrollText size={18} />, "Numbers", "Every number, source and assumption used", () => void save(() => text(notesOf(sb)), "-numbers.txt"))}
           {extra(<ScrollText size={18} />, "Credits", credits.length ? `${credits.length} source${credits.length > 1 ? "s" : ""} for the description` : "No sources yet", () => void save(() => text(["Sources and credits", ...credits].join("\n")), "-credits.txt"), !credits.length)}
           {extra(<GraduationCap size={18} />, "Class sheet", "One page: questions, dates, sources. Print or PDF", () => setSheet(true))}
           {extra(<Package size={18} />, "Project file", "Everything, to open on another computer", () => void save(() => packProject(whole), ".story"))}

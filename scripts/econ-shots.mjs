@@ -9,10 +9,11 @@ import { chromium } from 'playwright'
 import { made } from './econ-films.mjs'
 import { setNumber } from '../src/studio/econ/model.ts'
 import { withAspect } from '../src/studio/schema.ts'
+import { withLook } from '../src/studio/actions.ts'
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args.splice(i, 2)[1] }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1) }
 const times = take('at'), theme = take('theme'), set = take('set'), width = Number(take('width') ?? 0), cols = take('cols'), tall = flag('tall'), [url, id, out] = args
 const sb = withAspect(made(id), tall ? '9:16' : '16:9')
-if (theme) sb.meta.theme = theme
+if (theme) Object.assign(sb, withLook(sb, theme))
 for (const s of set?.split(',') ?? []) { const [k, v] = s.split('='); sb.econ = setNumber(sb.econ, k, v === '-' ? null : Number(v)) }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
 const page = await browser.newPage({ viewport: { width: 1600, height: tall ? 1250 : 1100 } })

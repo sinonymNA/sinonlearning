@@ -159,3 +159,20 @@ test('follow, come closer and step through each make a scene of their own', () =
   assert.equal(steps.scenes.length, sb.scenes.length + 2)
   assert.deepEqual(steps.scenes.find((s) => s.id === first).objects.find((o) => o.id === 'ways').focus, ['up', 'l1', 'take'])
 })
+
+test('a money look changes colours and pattern, never the numbers, and its parts can be told apart', async () => {
+  const { themes } = await import('../../src/studio/themes.ts'), { dressed, lookOf } = await import('../../src/studio/econ/look.ts'), { readable } = await import('../../src/studio/look.ts'), { unlike } = await import('../../src/studio/palette.ts'), { behind } = await import('../../src/studio/econ/backs.ts')
+  const looks = Object.entries(themes).filter(([, t]) => t.econ)
+  assert.equal(looks.length, 10)
+  assert.equal(new Set(looks.map(([, t]) => t.econ.back)).size, 10, 'each has its own paper')
+  for (const [id, t] of looks) {
+    const l = lookOf(t), o = { color: '#244bda', value: '$15', items: [{ color: '#123456' }, { color: '#83C9AC' }] }, got = dressed(o, l, t.ink)
+    assert.equal(got.value, '$15'); assert.equal(got.items[0].color, '#123456', 'an own colour stays')
+    if (id !== 'everyday') { assert.equal(got.color, l.series[1]); assert.equal(got.items[1].color, l.good) }
+    for (let i = 1; i < l.series.length; i++) assert.ok(unlike(l.series[i], l.series[i - 1]) > 0.06, `${id} ${i}`)
+    assert.ok(readable(l.onSheet, l.sheet) >= 7, id)
+    // The first two carry lines and curves.
+    for (const c of l.series.slice(0, 2)) assert.ok(readable(c, t.bg) >= 3, `${id} ${c} ${readable(c, t.bg)}`)
+    for (const [W, H] of [[1920, 1080], [1080, 1920]]) for (const x of behind(l.back, W, H, 1)) assert.ok(x.d.length > 0 && !/NaN|Infinity/.test(x.d))
+  }
+})

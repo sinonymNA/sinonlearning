@@ -1,5 +1,6 @@
 // Colour themes and font pairings. Scenes only ever read colours from here, so
 // one click restyles a whole episode. Pure data, no React.
+import type { Back } from "./econ/backs.ts";
 export type World = "journal" | "museum" | "warroom" | "newsreel" | "comic" | "casefile";
 export type Theme = {
   name: string;
@@ -34,6 +35,7 @@ export type EconLook = {
   sheet: string; onSheet: string; // receipts, tags and cards
   ground: string; groundEdge: string; wall: string; // the counter or table, and what is behind it
   line?: "ink" | "soft" | "none"; dots?: boolean; // how props are printed
+  back?: Back; // the pattern behind a scene on plain paper
 };
 
 export const themes = {
@@ -91,7 +93,61 @@ export const themes = {
     name: "Everyday Economics", about: "Cream paper, ink and cobalt. Made for money, costs and choices.", fonts: "modern", sides: ["#244BDA", "#CA4C2C"],
     bg: "#F6F1E7", contour: "#E9E0CE", ocean: "#DCE6EE", waterline: "#8FA6C4", land: "#F2DDAE", landSide: "#172337", border: "#A08C5C", highlight: "#CA4C2C",
     ink: "#172337", muted: "#55607A", accent: "#244BDA", onAccent: "#FFFFFF", alert: "#B93A1C", card: "#FFFDF7", onCard: "#172337", cardMuted: "#55607A",
-    econ: { series: ["#CA4C2C", "#244BDA", "#E7B74A", "#7E9BF0", "#8A4F7D", "#C9A27A", "#2F7F8C", "#D98BA0"], good: "#83C9AC", bad: "#B93A1C", sheet: "#FFFDF7", onSheet: "#172337", ground: "#D9694A", groundEdge: "#A9432A", wall: "#F6F1E7", line: "ink", dots: true },
+    econ: { series: ["#CA4C2C", "#244BDA", "#E7B74A", "#7E9BF0", "#8A4F7D", "#C9A27A", "#2F7F8C", "#D98BA0"], good: "#83C9AC", bad: "#B93A1C", sheet: "#FFFDF7", onSheet: "#172337", ground: "#D9694A", groundEdge: "#A9432A", wall: "#F6F1E7", line: "ink", dots: true, back: "press" },
+  },
+  wallstreet: {
+    name: "Wall Street", about: "A dark price board with amber and green.", fonts: "poster", sides: ["#F0A92E", "#6FB7E8"],
+    bg: "#0F1B24", contour: "#1D2D39", ocean: "#14242F", waterline: "#4C6C80", land: "#2B4452", landSide: "#060C11", border: "#7C98A8", highlight: "#F0A92E",
+    ink: "#F4EFE2", muted: "#B4C2CB", accent: "#F0A92E", onAccent: "#1A1204", alert: "#FF7A62", card: "#F4EFE2", onCard: "#14212B", cardMuted: "#4B5B66",
+    econ: { series: ["#F0A92E", "#5BA9E0", "#E9E1CB", "#E8705A", "#A58BDB", "#3E8F8A", "#C98A52", "#8FA3AF"], good: "#58C08B", bad: "#FF6F57", sheet: "#F4EFE2", onSheet: "#14212B", ground: "#1C3442", groundEdge: "#0A141B", wall: "#0F1B24", line: "soft", dots: false, back: "ticker" },
+  },
+  papermoney: {
+    name: "Paper Money", about: "Engraver's green, with the weave of a banknote.", fonts: "royal", sides: ["#1F5B43", "#8C3B2A"],
+    bg: "#E9EDDC", contour: "#D3DBC2", ocean: "#D5E2D6", waterline: "#7FA08C", land: "#C9D3A8", landSide: "#17382B", border: "#7E9068", highlight: "#1F5B43",
+    ink: "#142E24", muted: "#48604F", accent: "#1F5B43", onAccent: "#FFFFFF", alert: "#A33A22", card: "#F8F8EA", onCard: "#142E24", cardMuted: "#48604F",
+    econ: { series: ["#1F5B43", "#A1742A", "#8C3B2A", "#6FA287", "#34546E", "#C9C08A", "#7A5A83", "#A6B8A0"], good: "#7DB894", bad: "#A33A22", sheet: "#F8F8EA", onSheet: "#142E24", ground: "#8FAE93", groundEdge: "#4F7560", wall: "#E9EDDC", line: "ink", dots: true, back: "banknote" },
+  },
+  miniature: {
+    name: "Miniature World", about: "Soft daylight on a table-top town.", fonts: "bubble", sides: ["#2F7DA8", "#D9643A"],
+    bg: "#E4F0F2", contour: "#CFE2E3", ocean: "#C4E0E8", waterline: "#78AEBF", land: "#BFD79C", landSide: "#4B6B5A", border: "#7F9F6A", highlight: "#D9643A",
+    ink: "#223A42", muted: "#4A646C", accent: "#1F7299", onAccent: "#FFFFFF", alert: "#B8432A", card: "#FFFFFF", onCard: "#223A42", cardMuted: "#4A646C",
+    econ: { series: ["#CC5A33", "#3487B2", "#F0C255", "#8CC38A", "#9A6BAC", "#E3B492", "#3D918A", "#F2B8C0"], good: "#93CF9B", bad: "#C24A2E", sheet: "#FFFFFF", onSheet: "#223A42", ground: "#A9CF96", groundEdge: "#7CA86C", wall: "#E4F0F2", line: "soft", dots: false, back: "model" },
+  },
+  forensics: {
+    name: "Financial Forensics", about: "An investigator's file: ruled paper, type and red pencil.", fonts: "typed", sides: ["#B3261E", "#34495A"],
+    bg: "#ECE8DD", contour: "#DAD4C4", ocean: "#D7DEDF", waterline: "#7F9299", land: "#CFC6AC", landSide: "#2A2620", border: "#8C826B", highlight: "#B3261E",
+    ink: "#211E19", muted: "#575043", accent: "#B3261E", onAccent: "#FFFFFF", alert: "#B3261E", card: "#FBF9F1", onCard: "#211E19", cardMuted: "#575043",
+    econ: { series: ["#B3261E", "#34495A", "#C9A24A", "#7F96A3", "#6D5A48", "#B8AE95", "#5E7D62", "#C98472"], good: "#8FB18F", bad: "#B3261E", sheet: "#FBF9F1", onSheet: "#211E19", ground: "#B89D74", groundEdge: "#846B47", wall: "#ECE8DD", line: "ink", dots: true, back: "evidence" },
+  },
+  economicatlas: {
+    name: "Economic Atlas", about: "Sea-chart blue and clay, for trade and places.", fonts: "broadsheet", sides: ["#1D5470", "#B5532B"],
+    bg: "#DDE9EA", contour: "#C6D8DA", ocean: "#C3DADF", waterline: "#6E9BA8", land: "#EBD9AE", landSide: "#1E3A47", border: "#A18E5E", highlight: "#B5532B",
+    ink: "#14303D", muted: "#3F5B66", accent: "#1D5470", onAccent: "#FFFFFF", alert: "#A63D1C", card: "#FAF5E6", onCard: "#14303D", cardMuted: "#4A5F67",
+    econ: { series: ["#B5532B", "#1D6A8C", "#DDB04E", "#7DB3C2", "#6A7F3F", "#E3C79A", "#80506E", "#A9B7B0"], good: "#8CBF9E", bad: "#A63D1C", sheet: "#FAF5E6", onSheet: "#14303D", ground: "#D2B980", groundEdge: "#9C8350", wall: "#DDE9EA", line: "ink", dots: false, back: "chart" },
+  },
+  whiteboard: {
+    name: "Whiteboard", about: "Clean white and four board markers.", fonts: "marker", sides: ["#1E5BC6", "#C8322B"],
+    bg: "#FAFBFB", contour: "#E6EAEC", ocean: "#E3EDF5", waterline: "#93B3CC", land: "#E9EFD8", landSide: "#23282C", border: "#96A28A", highlight: "#C8322B",
+    ink: "#1C2125", muted: "#4E5960", accent: "#1E5BC6", onAccent: "#FFFFFF", alert: "#C8322B", card: "#FFFFFF", onCard: "#1C2125", cardMuted: "#4E5960",
+    econ: { series: ["#1E5BC6", "#C8322B", "#5CB27A", "#F09A2B", "#8C4FB0", "#7DB2EA", "#7A8790", "#F0B8B2"], good: "#8FD3A8", bad: "#C8322B", sheet: "#FFFFFF", onSheet: "#1C2125", ground: "#D5DDE1", groundEdge: "#9CA8AF", wall: "#FAFBFB", line: "ink", dots: false, back: "board" },
+  },
+  retrocapitalism: {
+    name: "Retro Capitalism", about: "A 1950s advert: teal, tangerine and starbursts.", fonts: "atomic", sides: ["#0F6E73", "#D6541E"],
+    bg: "#F8EBCB", contour: "#EBD9AE", ocean: "#CDE5DD", waterline: "#6FA9A3", land: "#F0C987", landSide: "#3A2418", border: "#B08A4E", highlight: "#D6541E",
+    ink: "#33201A", muted: "#6A5040", accent: "#0F6E73", onAccent: "#FFFFFF", alert: "#B53A16", card: "#FFF9E8", onCard: "#33201A", cardMuted: "#6A5040",
+    econ: { series: ["#D4551D", "#168A8C", "#F2B632", "#8CCBBF", "#8E3B4A", "#D9A26A", "#4C6A93", "#EE9C8A"], good: "#8CCBA8", bad: "#B53A16", sheet: "#FFF9E8", onSheet: "#33201A", ground: "#2A9C9A", groundEdge: "#0F6E73", wall: "#F8EBCB", line: "ink", dots: true, back: "atomic" },
+  },
+  glasssteel: {
+    name: "Glass & Steel", about: "Cool office light, thin lines, one strong blue.", fonts: "modern", sides: ["#12509A", "#5C6B78"],
+    bg: "#DFE6EB", contour: "#CCD6DD", ocean: "#CADBE7", waterline: "#7D9DB5", land: "#B9C6CE", landSide: "#22303B", border: "#7A8C99", highlight: "#12509A",
+    ink: "#13202B", muted: "#43525E", accent: "#12509A", onAccent: "#FFFFFF", alert: "#A8321F", card: "#F9FBFC", onCard: "#13202B", cardMuted: "#43525E",
+    econ: { series: ["#12509A", "#6F8494", "#4FA3C7", "#E08A3C", "#2B3E4E", "#A9BDCB", "#2F8A7E", "#C9A56A"], good: "#86C5AE", bad: "#A8321F", sheet: "#F9FBFC", onSheet: "#13202B", ground: "#A9B9C4", groundEdge: "#71838F", wall: "#DFE6EB", line: "soft", dots: false, back: "glass" },
+  },
+  consumer: {
+    name: "Consumer Culture", about: "Supermarket yellow and loud red.", fonts: "poster", sides: ["#D3222A", "#1446A0"],
+    bg: "#FFD84A", contour: "#F2C42B", ocean: "#BFE3F2", waterline: "#4E9BC0", land: "#FFF1B8", landSide: "#1A1410", border: "#C08F16", highlight: "#D3222A",
+    ink: "#1A1410", muted: "#5B4508", accent: "#C41C25", onAccent: "#FFFFFF", alert: "#B3151E", card: "#FFFFFF", onCard: "#1A1410", cardMuted: "#54493A",
+    econ: { series: ["#D3222A", "#1446A0", "#FFFFFF", "#F28AB2", "#1E8F57", "#5FB6DE", "#7A3E8E", "#F28A1E"], good: "#7FD3A0", bad: "#B3151E", sheet: "#FFFFFF", onSheet: "#1A1410", ground: "#E9424A", groundEdge: "#A8141C", wall: "#FFD84A", line: "ink", dots: true, back: "sale" },
   },
 } as const satisfies Record<string, Theme>;
 export type ThemeId = keyof typeof themes;

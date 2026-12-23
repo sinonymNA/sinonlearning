@@ -8,7 +8,8 @@ import { isDiagram } from "../../econ/diagram";
 import { nowAt } from "../../econ/dates";
 import { booksOf, dataIn, eachBind, namesIn, plainIn, speaksOfNow } from "../../econ/model";
 import { onStage, scenariosOf, type State } from "../../econ/stage";
-import { mixed } from "../../econ/look";
+import { behind } from "../../econ/backs";
+import { dressed, lookOf, mixed } from "../../econ/look";
 import { usedBy } from "../../econ/report";
 import { useStyle } from "../shared";
 import { BreakdownObject } from "./Breakdown";
@@ -48,7 +49,8 @@ export function basisOf(econ: Econ | undefined, scene: Scene): Evidence | null {
   return list.length ? list.reduce((a, b) => (evidenceIds.indexOf(a) > evidenceIds.indexOf(b) ? a : b)) : null;
 }
 
-export function EconScene({ scene, previous }: { scene: Scene; previous: Scene | null }) {
+export function EconScene({ scene: given, previous: before }: { scene: Scene; previous: Scene | null }) {
+  const { t: theme } = useStyle(), scene = useMemo(() => dressed(given, lookOf(theme), theme.ink), [given, theme]), previous = useMemo(() => dressed(before, lookOf(theme), theme.ink), [before, theme]);
   const econ = useContext(EconContext), frame = useCurrentFrame(), { fps, width: W, height: H } = useVideoConfig(), t = frame / fps, tall = H > W;
   const world = useMemo((): Omit<World, "t" | "now"> => ({ W, H, u: Math.min(W, H) / 1080, tall, books: booksOf(econ), scene, previous }), [W, H, tall, econ, scene, previous]);
   const list = onStage(scene, previous, t, tall), now = nowAt(scene, previous, t), dated = useMemo(() => speaksOfNow([scene.objects, econ?.variables]), [scene.objects, econ]);
@@ -112,14 +114,11 @@ function Ground({ kind }: { kind: Scene["ground"] }) {
   const { t } = useStyle();
   if (kind === "paper" || kind === "grid") {
     const step = 60 * u, d = kind === "grid" ? Array.from({ length: Math.ceil(W / step) }, (_, i) => `M${f(i * step)} 0V${H}`).join("") + Array.from({ length: Math.ceil(H / step) }, (_, i) => `M0 ${f(i * step)}H${W}`).join("") : "";
-    const m = 34 * u, c = 26 * u;
     return (
       <AbsoluteFill style={{ backgroundColor: t.bg }}>
         <svg width={W} height={H} style={{ position: "absolute" }}>
           {d && <path d={d} stroke={faint} strokeWidth={2 * u} />}
-          {kind === "paper" && <path d={`M${f(W * 0.5)} 0V${H}M0 ${f(H * 0.5)}H${W}`} stroke={faint} strokeWidth={2 * u} opacity={0.55} />}
-          {/* Printer's marks in the corners. */}
-          <path d={[[m, m], [W - m, m], [m, H - m], [W - m, H - m]].map(([x, y]) => `M${f(x - c / 2)} ${f(y)}h${f(c)}M${f(x)} ${f(y - c / 2)}v${f(c)}`).join("")} stroke={ink} strokeWidth={2 * u} opacity={0.28} />
+          {behind(look.back, W, H, u).map((x, i) => { const c = x.tone === "ink" ? ink : x.tone === "accent" ? theme.accent : look.sheet; return x.as === "fill" ? <path key={i} d={x.d} fill={c} opacity={x.o} /> : <path key={i} d={x.d} fill="none" stroke={c} strokeWidth={(x.w ?? 2) * u} opacity={x.o} />; })}
         </svg>
       </AbsoluteFill>
     );

@@ -86,6 +86,7 @@ export function FlowForm({ o, scenario }: { o: ObjOf<"flow">; scenario: string }
       </Fold>
       {o.focus.length > 0 && <button type="button" className={button} onClick={() => set({ focus: [] })}>Light everything again</button>}
       {o.view === "town" && <SelectField label="Come closer to" value={o.near} options={[["", "The whole town"], ...names]} onChange={(near) => set({ near })} />}
+      {o.view === "web" && <CheckField label="Only the difference, where two pay each other" checked={o.net} onChange={(net) => set({ net })} />}
       <NumberField label="Days counted" min={1} max={366} value={o.days} onChange={(days) => set({ days })} />
       <CheckField label="Names" checked={o.names} onChange={(v) => set({ names: v })} />
       <TextField label="Heading" value={o.title} onChange={(title) => set({ title: title.slice(0, 100) })} />
