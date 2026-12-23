@@ -1,45 +1,13 @@
-// The author's toy in the editor: its pictures, what it wears, and what it does.
-import { useEffect, useState } from "react";
-import { actingAt, coats, hatIds, hatNames, plainHost, poseNames, poses, saveHost, savedHost, type Host, type Pose } from "../host";
+// The author in the editor: their picture, what they wear, and what they do.
+import { actingAt, coats, hatIds, hatNames, plainHost, poseNames, poses, saveHost, savedHost, wearNames, wears, type Host, type Pose } from "../host";
 import { newLayer } from "../schema";
 import type { LayerOf } from "../schema";
-import { drawHost } from "../scenes/HostLayer";
-import { table, wakeTable } from "../scenes/TabletopScene";
-import { cutAspect } from "../host";
-import type { LookId } from "../table/schema";
+import { Me } from "../scenes/Me";
 import { CheckField, note, Section, SelectField, tile } from "./fields";
 import { useStudio } from "./store";
 
-// A picture of the figure. As it comes, there is one ready for every pose
-// (scripts/host-stills.mjs); dressed up, it is carved here once and kept.
-const made = new Map<string, Promise<string | null>>();
-export function hostPicture(host: Host, pose: Pose, look: LookId = "toys", tall = 420): Promise<string | null> {
-  const key = [host.coat, host.hat, pose, look, tall].join();
-  let p = made.get(key);
-  if (!p) {
-    p = wakeTable().then(() => {
-      if (!table.works) return null;
-      const canvas = document.createElement("canvas"), to = canvas.getContext("2d");
-      if (!to) return null;
-      drawHost(to, host, actingAt(0, [{ at: 0, pose }]), look, false, tall, 14, 0);
-      return new Promise<string | null>((done) => canvas.toBlob((b) => done(b && URL.createObjectURL(b)), "image/png"));
-    });
-    made.set(key, p);
-  }
-  return p;
-}
-if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") Object.assign(window, { __hostPicture: hostPicture });
-
 export function You({ host, pose = "rest", size, flip, className = "", alt = "" }: { host?: Host | null; pose?: Pose; size: number; flip?: boolean; className?: string; alt?: string }) {
-  const h = host ?? plainHost, plain = h.coat === plainHost.coat && h.hat === "none", key = `${h.coat}${h.hat}${pose}`, [got, setGot] = useState<{ key: string; url: string } | null>(null);
-  useEffect(() => {
-    if (plain) return;
-    let live = true;
-    void hostPicture({ coat: h.coat, hat: h.hat }, pose).then((url) => live && url && setGot({ key, url }));
-    return () => { live = false; };
-  }, [plain, h.coat, h.hat, pose, key]);
-  // eslint-disable-next-line @next/next/no-img-element -- drawn here or a small local file
-  return <img src={!plain && got?.key === key ? got.url : `/studio/host/${pose}.webp`} alt={alt} width={Math.round(size * cutAspect)} height={size} draggable={false} className={className} style={{ height: size, width: "auto", maxWidth: "none", transform: flip ? "scaleX(-1)" : undefined }} />;
+  return <span role={alt ? "img" : undefined} aria-label={alt || undefined} className={`inline-block shrink-0 ${className}`}><Me host={host ?? plainHost} acting={actingAt(1, [{ at: 0, pose }])} height={size} flip={flip} /></span>;
 }
 
 export function PosePicker({ value, onPick, host, auto }: { value: Pose | "auto"; onPick: (p: Pose | "auto") => void; host?: Host; auto?: string }) {
@@ -55,13 +23,20 @@ export function PosePicker({ value, onPick, host, auto }: { value: Pose | "auto"
   );
 }
 
-// What the figure wears. Kept for the next film as well.
+// What you wear. Kept for the next film as well.
 export function Wardrobe({ host, onChange }: { host: Host; onChange: (h: Host) => void }) {
   return (
     <div className="space-y-2.5">
-      <div role="group" aria-label="Shirt" className="flex flex-wrap gap-1.5">
-        {coats.map((c) => <button key={c} type="button" aria-pressed={host.coat === c} aria-label={`Shirt ${c}`} onClick={() => onChange({ ...host, coat: c })} className={`size-8 cursor-pointer rounded-full border-[3px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--act)] ${host.coat === c ? "border-[var(--ink)]" : "border-transparent"}`} style={{ backgroundColor: c, backgroundClip: "padding-box", boxShadow: "inset 0 0 0 1px rgba(0,0,0,.15)" }} />)}
+      <div role="group" aria-label="Clothes" className="grid grid-cols-4 gap-1.5">
+        {wears.map((w) => (
+          <button key={w} type="button" aria-pressed={host.wear === w} onClick={() => onChange({ ...host, wear: w, coat: w === "suit" && host.wear !== "suit" ? coats[6] : host.coat })} className={`flex cursor-pointer flex-col items-center overflow-hidden rounded-xl border-2 bg-[var(--sunk)] px-1 pt-1 focus-visible:outline-2 focus-visible:outline-[var(--act)] ${host.wear === w ? "border-[var(--act)]" : "border-transparent hover:border-[var(--line)]"}`}>
+            <You host={{ ...host, wear: w, coat: w === "suit" && host.wear !== "suit" ? coats[6] : host.coat }} size={64} /><span className="pb-1 text-center text-[11px] leading-tight font-bold">{wearNames[w]}</span>
+          </button>
+        ))}
       </div>
+      {host.wear !== "camo" && <div role="group" aria-label="Colour" className="flex flex-wrap gap-1.5">
+        {coats.map((c) => <button key={c} type="button" aria-pressed={host.coat === c} aria-label={`Colour ${c}`} onClick={() => onChange({ ...host, coat: c })} className={`size-8 cursor-pointer rounded-full border-[3px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--act)] ${host.coat === c ? "border-[var(--ink)]" : "border-transparent"}`} style={{ backgroundColor: c, backgroundClip: "padding-box", boxShadow: "inset 0 0 0 1px rgba(0,0,0,.15)" }} />)}
+      </div>}
       <SelectField label="Hat" value={host.hat} options={hatIds.map((h) => [h, hatNames[h]] as const)} onChange={(hat) => onChange({ ...host, hat })} />
     </div>
   );

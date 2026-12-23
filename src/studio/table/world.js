@@ -4,7 +4,6 @@
 // and ink it. Nothing here decides anything; acts.ts says where it all is.
 import * as THREE from "three";
 import { blockShape, coinShape, paint, personShape, pieceShape, plankShape } from "./shapes.js";
-import { bodyShape, headShape, NECK } from "./person.js";
 import { FOV } from "./acts.ts";
 import { looks } from "./looks.ts";
 import { sheetFor } from "./sheets.js";
@@ -154,11 +153,6 @@ function build(stage, reflect) {
   };
   for (const p of stage.pieces) put(pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.keep ? 1 : 0.5);
   for (const p of stage.people) put(personShape(p.who, p.skin), p.at, p.turn, p.lean, 0, p.size, 1, p.keep ? 0.2 : 0.1);
-  if (stage.host) {
-    const { at, turn, size, back, acting: a, coat, hat } = stage.host, y = at[1] + a.up * size, body = -back * 0.38, up = V(0, NECK * size, 0).applyEuler(new THREE.Euler(body, turn, a.lean, "ZYX"));
-    put(bodyShape(coat, a.from, a.to, a.u, stage.host.flip), [at[0], y, at[2]], turn, a.lean, body, size, 1, 0.4);
-    put(headShape(hat, a.u < 0.5 ? a.from : a.to, a.mouth, a.blink), [at[0] + up.x, y + up.y, at[2] + up.z], turn, a.lean * 2.4, -back * 0.8, size, 1, 0.42);
-  }
   for (const p of stage.planks) put(plankShape(p.tone, p.size), p.at, 0, p.tilt, 0, 1, 1, 0.3);
   let [a, b] = [0, 0]; const tints = ["#D8543C", "#3E8CC7", "#EDB92E", "#4E9E74", "#8A5BB0", "#EE8A3B", "#5B8DB8", "#D65A7A"], colour = new THREE.Color();
   for (const p of stage.piles) {

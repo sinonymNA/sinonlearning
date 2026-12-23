@@ -14,6 +14,7 @@ import { PosePicker } from "./You";
 export const actNames: Record<Act, [string, string]> = {
   show: ["Show it", "One thing, with a big number or people around it"], split: ["Cut it up", "A whole cut into its true shares: who gets what"], stacks: ["Stack it", "Piles side by side, each as high as its number"],
   price: ["Change the price", "One thing and a pile that grows or shrinks"], pass: ["Pass it on", "From hand to hand, with what each one adds"], crowd: ["Crowd and shelf", "Many people want it and there is only so much"], scale: ["Weigh it", "Two things on a scale, and it tips"],
+  voyage: ["Sail or travel", "A journey over a raised map, from stop to stop"], clash: ["Two sides meet", "Two armies or two fleets march in and collide"],
 };
 const note = "text-[12px] leading-snug text-[var(--ink-2)]", small = "flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--act)]";
 const allThings = thingIds.map((id) => [id, things[id].name] as const).sort((a, b) => a[1].localeCompare(b[1])), people = folkIds.map((id) => [id, id[0].toUpperCase() + id.slice(1)] as const);
@@ -40,7 +41,7 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
     <>
       <Section title="What happens">
         <div role="group" aria-label="What happens" className="grid grid-cols-2 gap-1.5">
-          {acts.map((a) => (
+          {acts.filter((a) => a !== "voyage" && a !== "clash").map((a) => (
             <button key={a} type="button" aria-pressed={act === a} onClick={() => change(a)} className={`cursor-pointer rounded-lg border-2 px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--act)] ${act === a ? "border-[var(--act)] bg-[var(--sunk)]" : "border-[var(--line)] bg-[var(--paper)]"}`}>
               <span className="block text-[13px] font-bold leading-tight">{actNames[a][0]}</span><span className="mt-0.5 block text-[11px] leading-snug text-[var(--ink-2)]">{actNames[a][1]}</span>
             </button>

@@ -7,7 +7,6 @@ import { readerIds } from "./readers.ts";
 import { halos } from "./schema.ts";
 import { soundNames } from "./sound.ts";
 import { lookIds } from "./table/schema.ts";
-import { poses } from "./host.ts";
 import { themes, type Theme } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
 
@@ -17,7 +16,6 @@ export const ownFiles = (): string[] =>
     ...["gold-koban", "kura-warehouse", "rice-bale", "rice-ticket", "trading-ship"].map((n) => `stickers/${n}.svg`),
     ...["grass", "turf", "turf-n", "dirt", "sand", "rock", "wall", "roof", "plaster"].map((f) => `field/${f}.webp`),
     ...["canton", "den", "hong-bowl", "hong-bowl-photo", "letter", "porcelain", "silver-dollar", "victoria"].map((f) => `china/${f}.webp`), ...takeFiles,
-    ...poses.map((p) => `host/${p}.webp`),
     ...lookIds.flatMap((id) => ["16x9", "9x16", "1x1"].map((s) => `table/${id}-${s}.webp`)),
     ...halos.flatMap((h) => (h === "none" ? [] : [`halo/${h}.webp`])),
     ...soundNames.map((n) => `sfx/${n}.wav`),

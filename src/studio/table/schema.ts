@@ -5,7 +5,7 @@ import { z } from "zod";
 import { poses } from "../host.ts";
 import { folkIds, thingIds } from "./things.ts";
 
-export const acts = ["show", "split", "stacks", "price", "pass", "crowd", "scale"] as const;
+export const acts = ["show", "split", "stacks", "price", "pass", "crowd", "scale", "voyage", "clash"] as const;
 export type Act = (typeof acts)[number];
 export const lookIds = ["toys", "clay", "studio", "banknote", "collage", "comic"] as const;
 export type LookId = (typeof lookIds)[number];
@@ -18,6 +18,7 @@ export const tablePartSchema = z.object({
   thing: z.enum(thingIds).optional(),
   note: z.string().default(""), // a few words under the number
   keep: z.boolean().default(false), // the share, stack or stop the story is about
+  coords: z.tuple([z.number().min(-180).max(180), z.number().min(-85).max(85)]).optional(), // where a stop is; left out, it is looked up by its name
   at: z.number().min(0).optional(),
 });
 export const tabletopFields = {
@@ -34,8 +35,10 @@ export const tabletopFields = {
   goods: count(12).default(4), goodsThen: count(12).optional(),
   buyers: count(20).default(8), buyersThen: count(20).optional(),
   tips: z.enum(["auto", "left", "right", "even"]).default("auto"),
+  ride: z.enum(["auto", "sailship", "junk", "steamship", "ship", "camel", "wagon", "horse", "train"]).default("auto"), // what makes the journey; auto: a ship at sea and a camel on land
+  ground: z.enum(["field", "sand", "snow", "sea", "wall"]).default("field"), // where two sides meet
   turnAt: z.number().min(0).optional(), // when the price moves, the crowd grows or the scale tips
-  you: z.enum(["auto", "left", "right", "off"]).default("auto"), // where the author's toy stands, if the film has one
+  you: z.enum(["auto", "left", "right", "off"]).default("auto"), // which side the author stands on, if they are in the film
   pose: z.enum(["auto", ...poses]).default("auto"), // auto: it reacts to what happens on the table
   invented: z.boolean().default(false), // the numbers are an example and the picture says so
   source: z.string().default(""),

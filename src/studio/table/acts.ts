@@ -4,19 +4,25 @@
 import type { z } from "zod";
 import { boundsOf, folkFor, sawAt, things, type FolkId, type ThingId } from "./things.ts";
 import type { tablePartSchema, tabletopFields } from "./schema.ts";
+import type { Chart } from "./chart.ts";
+import { clashAt, groundFor, leaves, voyageAt } from "./history.ts";
 import { actingAt, type Acting, type Beat, type Host, type Pose } from "../host.ts";
 
 export type TablePart = z.infer<typeof tablePartSchema>;
 // `host` and what follows are filled in by standing.ts when the film has a host.
-export type Table = z.infer<z.ZodObject<typeof tabletopFields>> & { durationInSeconds: number; host?: Host; side?: "left" | "right"; said?: [number, number][] };
+export type Table = z.infer<z.ZodObject<typeof tabletopFields>> & { durationInSeconds: number; host?: Host; side?: "left" | "right"; said?: [number, number][]; chart?: Chart };
 export type V3 = [number, number, number];
-export type Piece = { key: string; thing: ThingId; cut: [number, number]; at: V3; turn: number; tilt: number; size: number; squash: number; keep?: boolean };
-export type Person = { key: string; who: FolkId; at: V3; turn: number; lean: number; size: number; skin: number; keep?: boolean };
+export type Piece = { key: string; thing: ThingId; cut: [number, number]; at: V3; turn: number; tilt: number; size: number; squash: number; keep?: boolean; tag?: number };
+export type Person = { key: string; who: FolkId; at: V3; turn: number; lean: number; size: number; skin: number; keep?: boolean; coat?: string; armed?: boolean; tag?: number };
 export type Pile = { key: string; at: V3; tall: number; coins: number; up: number; wood: boolean; tone: number; keep?: boolean };
 export type Plank = { key: string; at: V3; size: V3; tilt: number; tone: "wood" | "dark" | "wedge" };
+export type Prop = { key: string; kind: "pin" | "flag" | "burst" | "wall"; at: V3; turn: number; tilt: number; size: number; color: string; flip?: boolean };
+export type Bead = { key: string; at: V3; size: number; tone: "wake" | "track" | "dust" | "smoke" };
+export type Board = { kind: "chart"; chart: Chart } | { kind: "ground"; ground: "field" | "sand" | "snow" | "sea" | "wall"; w: number; d: number };
+export type Kit = { drop: (key: string, thing: ThingId, at: V3, size: number, when: number, more?: Partial<Piece>) => void; label: (key: string, at: V3, text: string, sub: string, when: number, strong?: boolean) => void; figure: (n: number) => string };
 export type Label = { key: string; at: V3; text: string; sub: string; show: number; strong: boolean };
-export type Toy = Host & { at: V3; turn: number; size: number; back: number; /* how far it looks up at a high camera */ flip: boolean; acting: Acting };
-export type Stage = { pieces: Piece[]; people: Person[]; piles: Pile[]; planks: Plank[]; labels: Label[]; host?: Toy };
+export type Standee = { x: number; foot: number; tall: number; flip: boolean; acting: Acting }; // the author, drawn flat in front of the table
+export type Stage = { pieces: Piece[]; people: Person[]; piles: Pile[]; planks: Plank[]; labels: Label[]; props: Prop[]; beads: Bead[]; board?: Board; me?: Standee };
 export type Cam = { target: V3; dist: number; el: number; az: number; shift: [number, number]; aspect: number };
 export type Room = { l: number; r: number; t: number; b: number }; // where the picture may be, from 0 to 1
 
@@ -44,23 +50,25 @@ export function tableTimes(s: Table) {
   const order = s.act === "split" ? sharesOf(s).list.map((p) => p.i) : s.parts.map((_, i) => i), rest = s.parts.map((_, i) => i).filter((i) => !order.includes(i));
   const parts: number[] = Array(n).fill(0);
   [...order, ...rest].forEach((i, k) => {
-    const auto = s.act === "show" ? 0.3 + k * 0.15 : s.act === "scale" ? Math.min(0.5 + k * 0.6, d * 0.4) : n > 1 ? begin + ((end - begin) * k) / (n - 1) : begin;
+    const auto = s.act === "show" ? 0.3 + k * 0.15 : s.act === "scale" || s.act === "clash" ? Math.min(0.5 + k * 0.6, d * 0.4) : s.act === "voyage" ? 0.35 + ((Math.max(0.35, d * 0.8) - 0.35) * k) / Math.max(1, n - 1) : n > 1 ? begin + ((end - begin) * k) / (n - 1) : begin;
     parts[i] = Math.min(s.parts[i].at ?? auto, Math.max(0, d - 0.4));
   });
-  if (s.act === "pass") for (let i = 1; i < n; i++) parts[i] = Math.max(parts[i], parts[i - 1] + 0.35);
-  return { parts, turn: Math.min(s.turnAt ?? d * (s.act === "scale" ? 0.42 : 0.4), Math.max(0, d - 0.6)) };
+  if (s.act === "pass" || s.act === "voyage") for (let i = 1; i < n; i++) parts[i] = Math.max(parts[i], parts[i - 1] + 0.35);
+  return { parts, turn: Math.min(s.turnAt ?? d * (s.act === "scale" ? 0.42 : s.act === "clash" ? 0.45 : 0.4), Math.max(0, d - 0.6)) };
 }
-export const turns = (s: Table) => s.act === "price" || s.act === "scale" || (s.act === "crowd" && ((s.goodsThen ?? s.goods) !== s.goods || (s.buyersThen ?? s.buyers) !== s.buyers || (s.to !== undefined && s.to !== s.from)));
+export const turns = (s: Table) => s.act === "price" || s.act === "clash" || s.act === "scale" || (s.act === "crowd" && ((s.goodsThen ?? s.goods) !== s.goods || (s.buyersThen ?? s.buyers) !== s.buyers || (s.to !== undefined && s.to !== s.from)));
 
 const FOLK = 1.55, COIN = 0.115, TALLEST = 2.1;
 const wooden = (s: Table) => !/[$€£¥₹]/.test(s.unit) && !/coin|silver|gold|dollar|cent\b|cents|dinar|denari|ducat|peso|money/i.test(`${s.unit} ${s.after}`); // money is coins, anything else is blocks
 export const personTall = (size: number) => size * 0.96;
 
 function thingsAt(s: Table, time: number, aspect: number): Stage {
-  const t = Math.max(0, time), d = s.durationInSeconds, times = tableTimes(s), tall = aspect < 0.9, b = boundsOf(things[s.thing]), out: Stage = { pieces: [], people: [], piles: [], planks: [], labels: [] };
+  const t = Math.max(0, time), d = s.durationInSeconds, times = tableTimes(s), tall = aspect < 0.9, b = boundsOf(things[s.thing]), out: Stage = { pieces: [], people: [], piles: [], planks: [], labels: [], props: [], beads: [] };
   const drop = (key: string, thing: ThingId, at: V3, size: number, when: number, more: Partial<Piece> = {}) => { const u = (t - when) / 0.55; if (u <= 0) return; const land = clamp((u - 0.5) / 0.35); out.pieces.push({ key, thing, cut: [0, 1], at: [at[0], at[1] + fall(u) * 4.2, at[2]], turn: 0, tilt: 0, size, squash: 1 - 0.1 * Math.sin(land * Math.PI) * (u < 1 ? 1 : 0), ...more }); };
   const walkIn = (key: string, who: FolkId, from: V3, to: V3, size: number, when: number, i: number, more: Partial<Person> = {}) => { const u = ease((t - when) / 0.75); if (t <= when) return; const h = u < 1 ? hop(u, 4) * 0.3 * (1 - u * 0.5) : 0; out.people.push({ key, who, at: [mix(from[0], to[0], u), to[1] + h, mix(from[2], to[2], u)], turn: clamp(-to[0] * 0.12, -0.5, 0.5), lean: u < 1 ? Math.sin(u * Math.PI * 4) * 0.08 : 0, size, skin: i, ...more }); };
   const label = (key: string, at: V3, text: string, sub: string, when: number, strong = false) => { const show = back((t - when) / 0.28); if (t > when && (text || sub)) out.labels.push({ key, at, text, sub, show, strong }); };
+
+  if (s.act === "voyage" || s.act === "clash") { const kit: Kit = { drop, label, figure: (n) => figure(n, s) }; if (s.act === "voyage") voyageAt(s, t, times, out, kit); else clashAt(s, t, times, aspect, out, kit); return out; }
 
   if (s.act === "show") {
     const size = 1.15 * Math.min(1.25, 1.5 / Math.max(b.w, b.h * 0.8)), u = clamp(t / d);
@@ -195,21 +203,14 @@ export function beatsOf(s: Table): Beat[] {
   if (s.act === "price") return then([[0, "point"], [t.turn, "wow"], [t.turn + 2.6, "explain"]]);
   if (s.act === "crowd") return then([[0, "rest"], [t.turn, turns(s) ? "wow" : "point"], ...(turns(s) ? [[t.turn + 2.8, "explain"] as [number, Pose]] : [])]);
   if (s.act === "scale") return then([[0, "think"], [t.turn + 0.7, "explain"]]);
+  if (s.act === "voyage") return then([[0, "rest"], [0.6, "point"], ...(t.parts.length > 2 ? [[t.parts[Math.floor(t.parts.length / 2)], "explain"] as [number, Pose]] : []), ...(t.parts.length > 1 ? [[t.parts[t.parts.length - 1] + 0.1, "thumb"] as [number, Pose]] : [])]);
+  if (s.act === "clash") return then([[0, "rest"], [Math.max(0.3, first), "point"], [t.turn, "wow"], [t.turn + 2.4, "explain"]]);
   if (s.act === "pass") return then([[0, "point"], ...(t.parts.length > 1 ? [[t.parts[t.parts.length - 1] + 0.3, "explain"] as [number, Pose]] : [])]);
   return then([[0, "rest"], [0.7, "explain"], [Math.max(3, s.durationInSeconds * 0.6), "rest"]]);
 }
-const TALL = 1.06; // from the soles to the tips of the hair, for a host of size one
-function hostAt(s: Table, t: number, aspect: number): Toy | undefined {
-  const spot = spotOf(s, aspect);
-  if (!spot || !s.host) return undefined;
-  const c = camFor(s, aspect), [ce, se, ca, sa] = [Math.cos(c.el), Math.sin(c.el), Math.cos(c.az), Math.sin(c.az)], f: V3 = [-ce * sa, -se, -ce * ca], right: V3 = [ca, 0, -sa], up: V3 = [-se * sa, ce, -se * ca], tan = Math.tan(FOV / 2);
-  const a = (2 * spot.x - 1 - c.shift[0]) * aspect * tan, b = (1 - 2 * spot.foot - c.shift[1]) * tan, dir = f.map((v, i) => v + right[i] * a + up[i] * b) as V3, eye = c.target.map((v, i) => v - f[i] * c.dist) as V3;
-  const far = Math.min(c.dist * 1.6, dir[1] < -0.01 ? eye[1] / -dir[1] : 1e9), at: V3 = [eye[0] + dir[0] * far, 0, eye[2] + dir[2] * far], left = s.side === "left";
-  return { ...s.host, at, turn: left ? 0.3 : -0.3, back: Math.max(0, c.el - 0.22), size: (spot.tall * 2 * far * tan) / (TALL * Math.max(0.5, Math.cos(c.el * 0.62))), flip: !left, acting: actingAt(t, beatsOf(s), s.said) };
-}
 export function stageAt(s: Table, time: number, aspect: number): Stage {
-  const g = thingsAt(s, time, aspect), host = hostAt(s, Math.max(0, time), aspect);
-  return host ? { ...g, host } : g;
+  const g = thingsAt(s, time, aspect), spot = spotOf(s, aspect);
+  return spot && s.host ? { ...g, me: { ...spot, flip: s.side === "right", acting: actingAt(Math.max(0, time), beatsOf(s), s.said) } } : g;
 }
 
 // Where a point of the table is on the picture, from 0 to 1 across and down.
@@ -232,10 +233,11 @@ const cams = new WeakMap<Table, Map<number, Cam>>();
 export function camFor(s: Table, aspect: number): Cam {
   const had = cams.get(s)?.get(aspect);
   if (had) return had;
-  const pie = things[s.thing].cut === "pie", el = ({ show: pie ? 0.36 : 0.2, split: pie ? (aspect < 0.9 ? 0.86 : 0.76) : 0.36, stacks: 0.28, price: 0.26, pass: aspect < 0.9 && s.parts.length > 3 ? 0.52 : 0.4, crowd: 0.42, scale: 0.18 } as const)[s.act], points: V3[] = [];
+  const pie = things[s.thing].cut === "pie", el = ({ show: pie ? 0.36 : 0.2, split: pie ? (aspect < 0.9 ? 0.86 : 0.76) : 0.36, stacks: 0.28, price: 0.26, pass: aspect < 0.9 && s.parts.length > 3 ? 0.52 : 0.4, crowd: 0.42, scale: 0.18, voyage: aspect < 0.9 ? 0.98 : 0.86, clash: aspect < 0.9 ? 0.6 : 0.5 } as const)[s.act], points: V3[] = [];
   const t = tableTimes(s);
   for (const at of turns(s) ? [Math.max(1.6, t.turn - 0.01), s.durationInSeconds, s.durationInSeconds + 9] : [s.durationInSeconds, s.durationInSeconds + 9]) {
     const g = thingsAt(s, at, aspect);
+    if (g.board) { const [w, d] = g.board.kind === "chart" ? [g.board.chart.w, g.board.chart.d] : groundFor(aspect), up = g.board.kind === "chart" ? 0.5 : 1.25; for (const x of [-w / 2, w / 2]) points.push([x, 0, d / 2], [x, up, -d / 2]); continue; }
     for (const p of g.pieces) { const th = things[p.thing], b = boundsOf(th), part = p.cut[1] - p.cut[0] < 0.999;
       if (part && th.cut === "pie") for (let i = 0; i <= 6; i++) { const a = (p.cut[0] + ((p.cut[1] - p.cut[0]) * i) / 6) * Math.PI * 2; for (const y of [0, b.h]) points.push([p.at[0] + Math.cos(a) * b.w * p.size, y * p.size, p.at[2] + Math.sin(a) * b.w * p.size]); }
       else { const [lo, hi] = part ? [sawAt(th, p.cut[0]), sawAt(th, p.cut[1])] : [-b.w, b.w]; for (const x of [lo, hi]) for (const y of [0, b.h]) for (const z of [-b.d, b.d]) points.push([p.at[0] + (Math.cos(p.tilt) * x - Math.sin(p.tilt) * y) * p.size, Math.min(p.at[1], 3) + (Math.sin(p.tilt) * x + Math.cos(p.tilt) * y) * p.size, p.at[2] + z * p.size]); } }
@@ -262,10 +264,12 @@ export function camAt(s: Table, t: number, aspect: number): Cam {
 
 // Parts that arrive one after another, each at a moment of its own.
 export const partsLand = (s: Pick<Table, "act">) => s.act !== "price" && s.act !== "crowd";
+export { leaves };
 export function tableSounds(s: Table): { sound: "pop" | "ding" | "tick" | "thud" | "whoosh" | "rise"; at: number; volume: number }[] {
   const t = tableTimes(s), out: ReturnType<typeof tableSounds> = [], real = s.parts.map((p, i) => ({ p, at: t.parts[i] })).filter((x) => s.act !== "split" || x.p.amount > 0);
-  if (s.act !== "stacks" && s.act !== "crowd") out.push({ sound: "thud", at: s.act === "pass" ? Math.max(0.3, t.parts[0] ?? 0) : 0.33, volume: 0.35 });
+  if (s.act !== "stacks" && s.act !== "crowd" && s.act !== "clash" && s.act !== "voyage") out.push({ sound: "thud", at: s.act === "pass" ? Math.max(0.3, t.parts[0] ?? 0) : 0.33, volume: 0.35 });
+  if (s.act === "voyage") { real.forEach(({ at }, i) => { if (i) out.push({ sound: "whoosh", at: leaves(t.parts, i), volume: 0.2 }); out.push({ sound: "pop", at: at + 0.3, volume: 0.36 }); }); return out; }
   if (partsLand(s)) for (const { p, at } of real) out.push(s.act === "stacks" ? { sound: "tick", at: at + 0.1, volume: 0.35 } : { sound: s.act === "pass" ? "whoosh" : "pop", at, volume: s.act === "pass" ? 0.25 : 0.38 }, ...(p.keep || s.act === "pass" ? [{ sound: "ding" as const, at: at + (s.act === "pass" ? 0.5 : 0.3), volume: p.keep ? 0.35 : 0.22 }] : []));
-  if (turns(s)) out.push({ sound: s.act === "scale" ? "thud" : s.act === "price" && (s.to ?? 0) < (s.from ?? 0) ? "whoosh" : "rise", at: t.turn, volume: 0.35 });
+  if (turns(s)) out.push({ sound: s.act === "scale" || s.act === "clash" ? "thud" : s.act === "price" && (s.to ?? 0) < (s.from ?? 0) ? "whoosh" : "rise", at: t.turn, volume: 0.35 });
   return out;
 }

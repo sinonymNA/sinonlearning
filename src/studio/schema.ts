@@ -109,7 +109,7 @@ export const layerSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...layerBase,
-    kind: z.literal("host"), // the author's toy, cut out, for scenes that are not on the table
+    kind: z.literal("host"), // the author as a cartoon, on top of any scene
     pose: z.enum(poses).default("explain"),
     flip: z.boolean().default(false),
   }),
@@ -495,7 +495,7 @@ export const metaSchema = z.object({
   mix: z.object({ voice: z.number().min(0).max(2).default(1), effects: z.number().min(0).max(2).default(1), musicIn: z.number().min(0).max(20).default(0.5), musicOut: z.number().min(0).max(20).default(1.2) }).prefault({}),
   duckMusic: z.boolean().default(true), // quieter while someone speaks
   watermark: z.string().optional(),
-  host: hostSchema.optional(), // the author as a toy; left out, nobody stands in the picture
+  host: hostSchema.optional(), // the author as a cartoon; left out, nobody stands in the picture
   captions: z.enum(["pop", "bar", "off"]).default("pop"),
   showCaptions: z.boolean().default(true), // older episodes; false turns captions off
 });

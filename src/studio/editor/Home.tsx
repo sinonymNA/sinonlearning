@@ -173,7 +173,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
             <button type="button" aria-expanded={dressing} onClick={() => setDressing(!dressing)} className={button}><Shirt size={16} />You</button>
             {dressing && (
               <div role="dialog" aria-label="What you wear" className="absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-2rem))] rounded-3xl bg-[var(--paper)] p-4 shadow-[var(--lift)] ring-1 ring-[var(--line)]" onKeyDown={(e) => e.key === "Escape" && setDressing(false)}>
-                <div className="mb-3 flex justify-center rounded-2xl bg-[var(--sunk)] pt-2"><You host={host} pose="rest" size={190} alt="You, as a toy" /></div>
+                <div className="mb-3 flex justify-center rounded-2xl bg-[var(--sunk)] pt-2"><You host={host} pose="rest" size={190} alt="You, as a cartoon" /></div>
                 <Wardrobe host={host} onChange={(h) => { setHost(h); saveHost(h); }} />
                 <div className="mt-3 flex justify-between gap-2"><button type="button" className={button} onClick={() => { setHost(plainHost); saveHost(plainHost); }}>As I was</button><button type="button" className={primary} onClick={() => setDressing(false)}>Done</button></div>
               </div>

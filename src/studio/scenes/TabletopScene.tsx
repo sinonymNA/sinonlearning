@@ -9,6 +9,8 @@ import { looks } from "../table/looks";
 import { standing } from "../table/standing";
 import type { LookId } from "../table/schema";
 import { unstar } from "../text";
+import { ME } from "../host";
+import { Me } from "./Me";
 import { displayType, Dressed, fitLine, label, MovingType, progress, useStyle } from "./shared";
 
 type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number; clear?: boolean }) => void };
@@ -103,10 +105,12 @@ export function TabletopScene({ scene: alone }: { scene: SceneOf<"tabletop"> }) 
   // What is pushed about by hand moves in steps, as it does on film.
   const seconds = l.steps ? Math.floor((frame / fps) * l.steps + 1e-6) / l.steps : frame / fps;
   const stage = stageAt(scene, seconds, W / H), cam = camAt(scene, seconds, W / H), tags = tagsFor(scene, f, W, H, l.edge), dress = useMemo(() => ({ ink: l.ink, accent: l.accent, onAccent: l.onAccent, card: l.card, onCard: l.cardInk }), [l]);
+  const me = stage.me, meTall = me ? (me.tall * H * ME.h) / ME.tall : 0;
   const foot = [scene.invented && "Illustrative example", scene.source.trim() && `Source: ${scene.source.trim()}`].filter(Boolean).join("   ");
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${l.back[0]}, ${l.floor ?? l.back[1]})`, overflow: "hidden" }}>
       {up && <Picture3 scene={scene} seconds={seconds} look={look} />}
+      {me && scene.host && <Me host={scene.host} acting={me.acting} height={meTall} flip={me.flip} print={look === "banknote" ? [l.ink, l.card] : undefined} edge={look === "banknote" ? l.card : undefined} style={{ position: "absolute", left: me.x * W - (meTall * ME.w) / ME.h / 2, top: me.foot * H - (meTall * ME.foot) / ME.h }} />}
       <Dressed colors={dress}>
         {stage.labels.map((x, i) => {
           const tag = tags.get(x.key); if (!tag) return null;
