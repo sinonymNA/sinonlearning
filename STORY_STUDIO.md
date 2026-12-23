@@ -5,7 +5,7 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 ## Making an episode
 
 1. **Start** by answering five questions (the question, the world, the evidence, the turn, the point). The answers are the script, word for word. Or paste a script (one paragraph per scene), or pick a template, a project file or the finished example. Pick a look: six are whole worlds (Tattered journal, Museum walk, Case file, War room, Newsreel, Comic book), the rest are colours. Or make your own look from any picture in the episode.
-   A chatbot can help in two ways, and each has a prompt to copy: a research partner that asks questions and finds sources but does not write the script, and a layout helper that turns your finished script into scenes without changing a word.
+   A chatbot can help in two ways, and each has a prompt to copy: a research partner that teaches you the topic as a pop history chapter, has you tell it back, finds sources and checks facts but does not write the script (you give it the topic and the length of the video, and `planFor` works out the words, the ideas and the chapter that suit it), and a layout helper that turns your finished script into scenes without changing a word.
    **Ctrl+K** opens one box for everything: "map of Boston", "longer", "tense music", "newsreel", "tidy". It works by fixed rules, not AI.
 2. **Edit on the video.** Click a layer to move, resize or turn it (hold Alt to stop snapping). Drag a map to move it, scroll to zoom, drag pins. Drop or paste pictures and clips anywhere; several at once become one scene each.
 3. **Time it** below: drag scenes to reorder, pull an edge to change length, slide layer bars, split at the playhead.

@@ -421,6 +421,14 @@ const tests = {
   async author() {
     const { page, errors, outside, close } = await open()
     assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1)
+    // The research partner is briefed for a topic and a length.
+    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
+    await page.getByLabel('Topic', { exact: true }).fill('Paper money')
+    await page.getByLabel('Length of the video, in minutes').fill('5')
+    await page.getByText('For 5 minutes you write about 780 words').waitFor()
+    await button(page, 'Copy: research partner').click()
+    const brief = await page.evaluate(() => window.__copied)
+    for (const w of ['Paper money', '5 minutes long', 'about 780 words', 'four main ideas', 'Write a chapter']) assert.ok(brief.includes(w), w)
     await button(page, 'Museum walk look').click()
     const ask = page.locator('#beat')
     await ask.fill('Who had more railroads in the Civil War?')

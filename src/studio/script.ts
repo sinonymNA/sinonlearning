@@ -5,7 +5,7 @@
 import { blankScene, newId, type Scene } from "./schema.ts";
 import { placesIn, type CountryInfo, type Place } from "./places.ts";
 
-const WORDS_PER_SECOND = 2.6; // an unhurried narrator
+export const WORDS_PER_SECOND = 2.6; // an unhurried narrator
 export const readingTime = (text: string) => {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.min(120, Math.max(3, Math.round((words / WORDS_PER_SECOND + 0.7) * 2) / 2));

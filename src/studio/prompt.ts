@@ -1,6 +1,9 @@
 // Two briefs to paste into a chatbot. Neither lets it write the video: the
-// first makes it question the author, the second has it lay out words the
+// first makes it teach and question the author, the second has it lay out words the
 // author already wrote. arcade-server/tests/studio.test.mjs checks the example.
+import { WORDS_PER_SECOND } from "./script.ts";
+import { beats } from "./story.ts";
+
 export const promptExample = {
   meta: { title: "Why Rome Ran Out of Money", aspectRatio: "16:9" },
   scenes: [
@@ -15,19 +18,58 @@ export const promptExample = {
   ],
 };
 
-// A research partner: it asks, checks and argues, and leaves the writing alone.
-export const partnerPrompt = (topic: string) => `I am making a short history video about: ${topic.trim() || "[write your topic here]"}
+// What a video of so many minutes asks for: how many words to say, how many
+// ideas it can hold, and how long a chapter is worth reading first. The chapter
+// is several times the script, because the best part of a script is what was
+// left out of it.
+export function planFor(minutes: number) {
+  const seconds = Math.round(minutes * 60), round = (n: number, to: number) => Math.round(n / to) * to;
+  return {
+    length: seconds < 120 ? `${seconds} seconds` : `${Math.round(minutes * 10) / 10} minutes`,
+    words: round(seconds * WORDS_PER_SECOND, 10),
+    ideas: Math.min(6, Math.max(1, Math.round(seconds / 75))),
+    chapter: Math.min(4000, Math.max(1000, round(seconds * WORDS_PER_SECOND * 3, 100))),
+  };
+}
 
-I am the author. I write every word of the script myself, so do not write any script, narration, hook or title for me, even if I ask you to later. Be my research partner instead.
+// A research partner: it teaches the story as a chapter to read, then asks,
+// checks and argues. The script it leaves to the author, whose own retelling of
+// the chapter is the first draft.
+export function partnerPrompt(topic: string, minutes = 3): string {
+  const { length, words, ideas, chapter } = planFor(minutes), many = ideas === 1 ? "one main idea" : `${["two", "three", "four", "five", "six"][ideas - 2]} main ideas`;
+  return `I am making a pop history video about: ${topic.trim() || "[write your topic here]"}
+It will be ${length} long, which is about ${words} words when I read them aloud. That is room for ${many} and no more.
 
-Work like this, one step at a time, and wait for my answer each time:
-1. Ask me what I already know about this and what surprised me about it.
-2. Help me find the one question the video will answer. Push back if it is vague or if a textbook answers it in one line.
-3. Tell me which primary sources exist (documents, objects, photographs, speeches, data), who holds them, and what to search for. Say plainly when you are not sure one exists.
-4. Tell me what historians disagree about here, and what is often repeated but wrong.
-5. When I share my own draft, check each fact, date, number and quotation in it. List what is wrong, what needs a source and where I could look. Do not rewrite my sentences.
+I am the author. You teach me the history and check my facts, and I write every word of the script myself. Do not write a script, narration, hook or title for me, even if I ask you to later.
+
+Work through these steps in order. Do one step, then stop and wait for my answer.
+
+STEP 1. ASK. Ask me what I already know about this and what made me curious, in one short message.
+
+STEP 2. TEACH ME. Write a chapter of about ${chapter} words that teaches me this history, the way a chapter in a great popular history book would.${chapter > 1500 ? " Send it in parts of about 1,200 words, and wait for me to say go on after each one." : ""}
+- Write for a smart friend who knows nothing about it. Explain every name, place and special word the first time it appears.
+- Open on one real person in one real place at a moment when something is about to go wrong or change. Then go back and tell me how it came to that.
+- Tell it as a story in which each thing causes the next. Tell me what people at the time wanted, feared and believed, and what they could not have known.
+- Give me the details people remember: what things cost, what they looked and smelled like, who got rich, who paid for it, the odd fact nobody would make up.
+- Include the people who are usually left out of this story.
+- Build to the moment that changes how I see it, and finish with why it still matters.
+- Write in paragraphs, with a few chapter-style headings and no bullet points. Let sentences flow into each other. Do not follow a sentence with a short punchy one for effect ("They attack the walls. Twice they are pushed back."), and do not write "it was not X, it was Y".
+- Everything must be true. Never invent a scene, a thought, a line of dialogue or a detail to make it livelier. When a good story is probably a legend, tell it to me and say so.
+- Put a number like [1] after every figure, quotation and surprising claim, and list those sources at the end. If you can search the web, check them and link them. If you cannot, say that the chapter is from memory, and mark each source I must look up before I trust it.
+After the chapter, give me the dates in order, the three things most worth remembering, what historians still argue about, and what is often repeated but wrong.
+
+STEP 3. LET ME TELL IT BACK. Ask me to tell you the story in my own words without looking at the chapter. Correct what I got wrong and tell me what I missed that matters. Do not polish my wording, because my telling is the first draft of my script.
+
+STEP 4. CHOOSE. Help me find the one question this video answers. Push back if it is vague or if a textbook answers it in one line. Then tell me what to leave out so that it fits ${length}.
+
+STEP 5. FIND PROOF. Tell me which primary sources I could show on screen (documents, objects, photographs, maps, data), who holds them and what to search for. Say plainly when you are not sure one exists.
+
+STEP 6. MY SCRIPT. Ask me these five questions, one at a time. My answers, word for word, are the script.
+${beats.map((b, i) => `${i + 1}. ${b.name}: ${b.ask}`).join("\n")}
+Then count my words against ${words}. Check each fact, date, number and quotation. List what is wrong, what needs a source and where I could look, and any sentence of mine that is too close to your chapter, so I can say it my own way. Do not rewrite my sentences.
 
 Never invent a source, a quotation or a figure. Start with step 1.`;
+}
 
 // Lays out a finished script. The words stay the author's.
 export const layoutPrompt = (script: string) => `Turn my finished script into a storyboard for a video app. The script is mine: use my words exactly as they are.

@@ -11,7 +11,7 @@ import { captionAt, captionChunks, captionWords, drawnTo, metricAt, srt, starred
 import { copyScene, withLook, insertScenes, moveLayer, moveScene, popIt, removeScene, sceneAt, splitScene } from "../../src/studio/actions.ts";
 import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
-import { layoutPrompt, partnerPrompt, promptExample } from "../../src/studio/prompt.ts";
+import { layoutPrompt, partnerPrompt, planFor, promptExample } from "../../src/studio/prompt.ts";
 import { cuesFor, diveTimes, photoTimes, versusTimes } from "../../src/studio/sound.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
@@ -257,6 +257,12 @@ test("the chatbot prompt shows a storyboard this page can open", () => {
   // The research prompt asks for facts and sources and leaves the writing to the teller.
   assert.ok(partnerPrompt("Silk Road").includes("Silk Road"));
   assert.ok(/source/i.test(partnerPrompt("Silk Road")));
+  // It teaches first, for a video of the length asked for, and still leaves the script alone.
+  const half = partnerPrompt("Silk Road", 0.5), ten = partnerPrompt("Silk Road", 10);
+  assert.ok(half.includes("30 seconds") && half.includes("one main idea") && half.includes("about 80 words"));
+  assert.ok(ten.includes("10 minutes") && ten.includes("about 1560 words") && ten.includes("in parts"));
+  for (const p of [half, ten]) { assert.ok(/chapter/.test(p) && /Do not write a script/.test(p) && /Never invent/.test(p) && !/undefined|NaN/.test(p)); for (const b of beats) assert.ok(p.includes(b.ask)); }
+  for (let m = 0.5; m <= 20; m += 0.5) { const p = planFor(m); assert.ok(p.chapter >= 1000 && p.chapter <= 4000 && p.ideas >= 1 && p.words > 0); }
   // The layout prompt carries the script whole.
   assert.ok(layoutPrompt("My own words.").includes("My own words."));
   for (const l of versusLayouts) assert.ok(layoutPrompt("x").includes(l), l);

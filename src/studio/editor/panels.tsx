@@ -13,13 +13,13 @@ import { notesFor } from "../notes";
 import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
-import { layoutPrompt, partnerPrompt } from "../prompt";
+import { layoutPrompt, partnerPrompt, planFor } from "../prompt";
 import { withLook, withOwnLook } from "../actions";
 import { lookFrom, themeOf } from "../look";
 import { pixelsOf } from "./pixels";
 import { readingTime, scriptToScenes } from "../script";
 import { strokes } from "../scenes/Layers";
-import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, TextField, tile, warn } from "./fields";
+import { button, CheckField, ChoiceField, ColorField, FileButton, iconButton, note, primary, Section, SelectField, SliderField, NumberField, TextField, tile, warn } from "./fields";
 import { countryList, transitionNames } from "./forms";
 import { kinds, titleOf } from "./Timeline";
 import { NarratorButton } from "./Narrator";
@@ -141,14 +141,18 @@ function Copy({ label, text }: { label: string; text: string }) {
     </>
   );
 }
-// Turns any chatbot into someone who asks questions and checks facts.
+// Turns any chatbot into someone who teaches the story, asks questions and checks facts.
 export function PartnerPrompt() {
   const [topic, setTopic] = useState("");
+  const [minutes, setMinutes] = useState(3);
+  const plan = planFor(minutes);
   return (
     <div className="space-y-2">
       <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={setTopic} />
-      <Copy label="Copy: research partner" text={partnerPrompt(topic)} />
-      <p className={note}>Paste it into any chatbot. It will question you, point to sources and check your facts. It is told not to write the script, because that part is yours.</p>
+      <NumberField label="Length of the video, in minutes" value={minutes} min={0.5} max={20} step={0.5} onChange={setMinutes} />
+      <p className={note}>For {plan.length} you write about {plan.words.toLocaleString("en-US")} words. First you read a chapter of about {plan.chapter.toLocaleString("en-US")}.</p>
+      <Copy label="Copy: research partner" text={partnerPrompt(topic, minutes)} />
+      <p className={note}>Paste it into any chatbot. It teaches you the story as a pop history chapter, has you tell it back, then points to sources and checks your facts. It is told not to write the script, because that part is yours.</p>
     </div>
   );
 }
