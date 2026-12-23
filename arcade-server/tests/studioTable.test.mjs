@@ -1,6 +1,7 @@
 // The tabletop scenes: true shares, clocks, labels that stay put, and the way
 // from a chatbot's file to a film.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { readAnswer } from '../../src/studio/mend.ts'
 import { momentsOf } from '../../src/studio/moments.ts'
@@ -11,10 +12,14 @@ import { camAt, camFor, figure, roomFor, seen, sharesOf, stageAt, tableTimes, tu
 import { tableNotes } from '../../src/studio/table/check.ts'
 import { tableExamples } from '../../src/studio/table/examples.ts'
 import { tableFilm } from '../../src/studio/table/film.ts'
+import { charted, detailOf, onLeg, stopAt } from '../../src/studio/table/chart.ts'
+import { groundFor, musterOf, winnerOf } from '../../src/studio/table/history.ts'
+import { standing } from '../../src/studio/table/standing.ts'
 import { headFor, lookOfTable, tagsFor } from '../../src/studio/table/labels.ts'
 import { looks } from '../../src/studio/table/looks.ts'
 import { acts, lookIds } from '../../src/studio/table/schema.ts'
 import { between, boundsOf, folkFor, sawAt, thingFor, thingIds, things } from '../../src/studio/table/things.ts'
+import { feature } from 'topojson-client'
 import { contrast } from '../../src/studio/tidy.ts'
 import { fontPairs } from '../../src/studio/themes.ts'
 
@@ -92,7 +97,7 @@ test('the brief for a money video keeps the author in charge and names only what
   for (const a of acts) assert.ok(p.includes(`  ${a}: `), a); for (const id of [...thingIds, ...lookIds]) assert.ok(p.includes(id), id)
   assert.ok(!/undefined|NaN|\[object/.test(p)); assert.ok(partnerPrompt('Silk Road', 3).includes('pop history video about: Silk Road'))
   for (const ex of [promptExample, moneyExample]) { const r = parseStoryboard(JSON.parse(JSON.stringify(ex).replaceAll('THE LINK I GAVE YOU', ''))); assert.ok(r.ok, r.errors?.join()) }
-  assert.deepEqual(new Set(moneyExample.scenes.filter((s) => s.type === 'tabletop').map((s) => s.act)), new Set(acts))
+  assert.deepEqual(new Set([moneyExample, promptExample].flatMap((x) => x.scenes).filter((s) => s.type === 'tabletop').map((s) => s.act)), new Set(acts))
 })
 test('a pasted answer becomes a film: nothing mended, every word kept, everything on its word', () => {
   const got = readAnswer('Here you go!\n```json\n' + JSON.stringify(moneyExample) + '\n```'); assert.ok(got.ok); assert.equal(got.mended, 0)
@@ -110,4 +115,54 @@ test('a careless answer still becomes a film', () => {
 test('the example film opens in every look, and old episodes still open', () => {
   for (const id of lookIds) { const sb = tableFilm(id); assert.equal(lookOfTable(sb.scenes[0], sb.meta), id); assert.ok(sb.scenes.filter((s) => s.type === 'tabletop').every((s) => s.invented)) }
   const old = parseStoryboard({ meta: { title: 'old', theme: 'papermoney' }, scenes: [{ type: 'title', durationInSeconds: 3, title: 'x' }] }); assert.ok(old.ok); assert.equal(old.storyboard.meta.table, 'auto'); assert.equal(lookOfTable({ look: 'auto' }, old.storyboard.meta), 'banknote')
+})
+
+// ---- History on the table.
+const lands = Object.fromEntries(['110m', '50m'].map((d) => { const topo = JSON.parse(readFileSync(new URL(`../../node_modules/world-atlas/countries-${d}.json`, import.meta.url))), g = feature(topo, topo.objects.land).features?.[0]?.geometry ?? feature(topo, topo.objects.land).geometry; return [d, g.type === 'Polygon' ? [g.coordinates] : g.coordinates] }))
+const voyage = (stops, more = {}) => made({ act: 'voyage', ride: 'sailship', invented: false, durationInSeconds: 10, parts: stops.map((label) => ({ label })), ...more }), sail = (s, aspect) => charted(s, lands[detailOf(s)], [], detailOf(s), aspect)
+const routes = [['London', 'Calcutta', 'Canton'], ['Palos', 'Canary Islands', 'San Salvador Island'], ['Lisbon', 'Cape of Good Hope', 'Calicut'], ['Boston', 'Canton'], ['Acapulco', 'Manila'], ['Seville', 'Rio de Janeiro', 'Guam', 'Manila', 'Cape of Good Hope', 'Seville'], ['Venice', 'Constantinople', 'Caffa'], ['Quanzhou', 'Malacca', 'Calicut', 'Hormuz'], ['Liverpool', 'New York']]
+test('a ship keeps to the water on every famous route, and reaches every stop', () => {
+  for (const r of routes) for (const aspect of [16 / 9, 9 / 16, 1]) {
+    const s = sail(voyage(r), aspect), where = `${r.join(' to ')} ${aspect.toFixed(2)}`; assert.ok(s.chart, where); assert.equal(s.chart.stops.length, r.length, where); assert.equal(s.chart.legs.length, r.length - 1)
+    for (const l of s.chart.legs) for (let u = 0.04; u <= 0.96; u += 0.02) { const p = onLeg(l, u); assert.ok(s.chart.wetAt(...p.at), `${where}: aground at ${p.at.map((v) => v.toFixed(2))}`) }
+    for (const l of s.chart.legs) for (const [x, z] of l.points) assert.ok(Math.abs(x) < s.chart.w / 2 && Math.abs(z) < s.chart.d / 2, `${where}: off the board`)
+  }
+})
+test('a voyage stays in the picture and its names keep clear of each other', () => {
+  for (const r of routes) for (const [W, H] of shapes) for (const host of [undefined, { style: 'paper', polo: '#2F7D5C' }]) {
+    const s = sail(standing(voyage(r), host), W / H), where = `${r.join(' to ')} ${W}x${H}`
+    for (const t of [1, 4, 8, 10]) { const g = stageAt(s, t, W / H), cam = camAt(s, t, W / H), ride = g.pieces.find((p) => p.key === 'ride'), [x, y] = seen(cam, ride.at); assert.ok(x > 0.02 && x < 0.98 && y > 0.05 && y < 0.95, where) }
+    const boxes = [...tagsFor(s, fontPairs.chunky, W, H)].map(([key, tag]) => { const end = stageAt(s, 12, W / H).labels.find((l) => l.key === key), [x, y] = seen(camAt(s, 10, W / H), end.at); return { key, l: x * W + tag.dx - tag.w / 2, r: x * W + tag.dx + tag.w / 2, t: y * H + tag.dy - tag.h / 2, b: y * H + tag.dy + tag.h / 2 } }); assert.equal(boxes.length, r.length)
+    boxes.forEach((a, i) => { assert.ok(a.l > 8 && a.r < W - 8 && a.t > 8 && a.b < H - 8, `${where} ${a.key} outside`); for (const b of boxes.slice(i + 1)) assert.ok(Math.min(a.r, b.r) - Math.max(a.l, b.l) < 3 || Math.min(a.b, b.b) - Math.max(a.t, b.t) < 3, `${where}: ${a.key} on ${b.key}`) })
+  }
+})
+test('a stop is reached when its name is said, and a place nobody can find is left out, never guessed', () => {
+  const s = sail(voyage(['London', 'Calcutta', 'Canton'], { parts: [{ label: 'London' }, { label: 'Calcutta', at: 3 }, { label: 'Canton', at: 7 }] }), 1), ride = (t) => stageAt(s, t, 1).pieces.find((p) => p.key === 'ride').at
+  const near = (t, i) => Math.hypot(ride(t)[0] - s.chart.stops[i].port[0], ride(t)[2] - s.chart.stops[i].port[1]) < 0.4; assert.ok(near(3.05, 1) && near(7.05, 2) && !near(5.5, 2))
+  const lost = sail(voyage(['London', 'Zzyzx Harbor', 'Canton']), 1); assert.deepEqual(lost.parts.map((p) => p.label), ['London', 'Canton'])
+  assert.deepEqual(stopAt({ label: 'My own cove', coords: [10, 20] }), [10, 20]); assert.equal(stopAt({ label: 'Zzyzx Harbor' }), null)
+  for (const x of [...tableExamples.map((e) => e.scene), ...promptExample.scenes].filter((x) => x.act === 'voyage')) for (const p of x.parts) assert.ok(stopAt(p), p.label)
+})
+test('two sides stand in true proportion, meet, and the winner is left standing', () => {
+  const s = made({ act: 'clash', tips: 'right', invented: false, durationInSeconds: 8, parts: [{ label: 'Persians', amount: 25000, who: 'soldier' }, { label: 'Greeks', amount: 10000, who: 'soldier' }] })
+  for (const aspect of [16 / 9, 9 / 16, 1]) {
+    const { counts: [a, b], each } = musterOf(s, aspect); assert.ok(Math.abs(a / b - 2.5) < 0.6, `${a} ${b}`); assert.ok(Math.abs(a * each - 25000) <= each / 2 + 1)
+    const end = stageAt(s, 8, aspect), up = (side) => end.people.filter((p) => p.key.startsWith(`f${side}`) && Math.abs(p.lean) < 0.5).length; assert.equal(up(1), b, 'every winner stands'); assert.ok(up(0) < a, 'some of the others have fallen')
+  }
+  assert.equal(winnerOf(made({ act: 'clash', tips: 'even', parts: s.parts })), -1); const alike = musterOf(made({ act: 'clash', parts: [{ label: 'a' }, { label: 'b' }] }), 1); assert.equal(alike.counts[0], alike.counts[1]); assert.equal(alike.each, 0)
+})
+test('nobody leaves the board and no ship climbs its rim, on every ground and whoever wins', () => {
+  for (const ground of ['field', 'sand', 'snow', 'sea', 'wall']) for (const tips of ['left', 'right', 'even']) for (const thing of [undefined, 'horse']) for (const aspect of [16 / 9, 9 / 16, 1]) {
+    const s = made({ act: 'clash', ground, tips, durationInSeconds: 8, parts: [{ label: 'Romans', amount: 900, thing }, { label: 'Carthage', amount: 1000, thing }] }), [w, d] = groundFor(aspect)
+    for (const t of [3, 4.5, 6, 8, 11]) { const g = stageAt(s, t, aspect); for (const p of [...g.people, ...g.pieces]) assert.ok(Math.abs(p.at[0]) < w / 2 && Math.abs(p.at[2]) < d / 2, `${ground} ${tips} ${thing} ${aspect.toFixed(2)} ${p.key} at ${t}: ${p.at.map((v) => v.toFixed(2))}`) }
+  }
+})
+test('a careless answer about history is read, and the coach keeps toys away from suffering', () => {
+  const got = readAnswer(JSON.stringify({ meta: { title: 'x' }, scenes: [{ type: 'tabletop', durationInSeconds: 8, act: 'sea voyage', ride: 'a caravel', stops: ['Lisbon', { name: 'Calicut', coords: [400, 11] }], narrationText: 'From Lisbon to Calicut.' }, { type: 'tabletop', durationInSeconds: 6, act: 'battle', ground: 'castle siege', sides: [{ label: 'Ottomans' }, { label: 'Byzantines' }], narrationText: 'They met at the walls.' }] })); assert.ok(got.ok)
+  const [a, b] = got.storyboard.scenes; assert.equal(a.act, 'voyage'); assert.equal(a.ride, 'sailship'); assert.deepEqual(a.parts.map((p) => p.label), ['Lisbon', 'Calicut']); assert.equal(b.act, 'clash'); assert.equal(b.ground, 'wall'); assert.equal(b.parts.length, 2)
+  const says = (s, w, year) => tableNotes(s, year).some((n) => w.test(n.text))
+  assert.ok(says(voyage(['Elmina', 'Barbados'], { narrationText: 'Enslaved people were forced across the ocean.' }), /make light/)); assert.ok(says(made({ act: 'clash', tips: 'left', headline: 'The massacre', parts: [{ label: 'a' }, { label: 'b' }] }), /make light/)); assert.ok(!says(made({ act: 'clash', tips: 'left', narrationText: 'The war over slavery came to a head here.', parts: [{ label: 'Union' }, { label: 'Confederates' }] }), /make light/))
+  assert.ok(says(voyage(['London', 'New York'], { ride: 'steamship' }), /Steamships came after 1807/, 1750)); assert.ok(!says(voyage(['London', 'New York'], { ride: 'steamship' }), /Steamships/, 1850))
+  for (const p of [partnerPrompt('The Mongols', 3), partnerPrompt('Eggs', 3, 'money')]) assert.ok(p.includes('never use it for slavery, massacres, genocide'))
+  assert.equal(momentsOf(made({ act: 'clash', parts: [{ label: 'a' }, { label: 'b' }] })).find((m) => m.key === 'turnAt').name, 'They collide')
 })

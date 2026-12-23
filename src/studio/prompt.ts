@@ -5,7 +5,7 @@
 // arcade-server/tests/studio.test.mjs.
 import { WORDS_PER_SECOND } from "./script.ts";
 import { looks } from "./table/looks.ts";
-import { lookIds } from "./table/schema.ts";
+import { lookIds, groundIds, rideIds } from "./table/schema.ts";
 import { folkIds, thingIds, things } from "./table/things.ts";
 import { tracks } from "./tracks.ts";
 
@@ -19,6 +19,8 @@ export const promptExample = {
     { type: "dataCallout", durationInSeconds: 6, headline: "Silver in a coin", metric: "5%", sublabel: "by the year 270", chartType: "bar", chartPoints: [98, 50, 5], chartNames: ["64", "215", "270"], chartLabel: "Percent silver. Where the figures are from", score: "tense", narrationText: "In the end there was almost no silver left." },
     { type: "quote", durationInSeconds: 6, quote: "A real quotation, with *key words* starred", speaker: "Who said it", narrationText: "" },
     { type: "tabletop", durationInSeconds: 7, act: "stacks", unit: "", after: "coins", headline: "What a soldier cost", parts: [{ label: "Before", amount: 225 }, { label: "After", amount: 600, keep: true }], source: "Where the figures are from", narrationText: "A soldier who cost 225 coins before now cost 600 after." },
+    { type: "tabletop", durationInSeconds: 8, act: "voyage", ride: "sailship", headline: "Grain for *a million*", parts: [{ label: "Alexandria", thing: "sack", note: "Loaded with wheat" }, { label: "Rome", keep: true }], source: "Where I know this from", narrationText: "All that time the grain ships from Alexandria kept Rome alive." },
+    { type: "tabletop", durationInSeconds: 7, act: "clash", ground: "sand", headline: "Emesa, *272*", tips: "right", turnWhen: "met them", parts: [{ label: "Palmyra", who: "rider", note: "Horses in armor" }, { label: "Rome", who: "soldier" }], source: "Where I know this from", narrationText: "Then Palmyra took Egypt and its grain, so Rome marched into the desert and met them at Emesa." },
     { type: "timeline", durationInSeconds: 7, headline: "The slide", events: [{ date: "64", label: "Nero cuts the silver" }, { date: "274", label: "Aurelian tries a reform" }], narrationText: "" },
     { type: "versus", durationInSeconds: 6, headline: "Same coin?", left: { label: "Before", value: "98%" }, right: { label: "After", value: "5%" }, narrationText: "" },
     { type: "credits", durationInSeconds: 6, people: [{ role: "Researched, written and told by", name: "" }], sources: ["A source we used"], narrationText: "" },
@@ -65,9 +67,12 @@ const tableRules = `- A tabletop scene shows real things on a table, in 3D, and 
   pass: a "thing" goes from person to person. Each part is a person, and amount is the price when it reaches them. Use 2 to 6.
   crowd: "goods" things on a shelf (up to 12) and "buyers" in front of it (up to 20). Say what changes with "goodsThen", "buyersThen", or "from" and "to" for the price. parts holds the two labels, first for the things and then for the people.
   scale: two parts, each with a "thing", on a scale that tips towards the larger amount. For a choice that is not about numbers leave amount out and set "tips" to left, right or even.
+  voyage: a ship or a caravan travels over a raised map from stop to stop. Each part is a stop: "label" is a city or port, "note" a few words about what happens there, and "thing" what is taken aboard there. The app finds the way and keeps ships on the water, so leave places in between out unless my story stops there. For a small or old place add "coords":[lon,lat]. "ride" is ${rideIds.filter((r) => r !== "auto").join(", ")}, or left out. Use 2 to 6 stops.
+  clash: two sides march in and collide. parts holds exactly two sides, each with "label", "who" and a "note" of a few words. amount is how many there were, only when my script says so. "thing":"horse" puts a side on horseback. "ground" is ${groundIds.join(", ")}, and in wall the second side defends. "tips" is who wins: left, right or even. "turnWhen" is the words at which they collide. Use it for one moment. A battle told step by step is a battle scene.
+  The table is made of toys, so never use it for slavery, massacres, genocide, famine or other suffering, and never show people as cargo. Tell those with a map, a document, a photograph or somebody's own words.
   thing is one of: ${thingIds.map((id) => (things[id].name.toLowerCase() === id ? id : `${id} (${things[id].name.toLowerCase()})`)).join(", ")}. Choose the nearest one. "who" can be set on a part: ${folkIds.join(", ")}. Left out, it follows from the label.
   "keep":true marks the one part the story is about. "note" is a few words shown under its number. "unit" goes before a number and is $ unless you change it. "after" goes behind it, such as %, hours or million.
-  A part appears when its label is said, so use words from that scene's narrationText as labels, or give the part a "when". "turnWhen" is the words at which the price moves, the crowd grows or the scale tips.
+  A part appears when its label is said, so use words from that scene's narrationText as labels, or give the part a "when", and a stop is reached as it is named. "turnWhen" is the words at which the price moves, the crowd grows, the scale tips or the two sides collide.
   Every number needs "source" with where it is from, or "invented":true when I made it up as an example. The app then writes that on the picture. Never make up a number yourself.
 - The look of all tabletop scenes is "table" in meta: ${lookIds.map((id) => `${id} (${looks[id].about.toLowerCase()})`).join(", ")}.`;
 

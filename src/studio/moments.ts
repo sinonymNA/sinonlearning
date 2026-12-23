@@ -92,7 +92,7 @@ export function momentsOf(scene: Scene, previous: Scene | null = null): Moment[]
   } else if (scene.type === "tabletop") {
     const t = tableTimes(scene);
     if (partsLand(scene)) scene.parts.forEach((p, i) => entry("parts", i, p.label || `Part ${i + 1}`, `${p.label} ${p.note}`, t.parts[i], p.at !== undefined, scene.act === "pass" && i === 0));
-    if (turns(scene)) field("turnAt", scene.act === "price" ? "The price moves" : scene.act === "scale" ? "The scale tips" : "The crowd changes", "", t.turn, scene.turnAt !== undefined);
+    if (turns(scene)) field("turnAt", scene.act === "price" ? "The price moves" : scene.act === "scale" ? "The scale tips" : scene.act === "clash" ? "They collide" : "The crowd changes", "", t.turn, scene.turnAt !== undefined);
   } else if (scene.type === "dive") field("diveAt", "Into the screen", "", diveTimes(scene).go, true);
 
   for (const l of scene.layers)

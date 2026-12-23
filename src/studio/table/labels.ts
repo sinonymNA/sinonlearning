@@ -34,7 +34,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
   const all = new Map(ends.flatMap(([, m]) => [...m])), many = all.size; let tags: (Tag & { ax: number; ay: number; x: number; y: number })[] = [];
   for (const less of [1, 0.88, 0.77]) { // too many for the picture: a size smaller, and again
   tags = []; let settled = false;
-  const most = (many > 6 ? 0.82 : 1) * less, widest = (tall ? 280 : many > 5 ? 250 : 330) * k * (s.act === "stacks" && s.parts.length > 5 ? 0.8 : 1);
+  const most = (s.act === "voyage" ? (many > 3 ? 0.74 : 0.86) : many > 6 ? 0.82 : 1) * less, widest = (tall ? 280 : many > 5 ? 250 : 330) * k * (s.act === "stacks" && s.parts.length > 5 ? 0.8 : 1);
   // Those that stand in a row share its width.
   const row = s.act === "stacks" || (s.act === "split" && things[s.thing].cut === "strips") ? many : s.act === "pass" ? (tall && many > 3 ? Math.ceil(many / 2) : many) : 1, share = (W - 2 * margin * k) / row - 14 * k - 34 * k;
   for (const [key, l] of all) {

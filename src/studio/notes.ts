@@ -70,7 +70,7 @@ export function notesFor(sb: Storyboard): Note[] {
     if (s.type === "econ") for (const n of econNotes(sb, s)) add(s, n.kind, n.text);
     if (s.type !== "econ" && i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
-    if (s.type === "tabletop") for (const n of tableNotes(s)) add(s, n.kind, n.text);
+    if (s.type === "tabletop") for (const n of tableNotes(s, storyAt(sb, i).year)) add(s, n.kind, n.text);
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");
     if (s.type === "dataCallout" && s.chartPoints && !s.chartLabel) add(s, "Proof", "This chart has no source.");

@@ -10,7 +10,7 @@ import { tableExamples } from '../src/studio/table/examples.ts'
 import { lookIds } from '../src/studio/table/schema.ts'
 const args = process.argv.slice(2), take = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args.splice(i, 2)[1] }
 const ids = take('ids', '').split(',').filter(Boolean), looks = take('looks', 'toys').replace('all', lookIds.join()).split(','), shape = take('shape', '16:9'), ats = take('at', '0.97').split(',').map(Number), fonts = take('fonts', 'chunky'), width = Number(take('width', shape === '16:9' ? 620 : 380)), cols = take('cols', '3'), host = take('host', ''), [url, out] = args
-const picked = tableExamples.filter((e) => !ids.length || ids.includes(e.id)), scenes = looks.flatMap((look) => picked.map((e) => blankScene('tabletop', { parts: [], ...e.scene, invented: true, look, transition: 'cut' })))
+const picked = tableExamples.filter((e) => !ids.length || ids.includes(e.id)), scenes = looks.flatMap((look) => picked.map((e) => blankScene('tabletop', { parts: [], invented: true, ...e.scene, look, transition: 'cut' })))
 const read = parseStoryboard({ meta: { title: 'Table', ...(host ? { host: JSON.parse(host) } : {}), fonts, soundEffects: false, transition: 'cut' }, scenes }); if (!read.ok) throw new Error(read.errors.join('\n'))
 const sb = withAspect(read.storyboard, shape)
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' }), page = await browser.newPage({ viewport: { width: 1500, height: shape === '16:9' ? 1000 : 1250 } })

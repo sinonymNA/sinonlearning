@@ -17,7 +17,7 @@ export type Chart = { key: string; w: number; d: number; stops: { at: Pt; port: 
 const RAD = Math.PI / 180, north = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-72, Math.min(80, lat)) * RAD) / 2)) / RAD;
 // The board suits the journey: long and low for a crossing, deep for a way south.
 function boardFor(aspect: number, across: number, down: number): Pt {
-  const [most, least, deep, thin] = aspect < 0.9 ? [4.7, 4.7, 6.3, 3.3] : aspect > 1.2 ? [8.2, 5.6, 4.7, 4.1] : [6.2, 5, 4.9, 4], want = (across / 0.72 / Math.max(1e-6, down / 0.6)); // width to depth
+  const [most, least, deep, thin] = aspect < 0.9 ? [4.7, 4.7, 5.2, 3.6] : aspect > 1.2 ? [8.4, 7.4, 4.6, 4.1] : [6.2, 5, 4.9, 4], want = (across / 0.72 / Math.max(1e-6, down / 0.6)); // width to depth
   return want > most / deep ? [most, Math.max(thin, most / want)] : [Math.max(least, deep * want), deep];
 }
 // A coast that runs over the date line stays in one piece, and one that goes all the way round is closed under the pole.
@@ -122,7 +122,7 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
   const open = new Uint8Array(nx * nz); // water by name, whatever the saw did
   for (const [p, q] of [...straits, ...canals.filter(([re]) => names.some((n) => re.test(n))).map((c) => c[1])]) for (const turn of [-360, 0, 360]) {
     const [m, n] = [at([p[0] + turn, p[1]]), at([q[0] + turn, q[1]])]; if (!inBox(m, w, d) && !inBox(n, w, d)) continue;
-    const steps = Math.ceil(Math.hypot(n[0] - m[0], n[1] - m[1]) / cell) * 2 + 1; for (let s = 0; s <= steps; s++) { const x = m[0] + ((n[0] - m[0]) * s) / steps, z = m[1] + ((n[1] - m[1]) * s) / steps; if (inBox([x, z], w, d)) open[cz(z) * nx + cx(x)] = 1; }
+    const steps = Math.ceil(Math.hypot(n[0] - m[0], n[1] - m[1]) / cell) * 2 + 1; let was = -1; for (let s = 0; s <= steps; s++) { const x = m[0] + ((n[0] - m[0]) * s) / steps, z = m[1] + ((n[1] - m[1]) * s) / steps; if (!inBox([x, z], w, d)) continue; const i = cx(x), j = cz(z); open[j * nx + i] = 1; if (was >= 0 && was % nx !== i && Math.floor(was / nx) !== j) open[j * nx + (was % nx)] = 1; was = j * nx + i; }
   }
   const wetCell = (i: number, j: number) => { const k = j * nx + i; return !dry[k] || !!open[k]; }, wetAt = (x: number, z: number) => wetCell(cx(x), cz(z));
   // How near the shore: a ship keeps off it where it can.
@@ -143,6 +143,7 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
       const [i, j] = [k % nx, Math.floor(k / nx)], me = best[k];
       for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
         const [a, b] = [i + u, j + v]; if ((!u && !v) || a < 0 || b < 0 || a >= nx || b >= nz) continue;
+        if (how === "ship" && u && v && !(wetCell(i + u, j) && wetCell(i, j + v))) continue; // not between two corners of land
         const n = b * nx + a, c = me + cost(n) * (u && v ? Math.SQRT2 : 1) + (change && wetCell(a, b) !== wetCell(i, j) ? change : 0);
         if (c < best[n] - 1e-9) { best[n] = c; came[n] = k; const e = c + Math.hypot(a - (end % nx), b - Math.floor(end / nx)); let q = heap.length; heap.push([e, n]); while (q > 0) { const up = (q - 1) >> 1; if (heap[up][0] <= e) break; heap[q] = heap[up]; q = up; } heap[q] = [e, n]; }
       }
@@ -166,6 +167,16 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
     if (how === "ship") for (let r = 0; r < 5; r++) {
       if (r) for (let k = 2; k < points.length - 2; k++) points[k] = [0, 1].map((q) => (points[k - 2][q] + points[k - 1][q] + points[k][q] + points[k + 1][q] + points[k + 2][q]) / 5) as Pt;
       let dryOnes = 0; points.forEach((p, k) => { if (k && k < points.length - 1 && !kindAt(p)) { const q = near(p, true); if (q) { points[k] = q; dryOnes++; } } }); if (!dryOnes) break;
+    }
+    // Two points at sea can still have the tip of a cape between them. There the line goes back to the way that was found, which never touches land.
+    if (how === "ship") {
+      const runs = (a: Pt, b: Pt) => { for (let i = 1; i < 10; i++) if (!kindAt([a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10])) return false; return true; }, nearest = (p: Pt) => { let best = 0, far = Infinity; raw.forEach((q, i) => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < far) { far = e; best = i; } }); return best; };
+      for (let k = points.length - 1; k > 0; k--) {
+        if (runs(points[k - 1], points[k])) continue;
+        // Wide enough that it joins the found way where both ends reach it over water.
+        let [lo, hi] = [k - 1, k]; while ((lo > 0 && !runs(points[lo], raw[nearest(points[lo])])) || (hi < points.length - 1 && !runs(raw[nearest(points[hi])], points[hi]))) { if (lo > 0) lo--; if (hi < points.length - 1) hi++; if (hi - lo > 40) break; }
+        points.splice(lo + 1, hi - lo - 1, ...raw.slice(nearest(points[lo]), nearest(points[hi]) + 1)); k = lo + 1;
+      }
     }
     const along = [0]; for (let k = 1; k < points.length; k++) along.push(along[k - 1] + Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]));
     const wet = points.map((p) => (how === "ship" ? true : how === "land" ? false : kindAt(p)));

@@ -1,9 +1,28 @@
 // What a careful friend would say about a tabletop scene before it is filmed.
 import { things } from "./things.ts";
 import { figure, sharesOf, turns, type Table } from "./acts.ts";
+import { fighterOf, winnerOf } from "./history.ts";
 
-export function tableNotes(s: Table): { kind: "Missing" | "Proof" | "Pace"; text: string }[] {
+// What toys would make light of.
+const grave = /\b(enslaved?|slaves?|slave (trade|ship)|slavery|middle passage|human cargo|genocide|holocaust|massacres?|famine|starvation|ethnic cleansing|trail of tears|lynch\w*|death (march|camp)|concentration camp)\b/i, mass = /\b(genocide|holocaust|massacres?|ethnic cleansing|lynch\w*)\b/i;
+// Nothing of the kind was there before this year.
+const since: Partial<Record<Table["ride"], [number, string]>> = { steamship: [1807, "Steamships"], train: [1825, "Railways for passengers"], ship: [1956, "Container ships"] }, armed: Partial<Record<ReturnType<typeof fighterOf>, [number, string]>> = { trooper: [1915, "Steel helmets like these"], redcoat: [1645, "Red coats"], musketeer: [1500, "Muskets"] };
+
+export function tableNotes(s: Table & { narrationText?: string }, year?: number): { kind: "Missing" | "Proof" | "Pace" | "Flow"; text: string }[] {
   const out: ReturnType<typeof tableNotes> = [], miss = (text: string) => out.push({ kind: "Missing", text }), real = s.parts.filter((p) => p.amount > 0);
+  const shown = [s.headline, ...s.parts.flatMap((p) => [p.label, p.note])].join(" "), told = `${shown} ${s.narrationText ?? ""}`;
+  if (grave.test(shown) || (s.act === "voyage" ? grave : mass).test(told)) out.push({ kind: "Flow", text: "Toys on a table make light of this. Tell it with a map, a document, a photograph or somebody’s own words." });
+  if (s.act === "voyage") {
+    if (s.parts.filter((p) => p.label.trim() || p.coords).length < 2) miss("A journey needs at least two stops.");
+    const [from, what] = since[s.ride] ?? []; if (from && year !== undefined && year < from) out.push({ kind: "Proof", text: `${what} came after ${from}, and this story is in ${year}. Pick something older to travel by.` });
+  }
+  if (s.act === "clash") {
+    if (s.parts.filter((p) => p.label.trim()).length < 2) miss("Two sides meet here. Give both of them a name.");
+    if (s.parts.length > 2) miss("Only the first two sides take the field. The others are left out.");
+    if (winnerOf(s) < 0 && s.tips !== "even") miss("Who wins? Without an answer both sides step back.");
+    if (s.parts.slice(0, 2).filter((p) => p.amount > 0).length === 1) out.push({ kind: "Proof", text: "One side has a number and the other does not, so both are drawn alike. Fill in the other, or take this one out." });
+    if (s.ground !== "sea") for (const i of [0, 1]) { const [from, what] = armed[fighterOf(s, i)] ?? []; if (s.parts[i] && from && year !== undefined && year < from) { out.push({ kind: "Proof", text: `${what} came after ${from}, and this story is in ${year}. Dress ${s.parts[i].label || "this side"} as somebody older.` }); break; } }
+  }
   if (s.act === "split") {
     const { list } = sharesOf(s);
     if (list.length < 2) miss("Nothing to share out yet. Give at least two parts an amount.");

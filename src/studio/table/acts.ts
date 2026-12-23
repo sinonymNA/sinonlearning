@@ -191,7 +191,7 @@ function thingsAt(s: Table, time: number, aspect: number): Stage {
 // whole figure is, all from 0 to 1 of the picture.
 export function spotOf(s: Table, aspect: number): { x: number; foot: number; tall: number } | null {
   if (!s.host || !s.side) return null;
-  const pie = s.act === "split" && things[s.thing].cut === "pie", spot = aspect < 0.9 ? { x: 0.2, foot: 0.8, tall: 0.2 } : aspect > 1.2 ? { x: pie ? 0.15 : 0.12, foot: 0.9, tall: pie ? 0.37 : 0.58 } : { x: 0.14, foot: 0.86, tall: 0.4 };
+  const pie = s.act === "split" && things[s.thing].cut === "pie", spot = aspect < 0.9 ? (s.act === "voyage" || s.act === "clash" ? { x: 0.24, foot: 0.82, tall: 0.29 } : { x: 0.2, foot: 0.805, tall: 0.22 }) : aspect > 1.2 ? { x: pie ? 0.15 : 0.12, foot: 0.9, tall: pie ? 0.37 : 0.58 } : { x: 0.14, foot: 0.86, tall: 0.4 };
   return s.side === "left" ? spot : { ...spot, x: 1 - spot.x };
 }
 // What the host does by itself: it looks on, points at the first thing that
@@ -224,7 +224,7 @@ const plainRoom = (s: Table, aspect: number): Room => { const words = s.headline
 export function roomFor(s: Table, aspect: number): Room {
   const r = plainRoom(s, aspect), spot = spotOf(s, aspect);
   if (!spot) return r;
-  if (aspect < 0.9) return { ...r, b: spot.foot - spot.tall - 0.015 };
+  if (aspect < 0.9) return { ...r, b: spot.foot - spot.tall * (s.act === "voyage" || s.act === "clash" ? 0.68 : 1) - 0.015 }; // a board may reach behind the author, a pile of coins may not
   const wide = (spot.tall / aspect) * 0.29 + 0.012; // the arms reach out this far
   return s.side === "left" ? { ...r, l: Math.max(r.l, spot.x + wide) } : { ...r, r: Math.min(r.r, spot.x - wide) };
 }

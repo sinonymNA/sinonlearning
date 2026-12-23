@@ -110,11 +110,21 @@ export function TabletopScene({ scene: alone }: { scene: SceneOf<"tabletop"> }) 
   const stage = stageAt(scene, seconds, W / H), cam = camAt(scene, seconds, W / H), tags = tagsFor(scene, f, W, H, l.edge), dress = useMemo(() => ({ ink: l.ink, accent: l.accent, onAccent: l.onAccent, card: l.card, onCard: l.cardInk }), [l]);
   const me = stage.me, meTall = me ? (me.tall * H * ME.h) / ME.tall : 0;
   const each = scene.act === "clash" ? musterOf(scene, W / H).each : 0;
-  const foot = [each > 0 && `One figure stands for about ${each.toLocaleString("en-US")}`, scene.invented && "Illustrative example", scene.source.trim() && `Source: ${scene.source.trim()}`].filter(Boolean).join("   ");
+  const foot = [each > 1 && `Each ${scene.ground === "sea" ? "ship" : "figure"} here stands for about ${each.toLocaleString("en-US")}`, scene.invented && "Illustrative example", scene.source.trim() && `Source: ${scene.source.trim()}`].filter(Boolean).join(" · ");
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${l.back[0]}, ${l.floor ?? l.back[1]})`, overflow: "hidden" }}>
       {up && <Picture3 scene={scene} seconds={seconds} look={look} />}
       {me && scene.host && <Me host={scene.host} acting={me.acting} height={meTall} flip={me.flip} print={look === "banknote" ? [l.ink, l.card] : undefined} edge={look === "collage" ? "#FFFAF0" : look === "banknote" ? l.card : null} inked={look === "comic" ? "#111111" : undefined} style={{ position: "absolute", left: me.x * W - (meTall * ME.w) / ME.h / 2, top: me.foot * H - (meTall * ME.foot) / ME.h }} />}
+      {scene.act === "voyage" && (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>
+          {stage.labels.map((x) => {
+            // A name that had to make room keeps a line to its pin.
+            const tag = tags.get(x.key); if (!tag || x.show < 0.9) return null;
+            const [px, py] = seen(cam, [x.at[0], x.at[1] - 0.17, x.at[2]]).map((v, i) => v * [W, H, 1][i]), [ax, ay] = seen(cam, x.at).map((v, i) => v * [W, H, 1][i]), cx = ax + tag.dx, cy = ay + tag.dy, ex = Math.min(cx + tag.w / 2, Math.max(cx - tag.w / 2, px)), ey = Math.min(cy + tag.h / 2, Math.max(cy - tag.h / 2, py));
+            return Math.hypot(ex - px, ey - py) < 16 * k ? null : <path key={x.key} d={`M${px},${py} L${ex},${ey}`} stroke={look === "studio" ? "#F2F5FA" : "#1B2A2C"} strokeWidth={4 * k} strokeLinecap="round" fill="none" />;
+          })}
+        </svg>
+      )}
       <Dressed colors={dress}>
         {stage.labels.map((x, i) => {
           const tag = tags.get(x.key); if (!tag) return null;

@@ -14,7 +14,7 @@ const noise = (x, y, z) => {
   return n * 2 - 1;
 };
 const GOLD = new Set(["#E7B33C", "#F5D27A", "#EDB92E", "#F7D980", "#C9921D"]), GLASS = new Set(["#BFE3EE", "#7CC8F2"]), CRUMB = new Set(["#F6E3BA", "#7F4630", "#E8B574", "#F3DDAE", "#F4E4B4"]);
-const DULL = new Set(["#33241C", "#46332A", "#5A3320"]); // hair takes no shine
+const DULL = new Set(["#3B8CBD", "#79BDD8", "#BFE1EE", "#F0DBA4", "#8FB96A", "#E6C684", "#EDF3F6", "#A9B96E", "#33241C", "#46332A", "#5A3320"]); // hair takes no shine
 const finish = (color) => (GOLD.has(color) ? 1 : GLASS.has(color) ? 0.5 : DULL.has(color) ? 0.12 : 0); // 1: metal, one half: glass
 
 export class Bench {

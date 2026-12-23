@@ -8,7 +8,7 @@ import { EARLY, landOnWords, namedAt, narrationTimes } from "./moments.ts";
 import { parseStoryboard, storyboardSchema, type Scene, type Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
 import { goesWith } from "./table/labels.ts";
-import { acts, lookIds, type Act } from "./table/schema.ts";
+import { acts, lookIds, type Act, groundIds, rideIds } from "./table/schema.ts";
 import { folkFor, thingFor } from "./table/things.ts";
 import { themes, type Theme } from "./themes.ts";
 import { tidyBoard } from "./tidy.ts";
@@ -92,17 +92,21 @@ function pictureLinks(v: unknown): void {
 // A chatbot says "$4.50", "hamburger" and "before/after". The table wants a
 // number, one of its own things and one of its acts.
 const said = (v: unknown) => { const n = typeof v === "string" ? parseFloat(v.replace(/[^0-9.\-]/g, "")) * (/\btrillion|\dt\b/i.test(v) ? 1e12 : /\bbillion|\db\b/i.test(v) ? 1e9 : /\bmillion|\dm\b/i.test(v) ? 1e6 : /\bthousand|\dk\b/i.test(v) ? 1e3 : 1) : v; return typeof n === "number" && Number.isFinite(n) ? Math.abs(n) : undefined; };
-const actWords: [Act, RegExp][] = [["split", /split|slice|cut|share|breakdown|pie|divide/], ["pass", /pass|chain|hand|journey|supply line/], ["crowd", /crowd|market|demand|shortage|queue|line up/], ["scale", /scale|balance|weigh|trade.?off|choice/], ["price", /price|change|rise|fall|before|inflat/], ["stacks", /stack|pile|compare|bar|tower|column/], ["show", /show|hero|intro|open|object/]];
+const actWords: [Act, RegExp][] = [["voyage", /voyage|journey|sail|travel|route|expedition|crossing|caravan/], ["clash", /clash|battle|fight|armies|fleets|siege|duel|two sides/], ["split", /split|slice|cut|share|breakdown|pie|divide/], ["pass", /pass|chain|hand|supply line/], ["crowd", /crowd|market|demand|shortage|queue|line up/], ["scale", /scale|balance|weigh|trade.?off|choice/], ["price", /price|change|rise|fall|before|inflat/], ["stacks", /stack|pile|compare|bar|tower|column/], ["show", /show|hero|intro|open|object/]];
+const grounds: [string, RegExp][] = [["sea", /sea|ocean|water|naval|lake|harbo/], ["sand", /sand|desert/], ["snow", /snow|ice|winter/], ["wall", /wall|castle|siege|city|fort/], ["field", /./]];
 function setTable(s: Raw): void {
   if (s.act !== undefined && !(acts as readonly unknown[]).includes(s.act)) s.act = actWords.find(([, w]) => w.test(String(s.act).toLowerCase()))?.[0] ?? "show";
   for (const k of ["from", "to", "goods", "goodsThen", "buyers", "buyersThen"]) if (k in s) { const n = said(s[k]); if (n === undefined) delete s[k]; else s[k] = /goods|buyers/.test(k) ? Math.round(n) : n; }
   const dress = (x: Raw) => { for (const [k, f] of [["thing", thingFor], ["who", folkFor]] as const) if (k in x) { const id = f(String(x[k] ?? "")); if (id) x[k] = id; else delete x[k]; } };
   dress(s);
   if (typeof s.number === "number") s.number = String(s.number);
+  if (!Array.isArray(s.parts)) for (const k of ["stops", "sides"]) if (Array.isArray(s[k])) { s.parts = s[k]; delete s[k]; }
+  if (s.ride !== undefined && !(rideIds as readonly unknown[]).includes(s.ride)) { const id = thingFor(String(s.ride)); s.ride = id && (rideIds as readonly string[]).includes(id) ? id : "auto"; }
+  if (s.ground !== undefined && !(groundIds as readonly unknown[]).includes(s.ground)) s.ground = grounds.find(([, w]) => w.test(String(s.ground).toLowerCase()))?.[0] ?? "field";
   if (Array.isArray(s.parts)) {
     s.parts = s.parts.map((p) => (typeof p === "string" ? { label: p } : p)).filter(isRaw);
-    for (const p of s.parts as Raw[]) { p.label ??= p.name ?? ""; if (s.unit === undefined && typeof p.amount === "string") { if (/%/.test(p.amount)) { s.unit = ""; s.after ??= "%"; } } const n = said(p.amount ?? p.value); if (n === undefined) delete p.amount; else p.amount = n; dress(p); }
-    if (!s.thing && s.act !== "stacks") { const first = (s.parts as Raw[]).find((p) => p.thing); if (first) s.thing = first.thing; }
+    for (const p of s.parts as Raw[]) { p.label ??= p.name ?? ""; if (s.unit === undefined && typeof p.amount === "string") { if (/%/.test(p.amount)) { s.unit = ""; s.after ??= "%"; } } const n = said(p.amount ?? p.value); if (n === undefined) delete p.amount; else p.amount = n; dress(p); if (s.act === "voyage" && Array.isArray(p.coords) && !(p.coords.length === 2 && p.coords.every((n) => typeof n === "number" && Number.isFinite(n)) && Math.abs(p.coords[0]) <= 180 && Math.abs(p.coords[1]) <= 85)) delete p.coords; }
+    if (!s.thing && s.act !== "stacks" && s.act !== "voyage" && s.act !== "clash") { const first = (s.parts as Raw[]).find((p) => p.thing); if (first) s.thing = first.thing; }
   }
 }
 

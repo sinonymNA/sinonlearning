@@ -232,7 +232,83 @@ Salvador|-38.5|-12.97
 Brasilia|-47.88|-15.79
 Sydney|151.21|-33.87
 Melbourne|144.96|-37.81
-Auckland|174.76|-36.85`;
+Auckland|174.76|-36.85
+Antioch,Antakya|36.16|36.2
+Caffa,Kaffa,Feodosia|35.38|45.03
+Quanzhou,Zaitun|118.59|24.87
+Ningbo|121.55|29.87
+Fuzhou|119.3|26.08
+Palos|-6.89|37.23
+Cadiz|-6.29|36.53
+Trafalgar|-6.03|36.18
+Gibraltar|-5.35|36.14
+Acapulco|-99.88|16.85
+Plymouth|-4.14|50.37
+Bristol|-2.59|51.45
+Portsmouth|-1.09|50.8
+Southampton|-1.4|50.9
+Hastings|0.57|50.85
+Dover|1.31|51.13
+Dunkirk|2.38|51.03
+Cherbourg|-1.62|49.64
+Queenstown,Cobh|-8.3|51.85
+Cape of Good Hope|18.47|-34.36
+Cape Horn|-67.27|-55.98
+Saint Helena,St Helena|-5.7|-15.96
+Santo Domingo|-69.93|18.48
+Hispaniola|-71|19
+San Salvador Island|-74.5|24.05
+Nassau|-77.34|25.06
+Port Royal|-76.84|17.94
+Barbados|-59.55|13.17
+Canary Islands,Canaries|-15.6|28.1
+Azores|-25.7|37.75
+Madeira|-16.95|32.75
+Cape Verde Islands|-23.6|15.1
+Sao Tome|6.73|0.34
+Messina|15.55|38.19
+Palermo|13.36|38.12
+Malta|14.5|35.9
+Crete|24.9|35.24
+Rhodes|28.22|36.44
+Acre|35.08|32.93
+Jaffa|34.75|32.05
+Trebizond,Trabzon|39.72|41
+Merv|62.19|37.66
+Sarai|47.44|47.2
+Balkh|66.9|36.76
+Lubeck|10.69|53.87
+Bergen|5.32|60.39
+Suez Canal|32.3|30.6
+Panama Canal|-79.7|9.1
+Mocha|43.25|13.32
+Siraf|52.34|27.67
+Sijilmasa|-4.28|31.28
+Malindi|40.12|-3.22
+Sofala|34.75|-20.15
+Colombo|79.85|6.93
+Galle|80.22|6.03
+Cochin,Kochi|76.26|9.97
+Surat|72.83|21.17
+Palembang|104.75|-2.98
+Banda Islands|129.9|-4.53
+Spice Islands,Moluccas,Maluku,Ternate|127.38|0.79
+Botany Bay|151.22|-34
+Tahiti|-149.45|-17.65
+Easter Island,Rapa Nui|-109.35|-27.12
+Guam|144.79|13.44
+Midway Atoll,Midway Island|-177.37|28.21
+Hawaii|-155.5|19.6
+Halifax|-63.57|44.65
+Newfoundland|-56|48.5
+L'Anse aux Meadows|-55.53|51.6
+Nantucket|-70.1|41.28
+Provincetown,Cape Cod|-70.18|42.06
+Omaha|-95.94|41.26
+Promontory Summit|-112.55|41.62
+Sacramento|-121.49|38.58
+Oregon City|-122.61|45.36
+Fort Laramie|-104.56|42.21`;
 
 // Words a script uses for a country, to the name in the map data. Former
 // states (the USSR, the Ottoman Empire) are left out: their borders were not

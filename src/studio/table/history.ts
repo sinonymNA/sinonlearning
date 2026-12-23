@@ -53,32 +53,33 @@ export function voyageAt(s: Table, t: number, times: { parts: number[] }, out: S
 export const sideColours = ["#2F6FB5", "#C8362B"] as const;
 const gunners = new Set<FolkId>(["musketeer", "redcoat", "trooper"]);
 export const fighterOf = (s: Table, i: number): FolkId => s.parts[i]?.who ?? folkFor(s.parts[i]?.label ?? "") ?? "soldier";
+export const mounted = (s: Table, i: number) => s.ground !== "sea" && (s.parts[i]?.thing === "horse" || fighterOf(s, i) === "rider");
 export const winnerOf = (s: Table): -1 | 0 | 1 => (s.tips === "left" ? 0 : s.tips === "right" ? 1 : s.tips === "even" ? -1 : s.parts[0]?.keep ? 0 : s.parts[1]?.keep ? 1 : -1);
 // How many figures each side gets. With numbers they stand in proportion, and
 // the picture says how many each stands for. Without, both sides look alike.
 export function musterOf(s: Table, aspect: number): { counts: [number, number]; each: number } {
-  const [a, b] = [s.parts[0]?.amount ?? 0, s.parts[1]?.amount ?? 0], sea = s.ground === "sea", horse = !sea && [0, 1].some((i) => fighterOf(s, i) === "rider"), tall = aspect < 0.9, most = sea ? (tall ? 4 : 6) : horse ? (tall ? 6 : 9) : tall ? 9 : 15;
-  if (!(a > 0 && b > 0)) { const n = sea ? (tall ? 2 : 3) : horse ? (tall ? 4 : 6) : tall ? 6 : 10; return { counts: [n, n], each: 0 }; }
+  const [a, b] = [s.parts[0]?.amount ?? 0, s.parts[1]?.amount ?? 0], sea = s.ground === "sea", horse = mounted(s, 0) || mounted(s, 1), tall = aspect < 0.9, most = sea ? (tall ? 6 : 9) : horse ? (tall ? 6 : 9) : tall ? 9 : 15;
+  if (!(a > 0 && b > 0)) { const n = sea ? (tall ? 4 : 6) : horse ? (tall ? 4 : 6) : tall ? 6 : 10; return { counts: [n, n], each: 0 }; }
   const want = Math.max(a, b) / most, ten = 10 ** Math.floor(Math.log10(want)), each = Math.max(1, [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * ten).find((k) => k >= want - 1e-9) ?? 10 * ten);
   return { counts: [Math.max(1, Math.round(a / each)), Math.max(1, Math.round(b / each))], each };
 }
-export const groundFor = (aspect: number): [number, number] => (aspect < 0.9 ? [4.9, 4.2] : aspect > 1.2 ? [8.6, 3.9] : [6.4, 4.1]);
+export const groundFor = (aspect: number): [number, number] => (aspect < 0.9 ? [4.9, 4.1] : aspect > 1.2 ? [8.6, 3.9] : [6.4, 4.1]);
 const chance = (i: number, n: number) => { const v = Math.sin(i * 127.1 + n * 311.7 + 7.3) * 43758.5453; return v - Math.floor(v); };
 
 export function clashAt(s: Table, t: number, times: { parts: number[]; turn: number }, aspect: number, out: Stage, { label, figure }: Kit) {
   const tall = aspect < 0.9, sea = s.ground === "sea", wall = s.ground === "wall", [W, D] = groundFor(aspect), { counts } = musterOf(s, aspect), won = winnerOf(s), v = t - times.turn, base = sea ? SEA - 0.04 : GROUND;
   out.board = { kind: "ground", ground: s.ground, w: W, d: D };
-  const kinds = [0, 1].map((i) => fighterOf(s, i)), guns = sea || kinds.some((k) => gunners.has(k)), open = (tall ? 0.7 : 1.35), meet = sea ? 0.75 : wall ? 0.4 : guns ? 0.62 : 0.3;
+  const kinds = [0, 1].map((i) => fighterOf(s, i)), guns = sea || kinds.some((k) => gunners.has(k)), apart = tall ? 0.7 : 1.35, meet = sea ? (tall ? 0.55 : 0.66) : wall ? 0.4 : guns ? 0.62 : 0.3;
   // One row, front to back, and the next behind it.
   for (const side of [0, 1] as const) {
-    const dir = side ? 1 : -1, who = kinds[side], ridden = !sea && who === "rider", ship: ThingId = (boats as readonly string[]).includes(s.parts[side]?.thing ?? "") ? s.parts[side].thing! : "sailship", n = counts[side], rows = Math.min(n, sea ? (tall ? 2 : 2) : ridden ? 3 : 4), size = sea ? (tall ? 0.42 : 0.5) : 0.74, sx = sea ? (tall ? 1.0 : 1.35) : ridden ? (tall ? 0.72 : 0.92) : tall ? 0.44 : 0.52, sz = sea ? 1.35 : ridden ? 0.92 : 0.66;
-    const cols = Math.ceil(n / rows), high = sea ? 1.05 : ridden ? 1.35 : 0.95; let middle = 0;
+    const dir = side ? 1 : -1, who = kinds[side], ridden = mounted(s, side), ship: ThingId = (boats as readonly string[]).includes(s.parts[side]?.thing ?? "") ? s.parts[side].thing! : "sailship", n = counts[side], rows = Math.min(n, sea ? 3 : ridden ? 3 : 4), size = sea ? (tall ? 0.33 : 0.38) : 0.74, sx = sea ? (tall ? 0.78 : 0.95) : ridden ? (tall ? 0.72 : 0.92) : tall ? 0.44 : 0.52, sz = sea ? 1.05 : ridden ? 0.92 : 0.66;
+    const cols = Math.ceil(n / rows), high = sea ? 0.85 : ridden ? 1.35 : 0.95, space = W / 2 - 0.12 - (sea ? 1.35 * size : ridden ? 0.6 : 0.3) - (cols - 1) * sx, away = clamp(space - meet, 0, tall ? 0.75 : 1.25), open = Math.max(meet, Math.min(apart, space)); let middle = 0; // the beaten side backs off as far as there is ground
     for (let i = 0; i < n; i++) {
       const j = Math.floor(i / rows), inCol = Math.min(rows, n - j * rows), r = (i % rows) - (inCol - 1) / 2, z0 = r * sz + (j % 2 ? 0.1 : -0.06) + (chance(i, side) - 0.5) * 0.1, seed = i + side * 40, lost = won >= 0 && won !== side, falls = lost && chance(seed, 3) < 0.55, fallAt = 0.35 + chance(seed, 4) * 1.4;
       const defends = wall && side === 1, held = Math.max(0, v - 1.5), beat = ease(held / 0.9);
       let gap = v < -0.6 ? open : v < 0 ? mix(open, meet, ease((v + 0.6) / 0.6)) : meet;
       if (defends) gap = j ? 0.86 : 0.3;
-      if (won < 0) gap = defends ? gap : mix(gap, open, beat); else if (won === side) gap -= beat * (defends ? 0 : wall ? 0.5 : 0.55); else if (!falls) gap += beat * (tall ? 0.75 : 1.25);
+      if (won < 0) gap = defends ? gap : mix(gap, open, beat); else if (won === side) gap -= beat * (defends ? 0 : wall ? 0.5 : 0.55); else if (!falls) gap += beat * away;
       const depth = defends && !j ? 0 : (defends ? j - 1 : j) * sx, x = dir * (gap + depth), late = 0.12 + j * 0.07 + (i % rows) * 0.05, a = ease((t - late) / 0.9), press = v > -0.05 && v < 1.5 ? 1 : 0, bounce = press * Math.abs(Math.sin(v * 9 + seed * 1.7)) * (j ? 0.05 : 0.11) + (won === side && held > 0.3 ? Math.abs(Math.sin((held - 0.3) * 6 + seed)) * 0.14 * clamp(2.4 - held) : 0);
       if (t <= late) continue;
       const top = defends && !j ? 0.86 : 0, tumble = falls ? clamp((v - fallAt) / 0.35) : 0, march = a < 1 || (v > -0.6 && v < 0) || (held > 0 && held < 0.9 && !falls) ? Math.abs(Math.sin(t * 9 + seed)) * 0.06 : 0;

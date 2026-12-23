@@ -11,11 +11,16 @@ export const lookIds = ["toys", "clay", "studio", "banknote", "collage", "comic"
 export type LookId = (typeof lookIds)[number];
 
 const count = (max: number) => z.number().int().min(0).max(max);
+export const rideIds = ["auto", "sailship", "junk", "steamship", "ship", "camel", "wagon", "horse", "train"] as const;
+export type TableRide = (typeof rideIds)[number];
+export const groundIds = ["field", "sand", "snow", "sea", "wall"] as const;
+export type TableGround = (typeof groundIds)[number];
+
 export const tablePartSchema = z.object({
   label: z.string().default(""),
   amount: z.number().min(0).max(1e13).default(0),
   who: z.enum(folkIds).optional(), // who stands there; left out, it follows from the label
-  thing: z.enum(thingIds).optional(),
+  thing: z.enum(thingIds).optional(), // what lies there; for a side in a fight its kind of ship, or a horse to ride
   note: z.string().default(""), // a few words under the number
   keep: z.boolean().default(false), // the share, stack or stop the story is about
   coords: z.tuple([z.number().min(-180).max(180), z.number().min(-85).max(85)]).optional(), // where a stop is; left out, it is looked up by its name
@@ -35,8 +40,8 @@ export const tabletopFields = {
   goods: count(12).default(4), goodsThen: count(12).optional(),
   buyers: count(20).default(8), buyersThen: count(20).optional(),
   tips: z.enum(["auto", "left", "right", "even"]).default("auto"),
-  ride: z.enum(["auto", "sailship", "junk", "steamship", "ship", "camel", "wagon", "horse", "train"]).default("auto"), // what makes the journey; auto: a ship at sea and a camel on land
-  ground: z.enum(["field", "sand", "snow", "sea", "wall"]).default("field"), // where two sides meet
+  ride: z.enum(rideIds).default("auto"), // what makes the journey; auto: a ship at sea and a camel on land
+  ground: z.enum(groundIds).default("field"), // where two sides meet
   turnAt: z.number().min(0).optional(), // when the price moves, the crowd grows or the scale tips
   you: z.enum(["auto", "left", "right", "off"]).default("auto"), // which side the author stands on, if they are in the film
   pose: z.enum(["auto", ...poses]).default("auto"), // auto: it reacts to what happens on the table
