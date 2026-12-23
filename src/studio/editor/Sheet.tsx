@@ -21,14 +21,14 @@ export function SheetView({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <div role="dialog" aria-label="Source sheet" className="absolute inset-0 z-10 flex flex-col bg-white">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2DACB] p-3">
+    <div role="dialog" aria-label="Source sheet" className="absolute inset-0 z-10 flex flex-col bg-[var(--paper)]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] p-3">
         {asked && <ChoiceField label="" value={answers ? "yes" : "no"} options={[["no", "For students"], ["yes", "With answers"]]} onChange={(v) => setAnswers(v === "yes")} />}
         <span className="flex-1" />
         <button type="button" className={lime} onClick={() => frame.current?.contentWindow?.print()}><Printer size={15} /> Print or save as PDF</button>
         <button type="button" className={iconButton} aria-label="Close the sheet" onClick={onClose}><X size={18} /></button>
       </div>
-      <iframe ref={frame} title="Source sheet" srcDoc={html} onLoad={fit} className="min-h-0 w-full flex-1 bg-white" />
+      <iframe ref={frame} title="Source sheet" srcDoc={html} onLoad={fit} className="min-h-0 w-full flex-1 bg-[var(--paper)]" />
     </div>
   );
 }

@@ -96,9 +96,9 @@ export function Commands({ outside, onClose }: { outside: Outside; onClose: () =
     list.current?.children[next]?.scrollIntoView({ block: "nearest" });
   };
   return (
-    <dialog ref={dialog} aria-label="Do anything" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="mx-auto mt-[max(4vh,1rem)] max-h-[80dvh] w-[min(560px,94vw)] overflow-hidden rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-[#2B2119]/40 lg:mt-[12vh]">
-      <div className="flex items-center gap-2 border-b border-[#E2DACB] px-4">
-        <Search size={18} className="shrink-0 text-[#9A3B26]" />
+    <dialog ref={dialog} aria-label="Do anything" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="mx-auto mt-[max(4vh,1rem)] max-h-[80dvh] w-[min(560px,94vw)] overflow-hidden rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--strong)]/40 lg:mt-[12vh]">
+      <div className="flex items-center gap-2 border-b border-[var(--line)] px-4">
+        <Search size={18} className="shrink-0 text-[var(--act-ink)]" />
         <input
           autoFocus role="combobox" aria-expanded aria-controls="commands" aria-activedescendant={shown.length ? `command-${at}` : undefined} aria-label="What do you want to do?" placeholder="Map of Boston, longer, tense music, gold coin…" value={query}
           onChange={(e) => { setQuery(e.target.value); setAt(0); }}
@@ -115,17 +115,17 @@ export function Commands({ outside, onClose }: { outside: Outside; onClose: () =
       <ul ref={list} id="commands" role="listbox" aria-label="Commands" className="max-h-[60dvh] overflow-y-auto p-2">
         {shown.map((c, i) => (
           <li key={c.group + c.name + i} id={`command-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => go(c)}
-            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-[15px] lg:min-h-0 lg:text-sm ${i === at ? "bg-[#F6EBD0] font-semibold" : ""}`}>
-            <span className="min-w-0 truncate">{c.name}</span> <span className="shrink-0 text-xs font-normal text-[#7A6D5C]">{c.group}</span>
+            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-[15px] lg:min-h-0 lg:text-sm ${i === at ? "bg-[var(--tint)] font-semibold" : ""}`}>
+            <span className="min-w-0 truncate">{c.name}</span> <span className="shrink-0 text-xs font-normal text-[var(--ink-2)]">{c.group}</span>
           </li>
         ))}
-        {!shown.length && <li className="px-3 py-4 text-sm text-[#6B5F50]">Nothing goes by that name. Try a place, a sound, a look or a thing.</li>}
+        {!shown.length && <li className="px-3 py-4 text-sm text-[var(--ink-2)]">Nothing goes by that name. Try a place, a sound, a look or a thing.</li>}
       </ul>
     </dialog>
   );
 }
 export const CommandsButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className={iconButton + " lg:!w-auto lg:gap-2 lg:border lg:border-[#D8CEBC] lg:px-3 lg:text-xs lg:font-semibold"} aria-label="Do anything" title="Do anything (Ctrl+K)" onClick={onClick}>
-    <Search size={18} className="lg:size-3.5" /> <span className="hidden lg:inline">Do anything</span> <kbd className="hidden font-sans text-[#6B5F50] lg:inline">Ctrl K</kbd>
+  <button type="button" className={iconButton + " lg:!w-auto lg:gap-2 lg:border lg:border-[var(--line)] lg:px-3 lg:text-xs lg:font-semibold"} aria-label="Do anything" title="Do anything (Ctrl+K)" onClick={onClick}>
+    <Search size={18} className="lg:size-3.5" /> <span className="hidden lg:inline">Do anything</span> <kbd className="hidden font-sans text-[var(--ink-2)] lg:inline">Ctrl K</kbd>
   </button>
 );

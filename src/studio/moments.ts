@@ -27,7 +27,7 @@ const tidy = (v: number) => Math.round(v * 100) / 100;
 const short = (text: string, n = 34) => (text.length > n ? text.slice(0, n - 1).trim() + "…" : text);
 const shapes = { circle: "Circle", underline: "Underline", arrow: "Arrow", curve: "Curved arrow", highlight: "Highlighter", cross: "Cross", box: "Box", scribble: "Scribble" } as const;
 const bareName = (l: Extract<Layer, { kind: "image" }>) => (l.mediaName ?? "").replace(/\.\w{2,5}$/, "").replace(/[-_]+/g, " ");
-export const layerTitle = (l: Layer) => (l.kind === "text" ? `“${short(l.text, 28)}”` : l.kind === "image" ? short(bareName(l) || "Picture") : l.kind === "mark" ? shapes[l.shape] : l.icon[0].toUpperCase() + l.icon.slice(1));
+export const layerTitle = (l: Layer) => (l.kind === "text" ? `“${short(l.text, 28)}”` : l.kind === "image" ? short(bareName(l) || "Picture") : l.kind === "mark" ? shapes[l.shape] : l.kind === "host" ? "You" : l.icon[0].toUpperCase() + l.icon.slice(1));
 
 export function momentsOf(scene: Scene, previous: Scene | null = null): Moment[] {
   const list: Moment[] = [];

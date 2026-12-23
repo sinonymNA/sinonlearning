@@ -15,7 +15,7 @@ import { titleOf } from "../Timeline";
 import { Rows } from "./ObjectForm";
 import { Amount, BindField, numberIn, small } from "./values";
 
-const fold = "rounded-lg border border-[#E2DACB] p-2", head = "min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0", box = "w-full rounded-lg border border-[#D8CEBC] bg-white px-2.5 py-2 font-mono text-base lg:py-1.5 lg:text-[13px]";
+const fold = "rounded-lg border border-[var(--line)] p-2", head = "min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0", box = "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-2 font-mono text-base lg:py-1.5 lg:text-[13px]";
 const Fold = ({ name, children, open }: { name: string; children: React.ReactNode; open?: boolean }) => <details className={fold} open={open}><summary className={head}>{name}</summary><div className="mt-2 space-y-2.5">{children}</div></details>;
 
 // Two columns typed or pasted from a sheet. A line that cannot be read is named.
@@ -33,8 +33,8 @@ export function TableField<X extends string | number>({ label, value, words, onC
     if (!wrong && rows.length) onChange(rows);
   };
   return (
-    <label className="block text-xs font-semibold text-[#6B5F50]">{label}
-      <textarea rows={Math.min(10, Math.max(4, value.length + 1))} spellCheck={false} className={box + " mt-1 text-[#1F1A15]"} value={draft ?? value.map(([a, b]) => `${a}, ${b ?? ""}`).join("\n")} onFocus={() => setDraft(value.map(([a, b]) => `${a}, ${b ?? ""}`).join("\n"))} onBlur={() => { if (!bad) setDraft(null); }} onChange={(e) => { setDraft(e.target.value); read(e.target.value); }} />
+    <label className="block text-xs font-semibold text-[var(--ink-2)]">{label}
+      <textarea rows={Math.min(10, Math.max(4, value.length + 1))} spellCheck={false} className={box + " mt-1 text-[var(--ink)]"} value={draft ?? value.map(([a, b]) => `${a}, ${b ?? ""}`).join("\n")} onFocus={() => setDraft(value.map(([a, b]) => `${a}, ${b ?? ""}`).join("\n"))} onBlur={() => { if (!bad) setDraft(null); }} onChange={(e) => { setDraft(e.target.value); read(e.target.value); }} />
       {bad && <span role="alert" className={warn}>{bad}. The picture keeps what it had.</span>}
     </label>
   );
@@ -63,7 +63,7 @@ export function GraphForm({ o, scenario }: { o: ObjOf<"graph">; scenario: string
         <ChoiceField label="Made from" value={c.points ? "table" : "sum"} options={[["sum", "An equation"], ["table", "A table"]]} onChange={(k) => put({ points: k === "table" ? (run?.pts.filter((_, i, l) => i % Math.ceil(l.length / 6) === 0).slice(0, 8).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as [number, number]) ?? [[0, 0], [1, 1]]) : undefined })} />
         {c.points ? <TableField label={`${o.across.name || "Across"}, ${(o.up.name || "up").toLowerCase()}`} words={false} value={c.points} onChange={(points) => put({ points: points as [number, number][] })} /> : (
           <>
-            <label className="block text-xs font-semibold text-[#6B5F50]">{c.of === "y" ? `${o.across.name || "Across"} at each ${(o.up.name || "height").toLowerCase()} P` : `${o.up.name || "Height"} at each ${(o.across.name || "distance").toLowerCase()} x`}<input className={box + " mt-1 text-[#1F1A15]"} spellCheck={false} value={c.formula} placeholder={`200 - 2 * ${v}`} onChange={(x) => put({ formula: x.target.value.slice(0, 300) })} /></label>
+            <label className="block text-xs font-semibold text-[var(--ink-2)]">{c.of === "y" ? `${o.across.name || "Across"} at each ${(o.up.name || "height").toLowerCase()} P` : `${o.up.name || "Height"} at each ${(o.across.name || "distance").toLowerCase()} x`}<input className={box + " mt-1 text-[var(--ink)]"} spellCheck={false} value={c.formula} placeholder={`200 - 2 * ${v}`} onChange={(x) => put({ formula: x.target.value.slice(0, 300) })} /></label>
             <ChoiceField label="It answers" value={c.of} options={[["y", "How many at each price"], ["x", "How high at each point"]]} onChange={(of) => put({ of })} />
           </>
         )}
@@ -77,7 +77,7 @@ export function GraphForm({ o, scenario }: { o: ObjOf<"graph">; scenario: string
   return (
     <>
       {(meet || m) && (
-        <dl data-testid="market" aria-label="What the graph works out to" className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-lg bg-[#F6F1E8] p-2.5 text-xs">
+        <dl data-testid="market" aria-label="What the graph works out to" className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-lg bg-[var(--sunk)] p-2.5 text-xs">
           {meet && <><dt>Where they meet</dt><dd className="text-right font-bold">{meet.kind === "one" ? `${sayX(meet.at[0])} at ${sayY(meet.at[1])}` : crossingWords(meet, (p) => `${sayX(p[0])} at ${sayY(p[1])}`)}</dd></>}
           {m && m.demanded !== null && o.rule !== "none" && <><dt>Wanted</dt><dd className="text-right font-bold">{sayX(m.demanded)}</dd><dt>Offered</dt><dd className="text-right font-bold">{sayX(m.supplied)}</dd><dt>Actually sold</dt><dd className="text-right font-bold">{sayX(m.traded)}</dd><dt>{(m.gap ?? 0) < 0 ? "Surplus" : "Shortage"}</dt><dd className="text-right font-bold">{sayX(Math.abs(m.gap ?? 0))}</dd></>}
           {m && m.tax !== 0 && <><dt>Buyers pay</dt><dd className="text-right font-bold">{sayY(m.pays)}</dd><dt>Sellers keep</dt><dd className="text-right font-bold">{sayY(m.gets)}</dd></>}
@@ -138,8 +138,8 @@ export function GraphMoves({ o, scene }: { o: ObjOf<"graph">; scene: EScene }) {
         <button type="button" className={button + " !px-2 !text-xs"} aria-expanded={what === "along"} disabled={!o.demand || !o.supply} onClick={() => setWhat(what === "along" ? null : "along")}>The price changes</button>
         <button type="button" className={button + " !px-2 !text-xs"} aria-expanded={what === "shift"} onClick={() => setWhat(what === "shift" ? null : "shift")}>A curve shifts</button>
       </div>
-      {what === "along" && <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5"><Amount label="The new price" value={to ?? (here === null ? 0 : Math.round(here * 100) / 100)} onChange={setTo} /><button type="button" className={primary + " w-full"} disabled={to === null} onClick={() => go(moveAlong(s.sb, scene.id, o.id, to!))}>Make the scene</button><p className={note}>Neither curve moves. Buyers and sellers move along their own curves to the new price.</p></div>}
-      {what === "shift" && <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5"><SelectField label="Which curve" value={which} options={o.curves.map((x) => [x.id, x.name || x.id] as const)} onChange={setWhich} /><Amount label={c?.of === "x" ? "Up by (below zero: down)" : "More at every price (below zero: fewer)"} value={by ?? 0} onChange={setBy} /><TextField label="Because" value={name} placeholder={`${c?.name || "The curve"} shifts`} onChange={setName} /><button type="button" className={primary + " w-full"} disabled={!by} onClick={() => go(shiftCurve(s.sb, scene.id, o.id, which, by!, name.trim() || `${c?.name || "The curve"} shifts`))}>Make the scene</button><p className={note}>The whole curve moves, and the old one stays behind as a faint line.</p></div>}
+      {what === "along" && <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5"><Amount label="The new price" value={to ?? (here === null ? 0 : Math.round(here * 100) / 100)} onChange={setTo} /><button type="button" className={primary + " w-full"} disabled={to === null} onClick={() => go(moveAlong(s.sb, scene.id, o.id, to!))}>Make the scene</button><p className={note}>Neither curve moves. Buyers and sellers move along their own curves to the new price.</p></div>}
+      {what === "shift" && <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5"><SelectField label="Which curve" value={which} options={o.curves.map((x) => [x.id, x.name || x.id] as const)} onChange={setWhich} /><Amount label={c?.of === "x" ? "Up by (below zero: down)" : "More at every price (below zero: fewer)"} value={by ?? 0} onChange={setBy} /><TextField label="Because" value={name} placeholder={`${c?.name || "The curve"} shifts`} onChange={setName} /><button type="button" className={primary + " w-full"} disabled={!by} onClick={() => go(shiftCurve(s.sb, scene.id, o.id, which, by!, name.trim() || `${c?.name || "The curve"} shifts`))}>Make the scene</button><p className={note}>The whole curve moves, and the old one stays behind as a faint line.</p></div>}
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function PeopleForm({ o, scenario }: { o: ObjOf<"people">; scenario: stri
     <>
       <SelectField label="Drawn as" value={o.view} options={peopleViews.map((v) => [v, peopleNames[v]] as const)} onChange={(view) => set({ view })} />
       <p className={note}>The same people in another shape. Use “Turn into…” to see one become the other.</p>
-      <p data-testid="spread" className="rounded-lg bg-[#F6F1E8] p-2.5 text-xs">Mean <b>{say(got.mean)}</b>, median <b>{say(got.median)}</b>{got.missing > 0 && <span className={warn}>. {got.missing} without a value, left out of both.</span>}{got.below > 0 && <span className={warn}>. {got.below} below zero, so shares of the whole can mislead.</span>}</p>
+      <p data-testid="spread" className="rounded-lg bg-[var(--sunk)] p-2.5 text-xs">Mean <b>{say(got.mean)}</b>, median <b>{say(got.median)}</b>{got.missing > 0 && <span className={warn}>. {got.missing} without a value, left out of both.</span>}{got.below > 0 && <span className={warn}>. {got.below} below zero, so shares of the whole can mislead.</span>}</p>
       <Rows list={o.list} name={(l) => `${books.text(l.name, scenario)}  ${books.say(l.value, scenario)}`} add="Add a person" onChange={(list, key) => set({ list }, "list" + (key ?? Math.random()))} make={(id) => ({ id, name: `Person ${o.list.length + 1}`, value: "$10" })}
         row={(l, put) => <><TextField label="Name" value={l.name} onChange={(name) => put({ name: name.slice(0, 60) })} /><BindField label="Amount" name={l.name} value={l.value} scenario={scenario} onChange={(value) => put({ value })} /><ColorField label="Colour" value={l.color} onChange={(color) => put({ color })} /><CheckField label="Light this one, and quieten the rest" checked={o.focus.includes(l.id)} onChange={(on) => set({ focus: on ? [...o.focus, l.id] : o.focus.filter((x) => x !== l.id) })} /></>} />
       {(o.view === "queue" || o.view === "schedule") && (o.price === undefined ? <button type="button" className={small} onClick={() => set({ price: "$50" })}>Set a price and see who buys</button> : <><BindField label="Price" value={o.price} scenario={scenario} onChange={(price) => set({ price })} /><button type="button" className={small} onClick={() => set({ price: undefined })}>No price</button></>)}

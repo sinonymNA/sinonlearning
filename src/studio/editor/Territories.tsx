@@ -42,11 +42,11 @@ function LandFinder({ lands, label, onPick }: { lands: Lands | null; label: stri
     <div>
       <TextField label={label} value={text} placeholder="France, Virginia, Scotland…" onChange={setText} />
       {text.trim().length > 1 && (
-        <ul className="mt-1 overflow-hidden rounded-lg border border-[#D8CEBC] bg-white">
+        <ul className="mt-1 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--paper)]">
           {found.map((x) => (
             <li key={x.token}>
-              <button type="button" className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[#F6F1E7] lg:min-h-0" onClick={() => { onPick(x.token); setText(""); }}>
-                {x.name} <span className="shrink-0 text-xs text-[#7A6D5C]">{x.where}</span>
+              <button type="button" className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[var(--sunk)] lg:min-h-0" onClick={() => { onPick(x.token); setText(""); }}>
+                {x.name} <span className="shrink-0 text-xs text-[var(--ink-2)]">{x.where}</span>
               </button>
             </li>
           ))}
@@ -69,12 +69,12 @@ function Territory({ scene, a, i, lands }: { scene: SceneOf<"map">; a: Area; i: 
   const sets = lands ? held(lands, a) : null, final = lands ? holdings(scene, lands)[i]?.at(-1)?.ids ?? [] : [], countries = new Set(final.map((x) => lands!.all[x].country)).size;
   const add = (step: number, token: string) => lands && put(withLand(lands, a, step, landIds(lands, [token]), true));
   const pick = (step: number) => (
-    <button type="button" aria-pressed={on === step} className={button + (on === step ? " !bg-[#F0BE4E]" : "")} onClick={() => (on === step ? stopPicking() : startPicking(i, step))}><MousePointerClick size={14} /> {on === step ? "Done" : "Pick land"}</button>
+    <button type="button" aria-pressed={on === step} className={button + (on === step ? " !bg-[var(--accent)]" : "")} onClick={() => (on === step ? stopPicking() : startPicking(i, step))}><MousePointerClick size={14} /> {on === step ? "Done" : "Pick land"}</button>
   );
   const lost = lands ? unknown(lands, [a.lands, ...a.steps.flatMap((s) => [s.add, s.drop])].flat()) : [];
   const byHand = a.points.length > 2 && !a.lands.length;
   return (
-    <div className="space-y-2.5 rounded-xl border border-[#E2DACB] p-2.5">
+    <div className="space-y-2.5 rounded-xl border border-[var(--line)] p-2.5">
       <div className="flex items-end gap-1">
         <TextField label={`Territory ${i + 1}`} value={a.label} placeholder="New France" onChange={(label) => put({ label }, "l")} />
         <YearField label="In the year" value={a.year} onChange={(year) => put({ year }, "y")} />
@@ -91,10 +91,10 @@ function Territory({ scene, a, i, lands }: { scene: SceneOf<"map">; a: Area; i: 
           <LandFinder lands={lands} label="Add land by name" onPick={(t) => add(-1, t)} />
         </>
       )}
-      {lost.length > 0 && <p className={note + " !text-[#9A3B26]"}>Not on the map: {lost.slice(0, 6).join(", ")}. Use today&apos;s name for it.</p>}
-      {a.steps.length > 0 && <p className="pt-1 text-xs font-semibold text-[#6B5F50]">Then it changes</p>}
+      {lost.length > 0 && <p className={note + " !text-[var(--act-ink)]"}>Not on the map: {lost.slice(0, 6).join(", ")}. Use today&apos;s name for it.</p>}
+      {a.steps.length > 0 && <p className="pt-1 text-xs font-semibold text-[var(--ink-2)]">Then it changes</p>}
       {a.steps.map((s, k) => (
-        <div key={k} className="space-y-2 border-l-2 border-[#F0BE4E] pl-2.5" data-testid={`step-${i}-${k}`}>
+        <div key={k} className="space-y-2 border-l-2 border-[var(--accent)] pl-2.5" data-testid={`step-${i}-${k}`}>
           <div className="flex items-end gap-1">
             <YearField label={`Change ${k + 1}`} value={s.year} onChange={(year) => put({ steps: a.steps.map((x, j) => (j === k ? { ...x, year } : x)) }, `s${k}`)} />
             {pick(k)}

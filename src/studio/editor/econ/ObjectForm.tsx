@@ -59,14 +59,14 @@ export function Rows<T extends { id: string }>({ list, name, onChange, make, row
     <div className="space-y-1.5">
       <ol className="space-y-1">
         {list.map((x, i) => (
-          <li key={x.id} className="rounded-lg border border-[#E2DACB]">
+          <li key={x.id} className="rounded-lg border border-[var(--line)]">
             <div className="flex items-center">
               <button type="button" aria-expanded={open === x.id} className="min-h-10 min-w-0 flex-1 cursor-pointer truncate px-2.5 text-left text-[13px] font-semibold lg:min-h-8" onClick={() => setOpen(open === x.id ? null : x.id)}>{name(x) || "No name"}</button>
               <button type="button" className={iconButton} aria-label={`Move ${name(x)} up`} disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
               <button type="button" className={iconButton} aria-label={`Move ${name(x)} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
               <button type="button" className={iconButton} aria-label={`Remove ${name(x)}`} onClick={() => onChange(list.filter((y) => y !== x))}><Trash2 size={14} /></button>
             </div>
-            {open === x.id && <div className="space-y-2 border-t border-[#EBE4D6] p-2">{row(x, (p) => onChange(list.map((y) => (y === x ? { ...y, ...p } : y)), x.id + Object.keys(p).join()))}</div>}
+            {open === x.id && <div className="space-y-2 border-t border-[var(--line)] p-2">{row(x, (p) => onChange(list.map((y) => (y === x ? { ...y, ...p } : y)), x.id + Object.keys(p).join()))}</div>}
           </li>
         ))}
       </ol>
@@ -142,7 +142,7 @@ function Content({ o, scenario }: { o: Obj; scenario: string }) {
     case "note": return (
       <>
         <TextField label="Words" rows={2} value={o.text} onChange={(text) => set({ text: text.slice(0, 400) })} />
-        <select aria-label="Put a number in the words" className="w-full rounded-lg border border-[#D8CEBC] bg-white px-2.5 py-2 text-base lg:py-1.5 lg:text-[13px]" value="" onChange={(e) => e.target.value && set({ text: `${o.text}${/\s$|^$/.test(o.text) ? "" : " "}{${e.target.value}}` })}>
+        <select aria-label="Put a number in the words" className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-2 text-base lg:py-1.5 lg:text-[13px]" value="" onChange={(e) => e.target.value && set({ text: `${o.text}${/\s$|^$/.test(o.text) ? "" : " "}{${e.target.value}}` })}>
           <option value="">Put a number in the words…</option>
           {econOf(sb).variables.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
@@ -214,14 +214,14 @@ function When({ o, scene }: { o: Obj; scene: EScene }) {
       <p className={note}>Press it, then drag it to where it should end up. The move starts at the playhead.</p>
       <button type="button" className={small} aria-expanded={fine} onClick={() => setFine(!fine)}>{fine ? "Hide the frames" : "Set it frame by frame"}</button>
       {fine && (
-        <div className="space-y-3 rounded-lg bg-[#F6F1E8] p-2.5" data-testid="frames">
+        <div className="space-y-3 rounded-lg bg-[var(--sunk)] p-2.5" data-testid="frames">
           <div className="flex gap-2">{frames(had ? "Change starts" : "Comes in", at, (v) => set({ at: v }))}{frames("Takes", long, (v) => set({ over: Math.max(0.05, v) }))}</div>
           <SelectField label="Easing" value={o.ease} options={eases.map((x) => [x, easeNames[x]] as const)} onChange={(ease) => set({ ease })} />
           {parts.map((p, i) => <div key={p.id} className="flex items-end gap-2">{frames(p.name.replace(/\{[^}]*\}/g, "…"), times[i], (v) => set((x) => withPartAt(x, p.id, v)))}</div>)}
           {o.keys.map((k, i) => {
             const spot = tall ? k.tall : k;
             return (
-              <div key={i} className="space-y-2 border-t border-[#E2DACB] pt-2">
+              <div key={i} className="space-y-2 border-t border-[var(--line)] pt-2">
                 <div className="flex items-center justify-between text-xs font-bold">Move {i + 1}<button type="button" className={iconButton} aria-label={`Remove move ${i + 1}`} onClick={() => set({ keys: o.keys.filter((_, n) => n !== i) })}><Trash2 size={14} /></button></div>
                 <div className="flex gap-2">{frames("Starts", k.at, (v) => key(i, { at: v }))}{frames("Takes", k.over, (v) => key(i, { over: v }))}</div>
                 <SelectField label="Easing" value={k.ease} options={eases.map((x) => [x, easeNames[x]] as const)} onChange={(ease) => key(i, { ease })} />
@@ -252,7 +252,7 @@ function Place({ o, scene }: { o: Obj; scene: EScene }) {
 
 export function ThingInspector({ scene }: { scene: EScene }) {
   const { sb, thing: o, things, setThing: set, select, update } = useStudio(), e = econOf(sb);
-  const back = <button type="button" className="mb-2 min-h-10 cursor-pointer text-xs font-semibold text-[#9A3B26] hover:underline lg:min-h-0" onClick={() => select(scene.id, null, false)}>‹ Back to the scene</button>;
+  const back = <button type="button" className="mb-2 min-h-10 cursor-pointer text-xs font-semibold text-[var(--act-ink)] hover:underline lg:min-h-0" onClick={() => select(scene.id, null, false)}>‹ Back to the scene</button>;
   if (!o) return <>{back}<h2 className="mb-2 text-[15px] font-bold">{things.length} things</h2><Tools scene={scene} ids={things} /><KeepButton scene={scene} ids={things} /><p className={note + " mt-3"}>Drag one and they all move. Shift and click adds or takes away.</p></>;
   const scenario = o.scenario ?? scene.scenario, many = scenesWith(sb, o.id);
   return (
@@ -265,7 +265,7 @@ export function ThingInspector({ scene }: { scene: EScene }) {
       <Section title="What it says"><Content o={o} scenario={scenario} />{(o.kind !== "prop" && e.scenarios.length > 0) && <ScenarioPicker econ={e} label="Reads its numbers from" value={scenario} onChange={(s) => set({ scenario: s === scene.scenario ? undefined : s })} />}</Section>
       <When o={o} scene={scene} />
       <Place o={o} scene={scene} />
-      <div className="border-t border-[#EBE4D6] py-3"><KeepButton scene={scene} ids={[o.id]} /></div>
+      <div className="border-t border-[var(--line)] py-3"><KeepButton scene={scene} ids={[o.id]} /></div>
       <Section title="Name" open={false}>
         <TextField label="What you call it" value={o.name} placeholder={thingName({ ...o, name: "" } as Obj)} onChange={(name) => update((x) => everywhere(x, o.id, (y) => ({ ...y, name: name.slice(0, 80) })), "name" + o.id)} />
         <p className={note}>{many > 1 ? `It is the same thing in ${many} scenes, so it moves from one to the next.` : "Copy this scene and it carries on into the copy."}</p>

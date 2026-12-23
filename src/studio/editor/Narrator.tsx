@@ -63,7 +63,7 @@ export function NarratorDesk() {
     <>
       {n.open && <Narrator />}
       {!n.open && n.job && (
-        <div role="status" className="fixed bottom-60 right-4 z-30 flex items-center gap-3 rounded-xl bg-[#2B2119] px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl">
+        <div role="status" className="fixed bottom-60 right-4 z-30 flex items-center gap-3 rounded-xl bg-[var(--strong)] px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl">
           <Working /> <button type="button" className={button} onClick={stop}><Square size={12} fill="currentColor" /> Stop</button>
         </div>
       )}
@@ -137,21 +137,21 @@ function Narrator() {
   };
   return (
     <dialog ref={dialog} aria-label="Narrator" onClose={() => openNarrator(false)} onClick={(e) => e.target === e.currentTarget && openNarrator(false)}
-      className="m-auto max-h-[92dvh] w-[min(720px,96vw)] overflow-hidden rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-[#2B2119]/45">
+      className="m-auto max-h-[92dvh] w-[min(720px,96vw)] overflow-hidden rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--strong)]/45">
       <div className="flex max-h-[92dvh] flex-col">
         <div className="flex items-center justify-between px-5 pt-4">
           <h2 className="text-lg font-bold">Narrator</h2>
           <button type="button" className={iconButton} aria-label="Close the narrator" onClick={() => openNarrator(false)}><X size={18} /></button>
         </div>
         <p className={note + " px-5 pb-3"}>A free computer voice (an AI model) that runs in this browser. Your script is never sent anywhere. Your own voice still beats it: use this to get the timing right, then record over it, or keep it.</p>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto border-t border-[#E2DACB] px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto border-t border-[var(--line)] px-5 py-4">
           <div role="radiogroup" aria-label="Voice" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {readerIds.map((id) => (
-              <div key={id} className={`flex items-center gap-1 rounded-xl border p-1.5 ${voice.voice === id ? "border-[#B4472E] bg-[#F6EBD0]" : "border-[#E2DACB] bg-white"}`}>
+              <div key={id} className={`flex items-center gap-1 rounded-xl border p-1.5 ${voice.voice === id ? "border-[var(--act)] bg-[var(--tint)]" : "border-[var(--line)] bg-[var(--paper)]"}`}>
                 <button type="button" className={iconButton} aria-label={on === id ? "Stop" : `Hear ${readers[id].name}`} onClick={() => (on === id ? hush() : play(id, `/studio/voices/${id}.mp3`))}>{on === id ? <Pause size={16} /> : <Play size={16} />}</button>
-                <button type="button" role="radio" aria-checked={voice.voice === id} className="min-h-11 min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[#B4472E]" onClick={() => change({ voice: id, ...(voice.blend === id ? { blend: undefined } : {}) })}>
+                <button type="button" role="radio" aria-checked={voice.voice === id} className="min-h-11 min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[var(--act)]" onClick={() => change({ voice: id, ...(voice.blend === id ? { blend: undefined } : {}) })}>
                   <span className="block text-[13px] font-bold">{readers[id].name}</span>
-                  <span className="block text-[11px] leading-tight text-[#6B5F50]">{readers[id].about ?? about(id)}</span>
+                  <span className="block text-[11px] leading-tight text-[var(--ink-2)]">{readers[id].about ?? about(id)}</span>
                 </button>
               </div>
             ))}
@@ -170,7 +170,7 @@ function Narrator() {
                 {known.map((k) => {
                   const own = meta.sayAs.some((x) => x.word === k.word), key = "say:" + k.word;
                   return (
-                    <li key={k.word} className="flex items-center rounded-lg bg-[#F0E8DA] pl-2.5 text-xs">
+                    <li key={k.word} className="flex items-center rounded-lg bg-[var(--sunk-2)] pl-2.5 text-xs">
                       <b className="mr-1.5">{k.word}</b> {k.say}
                       {n.stored && <button type="button" className={iconButton + " lg:!size-7"} aria-label={`Hear ${k.word}`} disabled={working} onClick={() => void hear(key, k.word)}>{on === key ? <Pause size={12} /> : <Play size={12} />}</button>}
                       {own ? <button type="button" className={iconButton + " lg:!size-7"} aria-label={`Forget how to say ${k.word}`} onClick={() => setMeta({ sayAs: meta.sayAs.filter((x) => x.word !== k.word) })}><Trash2 size={12} /></button> : !n.stored && <span className="w-2.5" />}
@@ -188,11 +188,11 @@ function Narrator() {
             {bad && <p className={note + " mt-1"}>That will be read as ordinary words. For exact sounds, use syllables like GAH, koh, eye, uh.</p>}
           </div>
         </div>
-        <div className="space-y-2.5 border-t border-[#E2DACB] bg-[#FCF9F3] px-5 py-4">
+        <div className="space-y-2.5 border-t border-[var(--line)] bg-[var(--sunk)] px-5 py-4">
           {n.error && <p role="alert" className={warn}>{n.error}</p>}
           {(n.waking || n.job) && (
             <div className="flex items-center gap-3 text-[13px] font-semibold" role="status">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E2DACB]"><div className="h-full bg-[#B4472E] transition-[width]" style={{ width: `${100 * (n.waking ? (n.total ? n.loaded / n.total : 0.03) : n.job ? (n.job.done + n.job.part) / n.job.all : 0)}%` }} /></div>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--line)]"><div className="h-full bg-[var(--act)] transition-[width]" style={{ width: `${100 * (n.waking ? (n.total ? n.loaded / n.total : 0.03) : n.job ? (n.job.done + n.job.part) / n.job.all : 0)}%` }} /></div>
               {n.waking ? (n.stored ? "Waking the voice…" : `Fetching, ${Math.round(n.loaded / 1e6)} of ${Math.round(n.total / 1e6)} MB`) : <Working />}
               <button type="button" className={button} onClick={stop}><Square size={12} fill="currentColor" /> Stop</button>
             </div>
@@ -208,7 +208,7 @@ function Narrator() {
               <button type="button" className={primary} disabled={working || !todo.length} onClick={() => { hush(); readScenes(todo.map((s) => s.id)); }}><AudioLines size={15} /> {todo.length ? `Read ${todo.length} scene${todo.length > 1 ? "s" : ""}` : told ? "Everything is read" : "Write a script first"}</button>
               {mine > 0 && <span className={note + " flex items-center gap-1"}><Check size={13} /> {mine} with your own voice stay{mine > 1 ? "" : "s"} as {mine > 1 ? "they are" : "it is"}</span>}
               <span className="flex-1" />
-              <button type="button" className="min-h-10 cursor-pointer text-xs font-semibold text-[#6B5F50] underline lg:min-h-0" disabled={working} onClick={() => void forget()}>Remove the voice</button>
+              <button type="button" className="min-h-10 cursor-pointer text-xs font-semibold text-[var(--ink-2)] underline lg:min-h-0" disabled={working} onClick={() => void forget()}>Remove the voice</button>
             </div>
           )}
           {gpu && <CheckField label={`Finest sound, made on your graphics card (${SIZE.best})`} checked={wantsBest()} onChange={(v) => { wantBest(v); setGpu(true); }} />}
@@ -241,4 +241,4 @@ export function ReadNotes({ scene }: { scene: Scene }) {
     </>
   );
 }
-export const NarratorButton = ({ wide = false }: { wide?: boolean }) => <button type="button" className={tile + ` flex min-h-11 items-center gap-2.5 px-3 py-2 text-[13px] font-bold ${wide ? "w-full" : ""}`} onClick={() => openNarrator()}><AudioLines size={16} className="text-[#9A3B26]" /> Have it read for you</button>;
+export const NarratorButton = ({ wide = false }: { wide?: boolean }) => <button type="button" className={tile + ` flex min-h-11 items-center gap-2.5 px-3 py-2 text-[13px] font-bold ${wide ? "w-full" : ""}`} onClick={() => openNarrator()}><AudioLines size={16} className="text-[var(--act-ink)]" /> Have it read for you</button>;

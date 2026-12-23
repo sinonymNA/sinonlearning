@@ -14,9 +14,10 @@ const noise = (x, y, z) => {
   return n * 2 - 1;
 };
 const GOLD = new Set(["#E7B33C", "#F5D27A", "#EDB92E", "#F7D980", "#C9921D"]), GLASS = new Set(["#BFE3EE", "#7CC8F2"]), CRUMB = new Set(["#F6E3BA", "#7F4630", "#E8B574", "#F3DDAE", "#F4E4B4"]);
-const finish = (color) => (GOLD.has(color) ? 1 : GLASS.has(color) ? 0.5 : 0); // 1: metal, one half: glass
+const DULL = new Set(["#33241C", "#46332A", "#5A3320"]); // hair takes no shine
+const finish = (color) => (GOLD.has(color) ? 1 : GLASS.has(color) ? 0.5 : DULL.has(color) ? 0.12 : 0); // 1: metal, one half: glass
 
-class Bench {
+export class Bench {
   constructor() { this.p = []; this.n = []; this.c = []; this.s = []; }
   tri(p, n, color, bump = 0, m) {
     const c = paint(color), shine = finish(color);
@@ -34,10 +35,10 @@ class Bench {
     return lean;
   }
 }
-const move = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+export const move = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
 // Turned on a lathe, from one angle to another, and closed where it is cut.
-function lathe(bench, part, a0, a1, m, around = 64) {
+export function lathe(bench, part, a0, a1, m, around = 64) {
   const line = part.line, [cx, cz] = part.at ?? [0, 0], bend = (r, y, a) => {
     const [c, s] = [Math.cos(a), Math.sin(a)];
     if (part.ruffle) { const k = Math.max(0, Math.min(1, (r - 0.55) / 0.5)); r *= 1 + k * (0.045 * Math.sin(a * 7 + 1) + 0.03 * Math.sin(a * 13)); y += k * k * (0.085 * Math.sin(a * 17 + 1.5 * Math.sin(a * 3)) + 0.03 * Math.sin(a * 29) - 0.05); }
@@ -74,7 +75,7 @@ function lathe(bench, part, a0, a1, m, around = 64) {
     bench.tri(q, m2, part.inside ?? part.color, CRUMB.has(part.inside) ? 1 : 0.2, m);
   }
 }
-const solid = (points, deep, bevel) => {
+export const solid = (points, deep, bevel) => {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.002, deep - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3 });
   g.translate(0, 0, -Math.max(0.002, deep - bevel * 2) / 2);
   return toCreasedNormals(g, 0.7);
@@ -90,7 +91,8 @@ function seeds(bench, part, a0, a1) {
     bench.geometry(seed, "#FBEFCB", new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, y + 0.006, Math.sin(a) * r), turn, new THREE.Vector3(0.06, 0.022, 0.034)));
   }
 }
-const kept = new Map(), keep = (key, make) => { let g = kept.get(key); if (g) kept.delete(key); else { g = make(); if (kept.size > 240) { const [old, first] = kept.entries().next().value; first.dispose(); kept.delete(old); } } kept.set(key, g); return g; };
+const kept = new Map();
+export const keep = (key, make) => { let g = kept.get(key); if (g) kept.delete(key); else { g = make(); if (kept.size > 240) { const [old, first] = kept.entries().next().value; first.dispose(); kept.delete(old); } } kept.set(key, g); return g; };
 
 export const pieceShape = (id, cut) => keep(`${id}:${cut.map((c) => c.toFixed(4))}`, () => {
   const t = things[id], bench = new Bench(), whole = cut[1] - cut[0] > 0.9995;
@@ -123,7 +125,18 @@ export const pieceShape = (id, cut) => keep(`${id}:${cut.map((c) => c.toFixed(4)
 
 const SKINS = ["#EFC6A0", "#8A5A3C", "#D9A273", "#F3D3B4", "#6B4430", "#C98B5E"], HAIR = ["#3A2518", "#1F1714", "#6A3B22", "#C98F3E", "#1B1512", "#4A2E1E"];
 const ball = new THREE.SphereGeometry(1, 18, 12), dot = new THREE.SphereGeometry(1, 8, 6);
-const smooth = (points) => { const out = []; for (let i = 0; i < points.length - 1; i++) for (let s = 0; s < 3; s++) { const at = (k) => points[Math.max(0, Math.min(points.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], t = s / 3; out.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return [...out, points[points.length - 1]]; };
+export const smooth = (points) => { const out = []; for (let i = 0; i < points.length - 1; i++) for (let s = 0; s < 3; s++) { const at = (k) => points[Math.max(0, Math.min(points.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], t = s / 3; out.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return [...out, points[points.length - 1]]; };
+export function putHat(b, hat, back, top, band) {
+  const turned = (line, color, m, more) => lathe(b, { line, color, ...more }, 0, TAU, m, 26);
+  if (hat === "chef") turned(smooth([[0, 0.08], [0.15, 0.08], [0.155, 0.1], [0.15, 0.2], [0.2, 0.25], [0.215, 0.33], [0.15, 0.4], [0, 0.42]]), top, back);
+  if (hat === "top") { turned([[0, 0.09], [0.24, 0.09], [0.245, 0.105], [0.24, 0.12], [0.155, 0.12], [0.15, 0.36], [0.145, 0.375], [0, 0.375]], top, back); turned([[0.156, 0.12], [0.16, 0.125], [0.158, 0.17], [0.15, 0.172]], band, back); }
+  if (hat === "bowler") { turned(smooth([[0, 0.09], [0.21, 0.085], [0.225, 0.11], [0.165, 0.115], [0.155, 0.2], [0.09, 0.255], [0, 0.265]]), top, back); }
+  if (hat === "straw") { turned(smooth([[0, 0.085], [0.29, 0.06], [0.3, 0.075], [0.16, 0.115], [0.145, 0.2], [0.08, 0.235], [0, 0.24]]), top, back); turned([[0.158, 0.115], [0.166, 0.12], [0.158, 0.155], [0.15, 0.155]], "#B5452F", back); }
+  if (hat === "hard" || hat === "helmet") { turned(smooth([[0, 0.05], [0.175, 0.05], [0.21, 0.055], [0.205, 0.075], [0.178, 0.08], [0.165, 0.16], [0.1, 0.215], [0, 0.23]]), top, back); b.geometry(ball, hat === "hard" ? "#F7F3E9" : "#B5332B", back.clone().multiply(move(0, 0.13, 0, 0.022, hat === "hard" ? 0.108 : 0.15, 0.175))); }
+  if (hat === "cap") { turned(smooth([[0, 0.05], [0.168, 0.05], [0.172, 0.08], [0.15, 0.15], [0.085, 0.19], [0, 0.198]]), top, back); b.geometry(ball, top, back.clone().multiply(move(0, 0.066, 0.17, 0.135, 0.016, 0.12, 0.12))); }
+  if (hat === "grad") { turned([[0, 0.05], [0.165, 0.05], [0.165, 0.13], [0, 0.13]], top, back); b.geometry(new RoundedBoxGeometry(0.42, 0.024, 0.42, 2, 0.01), top, back.clone().multiply(move(0, 0.145, 0, 1, 1, 1, 0, 0.6, 0))); b.geometry(ball, "#EDB92E", back.clone().multiply(move(0.19, 0.08, 0.1, 0.014, 0.06, 0.014))); }
+  if (hat === "crown") turned([[0.135, 0.08], [0.15, 0.08], [0.162, 0.17], [0.147, 0.172], [0.135, 0.08]], top, back, { zig: 0.11, zigFrom: 0.08 });
+}
 export const personShape = (who, skin) => keep(`who:${who}:${skin % 6}`, () => {
   const f = folk[who], b = new Bench(), flesh = SKINS[skin % 6], turned = (line, color, m, more) => lathe(b, { line, color, ...more }, 0, TAU, m, 26);
   turned(smooth([[0, 0], [0.19, 0], [0.225, 0.03], [0.205, 0.18], [0.165, 0.34], [0.12, 0.45], [0.075, 0.5], [0, 0.51]]), f.coat);
@@ -138,14 +151,7 @@ export const personShape = (who, skin) => keep(`who:${who}:${skin % 6}`, () => {
   const smile = new THREE.TorusGeometry(0.036, 0.0065, 6, 12, 2.0); b.geometry(smile, "#7A2F26", face(move(0, 0.592, 0.155, 1, 1, 1, 0.12, 0, Math.PI + 0.57)));
   const hat = f.hat, back = face(move(0, 0.625, -0.012, 1, 1, 1, -0.16));
   if (hat === "none") b.geometry(ball, HAIR[(skin * 5 + 1) % 6], face(move(0, 0.645, -0.036, 0.173, 0.16, 0.162))).geometry(dot, HAIR[(skin * 5 + 1) % 6], face(skin % 2 ? move(0, 0.81, -0.1, 0.065) : move(0.05, 0.765, 0.04, 0.1, 0.05, 0.08, 0, 0, -0.3)));
-  if (hat === "chef") turned(smooth([[0, 0.08], [0.15, 0.08], [0.155, 0.1], [0.15, 0.2], [0.2, 0.25], [0.215, 0.33], [0.15, 0.4], [0, 0.42]]), f.top, back);
-  if (hat === "top") { turned([[0, 0.09], [0.24, 0.09], [0.245, 0.105], [0.24, 0.12], [0.155, 0.12], [0.15, 0.36], [0.145, 0.375], [0, 0.375]], f.top, back); turned([[0.156, 0.12], [0.16, 0.125], [0.158, 0.17], [0.15, 0.172]], who === "official" ? "#F7F3E9" : "#C2342C", back); }
-  if (hat === "bowler") { turned(smooth([[0, 0.09], [0.21, 0.085], [0.225, 0.11], [0.165, 0.115], [0.155, 0.2], [0.09, 0.255], [0, 0.265]]), f.top, back); }
-  if (hat === "straw") { turned(smooth([[0, 0.085], [0.29, 0.06], [0.3, 0.075], [0.16, 0.115], [0.145, 0.2], [0.08, 0.235], [0, 0.24]]), f.top, back); turned([[0.158, 0.115], [0.166, 0.12], [0.158, 0.155], [0.15, 0.155]], "#B5452F", back); }
-  if (hat === "hard" || hat === "helmet") { turned(smooth([[0, 0.05], [0.175, 0.05], [0.21, 0.055], [0.205, 0.075], [0.178, 0.08], [0.165, 0.16], [0.1, 0.215], [0, 0.23]]), f.top, back); b.geometry(ball, hat === "hard" ? "#F7F3E9" : "#B5332B", back.clone().multiply(move(0, 0.13, 0, 0.022, hat === "hard" ? 0.108 : 0.15, 0.175))); }
-  if (hat === "cap") { turned(smooth([[0, 0.05], [0.168, 0.05], [0.172, 0.08], [0.15, 0.15], [0.085, 0.19], [0, 0.198]]), f.top, back); b.geometry(ball, f.top, back.clone().multiply(move(0, 0.066, 0.17, 0.135, 0.016, 0.12, 0.12))); }
-  if (hat === "grad") { turned([[0, 0.05], [0.165, 0.05], [0.165, 0.13], [0, 0.13]], f.top, back); b.geometry(new RoundedBoxGeometry(0.42, 0.024, 0.42, 2, 0.01), f.top, back.clone().multiply(move(0, 0.145, 0, 1, 1, 1, 0, 0.6, 0))); b.geometry(ball, "#EDB92E", back.clone().multiply(move(0.19, 0.08, 0.1, 0.014, 0.06, 0.014))); }
-  if (hat === "crown") turned([[0.135, 0.08], [0.15, 0.08], [0.162, 0.17], [0.147, 0.172], [0.135, 0.08]], f.top, back, { zig: 0.11, zigFrom: 0.08 });
+  putHat(b, hat, back, f.top, who === "official" ? "#F7F3E9" : "#C2342C");
   return b.done();
 });
 export const coinShape = () => keep("coin", () => { const b = new Bench(); lathe(b, { line: [[0, 0], [0.37, 0], [0.395, 0.12], [0.395, 0.86], [0.37, 0.98], [0.33, 0.98], [0.315, 0.86], [0, 0.86]], color: "#E7B33C" }, 0, TAU, undefined, 30); return b.done(); }); // one high, scaled to what it is worth

@@ -31,6 +31,7 @@ import { oldMap, storyAt } from "../era";
 import { routeSpan } from "../clock";
 import { TableForm } from "./TableForm";
 import { keepMakers, useStudio } from "./store";
+import { YouLayer } from "./You";
 
 const opt = (v: string) => v || undefined;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -55,11 +56,11 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
     <div>
       <TextField label={label} value={text} placeholder="Osaka, Venice, Mali…" onChange={setText} />
       {text.length > 1 && (
-        <ul className="mt-1 overflow-hidden rounded-lg border border-[#D8CEBC] bg-white">
+        <ul className="mt-1 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--paper)]">
           {found.map((p) => (
             <li key={p.name + p.coords}>
-              <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 min-h-11 py-1.5 lg:min-h-0 text-left text-[13px] hover:bg-[#F6F1E7]" onClick={() => { onPick(p); setText(""); }}>
-                {p.name} <span className="text-xs text-[#7A6D5C]">{p.country ? "Country" : "City"}</span>
+              <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 min-h-11 py-1.5 lg:min-h-0 text-left text-[13px] hover:bg-[var(--sunk)]" onClick={() => { onPick(p); setText(""); }}>
+                {p.name} <span className="text-xs text-[var(--ink-2)]">{p.country ? "Country" : "City"}</span>
               </button>
             </li>
           ))}
@@ -94,17 +95,17 @@ export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string 
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-3">
-        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2DACB] bg-[#F6F1E7]">
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--sunk)]">
           {src ? scene.mediaType === "video" ? <video src={src} muted className="size-full object-cover" /> : (
             // eslint-disable-next-line @next/next/no-img-element -- a local object URL
             <img src={src} alt="" className="size-full object-cover" />
-          ) : <ImagePlus size={20} className="text-[#7A6D5C]" />}
+          ) : <ImagePlus size={20} className="text-[var(--ink-2)]" />}
         </div>
         <div className="flex min-w-0 flex-col items-start gap-1.5">
           <FileButton label="Upload clip or picture" accept="video/*,image/*" onFiles={(f) => void addMain(f[0])}>
             <Upload size={14} /> {has ? "Replace" : "Upload clip or picture"}
           </FileButton>
-          {has && <button type="button" className="min-h-10 cursor-pointer lg:min-h-0 text-xs font-semibold text-[#9A3B26] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
+          {has && <button type="button" className="min-h-10 cursor-pointer lg:min-h-0 text-xs font-semibold text-[var(--act-ink)] underline" onClick={() => setScene({ mediaUrl: "", mediaType: undefined, mediaName: undefined })}>Remove</button>}
           {src && scene.mediaType !== "video" && <button type="button" className={button} onClick={() => { player.current?.pause(); setSnipping({ url: scene.mediaUrl, name: scene.mediaName ?? "Picture", credit: creditOf(scene.mediaUrl) }); }}><SquareScissors size={14} /> Cut someone out</button>}
         </div>
       </div>
@@ -178,9 +179,9 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
       <FrontsForm scene={scene} />
       <FiguresForm scene={scene} />
       <Section title={`Pins (${scene.pins.length})`}>
-        <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[#F0BE4E]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
+        <button type="button" aria-pressed={pinning} className={button + (pinning ? " !bg-[var(--accent)]" : "")} onClick={() => setPinning(!pinning)}><MapPin size={14} /> {pinning ? "Click the map" : "Drop a pin"}</button>
         {scene.pins.map((p, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label={`Pin ${i + 1}`} value={p.label} onChange={(label) => pin(i, { label })} />
               <YearField label="Date" hint="7 Dec 1941" value={p.year} onChange={(year) => pin(i, { year })} />
@@ -202,7 +203,7 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
           set({ routes: [...scene.routes, { from, to, style: "solid", arrow: true, bend: 0.22, via: [], traveller: "none" }] }, "");
         }}><RouteIcon size={14} /> Pin to pin</button>
         {scene.routes.map((r, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label={`Route ${i + 1}`} value={r.label ?? ""} placeholder="Label" onChange={(v) => route(i, { label: opt(v) })} />
               <YearField label="Date" hint="Aug 1914" value={r.year} onChange={(year) => route(i, { year })} />
@@ -236,7 +237,7 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
             <SliderField label="Seconds on the way" min={0.4} max={Math.max(2, Math.floor(scene.durationInSeconds))} step={0.1} value={r.takes ?? Math.round(routeSpan(scene, i) * 10) / 10} show={(v) => `${v.toFixed(1)} s`} onChange={(takes) => route(i, { takes })} />
             <SliderField label="Bend" min={-0.6} max={0.6} step={0.02} value={r.bend} onChange={(bend) => route(i, { bend })} />
             <details>
-              <summary className="cursor-pointer text-xs font-semibold text-[#6B5F50]">Coordinates</summary>
+              <summary className="cursor-pointer text-xs font-semibold text-[var(--ink-2)]">Coordinates</summary>
               <div className="mt-2 space-y-2">
                 <Coords name="From" value={r.from} onChange={(from) => route(i, { from })} />
                 <Coords name="To" value={r.to} onChange={(to) => route(i, { to })} />
@@ -336,8 +337,8 @@ function PhotosForm({ scene }: { scene: SceneOf<"photos"> }) {
         {!items.length && <p className={note}>Choose several at once, drop them on the video, or pick them under Media.</p>}
         <ol className="space-y-2">
           {items.map((p, i) => (
-            <li key={i} className="flex items-end gap-1.5 rounded-xl border border-[#E2DACB] p-2">
-              <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-[#F6F1E7]">
+            <li key={i} className="flex items-end gap-1.5 rounded-xl border border-[var(--line)] p-2">
+              <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-[var(--sunk)]">
                 {playable(p.mediaUrl) && (p.mediaType === "video" ? <video src={playable(p.mediaUrl)} muted className="size-full object-cover" /> : (
                   // eslint-disable-next-line @next/next/no-img-element -- a local object URL
                   <img src={playable(p.mediaUrl)} alt="" className="size-full object-cover" />
@@ -367,7 +368,7 @@ function Atmosphere({ scene }: { scene: Scene }) {
           const on = scene.effects.includes(e);
           return (
             <button key={e} type="button" aria-pressed={on} onClick={() => set({ effects: on ? scene.effects.filter((x) => x !== e) : [...scene.effects, e] }, "")}
-              className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${on ? "border-[#2B2119] bg-[#2B2119] text-white" : "border-[#D8CEBC] bg-white text-[#1F1A15] hover:bg-[#F6F1E7]"}`}>{effectNames[e]}</button>
+              className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 text-[13px] lg:min-h-0 lg:px-2.5 lg:text-xs font-semibold ${on ? "border-[var(--strong)] bg-[var(--strong)] text-white" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--sunk)]"}`}>{effectNames[e]}</button>
           );
         })}
       </div>
@@ -418,10 +419,10 @@ function VersusPicker({ scene }: { scene: SceneOf<"versus"> }) {
     <div role="group" aria-label="Arrangement" className={`grid gap-2 ${width > 100 ? "grid-cols-2" : "grid-cols-3"}`}>
       {versusLayouts.map((layout) => (
         <button key={layout} type="button" aria-pressed={scene.layout === layout} aria-label={layoutNames[layout]} onClick={() => { setScene({ layout }, ""); peek(0, Math.min(4, scene.durationInSeconds - 0.2)); }}
-          className={`flex cursor-pointer flex-col items-center overflow-hidden rounded-xl border-2 p-1 focus-visible:outline-2 focus-visible:outline-[#B4472E] ${scene.layout === layout ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB] hover:border-[#B4472E]"}`}>
+          className={`flex cursor-pointer flex-col items-center overflow-hidden rounded-xl border-2 p-1 focus-visible:outline-2 focus-visible:outline-[var(--act)] ${scene.layout === layout ? "border-[var(--act)] bg-[var(--sunk)]" : "border-[var(--line)] hover:border-[var(--act)]"}`}>
           <LayoutStill scene={shown} layout={layout} width={width} />
           <span className="mt-1 text-center text-[11px] font-bold leading-tight">{layoutNames[layout]}</span>
-          {layout === "bars" && !comparable(scene.left.value, scene.right.value) && <span className="text-center text-[10px] leading-tight text-[#6B5F50]">needs two numbers</span>}
+          {layout === "bars" && !comparable(scene.left.value, scene.right.value) && <span className="text-center text-[10px] leading-tight text-[var(--ink-2)]">needs two numbers</span>}
         </button>
       ))}
     </div>
@@ -449,7 +450,7 @@ function DocumentForm({ scene }: { scene: SceneOf<"document"> }) {
         <button type="button" className={button} disabled={!playable(scene.mediaUrl) || scene.spots.length >= 8} onClick={() => { player.current?.pause(); setMarking(-1); }}><Highlighter size={14} /> Mark a line</button>
         <p className={note}>The camera closes in on each line in turn. Give the words as written, then say them your way or in English.</p>
         {scene.spots.map((s, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
             <TextField label={`Line ${i + 1}, as written`} rows={2} value={s.words} placeholder="*Star* words to highlight them" onChange={(words) => line(i, { words }, "sw")} />
             <TextField label="In plain English" rows={2} value={s.plain} onChange={(plain) => line(i, { plain }, "sp")} />
             <div className="flex gap-1">
@@ -532,7 +533,7 @@ function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | Sce
       <Section title="Events">
         <TextField label="Headline" value={scene.headline ?? ""} onChange={(v) => set({ headline: opt(v) })} />
         {scene.events.map((e, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label={`Date ${i + 1}`} value={e.date} onChange={(date) => set({ events: at(scene.events, i, { date }) }, `d${i}`)} />
               <button type="button" className={iconButton} aria-label={`Move event ${i + 1} up`} disabled={i === 0} onClick={() => { const l = [...scene.events]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; set({ events: l }, ""); }}><ArrowUp size={15} /></button>
@@ -557,7 +558,7 @@ function StoryForm({ scene }: { scene: SceneOf<"title"> | SceneOf<"quote"> | Sce
       {scene.layout === "tape" && (
         <Section title="Rows">
           {scene.rows.map((row, i) => (
-            <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+            <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
               <div className="flex items-end gap-1">
                 <TextField label={`Compare ${i + 1}`} value={row.label} placeholder="Population" onChange={(label) => set({ rows: at(scene.rows, i, { label }) }, `rl${i}`)} />
                 <button type="button" className={iconButton} aria-label={`Remove row ${i + 1}`} onClick={() => set({ rows: without(scene.rows, i) }, "")}><Trash2 size={15} /></button>
@@ -595,7 +596,7 @@ function CreditsForm({ scene }: { scene: SceneOf<"credits"> }) {
       <Section title="Made by">
         <TextField label="Heading" value={scene.headline} onChange={(headline) => set({ headline })} />
         {scene.people.map((p, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+          <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
             <div className="flex items-end gap-1">
               <TextField label="What they did" value={p.role} placeholder="Researched, written and told by" onChange={(role) => people(at(scene.people, i, { role }), `r${i}`)} />
               <button type="button" className={iconButton} aria-label={`Remove person ${i + 1}`} disabled={scene.people.length < 2} onClick={() => people(without(scene.people, i))}><Trash2 size={15} /></button>
@@ -677,7 +678,7 @@ function PopIt({ l }: { l: LayerOf<"image"> }) {
           <div role="group" aria-label="Circle colour" className="flex flex-wrap gap-2">
             {halos.map((h) => (
               <button key={h} type="button" aria-label={h === "none" ? "No circle" : `${h[0].toUpperCase()}${h.slice(1)} circle`} aria-pressed={l.halo === h} onClick={() => set(h === "none" ? { halo: h, sparks: false } : { halo: h })}
-                className={`flex size-10 cursor-pointer items-center justify-center rounded-full border-2 text-lg lg:size-8 ${l.halo === h ? "border-[#2B2119]" : "border-[#D8CEBC]"}`} style={{ backgroundColor: h === "none" ? "#FFFFFF" : haloColors[h] }}>
+                className={`flex size-10 cursor-pointer items-center justify-center rounded-full border-2 text-lg lg:size-8 ${l.halo === h ? "border-[var(--strong)]" : "border-[var(--line)]"}`} style={{ backgroundColor: h === "none" ? "#FFFFFF" : haloColors[h] }}>
                 {h === "none" && "×"}
               </button>
             ))}
@@ -784,6 +785,7 @@ export function LayerInspector({ layer: l }: { layer: Layer }) {
           <ColorField label="Colour" value={l.color} onChange={(color) => set({ color })} />
         </Section>
       )}
+      {l.kind === "host" && <YouLayer l={l} set={set} />}
       <Section title="Animation">
         <ChoiceField label="Comes in" value={l.enter} options={[...(l.kind === "mark" ? [["draw", "Draw it"] as const] : []), ...(l.kind === "text" ? [["type", "Type it"], ["letters", "Letter by letter"]] as const : []), ...list(enterNames)]} onChange={(enter) => { set({ enter }); peek(l.start - 0.15, l.start + 1.5); }} />
         <ChoiceField label="Then it" value={l.motion} options={list(motionNames)} onChange={(motion) => { set({ motion }); if (motion !== "none") peek(l.start + 0.6, Math.min(max - 0.05, l.start + 3)); }} />

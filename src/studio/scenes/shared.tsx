@@ -31,15 +31,15 @@ const light = (hex: string) => {
 export const standOut = (on: string, ...colors: string[]) => colors.find((c) => Math.max(light(c), light(on)) / Math.min(light(c), light(on)) >= 1.9) ?? colors[0];
 export const inkOn = (hex: string) => (isDark(hex) ? "#FFFFFF" : "#1D1712");
 
-type Style = { t: Theme; f: FontPair; length: number; story?: Story; told: Pick<Meta, "theme" | "table"> };
+type Style = { t: Theme; f: FontPair; length: number; story?: Story; told: Pick<Meta, "theme" | "table" | "host"> };
 const StyleContext = createContext<Style>({ t: themes.atlas, f: fontPairs.chunky, length: 1, told: { theme: "atlas", table: "auto" } });
 // `length` is the scene's own length in frames; the sequence around it runs on
 // a little longer while the next scene arrives.
 export function StyleProvider({ meta, length, story, children }: { meta: Meta; length: number; story?: Story; children: ReactNode }) {
   const { year } = story ?? {}, [lon, lat] = story?.place ?? [];
   const value = useMemo(() => {
-    return { t: themeOf({ theme: meta.theme, own: meta.own, accent: meta.accent }), f: fontPairs[meta.fonts], length, told: { theme: meta.theme, table: meta.table }, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
-  }, [meta.theme, meta.table, meta.own, meta.accent, meta.fonts, length, year, lon, lat]);
+    return { t: themeOf({ theme: meta.theme, own: meta.own, accent: meta.accent }), f: fontPairs[meta.fonts], length, told: { theme: meta.theme, table: meta.table, host: meta.host }, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
+  }, [meta.theme, meta.table, meta.own, meta.accent, meta.fonts, length, year, lon, lat, meta.host]);
   return <StyleContext.Provider value={value}>{children}</StyleContext.Provider>;
 }
 // The same words in other colours, for a scene that has a look of its own.

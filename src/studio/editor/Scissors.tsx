@@ -146,15 +146,15 @@ export function Scissors({ of }: { of: Snipping }) {
   const line = (p: Pt[]) => p.map(([x, y], i) => `${i ? "L" : "M"}${(x * 100).toFixed(2)} ${(y * 100).toFixed(2)}`).join("");
   const shown = loop ?? points;
   return (
-    <dialog ref={dialog} aria-label="Scissors" onClose={() => setSnipping(null)} className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#1F1A15] p-0 text-white" style={{ fontFamily: '"Studio Hanken", system-ui, sans-serif' }}>
+    <dialog ref={dialog} aria-label="Scissors" onClose={() => setSnipping(null)} className="m-0 h-dvh max-h-none w-screen max-w-none bg-[var(--ink)] p-0 text-white" style={{ fontFamily: '"Studio Hanken", system-ui, sans-serif' }}>
       <div className="flex h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <header className="flex items-center gap-1 px-3 py-2">
-          <button type="button" className={iconButton + " !text-white hover:!bg-[#4A3A2C]"} aria-label="Close the scissors" onClick={() => setSnipping(null)}><X size={20} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Close the scissors" onClick={() => setSnipping(null)}><X size={20} /></button>
           <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug sm:text-center" aria-live="polite">
             {fitting && !drawing ? "Finding the edge…" : closed ? "Missed a bit? Paint over it. Then cut it out." : points.length ? "Keep going, back round to the start." : "Draw round what you want to keep, or tap from point to point."}
           </p>
-          <button type="button" className={iconButton + " !text-white hover:!bg-[#4A3A2C]"} aria-label="Step back" title="Step back" disabled={!points.length} onClick={back}><Undo2 size={19} /></button>
-          <button type="button" className={iconButton + " !text-white hover:!bg-[#4A3A2C]"} aria-label="Start over" title="Start over" disabled={!points.length} onClick={() => { setPoints([]); setSteps([]); setClosed(false); setDabs([]); setFound(null); setKeep(true); }}><RotateCcw size={18} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Step back" title="Step back" disabled={!points.length} onClick={back}><Undo2 size={19} /></button>
+          <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Start over" title="Start over" disabled={!points.length} onClick={() => { setPoints([]); setSteps([]); setClosed(false); setDabs([]); setFound(null); setKeep(true); }}><RotateCcw size={18} /></button>
         </header>
         <div className="relative min-h-0 flex-1" style={{ containerType: "size" }}>
           <div className="absolute inset-3 flex items-center justify-center" style={{ containerType: "size" }}>
@@ -171,8 +171,8 @@ export function Scissors({ of }: { of: Snipping }) {
                   <path d={dabs[dabs.length - 1].path.map(([x, y], i) => `${i ? "L" : "M"}${x * ratio} ${y}`).join("") + "l0 0"} fill="none" stroke={keep ? "#F0BE4E" : "#FF5A4E"} strokeOpacity={0.6} strokeWidth={BRUSH * 2 * Math.max(1, ratio)} strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
-              {points[0] && !closed && <span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#F0BE4E] bg-[#1F1A15]" style={{ left: `${points[0][0] * 100}%`, top: `${points[0][1] * 100}%` }} />}
-              {!closed && steps.slice(1).map((n) => points[n] && <span key={n} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F0BE4E]" style={{ left: `${points[n][0] * 100}%`, top: `${points[n][1] * 100}%` }} />)}
+              {points[0] && !closed && <span className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[var(--accent)] bg-[var(--ink)]" style={{ left: `${points[0][0] * 100}%`, top: `${points[0][1] * 100}%` }} />}
+              {!closed && steps.slice(1).map((n) => points[n] && <span key={n} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)]" style={{ left: `${points[n][0] * 100}%`, top: `${points[n][1] * 100}%` }} />)}
             </div>
           </div>
           {finger && (
@@ -185,15 +185,15 @@ export function Scissors({ of }: { of: Snipping }) {
         </div>
         <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-3 py-3">
           {closed && (
-            <div role="group" aria-label="Touch up" className="flex overflow-hidden rounded-xl border border-[#6B5540]">
+            <div role="group" aria-label="Touch up" className="flex overflow-hidden rounded-xl border border-[var(--strong-line)]">
               {([[true, "Put back", Paintbrush], [false, "Take away", Eraser]] as const).map(([on, name, I]) => (
-                <button key={name} type="button" aria-pressed={keep === on} onClick={() => setKeep(on)} className={`flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 text-[13px] font-bold ${keep === on ? "bg-white text-[#2B2119]" : "text-white hover:bg-[#4A3A2C]"}`}><I size={16} /> {name}</button>
+                <button key={name} type="button" aria-pressed={keep === on} onClick={() => setKeep(on)} className={`flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 text-[13px] font-bold ${keep === on ? "bg-[var(--paper)] text-[var(--strong)]" : "text-white hover:bg-[var(--strong-2)]"}`}><I size={16} /> {name}</button>
               ))}
             </div>
           )}
           <div className="flex gap-x-5">
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[#F0BE4E]" checked={snug} onChange={(e) => setSnug(e.target.checked)} /> Snap to the edge</label>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[#F0BE4E]" checked={border} onChange={(e) => setBorder(e.target.checked)} /> White paper edge</label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[var(--accent)]" checked={snug} onChange={(e) => setSnug(e.target.checked)} /> Snap to the edge</label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] font-semibold"><input type="checkbox" className="size-5 accent-[var(--accent)]" checked={border} onChange={(e) => setBorder(e.target.checked)} /> White paper edge</label>
           </div>
           {points.length > 2 && !closed && <button type="button" className={button} onClick={() => setClosed(true)}>Join the ends</button>}
           <button type="button" className={lime + " !min-h-11 !px-6"} disabled={points.length < 3 || busy || fitting} onClick={() => void cut()}><Icon size={16} /> {busy ? "Cutting…" : "Cut it out"}</button>

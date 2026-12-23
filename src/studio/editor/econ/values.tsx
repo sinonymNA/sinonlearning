@@ -12,8 +12,8 @@ import { unitNames } from "../../econ/units";
 import { note, warn } from "../fields";
 import { useStudio } from "../store";
 
-const box = "w-full min-w-0 rounded-lg border border-[#D8CEBC] bg-white px-2.5 py-2 text-base tabular-nums text-[#1F1A15] lg:py-1.5 lg:text-[13px] focus:border-[#B4472E] focus:outline-none focus:ring-2 focus:ring-[#B4472E]/25 disabled:bg-[#F6F1E8] disabled:text-[#6B5F50]";
-export const small = "min-h-10 cursor-pointer text-left text-xs font-semibold text-[#9A3B26] underline decoration-[#D8CEBC] underline-offset-2 hover:decoration-current lg:min-h-0 focus-visible:outline-2 focus-visible:outline-[#B4472E]";
+const box = "w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-2 text-base tabular-nums text-[var(--ink)] lg:py-1.5 lg:text-[13px] focus:border-[var(--act)] focus:outline-none focus:ring-2 focus:ring-[var(--act)]/25 disabled:bg-[var(--sunk)] disabled:text-[var(--ink-2)]";
+export const small = "min-h-10 cursor-pointer text-left text-xs font-semibold text-[var(--act-ink)] underline decoration-[var(--line)] underline-offset-2 hover:decoration-current lg:min-h-0 focus-visible:outline-2 focus-visible:outline-[var(--act)]";
 // "$1,250.50", "6 %" and "−3" are all just numbers.
 export const numberIn = (text: string): number | null => {
   const t = text.replace(/[\s,$€£¥₹%]/g, "").replace(/[\u2212–]/g, "-");
@@ -24,7 +24,7 @@ export function Amount({ label, value, onChange, empty = false, hideLabel, disab
   const id = useId(), [draft, setDraft] = useState<string | null>(null), bad = draft !== null && (draft.trim() ? numberIn(draft) === null : !empty);
   return (
     <div className="min-w-0 flex-1">
-      {!hideLabel && <label htmlFor={id} className="mb-1 block text-xs font-semibold text-[#6B5F50]">{label}</label>}
+      {!hideLabel && <label htmlFor={id} className="mb-1 block text-xs font-semibold text-[var(--ink-2)]">{label}</label>}
       <input id={id} inputMode="decimal" disabled={disabled} aria-label={hideLabel ? label : undefined} aria-invalid={bad} className={box + (bad ? " !border-[#E5383B]" : "")} value={draft ?? (value === null ? "" : String(value))} placeholder={empty ? "No value" : undefined}
         onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)}
         onChange={(e) => { setDraft(e.target.value); const n = numberIn(e.target.value); if (n !== null) onChange(n); else if (empty && !e.target.value.trim()) onChange(null); }} />
@@ -41,7 +41,7 @@ const places = (n: number) => (n === 1 ? "1 place" : `${n} places`);
 
 // Pieces of a formula to press, for those who do not want to type one.
 function Pieces({ econ, not, onAdd }: { econ: Econ; not?: string; onAdd: (text: string) => void }) {
-  const chip = "min-h-9 cursor-pointer rounded-md border border-[#D8CEBC] bg-white px-2 text-xs font-semibold hover:border-[#B4472E] lg:min-h-0 lg:py-0.5";
+  const chip = "min-h-9 cursor-pointer rounded-md border border-[var(--line)] bg-[var(--paper)] px-2 text-xs font-semibold hover:border-[var(--act)] lg:min-h-0 lg:py-0.5";
   return (
     <div className="space-y-1.5">
       <div role="group" aria-label="Signs" className="flex flex-wrap gap-1">{["+", "−", "×", "÷", "(", ")"].map((x) => <button key={x} type="button" className={chip + " min-w-8 text-sm"} onClick={() => onAdd(x)}>{x}</button>)}</div>
@@ -61,7 +61,7 @@ export function Formula({ label, value, onChange, not }: { label: string; value:
   const { sb } = useStudio(), id = useId();
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-semibold text-[#6B5F50]">{label}</label>
+      <label htmlFor={id} className="block text-xs font-semibold text-[var(--ink-2)]">{label}</label>
       <textarea id={id} rows={2} spellCheck={false} className={box + " font-mono !text-[13px]"} value={value} onChange={(e) => onChange(e.target.value.slice(0, 500))} />
       <Pieces econ={econOf(sb)} not={not} onAdd={(t) => onChange(joined(value, t))} />
     </div>
@@ -70,7 +70,7 @@ export function Formula({ label, value, onChange, not }: { label: string; value:
 
 export function Answered({ books, value, scenario }: { books: Books; value: Bind | undefined; scenario: string }) {
   const a = books.value(value, scenario);
-  return a.ok ? <p className={note}>Works out to <b className="text-[#1F1A15]">{books.say(value, scenario)}</b></p> : <p role="alert" className={warn}>{a.why}</p>;
+  return a.ok ? <p className={note}>Works out to <b className="text-[var(--ink)]">{books.say(value, scenario)}</b></p> : <p role="alert" className={warn}>{a.why}</p>;
 }
 
 export function BindField({ label, value, onChange, scenario = BASE, name }: { label: string; value: Bind | undefined; onChange: (v: Bind) => void; scenario?: string; name?: string }) {
@@ -83,9 +83,9 @@ export function BindField({ label, value, onChange, scenario = BASE, name }: { l
     onChange(id);
   };
   return (
-    <div className="rounded-lg border border-[#E2DACB] p-2.5">
+    <div className="rounded-lg border border-[var(--line)] p-2.5">
       {own ? <Amount label={v.name === label ? label : `${label}: ${v.name}`} value={valueIn(e, v, home)} empty onChange={(n) => setEcon((x) => setNumber(x, v.id, n, home), v.id + home)} />
-        : typeof value === "string" && linked ? (v ? <><div className="mb-1 text-xs font-semibold text-[#6B5F50]">{label}: {v.name}</div><p className="text-[13px] font-bold">{books.say(value, scenario)}</p></> : <Formula label={label} value={value} onChange={onChange} />)
+        : typeof value === "string" && linked ? (v ? <><div className="mb-1 text-xs font-semibold text-[var(--ink-2)]">{label}: {v.name}</div><p className="text-[13px] font-bold">{books.say(value, scenario)}</p></> : <Formula label={label} value={value} onChange={onChange} />)
           : <Amount label={label} value={bare?.n ?? 0} onChange={(n) => n !== null && onChange(asTyped(n, !!bare?.money))} />}
       {linked && !books.value(value, scenario).ok && <Answered books={books} value={value} scenario={scenario} />}
       {linked && !v && books.value(value, scenario).ok && <Answered books={books} value={value} scenario={scenario} />}

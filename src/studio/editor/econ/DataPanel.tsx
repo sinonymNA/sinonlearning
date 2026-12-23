@@ -33,7 +33,7 @@ function Bring({ open, onClose }: { open: Open; onClose: () => void }) {
     box.current?.close();
   };
   return (
-    <dialog ref={box} aria-label={was ? `Replace ${was.name}` : "Bring in data"} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(860px,96vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-[#1F1A15]/55">
+    <dialog ref={box} aria-label={was ? `Replace ${was.name}` : "Bring in data"} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(860px,96vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--ink)]/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{was ? `A newer file for ${was.name}` : "Bring in data"}</h2><button type="button" className={iconButton} aria-label="Close" onClick={() => box.current?.close()}><X size={18} /></button></div>
         {plan && grid && (
@@ -49,20 +49,20 @@ function Bring({ open, onClose }: { open: Open; onClose: () => void }) {
               <div className="w-56"><TextField label="Means “no reading”" value={plan.missing.filter(Boolean).join(" ")} onChange={(v) => setPlan({ ...plan, missing: ["", ...v.split(/\s+/).filter(Boolean)].slice(0, 30) })} /></div>
               {ok && got.twice > 0 && <div className="w-56"><SelectField label={`${got.twice} rows come twice`} value={plan.twice} options={[["all", "Keep them all"], ["first", "Keep the first"], ["last", "Keep the last"]]} onChange={(twice) => setPlan({ ...plan, twice })} /></div>}
             </div>
-            <div className="overflow-x-auto rounded-lg border border-[#E2DACB]">
+            <div className="overflow-x-auto rounded-lg border border-[var(--line)]">
               <table className="w-full border-collapse text-xs" aria-label="Columns">
-                <thead><tr className="bg-[#F6F1E8] text-left">{["Keep", "Name", "It is", "Unit", "Multiply by", "First readings"].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+                <thead><tr className="bg-[var(--sunk)] text-left">{["Keep", "Name", "It is", "Unit", "Multiply by", "First readings"].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>
                   {plan.columns.map((c, i) => {
-                    const cell = "h-8 rounded border border-[#D8CEBC] bg-white px-1.5";
+                    const cell = "h-8 rounded border border-[var(--line)] bg-[var(--paper)] px-1.5";
                     return (
-                      <tr key={i} className={`border-t border-[#E2DACB] ${c.use ? "" : "opacity-50"}`}>
-                        <td className="px-2"><input type="checkbox" aria-label={`Keep ${c.name}`} checked={c.use} onChange={(x) => put(i, { use: x.target.checked })} className="size-4 accent-[#9A3B26]" /></td>
+                      <tr key={i} className={`border-t border-[var(--line)] ${c.use ? "" : "opacity-50"}`}>
+                        <td className="px-2"><input type="checkbox" aria-label={`Keep ${c.name}`} checked={c.use} onChange={(x) => put(i, { use: x.target.checked })} className="size-4 accent-[var(--act-ink)]" /></td>
                         <td className="p-1"><input aria-label={`Name of column ${i + 1}`} value={c.name} onChange={(x) => put(i, { name: x.target.value.slice(0, 80) })} className={cell + " w-36"} /></td>
                         <td className="p-1"><select aria-label={`${c.name} is`} value={c.kind} onChange={(x) => put(i, { kind: x.target.value as typeof c.kind })} className={cell}><option value="number">A number</option><option value="date">A date</option><option value="text">Words</option></select></td>
                         <td className="p-1">{c.kind === "number" && <select aria-label={`Unit of ${c.name}`} value={c.unit} onChange={(x) => put(i, { unit: x.target.value as typeof c.unit })} className={cell}>{unitIds.map((u) => <option key={u} value={u}>{unitNames[u]}</option>)}</select>}</td>
                         <td className="p-1">{c.kind === "number" && <input aria-label={`Multiply ${c.name} by`} defaultValue={c.times} inputMode="decimal" onChange={(x) => { const n = Number(x.target.value); if (Number.isFinite(n) && n !== 0) put(i, { times: n }); }} className={cell + " w-20"} />}</td>
-                        <td className="max-w-52 truncate px-2 tabular-nums text-[#6B5F50]">{(plan.header ? grid.rows.slice(1) : grid.rows).slice(0, 4).map((r) => String(r[c.from] ?? "—")).join(" · ")}</td>
+                        <td className="max-w-52 truncate px-2 tabular-nums text-[var(--ink-2)]">{(plan.header ? grid.rows.slice(1) : grid.rows).slice(0, 4).map((r) => String(r[c.from] ?? "—")).join(" · ")}</td>
                       </tr>
                     );
                   })}
@@ -80,7 +80,7 @@ function Bring({ open, onClose }: { open: Open; onClose: () => void }) {
             <p className="text-[13px] font-semibold">{got.dataset.rows.length} rows, {got.dataset.columns.length} columns{got.missing ? `, ${got.missing} with no reading` : ""}</p>
             {got.problems.length > 0 && <div role="alert" className={warn}><p>These could not be read, and will be missing:</p><ul className="list-disc pl-5">{got.problems.slice(0, 6).map((p, i) => <li key={i}>Row {p.row}, {p.column}: {p.says}</li>)}</ul>{got.problems.length > 6 && <p>And {got.problems.length - 6} more.</p>}</div>}
             {diff && (
-              <div data-testid="diff" className="rounded-lg bg-[#F6F1E8] p-2.5 text-xs">
+              <div data-testid="diff" className="rounded-lg bg-[var(--sunk)] p-2.5 text-xs">
                 <b>{diff.changed.length || diff.added.length || diff.gone.length || diff.columnsGone.length ? "What will change" : "Every reading is the same"}</b>
                 <ul className="mt-1 space-y-0.5">
                   {diff.changed.slice(0, 8).map((c, i) => <li key={i}>{c.key}, {c.column}: {shown(c.was) || "missing"} → {shown(c.now) || "missing"}</li>)}{diff.changed.length > 8 && <li>And {diff.changed.length - 8} more readings.</li>}
@@ -106,13 +106,13 @@ export function DataSets({ econ }: { econ: Econ }) {
   return (
     <Section title="Data" open={econ.datasets.length > 0}>
       {econ.datasets.map((d) => (
-        <details key={d.id} className="rounded-lg border border-[#E2DACB] p-2">
-          <summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{d.name} <span className="font-normal text-[#6B5F50]">({d.rows.length} rows)</span></summary>
+        <details key={d.id} className="rounded-lg border border-[var(--line)] p-2">
+          <summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{d.name} <span className="font-normal text-[var(--ink-2)]">({d.rows.length} rows)</span></summary>
           <div className="mt-2 space-y-2">
             <TextField label="Name" value={d.name} onChange={(name) => put(d, { name: name.slice(0, 80) })} />
             <SelectField label="These numbers are" value={d.evidence} options={evidenceIds.map((v) => [v, evidenceNames[v]] as const)} onChange={(evidence) => put(d, { evidence })} />
             <SelectField label="They come from" value={d.source ?? ""} options={[["", "No source named yet"], ...econ.sources.map((s) => [s.id, s.title] as const)]} onChange={(s) => put(d, { source: s || undefined })} />
-            <div className="max-h-52 overflow-auto rounded border border-[#E2DACB]"><table className="w-full text-[11px] tabular-nums"><thead className="sticky top-0 bg-[#F6F1E8]"><tr>{d.columns.map((c) => <th key={c.id} className="px-1.5 py-1 text-left" title={`look(${d.id}, ${c.id}, …)`}>{c.name}</th>)}</tr></thead><tbody>{d.rows.slice(0, 60).map((r, i) => <tr key={i} className="border-t border-[#EFE8DA]">{r.map((v, k) => <td key={k} className="px-1.5 py-0.5">{v === null ? <span className="text-[#A8401A]">missing</span> : shown(v)}</td>)}</tr>)}</tbody></table></div>
+            <div className="max-h-52 overflow-auto rounded border border-[var(--line)]"><table className="w-full text-[11px] tabular-nums"><thead className="sticky top-0 bg-[var(--sunk)]"><tr>{d.columns.map((c) => <th key={c.id} className="px-1.5 py-1 text-left" title={`look(${d.id}, ${c.id}, …)`}>{c.name}</th>)}</tr></thead><tbody>{d.rows.slice(0, 60).map((r, i) => <tr key={i} className="border-t border-[var(--sunk)]">{r.map((v, k) => <td key={k} className="px-1.5 py-0.5">{v === null ? <span className="text-[var(--warn)]">missing</span> : shown(v)}</td>)}</tr>)}</tbody></table></div>
             {d.rows.length > 60 && <p className={note}>The first 60 of {d.rows.length} rows.</p>}
             <details><summary className={small + " cursor-pointer"}>What was done to it</summary><ul className="mt-1 list-disc pl-4 text-xs">{d.steps.map((s, i) => <li key={i}>{s}</li>)}</ul></details>
             <p className={note}>In a formula: <code>look({d.id}, {d.columns.find((c) => c.kind === "number")?.id ?? "column"}, {String(d.rows[0]?.[0] ?? "1932").slice(0, 4)})</code></p>

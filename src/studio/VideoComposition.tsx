@@ -7,6 +7,8 @@ import { sceneFrames, sceneStarts, type Meta, type Scene, type Storyboard, type 
 import { captionWords } from "./text";
 import type { World } from "./themes";
 import { themeOf } from "./look";
+import { readableOn } from "./tidy";
+import { saidIn } from "./table/standing";
 import { cuesFor } from "./sound";
 import { loudness, ownCaptions } from "./strips";
 import { musicLevel, musicPlan, type Stretch } from "./music";
@@ -65,7 +67,7 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   const group = !last || (seconds && (now - last[last.length - 1].to) * seconds > 0.7) ? undefined : last;
   if (!group || frame >= length) return null; // gone before the next scene arrives
   const size = pop ? (portrait ? 74 : 60) : portrait ? 44 : 38;
-  const land = progress(frame, group[0].from * span, group[0].from * span + 5);
+  const land = progress(frame, group[0].from * span, group[0].from * span + 5), said = readableOn(t.accent, t.landSide);
   return (
     <div style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 210 : 42, display: "flex", justifyContent: "center" }}>
       <div
@@ -75,7 +77,7 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
         }}
       >
         {group.map((w, i) => (
-          <span key={i} style={{ color: pop && now >= w.from && now < w.to ? (t.accent === "#0E9F5E" ? "#5BE59B" : t.world === "journal" ? "#F2BE5C" : t.accent) : undefined }}>{w.text + (i < group.length - 1 ? " " : "")}</span>
+          <span key={i} style={{ color: pop && now >= w.from && now < w.to ? (t.accent === "#0E9F5E" ? "#5BE59B" : t.world === "journal" ? "#F2BE5C" : said) : undefined }}>{w.text + (i < group.length - 1 ? " " : "")}</span>
         ))}
       </div>
     </div>
@@ -91,6 +93,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: Scen
   const { fps, width, height } = useVideoConfig();
   // An economics scene starts from where the camera was when the last one ended.
   const from = scene.type === "econ" && previous?.type === "econ" && previous.shots.length ? cameraAt(previous.shots, previous.durationInSeconds) : undefined, moving = scene.shots.length > 0 || !!from;
+  const said = useMemo(() => (scene.layers.some((l) => l.kind === "host") ? saidIn(scene) : undefined), [scene]);
   const lens = moving ? cssOf(cameraAt(scene.shots, frame / fps, from), width, height) : undefined;
   const inside = (
     <AbsoluteFill style={jolt ? { transform: jolt } : undefined}>
@@ -110,7 +113,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: Scen
       {scene.type === "econ" && <EconScene scene={scene} previous={previous?.type === "econ" ? previous : null} />}
       {scene.type === "tabletop" && <TabletopScene scene={scene} />}
       {scene.type === "question" && <QuestionScene scene={scene} />}
-      <Layers layers={scene.layers} />
+      <Layers layers={scene.layers} said={said} />
     </AbsoluteFill>
   );
   const content = moving ? <AbsoluteFill style={{ overflow: "hidden" }}><AbsoluteFill style={{ transform: lens, transformOrigin: "0 0" }}>{inside}</AbsoluteFill></AbsoluteFill> : inside;

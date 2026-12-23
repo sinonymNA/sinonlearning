@@ -6,6 +6,8 @@ import type { Halo, Layer, LayerOf } from "../schema";
 import { fontPairs, handFont } from "../themes";
 import { icons } from "../icons";
 import { isLink, playable } from "../media";
+import { cutAspect } from "../host";
+import { HostLayer } from "./HostLayer";
 import { dice, displayType, inkOn, lift, Paper, Picture, progress, smooth, Tape, usePop, useStyle } from "./shared";
 
 // Strokes for each hand-drawn mark, in a w by h box, in drawing order.
@@ -210,7 +212,7 @@ function IconLayer({ l, w }: { l: LayerOf<"icon">; w: number }) {
   );
 }
 
-function LayerView({ l }: { l: Layer }) {
+function LayerView({ l, said }: { l: Layer; said: [number, number][] }) {
   const { t, length } = useStyle();
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -220,7 +222,7 @@ function LayerView({ l }: { l: Layer }) {
   if (frame < from || (frame >= to && to < length)) return null;
 
   const w = l.w * width;
-  const h = l.kind === "image" || l.kind === "mark" ? w / l.aspect : l.kind === "icon" ? w : undefined;
+  const h = l.kind === "image" || l.kind === "mark" ? w / l.aspect : l.kind === "icon" ? w : l.kind === "host" ? w / cutAspect : undefined;
   const local = frame - from;
   const inn = progress(local, 0, 15);
   let dx = 0, dy = 0, scale = 1, turn = l.rotation, opacity = l.opacity;
@@ -343,6 +345,7 @@ function LayerView({ l }: { l: Layer }) {
   if (l.kind === "image") body = <Pop l={l} w={w} h={h!}><ImageLayer l={l} w={w} h={h!} /></Pop>;
   else if (l.kind === "text") body = <TextLayer l={l} w={w} />;
   else if (l.kind === "icon") body = <IconLayer l={l} w={w} />;
+  else if (l.kind === "host") body = <HostLayer l={l} w={w} seconds={frame / fps} said={said} />;
   else body = <Mark shape={l.shape} w={w} h={h!} thickness={l.thickness} color={l.color ?? (l.shape === "highlight" ? t.accent : t.alert)} t={l.enter === "draw" ? progress(local, 0, 18, smooth) : 1} />;
   return (
     <div
@@ -357,7 +360,7 @@ function LayerView({ l }: { l: Layer }) {
         transform: `translateY(-50%) rotate(${turn}deg) scale(${Math.max(0.001, scale)}, ${Math.max(0.001, scale * tall)})`,
         transformOrigin: hinge ? "50% 0%" : undefined,
         clipPath: clip,
-        filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : glow ? `drop-shadow(0 0 ${Math.round(Math.min(width, height) * 0.02)}px ${(l.kind !== "image" && l.color) || t.accent})` : undefined,
+        filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : glow ? `drop-shadow(0 0 ${Math.round(Math.min(width, height) * 0.02)}px ${("color" in l && l.color) || t.accent})` : undefined,
       }}
     >
       {rip > 0 ? <Tear p={rip}>{body}</Tear> : fire > 0 ? <Burn p={fire} w={w} h={h}>{body}</Burn> : body}
@@ -365,12 +368,13 @@ function LayerView({ l }: { l: Layer }) {
   );
 }
 
-export function Layers({ layers }: { layers: Layer[] }) {
+const QUIET: [number, number][] = [];
+export function Layers({ layers, said = QUIET }: { layers: Layer[]; said?: [number, number][] }) {
   if (!layers.length) return null;
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       {layers.map((l) => (
-        <LayerView key={l.id} l={l} />
+        <LayerView key={l.id} l={l} said={said} />
       ))}
     </AbsoluteFill>
   );

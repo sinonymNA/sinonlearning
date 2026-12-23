@@ -8,6 +8,7 @@ import { fontPairIds, themeIds } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
 import { econSceneFields, econSchema } from "./econ/schema.ts";
 import { lookIds, tabletopFields } from "./table/schema.ts";
+import { hostSchema, poses } from "./host.ts";
 
 const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4F54A");
@@ -105,6 +106,12 @@ export const layerSchema = z.discriminatedUnion("kind", [
     icon: z.enum(iconNames).default("star"),
     badge: z.boolean().default(true),
     color: themed,
+  }),
+  z.object({
+    ...layerBase,
+    kind: z.literal("host"), // the author's toy, cut out, for scenes that are not on the table
+    pose: z.enum(poses).default("explain"),
+    flip: z.boolean().default(false),
   }),
 ]);
 
@@ -488,12 +495,56 @@ export const metaSchema = z.object({
   mix: z.object({ voice: z.number().min(0).max(2).default(1), effects: z.number().min(0).max(2).default(1), musicIn: z.number().min(0).max(20).default(0.5), musicOut: z.number().min(0).max(20).default(1.2) }).prefault({}),
   duckMusic: z.boolean().default(true), // quieter while someone speaks
   watermark: z.string().optional(),
+  host: hostSchema.optional(), // the author as a toy; left out, nobody stands in the picture
   captions: z.enum(["pop", "bar", "off"]).default("pop"),
   showCaptions: z.boolean().default(true), // older episodes; false turns captions off
 });
 
+// What the film is going to be, and how far along it is (path.ts reads it).
+export const planSchema = z.object({
+  topic: z.string().max(300).default(""),
+  minutes: z.number().min(0.25).max(30).default(4),
+  subject: z.enum(["history", "money"]).default("history"),
+  at: z.enum(["learn", "tell", "choose", "build"]).default("learn"), // the last of these that the author has reached
+  know: z.string().max(20000).default(""), // what they knew before they read anything
+  telling: z.string().max(60000).default(""), // the story in their own words, before there were scenes
+});
+// Where the film went, once it was sent. `id` is the place's own name for it.
+export const sentSchema = z.object({
+  to: z.enum(["youtube", "tiktok", "instagram", "elsewhere"]),
+  cut: z.enum(["film", "short"]).default("film"),
+  id: z.string().default(""),
+  url: z.string().default(""),
+  when: z.number().default(0),
+  // The scenes as they were when it went out, with their lengths: later the
+  // film can change, and a graph of who stayed still finds its scenes.
+  cuts: z.array(z.tuple([z.string(), z.number()])).max(400).default([]),
+});
+// What is written next to the film where it is published. The author's words.
+export const postSchema = z.object({
+  title: z.string().max(100).default(""),
+  about: z.string().max(4000).default(""),
+  tags: z.array(z.string().max(60)).max(30).default([]),
+  short: z.string().max(2000).default(""), // the caption of the short cut
+  who: z.enum(["public", "unlisted", "private"]).default("public"),
+  kids: z.boolean().default(false), // YouTube asks everybody
+  cut: z.array(z.string()).max(400).default([]), // the scenes in the tall short; none: the ones the studio would pick
+  chapters: z.boolean().default(true), // a line for each chapter under the video
+  // The picture people see before they press play: a moment of the film, a few
+  // words of the author's, and the author.
+  thumb: z.object({
+    at: z.number().min(0).max(7200).optional(), // seconds into the film; left out: a full moment near the start
+    words: z.string().max(60).default(""),
+    side: z.enum(["left", "right"]).default("left"), // where the words are; the author stands across from them
+    you: z.enum(["none", ...poses]).default("wow"),
+  }).prefault({}),
+});
+
 export const storyboardSchema = z.object({
   meta: metaSchema.prefault({}),
+  plan: planSchema.optional(),
+  post: postSchema.optional(),
+  sent: z.array(sentSchema).max(40).default([]),
   econ: econSchema.optional(), // the numbers the economics scenes share
   scenes: z.array(sceneSchema).min(1, "An episode needs at least one scene"),
 });
@@ -510,7 +561,11 @@ export type MapScene = SceneOf<"map">;
 export type FramedClipScene = SceneOf<"framedClip">;
 export type DataCalloutScene = SceneOf<"dataCallout">;
 export type Meta = z.infer<typeof metaSchema>;
-export type Storyboard = z.infer<typeof storyboardSchema>;
+export type Plan = z.infer<typeof planSchema>;
+export type Post = z.infer<typeof postSchema>;
+export type Sent = z.infer<typeof sentSchema>;
+// `sent` may be missing from a storyboard that was put together in code.
+export type Storyboard = Omit<z.infer<typeof storyboardSchema>, "sent"> & { sent?: Sent[] };
 export type VersusLayout = (typeof versusLayouts)[number];
 export type Halo = (typeof halos)[number];
 export type Front = z.infer<typeof frontSchema>;
@@ -533,7 +588,8 @@ export function parseStoryboard(input: unknown): ParseResult {
     };
   const scenes = uniqueIds(res.data.scenes, "scene").map((s) => ({ ...s, layers: uniqueIds(s.layers, "layer"), ...(s.type === "econ" ? { objects: uniqueIds(s.objects, "object") } : {}) }) as Scene);
   const meta = { ...res.data.meta, captions: res.data.meta.showCaptions ? res.data.meta.captions : ("off" as const), showCaptions: true };
-  return { ok: true, storyboard: withAspect({ meta, ...(res.data.econ ? { econ: res.data.econ } : {}), scenes }, meta.aspectRatio) };
+  const { plan, post, sent, econ } = res.data;
+  return { ok: true, storyboard: withAspect({ meta, ...(plan ? { plan } : {}), ...(post ? { post } : {}), ...(sent.length ? { sent } : {}), ...(econ ? { econ } : {}), scenes }, meta.aspectRatio) };
 }
 
 // An episode saved by an earlier version of the studio lacks the fields added

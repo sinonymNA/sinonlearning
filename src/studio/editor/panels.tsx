@@ -30,6 +30,7 @@ import { YourPieces } from "./Pieces";
 import { NarratorButton } from "./Narrator";
 import { Teleprompter } from "./Recorder";
 import { useStudio } from "./store";
+import { AddYou, YouInFilm } from "./You";
 
 export const markNames = { circle: "Circle", underline: "Underline", arrow: "Arrow", curve: "Curved arrow", highlight: "Highlight", cross: "Cross", box: "Box", scribble: "Scribble" };
 export const markShape = { circle: 1.5, underline: 5, arrow: 2.6, curve: 1.3, highlight: 6, cross: 1, box: 1.5, scribble: 2.4 };
@@ -46,11 +47,11 @@ function Pack() {
         {pack.filter((c) => c.group === group).map((c) => {
           const m = { url: packUrl(c), type: "image" as const, name: c.name, aspect: c.aspect };
           return (
-            <button key={c.id} type="button" aria-label={`Add ${c.name}`} title={c.name} draggable className={tile + " flex h-24 flex-col items-center justify-end gap-1 !bg-[#F0E8DA] p-1.5"} onClick={() => place(m, "layer")}
+            <button key={c.id} type="button" aria-label={`Add ${c.name}`} title={c.name} draggable className={tile + " flex h-24 flex-col items-center justify-end gap-1 !bg-[var(--sunk-2)] p-1.5"} onClick={() => place(m, "layer")}
               onDragStart={(e) => e.dataTransfer.setData("application/x-studio", JSON.stringify(m))}>
               {/* eslint-disable-next-line @next/next/no-img-element -- small local pictures */}
               <img src={`/studio/pack/t/${c.id}.webp`} alt="" loading="lazy" draggable={false} className="min-h-0 max-w-full flex-1 object-contain" />
-              <span className="w-full truncate text-center text-[11px] font-semibold text-[#6B5F50]">{c.name}</span>
+              <span className="w-full truncate text-center text-[11px] font-semibold text-[var(--ink-2)]">{c.name}</span>
             </button>
           );
         })}
@@ -70,9 +71,9 @@ export function AddPanel() {
             const { icon: Icon, name, about } = kinds[k];
             return (
               <button key={k} type="button" aria-label={`Add ${name} scene`} className={tile + " p-2.5"} onClick={() => addScene(k)}>
-                <Icon size={20} className="text-[#9A3B26]" />
-                <span className="mt-1.5 block text-[13px] font-bold text-[#1F1A15]">{name}</span>
-                <span className="block text-[11px] leading-snug text-[#6B5F50]">{about}</span>
+                <Icon size={20} className="text-[var(--act-ink)]" />
+                <span className="mt-1.5 block text-[13px] font-bold text-[var(--ink)]">{name}</span>
+                <span className="block text-[11px] leading-snug text-[var(--ink-2)]">{about}</span>
               </button>
             );
           })}
@@ -88,12 +89,13 @@ export function AddPanel() {
             ["Handwritten", "note", { text: "look at this!", font: "hand", size: 0.075, w: 0.35, rotation: -5, enter: "type" }, '"Studio Hand"'],
           ] as const).map(([name, shown, more, face]) => (
             <button key={name} type="button" aria-label={`Add ${name.toLowerCase()} text`} className={tile + " flex flex-col items-center gap-1 px-1 py-2"} onClick={() => addLayer(newLayer("text", { x: 0.5, y: 0.45, ...more }))}>
-              <span style={{ fontFamily: face }} className="flex h-7 items-center text-lg text-[#1F1A15]">{shown}</span>
-              <span className="text-[11px] font-semibold text-[#6B5F50]">{name}</span>
+              <span style={{ fontFamily: face }} className="flex h-7 items-center text-lg text-[var(--ink)]">{shown}</span>
+              <span className="text-[11px] font-semibold text-[var(--ink-2)]">{name}</span>
             </button>
           ))}
         </div>
       </Section>
+      <AddYou />
       <Section title="Hand-drawn marks">
         <div className="grid grid-cols-4 gap-2">
           {marks.map((m) => (
@@ -140,13 +142,13 @@ export function readScript(text: string): { board?: Storyboard; title: string; s
   return scenes.length ? { title, scenes } : { title: "", scenes: [], error: "Write or paste a few sentences first." };
 }
 
-function Copy({ label, text }: { label: string; text: string }) {
+export function Copy({ label, text, className = button }: { label: string; text: string; className?: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
   return (
     <>
-      <button type="button" className={button} onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(text), () => setManual(true))}><ClipboardCopy size={14} /> {copied === text ? "Copied" : label}</button>
-      {manual && <textarea readOnly rows={5} aria-label="Prompt" className="w-full rounded-lg border border-[#D8CEBC] p-2 text-xs" value={text} onFocus={(e) => e.target.select()} />}
+      <button type="button" className={className} onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(text), () => setManual(true))}><ClipboardCopy size={14} /> {copied === text ? "Copied" : label}</button>
+      {manual && <textarea readOnly rows={5} aria-label="Prompt" className="w-full rounded-lg border border-[var(--line)] p-2 text-xs" value={text} onFocus={(e) => e.target.select()} />}
     </>
   );
 }
@@ -160,7 +162,7 @@ export function PartnerPrompt({ subject: start = "history" }: { subject?: Subjec
     <div className="space-y-2.5">
       <ol className="space-y-1">
         {way.map((w, i) => (
-          <li key={w} className="flex items-start gap-2 text-[13px] leading-snug"><span aria-hidden className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#F0E8DA] text-[11px] font-bold">{i + 1}</span>{w}</li>
+          <li key={w} className="flex items-start gap-2 text-[13px] leading-snug"><span aria-hidden className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--sunk-2)] text-[11px] font-bold">{i + 1}</span>{w}</li>
         ))}
       </ol>
       <ChoiceField label="What kind of video" value={subject} options={[["history", "History"], ["money", "Economics and money"]]} onChange={setSubject} />
@@ -175,21 +177,21 @@ export function PartnerPrompt({ subject: start = "history" }: { subject?: Subjec
 // The worlds come first: they change how the whole video is staged.
 const money: ThemeId[] = ["everyday", "wallstreet", "papermoney", "miniature", "forensics", "economicatlas", "whiteboard", "retrocapitalism", "glasssteel", "consumer"];
 const looks: ThemeId[] = ["journal", "museum", "casefile", "warroom", "newsreel", "comic", "atlas", "daylight", "midnight", "classic"];
-export function LookPicker({ value, onPick, dark, econ }: { value?: ThemeId; onPick: (id: ThemeId) => void; dark?: boolean; econ?: boolean }) {
-  const list = dark ? looks.slice(0, 7) : econ ? [...money, ...looks] : [...looks, ...money];
+export function LookPicker({ value, onPick, row, econ }: { value?: ThemeId; onPick: (id: ThemeId) => void; row?: boolean; econ?: boolean }) {
+  const list = econ ? [...money, ...looks] : [...looks, ...money];
   return (
-    <div role="group" aria-label="Look" className={dark ? "-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0" : "grid grid-cols-2 gap-2"}>
+    <div role="group" aria-label="Look" className={row ? "-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2" : "grid grid-cols-2 gap-2"}>
       {list.map((id) => {
         const t: Theme = themes[id], f = fontPairs[(t.fonts ?? "chunky") as keyof typeof fontPairs];
         return (
-          <button key={id} type="button" aria-pressed={value === id} aria-label={`${t.name} look`} onClick={() => onPick(id)}
-            className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B4472E] ${dark ? "w-40 shrink-0 bg-[#4A3A2C] text-white sm:w-auto" : "bg-white text-[#1F1A15]"} ${t.world && !dark ? "col-span-2" : ""} ${value === id ? (dark ? "border-[#F0BE4E]" : "border-[#B4472E]") : dark ? "border-transparent hover:border-[#6B5540]" : "border-[#E2DACB] hover:border-[#B4472E]"}`}>
+          <button key={id} type="button" aria-pressed={value === id} aria-label={`${t.name} look`} title={row ? t.about : undefined} onClick={() => onPick(id)}
+            className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border-[2.5px] bg-[var(--paper)] text-left text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--act)] ${row ? "w-36 shrink-0" : t.world ? "col-span-2" : ""} ${value === id ? "border-[var(--act)]" : "border-[var(--line)] hover:border-[var(--act)]"}`}>
             <span className="flex h-16 w-full shrink-0 items-center justify-center bg-cover bg-center px-2" style={{ backgroundColor: t.bg, backgroundImage: t.world ? `url(/studio/worlds/${t.world}-wide.webp)` : undefined }}>
               <span className="px-2 py-0.5 leading-tight" style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 21 * f.scale, color: t.onAccent, backgroundColor: t.accent }}>{t.econ ? "$15" : "1776"}</span>
             </span>
             <span className="block px-2.5 py-1.5">
-              <span className="block text-[13px] font-bold">{t.name}</span>
-              {t.about && <span className={`block text-[11px] leading-snug ${dark ? "text-[#DCCDB4]" : "text-[#6B5F50]"}`}>{t.about}</span>}
+              <span className="block truncate text-[13px] font-bold">{t.name}</span>
+              {!row && t.about && <span className="block text-[11px] leading-snug text-[var(--ink-2)]">{t.about}</span>}
             </span>
           </button>
         );
@@ -236,9 +238,9 @@ export function ScriptPanel() {
         <NarratorButton wide />
         <ol className="space-y-2">
           {sb.scenes.map((s, i) => (
-            <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
+            <li key={s.id} className={`rounded-xl border p-2 ${s.id === scene.id ? "border-[var(--act)] bg-[var(--sunk)]" : "border-[var(--line)]"}`} onFocus={() => s.id !== scene.id && select(s.id)}>
               <TextField label={`${i + 1}. ${titleOf(s).slice(0, 34)}`} rows={2} value={s.narrationText} onChange={(narrationText) => setScene({ narrationText }, "narr", s.id)} />
-              <p className="mt-1 text-[11px] text-[#6B5F50]">{s.voiceBy ? "Read by the narrator" : s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-2)]">{s.voiceBy ? "Read by the narrator" : s.voiceUrl ? "Voice recorded" : s.narrationText.trim() ? `About ${readingTime(s.narrationText)} s to read` : "No narration"}, scene is {s.durationInSeconds} s</p>
             </li>
           ))}
         </ol>
@@ -316,7 +318,7 @@ export function MediaPanel() {
                   <img src={playable(refOf(m))} alt="" className="size-full object-contain" />
                 )}
               </button>
-              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-9 lg:!size-7 !bg-white/90 focus-visible:opacity-100 group-hover:opacity-100 lg:opacity-0"}
+              <button type="button" aria-label={`Delete ${m.name}`} className={iconButton + " absolute right-1 top-1 !size-9 lg:!size-7 !bg-[var(--paper)]/90 focus-visible:opacity-100 group-hover:opacity-100 lg:opacity-0"}
                 onClick={() => (used.includes(m.id) ? say("This is used in the episode. Remove it there first.") : void removeMedia(m.id))}><Trash2 size={14} /></button>
             </div>
           ))}
@@ -339,7 +341,7 @@ export function MediaPanel() {
                 <img src={p.thumb} alt={p.title} loading="lazy" className={"size-full text-[11px] " + (where === "museums" ? "object-contain" : "object-cover")} />
               </button>
               {where === "museums" && <span className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-tight">{p.title}</span>}
-              <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[#9A3B26] underline">{p.licence}</a>
+              <a href={p.page} target="_blank" rel="noreferrer" className="mt-0.5 block truncate text-[11px] text-[var(--act-ink)] underline">{p.licence}</a>
             </div>
           ))}
         </div>
@@ -363,14 +365,14 @@ function OwnLook() {
     }
   }
   return (
-    <div className={`space-y-2 rounded-xl border-2 p-2.5 ${own ? "border-[#B4472E]" : "border-[#E2DACB]"}`}>
+    <div className={`space-y-2 rounded-xl border-2 p-2.5 ${own ? "border-[var(--act)]" : "border-[var(--line)]"}`}>
       <p className="text-[13px] font-bold">Make your own look</p>
-      {own && <div className="flex h-8 overflow-hidden rounded-lg border border-[#E2DACB]" aria-label="The colours of your look" role="img">{([own.bg, own.ocean, own.accent, own.highlight, own.land, own.card] as const).map((c, i) => <span key={i} className="flex-1" style={{ backgroundColor: c }} />)}</div>}
+      {own && <div className="flex h-8 overflow-hidden rounded-lg border border-[var(--line)]" aria-label="The colours of your look" role="img">{([own.bg, own.ocean, own.accent, own.highlight, own.land, own.card] as const).map((c, i) => <span key={i} className="flex-1" style={{ backgroundColor: c }} />)}</div>}
       <FileButton label="Take the colours of a picture" accept="image/*" onFiles={(f) => { const url = URL.createObjectURL(f[0]); void from(url).finally(() => URL.revokeObjectURL(url)); }}><Palette size={14} /> Take the colours of a picture</FileButton>
       {used.length > 0 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pictures in this episode">
           {used.map((u) => (
-            <button key={u} type="button" aria-label={`Colours of ${itemOf(u)?.name ?? "this picture"}`} onClick={() => void from(playable(u))} className="size-12 cursor-pointer overflow-hidden rounded-lg border border-[#E2DACB] bg-[#F6F1E7] hover:border-[#B4472E]">
+            <button key={u} type="button" aria-label={`Colours of ${itemOf(u)?.name ?? "this picture"}`} onClick={() => void from(playable(u))} className="size-12 cursor-pointer overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--sunk)] hover:border-[var(--act)]">
               {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL */}
               <img src={playable(u)} alt="" className="size-full object-cover" />
             </button>
@@ -392,14 +394,15 @@ export function StylePanel() {
         <OwnLook />
         <ColorField label="Accent" value={meta.accent} fallback={themeOf({ ...meta, accent: undefined }).accent} onChange={(accent) => setMeta({ accent })} />
       </Section>
+      <YouInFilm />
       <Section title="Fonts">
         <div className="grid grid-cols-2 gap-2">
           {fontPairIds.map((id) => {
             const f = fontPairs[id];
             return (
-              <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[#B4472E] ring-2 ring-[#F0BE4E]" : ""}`}>
-                <span className={`block h-8 text-xl leading-8 text-[#1F1A15] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 17 * f.scale }}>{f.name}</span>
-                {"era" in f && <span className="block text-[11px] leading-tight text-[#6B5F50]">{f.era}</span>}
+              <button key={id} type="button" aria-pressed={meta.fonts === id} aria-label={`${f.name} fonts`} onClick={() => setMeta({ fonts: id })} className={tile + ` px-3 py-2 ${meta.fonts === id ? "!border-[var(--act)] ring-2 ring-[var(--accent)]" : ""}`}>
+                <span className={`block h-8 text-xl leading-8 text-[var(--ink)] ${"upper" in f ? "uppercase" : ""}`} style={{ fontFamily: f.display, fontWeight: f.weight, fontSize: 17 * f.scale }}>{f.name}</span>
+                {"era" in f && <span className="block text-[11px] leading-tight text-[var(--ink-2)]">{f.era}</span>}
               </button>
             );
           })}
@@ -441,11 +444,11 @@ function Tracks() {
       {trackIds.map((id) => {
         const on = !meta.musicUrl && meta.score === id;
         return (
-          <li key={id} className={`flex items-center gap-1 rounded-xl border p-1 ${on ? "border-[#2B2119] bg-[#F6EBD0]" : "border-[#E2DACB]"}`}>
+          <li key={id} className={`flex items-center gap-1 rounded-xl border p-1 ${on ? "border-[var(--strong)] bg-[var(--tint)]" : "border-[var(--line)]"}`}>
             <button type="button" className={iconButton} aria-label={`${heard === id ? "Stop" : "Listen to"} ${tracks[id].name}`} onClick={() => listen(id)}>{heard === id ? <Pause size={15} /> : <Play size={15} />}</button>
-            <button type="button" aria-pressed={on} className="min-h-10 min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-[#B4472E]" onClick={() => setMeta(on ? { score: "none" } : { score: id, musicUrl: undefined, musicName: undefined })}>
+            <button type="button" aria-pressed={on} className="min-h-10 min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-[var(--act)]" onClick={() => setMeta(on ? { score: "none" } : { score: id, musicUrl: undefined, musicName: undefined })}>
               <span className="block text-[13px] font-bold">{tracks[id].name}</span>
-              <span className="block text-[11px] leading-snug text-[#6B5F50]">{tracks[id].about}</span>
+              <span className="block text-[11px] leading-snug text-[var(--ink-2)]">{tracks[id].about}</span>
             </button>
           </li>
         );
@@ -536,13 +539,13 @@ export function CoachPanel() {
           const body = (
             <>
               <span className="flex items-center gap-2 text-[11px] font-bold">
-                <span className={`rounded px-1.5 py-0.5 ${n.kind === "Hook" || n.kind === "Missing" ? "bg-[#F0BE4E] text-[#1F1A15]" : "bg-[#F0E8DA] text-[#2B2119]"}`}>{n.kind}</span>
-                <span className="truncate text-[#6B5F50]">{i < 0 ? "Whole episode" : `${i + 1}. ${titleOf(sb.scenes[i])}`}</span>
+                <span className={`rounded px-1.5 py-0.5 ${n.kind === "Hook" || n.kind === "Missing" ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--sunk-2)] text-[var(--strong)]"}`}>{n.kind}</span>
+                <span className="truncate text-[var(--ink-2)]">{i < 0 ? "Whole episode" : `${i + 1}. ${titleOf(sb.scenes[i])}`}</span>
               </span>
-              <span className="mt-1.5 block text-[13px] leading-snug text-[#1F1A15]">{n.text}</span>
+              <span className="mt-1.5 block text-[13px] leading-snug text-[var(--ink)]">{n.text}</span>
             </>
           );
-          return <li key={n.kind + n.scene + n.text}>{i < 0 ? <div className="rounded-xl border border-[#E2DACB] p-2.5">{body}</div> : <button type="button" className={tile + " block w-full p-2.5"} onClick={() => select(n.scene!)}>{body}</button>}</li>;
+          return <li key={n.kind + n.scene + n.text}>{i < 0 ? <div className="rounded-xl border border-[var(--line)] p-2.5">{body}</div> : <button type="button" className={tile + " block w-full p-2.5"} onClick={() => select(n.scene!)}>{body}</button>}</li>;
         })}
       </ul>
     </Section>
@@ -563,7 +566,7 @@ export function JsonPanel() {
           setErrors(res.ok ? [] : res.errors);
           if (res.ok) update(() => res.storyboard, "json");
         }}
-        className={`min-h-0 flex-1 resize-none rounded-lg border bg-[#FCF9F3] p-2.5 font-mono text-[11px] leading-relaxed text-[#1F1A15] focus:outline-none focus:ring-2 focus:ring-[#B4472E]/30 ${errors.length ? "border-[#E5383B]" : "border-[#D8CEBC]"}`}
+        className={`min-h-0 flex-1 resize-none rounded-lg border bg-[var(--sunk)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--act)]/30 ${errors.length ? "border-[#E5383B]" : "border-[var(--line)]"}`}
       />
       {errors.length > 0 ? (
         <div role="alert" className="text-xs text-[#A8231D]">

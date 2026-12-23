@@ -9,12 +9,22 @@ import { widthOf } from "./type.ts";
 
 export type Fixed = { scene: string; layer?: string; what: string };
 const round = (v: number) => Math.round(v * 1000) / 1000;
+const sixOf = (hex: string) => (hex.length < 7 ? [...hex.slice(1, 4)].map((c) => c + c).join("") : hex.slice(1, 7));
 const shine = (hex: string) => {
-  const six = hex.length < 7 ? [...hex.slice(1, 4)].map((c) => c + c).join("") : hex.slice(1, 7);
+  const six = sixOf(hex);
   const [r, g, b] = [0, 2, 4].map((i) => (parseInt(six.slice(i, i + 2), 16) / 255) ** 2.2);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
 };
 export const contrast = (a: string, b: string) => Math.max(shine(a), shine(b)) / Math.min(shine(a), shine(b));
+// The same colour, made lighter or darker until it can be read on another.
+export function readableOn(colour: string, on: string, want = 4.5): string {
+  const six = sixOf(colour), [r, g, b] = [0, 2, 4].map((i) => parseInt(six.slice(i, i + 2), 16)), to = shine(on) < 0.32 ? 255 : 0;
+  for (let u = 0; u <= 1; u += 0.05) {
+    const now = "#" + [r, g, b].map((v) => Math.round(v + (to - v) * u).toString(16).padStart(2, "0")).join("");
+    if (contrast(now, on) >= want) return now;
+  }
+  return to ? "#ffffff" : "#000000";
+}
 
 // How much room a text layer takes up, as fractions of the frame.
 export function textBox(l: LayerOf<"text">, meta: Meta): { w: number; h: number } {

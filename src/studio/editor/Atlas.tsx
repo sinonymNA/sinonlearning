@@ -50,7 +50,7 @@ export function AtlasShelf({ scene, lands }: { scene: SceneOf<"map">; lands: Lan
         } catch { say("That file is not GeoJSON.", true); }
       }}><FileUp size={14} /> {file ? "Another border file" : "Borders from a file (GeoJSON)"}</FileButton>
       {file && (
-        <div className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5" data-testid="border-file">
+        <div className="space-y-2 rounded-xl border border-[var(--line)] p-2.5" data-testid="border-file">
           <p className={note}>{file.name}: {file.list.length.toLocaleString("en-US")} borders. It stays on this device. Check its licence before you use it in a video.</p>
           <TextField label="Find a state" value={text} placeholder="Mongol" onChange={setText} />
           <div className="flex gap-2">
@@ -63,7 +63,7 @@ export function AtlasShelf({ scene, lands }: { scene: SceneOf<"map">; lands: Lan
               if (!area) return say("Nothing of it in those years, or it is smaller than any province here.", true);
               setScene({ areas: [...scene.areas, area] }, "");
               say(`${f.name}, with ${area.steps.length} change${area.steps.length === 1 ? "" : "s"}. Check it against a second source.`);
-            }}><Plus size={13} /> {f.name} <span className="font-normal text-[#6B5F50]">{years(f.from, f.to)}</span></button>
+            }}><Plus size={13} /> {f.name} <span className="font-normal text-[var(--ink-2)]">{years(f.from, f.to)}</span></button>
           ))}
           {text.length > 1 && !found.length && <p className={note}>No state by that name in the file.</p>}
         </div>

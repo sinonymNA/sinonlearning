@@ -112,7 +112,7 @@ export const picturesFor = (minutes: number) => Math.min(10, Math.max(2, Math.ro
 
 // The whole way from what the author knows to a file to paste.
 export type Subject = "history" | "money";
-export function partnerPrompt(topic: string, minutes = 3, subject: Subject = "history"): string {
+export function partnerPrompt(topic: string, minutes = 3, subject: Subject = "history", know = ""): string {
   const money = subject === "money";
   const { length, words, ideas, chapter } = planFor(minutes), many = ideas === 1 ? "one main idea" : `${["two", "three", "four", "five", "six"][ideas - 2]} main ideas`, pictures = picturesFor(minutes);
   return `Work with me on ${money ? "a video that explains money and the economy through everyday things. It is about" : "a pop history video about"}: ${topic.trim() || "[write your topic here]"}
@@ -159,7 +159,7 @@ Tell me to open the picture I like and send you the link of its page, with its n
 
 STEP 5. MY SCRIPT AND THE FILE
 First show me the script as plain paragraphs, one for each scene, with the picture or idea for it in a few words. It is my telling, in my words and with my jokes. Take out the ums, false starts and repeats, fix what would trip me up when I read it aloud, use the order we chose and bring it to about ${words} words. Do not add facts, jokes or sentences of your own. If two parts need a joining sentence, put it in [square brackets] so that I can see it is yours. Under the script, list every fact, date, number and quotation that I should still check, and where.
-Ask me what to change. When I say it is good, send the file: one JSON object in one code block, with nothing after it. If it is too long for one message, send it in parts, each one a whole JSON object with its own "scenes". Then tell me to copy it and paste it into the studio under "I have a script".
+Ask me what to change. When I say it is good, send the file: one JSON object in one code block, with nothing after it. If it is too long for one message, send it in parts, each one a whole JSON object with its own "scenes". Then tell me to copy it and paste it into my studio under Build.
 
 THE FILE
 It looks like this:
@@ -170,8 +170,26 @@ ${money ? moneyFormat : format}
 
 ${money ? `- At least half of the scenes are tabletop scenes, each with a different act from the one before. Put the rest between them: a title, my pictures and clips, a dataCallout, a quote or a question.
 ` : ""}
-Start with step 1.`;
+${know.trim() ? `I have done step 1 already. This is what I know, just as I said it:
+
+${know.trim()}
+
+Start with step 2.` : "Start with step 1."}`;
 }
+
+// The author's telling, handed over when the chatbot has reached step 3.
+export const tellingMessage = (telling: string) => `STEP 3. This is me telling the whole story, just as I said it:
+
+${telling.trim()}
+
+Ask me what you must ask about the facts, then go on to step 4.`;
+// Where pictures that anybody may use are kept.
+export const pictureShelves = [
+  ["Wikimedia Commons", "Paintings, photographs and maps", (w: string) => `https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=${w}`],
+  ["Library of Congress", "American photographs and prints", (w: string) => `https://www.loc.gov/photos/?q=${w}`],
+  ["The Met", "Objects and art, open access", (w: string) => `https://www.metmuseum.org/art/collection/search?q=${w}&showOnly=openAccess`],
+  ["Smithsonian", "Things from the American past", (w: string) => `https://www.si.edu/search/collection-images?edan_q=${w}&edan_fq%5B0%5D=media_usage%3ACC0`],
+] as const;
 
 // Lays out a finished script. The words stay the author's.
 export const layoutPrompt = (script: string, subject: Subject = "history") => `Turn my finished script into a storyboard for a video app. The script is mine: use my words exactly as they are.

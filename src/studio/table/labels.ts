@@ -5,7 +5,7 @@ import type { Meta } from "../schema.ts";
 import { fitSize, linesOf, smallWidth, widthOf } from "../type.ts";
 import { unstar } from "../text.ts";
 import { things } from "./things.ts";
-import { camAt, figure, roomFor, seen, stageAt, tableTimes, turns, type Label, type Table } from "./acts.ts";
+import { camAt, figure, roomFor, seen, spotOf, stageAt, tableTimes, turns, type Label, type Table } from "./acts.ts";
 import type { LookId } from "./schema.ts";
 
 const suits: Partial<Record<Meta["theme"], LookId>> = { comic: "comic", papermoney: "banknote", retrocapitalism: "collage", casefile: "collage", newsreel: "studio", wallstreet: "studio", midnight: "studio", warroom: "studio", forensics: "studio", glasssteel: "studio", journal: "clay", museum: "clay" };
@@ -45,7 +45,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
     const at = ends.map(([t, m]) => (m.get(key) ? seen(camAt(s, t, aspect), m.get(key)!.at) : null)).filter(Boolean) as [number, number, number][], [ax, ay] = [at[at.length - 1][0] * W, at[at.length - 1][1] * H];
     tags.push({ key, w: wide, h: high, big, small, lines, strong, dx: 0, dy: 0, ax, ay, x: ax, y: ay - high / 2 });
   }
-  const head = s.headline.trim() || s.number.trim() ? headFor(s, f, W, H).box : null, edge = margin * k, foot = H - (s.invented || s.source.trim() ? margin + 26 : margin - 6) * k, gap = 12 * k;
+  const head = s.headline.trim() || s.number.trim() ? headFor(s, f, W, H).box : null, me = spotOf(s, aspect), host = me && { l: me.x * W - me.tall * H * 0.4, r: me.x * W + me.tall * H * 0.4, t: (me.foot - me.tall) * H, b: me.foot * H }, edge = margin * k, foot = H - (tall ? 345 : 156) * k /* the captions go below */, gap = 12 * k;
   const inside = (t: (typeof tags)[number]) => { t.x = Math.min(W - edge - t.w / 2, Math.max(edge + t.w / 2, t.x)); t.y = Math.min(foot - t.h / 2, Math.max(edge + t.h / 2, t.y)); };
   for (let go = 0; go < 320; go++) {
     let still = true;
@@ -56,7 +56,7 @@ export function tagsFor(s: Table, f: FontPair, W: number, H: number, margin = 44
       if (go > 70 ? go % 40 < 20 === ox * 0.8 < oy : ox * 0.8 < oy) { const d = (a.x < cx || (a.x === cx && !!other) ? -1 : 1) * ox * part; a.x += d; if (other) other.x -= d; } else { const d = (a.y < cy ? -1 : 1) * oy * part; a.y += d; if (other) other.y -= d; }
     };
     for (let i = 0; i < tags.length; i++) for (let j = i + 1; j < tags.length; j++) { const b = tags[j]; push(tags[i], { l: b.x - b.w / 2, r: b.x + b.w / 2, t: b.y - b.h / 2, b: b.y + b.h / 2 }, 0.5, b); }
-    for (const t of tags) { if (head) push(t, head, 1); inside(t); }
+    for (const t of tags) { if (head) push(t, head, 1); if (host) push(t, host, 1); inside(t); }
     if (still) { settled = true; break; }
   }
   // In one row, a last sweep from either side settles what pushing did not.

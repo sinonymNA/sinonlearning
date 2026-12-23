@@ -13,17 +13,17 @@ export function Keys({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return (
-    <dialog ref={dialog} aria-label="Shortcuts" onClose={onClose} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} className="m-auto max-h-[88dvh] w-[min(760px,94vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-black/40">
+    <dialog ref={dialog} aria-label="Shortcuts" onClose={onClose} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} className="m-auto max-h-[88dvh] w-[min(760px,94vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/40">
       <div className="p-5">
         <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Shortcuts</h2><button type="button" className={iconButton} aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} /></button></div>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {keys.map(([title, list]) => (
-            <section key={title}><h3 className="mb-1.5 text-[13px] font-bold text-[#9A3B26]">{title}</h3>
-              <dl className="space-y-1.5">{list.map(([k, what]) => <div key={k} className="flex items-baseline gap-3 text-[13px]"><dt className="w-36 shrink-0"><kbd className="rounded border border-[#D8CEBC] bg-[#FAF6EE] px-1.5 py-0.5 font-sans text-xs font-bold">{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
+            <section key={title}><h3 className="mb-1.5 text-[13px] font-bold text-[var(--act-ink)]">{title}</h3>
+              <dl className="space-y-1.5">{list.map(([k, what]) => <div key={k} className="flex items-baseline gap-3 text-[13px]"><dt className="w-36 shrink-0"><kbd className="rounded border border-[var(--line)] bg-[var(--sunk)] px-1.5 py-0.5 font-sans text-xs font-bold">{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
             </section>
           ))}
         </div>
-        <p className="mt-4 text-xs text-[#6B5F50]">On a Mac, Ctrl is ⌘ and Alt is ⌥.</p>
+        <p className="mt-4 text-xs text-[var(--ink-2)]">On a Mac, Ctrl is ⌘ and Alt is ⌥.</p>
       </div>
     </dialog>
   );

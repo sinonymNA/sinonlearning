@@ -47,6 +47,7 @@ type Studio = {
   player: RefObject<PlayerRef | null>;
   notice: Notice | null;
   saved: boolean;
+  picks: object; // a new one every time something is picked
   canUndo: boolean;
   canRedo: boolean;
   pinning: boolean; // the next click on the map drops a pin
@@ -498,7 +499,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       saved: sb === savedAs,
       canUndo: h.past.length > 0,
       canRedo: h.next.length > 0,
-      hush: () => setNotice(null), fresh, setFresh,
+      picks: picked, hush: () => setNotice(null), fresh, setFresh,
       undo: () => dispatch({ do: "undo" }),
       redo: () => dispatch({ do: "redo" }),
       setMeta: (p, key) => update((x) => withMeta(x, p), key ?? Object.keys(p).join()),
@@ -548,7 +549,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
+  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching, picked]);
   useEffect(() => {
     here.current = value;
   });

@@ -17,9 +17,9 @@ import { useStudio } from "../store";
 import { Rows } from "./ObjectForm";
 import { Amount, BindField, small } from "./values";
 
-const facts = "rounded-lg bg-[#F6F1E8] p-2.5 text-xs space-y-0.5";
+const facts = "rounded-lg bg-[var(--sunk)] p-2.5 text-xs space-y-0.5";
 const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => <div className="flex justify-between gap-3"><span>{name}</span><b className="text-right tabular-nums">{children}</b></div>;
-const Fold = ({ name, children, open }: { name: string; children: React.ReactNode; open?: boolean }) => <details className="rounded-lg border border-[#E2DACB] p-2" open={open}><summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{name}</summary><div className="mt-2 space-y-2.5">{children}</div></details>;
+const Fold = ({ name, children, open }: { name: string; children: React.ReactNode; open?: boolean }) => <details className="rounded-lg border border-[var(--line)] p-2" open={open}><summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{name}</summary><div className="mt-2 space-y-2.5">{children}</div></details>;
 const art = [["", "None"], ...artIds.map((a) => [a, artNames[a]] as const)] as const;
 
 // A number that need not be there.

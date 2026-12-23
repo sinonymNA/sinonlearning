@@ -12,14 +12,14 @@ export function FrontsForm({ scene }: { scene: SceneOf<"map"> }) {
     <Section title={`Front lines (${scene.fronts.length})`} open={scene.fronts.length > 0}>
       {scene.fronts.length < 8 && !sketch && <button type="button" className={scene.fronts.length ? button : primary} onClick={() => startSketch("front")}><PenLine size={14} /> Draw a front line</button>}
       {scene.fronts.map((x, i) => (
-        <div key={i} className="space-y-2.5 rounded-xl border border-[#E2DACB] p-2.5" data-testid={`front-${i}`}>
+        <div key={i} className="space-y-2.5 rounded-xl border border-[var(--line)] p-2.5" data-testid={`front-${i}`}>
           <div className="flex items-end gap-1">
             <TextField label={`Front line ${i + 1}`} value={x.label} placeholder="Western Front" onChange={(label) => put(i, { label }, "l")} />
             <YearField label="On this date" hint="Sept 1914" value={x.year} onChange={(year) => put(i, { year }, "y")} />
             <button type="button" className={iconButton} aria-label={`Remove front line ${i + 1}`} onClick={() => setScene({ fronts: scene.fronts.filter((_, j) => j !== i) }, "")}><Trash2 size={15} /></button>
           </div>
           {x.steps.map((s, k) => (
-            <div key={k} className="flex items-end gap-1 border-l-2 border-[#F0BE4E] pl-2.5">
+            <div key={k} className="flex items-end gap-1 border-l-2 border-[var(--accent)] pl-2.5">
               <YearField label={`Move ${k + 1}`} hint="6 June 1944" value={s.year} onChange={(year) => put(i, { steps: x.steps.map((y, j) => (j === k ? { ...y, year } : y)) }, `s${k}`)} />
               <button type="button" className={button} onClick={() => startSketch("front", i, k)}><PenLine size={14} /> Redraw</button>
               <button type="button" className={iconButton + " ml-auto"} aria-label={`Remove move ${k + 1}`} onClick={() => put(i, { steps: x.steps.filter((_, j) => j !== k) })}><X size={15} /></button>

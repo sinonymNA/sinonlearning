@@ -6,15 +6,17 @@ import type { SceneOf } from "../schema";
 import { camAt, seen, stageAt, type Cam, type Stage } from "../table/acts";
 import { headFor, lookOfTable, subLines, tagsFor } from "../table/labels";
 import { looks } from "../table/looks";
+import { standing } from "../table/standing";
 import type { LookId } from "../table/schema";
 import { unstar } from "../text";
 import { displayType, Dressed, fitLine, label, MovingType, progress, useStyle } from "./shared";
 
-type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number }) => void };
+type World = { wake: () => Promise<void>; lost: () => boolean; draw: (to: CanvasRenderingContext2D, stage: Stage, cam: Cam, look: LookId, how: { W: number; H: number; px: number; samples: number; seconds: number; clear?: boolean }) => void };
 let world: World | null = null, waking: Promise<void> | null = null;
 export const table = { works: true, size: 1 }; // size: how large the file being made is, next to the film
 export const wakeTable = () => (waking ??= import("../table/world.js").then(async (m) => { await (m as unknown as World).wake(); world = m as unknown as World; }).catch((e) => { console.error("No 3D here: the table stays empty.", e); if ((e as Error).name === "ChunkLoadError") waking = null; /* the file did not arrive: another scene may ask again */ else table.works = false; }));
-function useWorld(): boolean {
+export const tableWorld = () => (world && !world.lost() ? world : null);
+export function useWorld(): boolean {
   const { delayRender, continueRender } = useDelayRender(), [, again] = useState(0), ready = !!world || !table.works;
   useLayoutEffect(() => {
     if (ready) return;
@@ -96,8 +98,8 @@ function Words({ scene, look }: { scene: SceneOf<"tabletop">; look: LookId }) {
   );
 }
 
-export function TabletopScene({ scene }: { scene: SceneOf<"tabletop"> }) {
-  const up = useWorld(), { f, told } = useStyle(), { width: W, height: H, fps } = useVideoConfig(), frame = useCurrentFrame(), look = lookOfTable(scene, told), l = looks[look], k = Math.min(W, H) / 1080;
+export function TabletopScene({ scene: alone }: { scene: SceneOf<"tabletop"> }) {
+  const up = useWorld(), { f, told } = useStyle(), scene = standing(alone, told.host), { width: W, height: H, fps } = useVideoConfig(), frame = useCurrentFrame(), look = lookOfTable(scene, told), l = looks[look], k = Math.min(W, H) / 1080;
   // What is pushed about by hand moves in steps, as it does on film.
   const seconds = l.steps ? Math.floor((frame / fps) * l.steps + 1e-6) / l.steps : frame / fps;
   const stage = stageAt(scene, seconds, W / H), cam = camAt(scene, seconds, W / H), tags = tagsFor(scene, f, W, H, l.edge), dress = useMemo(() => ({ ink: l.ink, accent: l.accent, onAccent: l.onAccent, card: l.card, onCard: l.cardInk }), [l]);

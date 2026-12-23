@@ -104,44 +104,44 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
   const short = Math.min(width, height);
   const extra = (icon: ReactNode, name: string, about: string, go: () => void, off = false) => (
     <button type="button" className={tile + " flex items-start gap-2.5 p-3 disabled:cursor-not-allowed disabled:opacity-40"} disabled={rendering || busy || off} onClick={go}>
-      <span className="mt-0.5 text-[#9A3B26]">{icon}</span>
-      <span><span className="block text-[13px] font-bold text-[#1F1A15]">{name}</span><span className="block text-[11px] leading-snug text-[#6B5F50]">{about}</span></span>
+      <span className="mt-0.5 text-[var(--act-ink)]">{icon}</span>
+      <span><span className="block text-[13px] font-bold text-[var(--ink)]">{name}</span><span className="block text-[11px] leading-snug text-[var(--ink-2)]">{about}</span></span>
     </button>
   );
   return (
-    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-white p-0 text-[#1F1A15] shadow-2xl backdrop:bg-[#1F1A15]/55">
+    <dialog ref={dialog} aria-label="Export" onCancel={(e) => { if (rendering) e.preventDefault(); }} onClose={onClose} className="m-auto max-h-[92dvh] w-[min(600px,94vw)] overflow-y-auto rounded-2xl bg-[var(--paper)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-[var(--ink)]/55">
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Export</h2>
           <button type="button" className={iconButton} aria-label="Close" disabled={rendering} onClick={() => dialog.current?.close()}><X size={18} /></button>
         </div>
-        {gaps.length > 0 && <details className="rounded-lg border border-[#D9A441] bg-[#FFF7E3] p-2.5 text-[13px]"><summary className="cursor-pointer font-bold">Before you publish: {gaps.length} thing{gaps.length === 1 ? "" : "s"} about your sources</summary><ul className="mt-1.5 list-disc space-y-1 pl-4">{gaps.slice(0, 12).map((g) => <li key={g}>{g}</li>)}</ul></details>}
+        {gaps.length > 0 && <details className="rounded-lg border border-[#D9A441] bg-[var(--tint)] p-2.5 text-[13px]"><summary className="cursor-pointer font-bold">Before you publish: {gaps.length} thing{gaps.length === 1 ? "" : "s"} about your sources</summary><ul className="mt-1.5 list-disc space-y-1 pl-4">{gaps.slice(0, 12).map((g) => <li key={g}>{g}</li>)}</ul></details>}
         {forClass && (
           <div className={rendering ? "pointer-events-none opacity-50" : ""}>
             <ChoiceField label="Which version?" value={who} options={[["all", "For everyone"], ["class", "For class, with questions"]]} onChange={setWho} />
             <p className={note + " mt-1"}>{who === "all" ? "Question cards and other class scenes are left out." : "It stops for every question."}</p>
           </div>
         )}
-        <div className="space-y-3 rounded-xl bg-[#2B2119] p-4 text-white">
+        <div className="space-y-3 rounded-xl bg-[var(--strong)] p-4 text-white">
           <div className="flex flex-wrap items-center gap-2">
             {rendering ? <button type="button" className={button} onClick={() => abort.current?.abort()}><X size={15} /> Cancel</button> : (
               <button type="button" className={lime} disabled={!support?.format} onClick={() => void render()}><Clapperboard size={16} /> {support?.format?.container === "webm" ? "Render WebM" : "Render MP4"}</button>
             )}
-            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer min-h-11 rounded-lg border border-[#6B5540] bg-[#3D3025] px-2 py-2 text-base lg:min-h-0 lg:text-[13px] font-semibold text-white">
+            <select aria-label="Export size" disabled={rendering} value={scale} onChange={(e) => setScale(Number(e.target.value))} className="cursor-pointer min-h-11 rounded-lg border border-[var(--strong-line)] bg-[var(--strong-2)] px-2 py-2 text-base lg:min-h-0 lg:text-[13px] font-semibold text-white">
               <option value={1}>{short}p</option>
               <option value={2 / 3}>{Math.round((short * 2) / 3)}p, faster</option>
               <option value={4 / 3}>{Math.round((short * 4) / 3)}p, slower</option>
             </select>
-            {support?.format && <span className="text-xs text-[#DCCDB4]">{support.format.name}</span>}
+            {support?.format && <span className="text-xs text-[var(--on-strong)]">{support.format.name}</span>}
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[#F0BE4E]" disabled={rendering} checked={meta.captions !== "off"} onChange={(e) => setMeta({ captions: e.target.checked ? "bar" : "off" })} /> Captions in the picture</label>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[#F0BE4E]" disabled={rendering || !hasSound(sb)} checked={muted} onChange={(e) => setSilent(e.target.checked)} /> No sound at all</label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[var(--accent)]" disabled={rendering} checked={meta.captions !== "off"} onChange={(e) => setMeta({ captions: e.target.checked ? "bar" : "off" })} /> Captions in the picture</label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 lg:min-h-0"><input type="checkbox" className="size-4 accent-[var(--accent)]" disabled={rendering || !hasSound(sb)} checked={muted} onChange={(e) => setSilent(e.target.checked)} /> No sound at all</label>
           </div>
           {rendering && (
             <div className="flex items-center gap-2">
-              <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#4A3A2C]">
-                <div className="h-full bg-[#F0BE4E]" style={{ width: `${job.progress * 100}%` }} />
+              <div role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)} className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--strong-2)]">
+                <div className="h-full bg-[var(--accent)]" style={{ width: `${job.progress * 100}%` }} />
               </div>
               <span className="w-10 text-right text-sm font-bold tabular-nums">{Math.round(job.progress * 100)}%</span>
             </div>
@@ -149,7 +149,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
           <div aria-live="polite" className="text-[13px]">
             {job.state === "done" && (
               <>
-                <p className="text-[#F0BE4E]">{job.note}</p>
+                <p className="text-[var(--accent)]">{job.note}</p>
                 {navigator.canShare?.({ files: [job.file] }) && <button type="button" className={button + " mt-2"} onClick={() => navigator.share({ files: [job.file], title }).catch(() => {})}><Share2 size={15} /> Share, or save to Photos</button>}
               </>
             )}
@@ -168,7 +168,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
               <p className="mt-1">Save the project file below and open it in an up-to-date Chrome or Edge on a computer. {support.problems[0]}</p>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-[#DCCDB4]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
+          <p className="text-xs leading-relaxed text-[var(--on-strong)]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
         </div>
         {(gone > 0 || empty > 0) && (
           <p className={warn}>

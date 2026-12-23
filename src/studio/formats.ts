@@ -54,5 +54,5 @@ export function shortPick(sb: Storyboard, most = 50): string[] {
 }
 export function shortOf(sb: Storyboard, ids: string[]): Storyboard {
   const scenes = sb.scenes.filter((s) => ids.includes(s.id)).map((s) => ({ ...s, id: newId("scene") }));
-  return withAspect({ meta: { ...sb.meta, title: `${sb.meta.title} (short)` }, scenes: scenes.length ? scenes : sb.scenes }, "9:16");
+  return withAspect({ ...(sb.econ ? { econ: sb.econ } : {}), meta: { ...sb.meta, title: `${sb.meta.title} (short)` }, scenes: scenes.length ? scenes : sb.scenes }, "9:16");
 }

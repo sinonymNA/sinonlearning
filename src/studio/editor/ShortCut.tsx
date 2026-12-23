@@ -13,9 +13,9 @@ export function ShortCut({ onNew, onClose }: { onNew: (sb: Storyboard) => void; 
   const [ids, setIds] = useState(() => shortPick(sb));
   const tall = shortOf(sb, []).meta, seconds = sb.scenes.reduce((n, s) => n + (ids.includes(s.id) ? s.durationInSeconds : 0), 0);
   return (
-    <div role="dialog" aria-label="Vertical short" className="absolute inset-0 z-10 flex flex-col bg-white">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2DACB] p-3">
-        <p className="flex-1 text-sm font-bold">Vertical short <span className={`ml-1 tabular-nums ${seconds > 60 ? "text-[#9A3B26]" : "text-[#6B5F50]"}`}>{Math.round(seconds)} s</span></p>
+    <div role="dialog" aria-label="Vertical short" className="absolute inset-0 z-10 flex flex-col bg-[var(--paper)]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] p-3">
+        <p className="flex-1 text-sm font-bold">Vertical short <span className={`ml-1 tabular-nums ${seconds > 60 ? "text-[var(--act-ink)]" : "text-[var(--ink-2)]"}`}>{Math.round(seconds)} s</span></p>
         <button type="button" className={lime} disabled={!ids.length} onClick={() => onNew(shortOf(sb, ids))}><Smartphone size={15} /> Make the short</button>
         <button type="button" className={iconButton} aria-label="Close the short" onClick={onClose}><X size={18} /></button>
       </div>
@@ -25,7 +25,7 @@ export function ShortCut({ onNew, onClose }: { onNew: (sb: Storyboard) => void; 
           const on = ids.includes(s.id);
           return (
             <button key={s.id} type="button" aria-pressed={on} onClick={() => setIds(on ? ids.filter((x) => x !== s.id) : [...ids, s.id])}
-              className={`flex cursor-pointer flex-col items-center rounded-xl border-2 p-1 text-left ${on ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E2DACB] opacity-60 hover:opacity-100"}`}>
+              className={`flex cursor-pointer flex-col items-center rounded-xl border-2 p-1 text-left ${on ? "border-[var(--act)] bg-[var(--sunk)]" : "border-[var(--line)] opacity-60 hover:opacity-100"}`}>
               <span className="block overflow-hidden rounded-lg"><SceneStill econ={sb.econ} scene={s} meta={tall} width={88} /></span>
               <span className="mt-1 line-clamp-2 w-full px-0.5 text-[11px] font-semibold leading-tight">{titleOf(s)}</span>
             </button>

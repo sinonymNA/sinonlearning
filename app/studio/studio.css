@@ -1,0 +1,44 @@
+/* The studio's own colours. By day the table stands in daylight; when a film is
+   opened the lights go down so that the film is the brightest thing in the
+   room. Everything in src/studio/editor takes its colours from here. */
+.studio{
+  --room:#DCEBE6;--paper:#FFFFFF;--sunk:#EEF5F2;--sunk-2:#E1EDE8;--line:#C6D8D2;
+  --ink:#12302F;--ink-2:#46625F;--ink-3:#7D9691;
+  --act:#D9472B;--on-act:#FFFFFF;--act-ink:#B5341B;
+  --strong:#12302F;--strong-2:#1F4644;--strong-line:#3E6B68;--on-strong:#BFD8D2;
+  --accent:#FFC93C;--accent-2:#FFD766;--on-accent:#2A2005;
+  --tint:#FFF4D6;--warn:#8A3A12;--bad:#A8231D;
+  --display:"Studio Bricolage",system-ui,sans-serif;
+  --learn:#3E9BDB;--tell:#E8553A;--choose:#F2B01E;--build:#2E9E78;--voice:#8B63D6;--publish:#E0559B;
+  --lift:0 1px 0 rgba(18,48,47,.06),0 10px 28px -12px rgba(18,48,47,.28);
+}
+.studio[data-lights="low"]{
+  --room:#0D181B;--paper:#17262A;--sunk:#1F3237;--sunk-2:#294046;--line:#31494E;
+  --ink:#EAF3F0;--ink-2:#A9C0BB;--ink-3:#758E89;
+  --act:#FF7A5C;--on-act:#2A0D05;--act-ink:#FF9A80;
+  --strong:#2F5B61;--strong-2:#3A6B72;--strong-line:#4F7F86;--on-strong:#CFE3DE;
+  --tint:#33402B;--warn:#FFC79A;--bad:#E5574E;
+  --lift:0 1px 0 rgba(255,255,255,.04),0 14px 34px -14px rgba(0,0,0,.7);
+}
+.studio{color-scheme:light;font-family:"Studio Hanken",system-ui,sans-serif;color:var(--ink)}
+.studio[data-lights="low"]{color-scheme:dark}
+.studio h1,.studio .display{font-family:var(--display);font-weight:760;letter-spacing:-.022em}
+.studio ::selection{background:var(--accent);color:var(--on-accent)}
+.studio *{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+/* The track: stones on a table, and somebody walking along it. */
+@keyframes st-hop{0%,100%{transform:translateY(0)}30%{transform:translateY(-13px) rotate(-4deg)}60%{transform:translateY(0) scale(1.05,.95)}}
+@keyframes st-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,.985)}}
+@keyframes st-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes st-land{0%{opacity:0;transform:translateY(26px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes st-drop{0%{opacity:0;transform:translateY(-46px)}60%{opacity:1;transform:translateY(0) scale(1.06,.9)}100%{transform:none}}
+.st-land{animation:st-land .5s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--i,0)*55ms)}
+.st-drop{animation:st-drop .5s cubic-bezier(.3,.8,.4,1) both;animation-delay:calc(var(--i,0)*70ms)}
+.st-piece{transition:left .55s cubic-bezier(.4,0,.2,1),top .55s cubic-bezier(.4,0,.2,1);animation:st-hop .55s ease-in-out 1}
+.st-breathe{animation:st-breathe 3.4s ease-in-out infinite;transform-origin:50% 100%}
+.st-blink{animation:st-blink 5.2s linear infinite;transform-box:fill-box;transform-origin:center}
+.st-poster{transition:transform .28s cubic-bezier(.2,.9,.25,1.2),box-shadow .28s}
+@media (hover:hover){.st-poster:hover{transform:translateY(-5px) rotate(-.35deg);box-shadow:0 2px 0 rgba(18,48,47,.06),0 26px 44px -20px rgba(18,48,47,.5)}}
+@keyframes st-fall{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--drift),620px) rotate(var(--turn))}}
+.st-confetti{border-radius:2px;animation:st-fall 3.2s cubic-bezier(.25,.4,.55,1) both;animation-delay:calc(var(--i)*70ms)}
+@media (prefers-reduced-motion:reduce){.st-confetti{display:none}.st-land,.st-drop,.st-piece,.st-breathe,.st-blink{animation:none}.st-piece,.st-poster{transition:none}.st-poster:hover{transform:none}}

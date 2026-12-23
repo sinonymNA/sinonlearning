@@ -4,6 +4,7 @@
 // and ink it. Nothing here decides anything; acts.ts says where it all is.
 import * as THREE from "three";
 import { blockShape, coinShape, paint, personShape, pieceShape, plankShape } from "./shapes.js";
+import { bodyShape, headShape, NECK } from "./person.js";
 import { FOV } from "./acts.ts";
 import { looks } from "./looks.ts";
 import { sheetFor } from "./sheets.js";
@@ -12,7 +13,7 @@ let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, 
 const COINS = 360, SAMPLES = 16;
 const HASH = `float h3(ivec3 p){ uint h = uint(p.x)*374761393u ^ uint(p.y)*668265263u ^ uint(p.z)*2246822519u; h = (h ^ (h >> 13u))*1274126177u; return float((h ^ (h >> 16u)) & 0xffffffu)/16777215.0; }
 float vn(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); ivec3 q=ivec3(i); return mix(mix(mix(h3(q),h3(q+ivec3(1,0,0)),f.x),mix(h3(q+ivec3(0,1,0)),h3(q+ivec3(1,1,0)),f.x),f.y),mix(mix(h3(q+ivec3(0,0,1)),h3(q+ivec3(1,0,1)),f.x),mix(h3(q+ivec3(0,1,1)),h3(q+ivec3(1,1,1)),f.x),f.y),f.z); }`;
-const uni = { uRough: { value: 0.4 }, uMetal: { value: 0.5 }, uLumps: { value: 0 }, uWood: { value: 0 }, uBoil: { value: 0 }, uFull: { value: 1 }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uFloor: { value: new THREE.Color() }, uTable: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uLit: { value: 1 }, uFar: { value: 1 } };
+const uni = { uRough: { value: 0.4 }, uMetal: { value: 0.5 }, uLumps: { value: 0 }, uWood: { value: 0 }, uBoil: { value: 0 }, uFull: { value: 1 }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uFloor: { value: new THREE.Color() }, uTable: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uLit: { value: 1 }, uFar: { value: 1 } }, uClear = { value: 0 }; // 1: only what stands there, on nothing
 
 // Paint that knows what it is painted on: wood grain, thumb marks, crumbs, metal, glass.
 function dress(m, plain) {
@@ -25,9 +26,10 @@ function dress(m, plain) {
       if (vFinish.y > 0.02 || uLumps > 0.0) { vec3 px = dFdx(vRaw), py = dFdy(vRaw); float fine = max(length(px), length(py)); float keep = clamp(1.6 - fine*34.0, 0.0, 1.0), e = 0.012;
         float h0 = hills(vRaw); vec3 g = vec3(hills(vRaw+vec3(e,0,0))-h0, hills(vRaw+vec3(0,e,0))-h0, hills(vRaw+vec3(0,0,e))-h0) / e;
         vec3 gv = (viewMatrix * vec4(g, 0.0)).xyz; normal = normalize(normal - 0.022 * keep * (gv - dot(gv, normal)*normal)); }`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness; roughnessFactor = mix(uRough + vFinish.y*0.25, vFinish.x > 0.75 ? 0.26 : 0.12, step(0.25, vFinish.x)*(1.0-uLumps));")
+      .replace("#include <roughnessmap_fragment>", "float dull = step(0.06, vFinish.x) * step(vFinish.x, 0.2); float roughnessFactor = roughness; roughnessFactor = 0.4 * dull + mix(uRough + vFinish.y*0.25, vFinish.x > 0.75 ? 0.26 : 0.12, step(0.25, vFinish.x)*(1.0-uLumps));")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalness; metalnessFactor = step(0.75, vFinish.x)*(1.0-uLumps)*uMetal;")
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + uWood*0.16*(vn(vec3(vRaw.x*18.0,vRaw.y*1.6,vRaw.z*18.0))-0.5) + vFinish.y*0.22*(vn(vRaw*30.0)-0.5);")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - 0.85 * dull;\n#endif")
       .replace("#include <lights_fragment_maps>", plain ? "" : THREE.ShaderChunk.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "")); // the sky lamps already do this, with shadows
   };
   m.customProgramCacheKey = () => (plain ? "table-light" : "table-paint");
@@ -51,7 +53,7 @@ function ground(white) {
 }
 const full = (fragmentShader, uniforms, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader, depthTest: false, depthWrite: false, ...more });
 
-const PRINT = `varying vec2 vUv; uniform sampler2D tLight, tFlat, tInfo, tSheet; uniform vec2 uPx, uShift; uniform float uKind, uTall, uSeed; uniform vec3 uInk, uAccent; ${HASH}
+const PRINT = `varying vec2 vUv; uniform float uClear; uniform sampler2D tLight, tFlat, tInfo, tSheet; uniform vec2 uPx, uShift; uniform float uKind, uTall, uSeed; uniform vec3 uInk, uAccent; ${HASH}
 float lum(vec3 c){ return dot(c, vec3(0.2627, 0.678, 0.0593)); }
 vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
 float dots(vec2 p, float cell, float a, float dark){ float c = cos(a), s = sin(a); vec2 q = mat2(c, -s, s, c)*p/cell; q = fract(q) - 0.5; float r = sqrt(clamp(dark, 0.0, 1.0)/3.1416)*1.12; float w = 0.7/cell; return 1.0 - smoothstep(r - w, r + w, length(q)); }
@@ -60,7 +62,7 @@ float edge(vec2 uv, float r, out float outer){ vec4 a = texture2D(tInfo, uv); ve
     float id = step(0.002, abs(a.z - b.z)); outer = max(outer, id); float n = smoothstep(0.55, 0.9, length(a.xy - b.xy)); float p = smoothstep(0.16, 0.3, length(sqrt(fa) - sqrt(fb)))*smoothstep(0.04, 0.09, min(lum(fa), lum(fb))); e = max(e, max(id, max(n, p))); }
   return e; }
 void main(){
-  vec2 uv = vUv, p = vec2(vUv.x*uTall*uPx.y/uPx.x, vUv.y*uTall) + uShift; vec4 it = texture2D(tInfo, uv); float me = step(0.0005, it.z), L = texture2D(tLight, uv).g; vec3 paint = texture2D(tFlat, uv).rgb, sheet = texture2D(tSheet, uv).rgb, c;
+  vec2 uv = vUv, p = vec2(vUv.x*uTall*uPx.y/uPx.x, vUv.y*uTall) + uShift; vec4 it = texture2D(tInfo, uv); float me = step(0.0005, it.z), L = texture2D(tLight, uv).g; vec3 paint = texture2D(tFlat, uv).rgb, sheet = texture2D(tSheet, uv).rgb, c; float cover = 0.0;
   float unit = 1.0; float o1, o2; vec2 one = uPx;
   if (uKind < 0.5) { // comic
     float in1 = edge(uv, 1.5*uTall_px, o1); edge(uv, 3.4*uTall_px, o2);
@@ -70,7 +72,7 @@ void main(){
     vec3 thing = mix(full, dark, max(shade, dots(p, 9.0, 0.785, half1*0.75)));
     thing = mix(thing, min(full*1.25 + 0.12, 1.0), smoothstep(0.985, 1.0, L)*0.0);
     vec3 under = srgb(sheet); float fall = smoothstep(0.93, 0.45, L); under = mix(under, under*vec3(0.78, 0.42, 0.25), max(smoothstep(0.5, 0.46, L), dots(p, 10.0, 0.785, fall*0.9)));
-    c = mix(under, thing, me); c = mix(c, uInk, max(o2, in1*me));
+    c = mix(under, thing, me); c = mix(c, uInk, max(o2, in1*me)); cover = max(me, o2);
   } else if (uKind < 1.5) { // engraved
     float in1 = edge(uv, 1.1*uTall_px, o1); edge(uv, 2.0*uTall_px, o2);
     float t = pow(lum(paint), 0.42)*1.12*mix(0.2, 1.0, smoothstep(0.08, 1.0, L)); if (me < 0.5) t = mix(0.42, 1.0, smoothstep(0.3, 0.93, L));
@@ -79,7 +81,7 @@ void main(){
     float k2 = clamp((k - 0.5)*1.7, 0.0, 0.8), y2 = abs(fract((p.x*0.82 + p.y*0.57 - bend*0.6)/gap) - 0.5)*2.0, a2 = (1.0 - smoothstep(k2 - aa, k2 + aa, y2))*step(0.02, k2);
     vec3 ink = mix(uInk, uAccent, step(0.75, it.w)); float all = max(max(a1, a2), max(o2, in1*me*0.9));
     vec3 paper = srgb(sheet); if (me > 0.5) paper = mix(paper, vec3(0.925, 0.945, 0.875), 0.92);
-    c = mix(paper, ink, all*0.94);
+    c = mix(paper, ink, all*0.94); cover = max(me, o2);
   } else { // cut and pasted
     float ring = 0.0, drop = 0.0; float rag = 8.5 + 5.0*(vn(vec3(p*0.022, uSeed)) - 0.5) + 2.0*(vn(vec3(p*0.11, uSeed)) - 0.5);
     for (int i = 0; i < 20; i++) { float k = float(i)*0.31416; vec2 o = vec2(cos(k), sin(k))*uTall_px*uPx; ring = max(ring, max(step(0.0005, texture2D(tInfo, uv + o*rag).z), step(0.0005, texture2D(tInfo, uv + o*rag*0.5).z))); for (int j = 0; j < 3; j++) drop += step(0.0005, texture2D(tInfo, uv + vec2(-9.0, 13.0)*uTall_px*uPx + o*(6.0 + float(j)*7.0)).z)/60.0; }
@@ -89,15 +91,15 @@ void main(){
     col = mix(col, vec3(0.93, 0.87, 0.74), 0.07);
     vec3 thing = mix(bw, col, step(0.25, it.w)); thing = mix(thing, vec3(0.1, 0.09, 0.08), in1*me*0.42*(1.0-o1) + o1*me*0.2);
     vec3 under = srgb(sheet)*(1.0 - 0.5*smoothstep(0.0, 1.0, drop)*(1.0 - ring)); vec3 white = vec3(0.985, 0.97, 0.925)*(0.96 + 0.05*vn(vec3(p*0.4, 9.0)));
-    c = mix(mix(under, white, ring), thing, me);
+    c = mix(mix(under, white, ring), thing, me); cover = max(me, ring);
   }
-  gl_FragColor = vec4(c, 1.0);
+  float a = mix(1.0, cover, uClear); gl_FragColor = vec4(c*a, a);
 }`;
 
 export async function wake() {
   if (gl) return;
   const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
-  const made = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+  const made = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
   if (!made.capabilities.isWebGL2 || !(made.extensions.has("EXT_color_buffer_float") || made.extensions.has("EXT_color_buffer_half_float"))) { made.dispose(); throw new Error("This browser cannot add light up"); }
   Object.assign(made.shadowMap, { enabled: true, type: THREE.PCFShadowMap, autoUpdate: false });
   made.toneMapping = THREE.NoToneMapping; made.outputColorSpace = THREE.LinearSRGBColorSpace; made.setPixelRatio(1); made.autoClear = false;
@@ -122,12 +124,12 @@ export async function wake() {
     room: full(`${ROOM} void main(){ gl_FragColor = vec4(roomAt(), 1.0); }`, uni),
     add: full("varying vec2 vUv; uniform sampler2D t; uniform float k; void main(){ gl_FragColor = texture2D(t, vUv)*k; }", { t: T(), k: { value: 1 } }, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, transparent: true }),
     // Bright paint keeps its colour: only what is brighter than paper is held back.
-    show: full(`varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; uniform float uGlow, uGrain; ${HASH} vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
-      void main(){ vec3 c = texture2D(t, vUv).rgb; vec3 g = vec3(0.0); if (uGlow > 0.0) { for (int i = 0; i < 12; i++) { float a = float(i)*2.4, r = 5.0 + float(i)*3.4; g += max(texture2D(t, vUv + vec2(cos(a), sin(a))*r*uPx).rgb - 0.9, 0.0)/12.0; } c += min(g, 1.0)*uGlow; }
+    show: full(`varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; uniform float uGlow, uGrain, uClear; ${HASH} vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(0.0)), vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
+      void main(){ vec4 at = texture2D(t, vUv); float a = mix(1.0, clamp(at.a, 0.0, 1.0), uClear); vec3 c = at.rgb / max(a, 0.001); vec3 g = vec3(0.0); if (uGlow > 0.0) { for (int i = 0; i < 12; i++) { float a = float(i)*2.4, r = 5.0 + float(i)*3.4; g += max(texture2D(t, vUv + vec2(cos(a), sin(a))*r*uPx).rgb - 0.9, 0.0)/12.0; } c += min(g, 1.0)*uGlow; }
         float p = max(c.r, max(c.g, c.b)); if (p > 0.76) { float d = 0.24, q = 1.0 - d*d/(p + d - 0.76); c *= q/p; c = mix(c, vec3(q), (1.0 - 1.0/(0.15*(p - q) + 1.0))); }
-        vec3 s = srgb(c); s += (h3(ivec3(gl_FragCoord.xy, 7)) - 0.5)*uGrain; gl_FragColor = vec4(s, 1.0); }`, { t: T(), uPx: { value: new THREE.Vector2() }, uGlow: { value: 0 }, uGrain: { value: 0.012 } }),
-    print: full(PRINT.replace("uniform vec2 uPx, uShift;", "uniform vec2 uPx, uShift; uniform float uTall_px;"), { tLight: T(), tFlat: T(), tInfo: T(), tSheet: T(), uPx: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uTall_px: { value: 1 }, uKind: { value: 0 }, uTall: { value: 1080 }, uSeed: { value: 0 }, uInk: { value: new THREE.Color() }, uAccent: { value: new THREE.Color() } }),
-    plain: full("varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: T() }),
+        vec3 s = srgb(c); s += (h3(ivec3(gl_FragCoord.xy, 7)) - 0.5)*uGrain; gl_FragColor = vec4(clamp(s, 0.0, 1.0)*a, a); }`, { t: T(), uClear, uPx: { value: new THREE.Vector2() }, uGlow: { value: 0 }, uGrain: { value: 0.012 } }),
+    print: full(PRINT.replace("uniform vec2 uPx, uShift;", "uniform vec2 uPx, uShift; uniform float uTall_px;"), { uClear, tLight: T(), tFlat: T(), tInfo: T(), tSheet: T(), uPx: { value: new THREE.Vector2() }, uShift: { value: new THREE.Vector2() }, uTall_px: { value: 1 }, uKind: { value: 0 }, uTall: { value: 1080 }, uSeed: { value: 0 }, uInk: { value: new THREE.Color() }, uAccent: { value: new THREE.Color() } }),
+    plain: full("varying vec2 vUv; uniform sampler2D t; uniform float uClear; void main(){ vec4 c = texture2D(t, vUv); gl_FragColor = vec4(c.rgb, mix(1.0, c.a, uClear)); }", { t: T(), uClear }),
   };
   gl = made;
 }
@@ -152,6 +154,11 @@ function build(stage, reflect) {
   };
   for (const p of stage.pieces) put(pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.keep ? 1 : 0.5);
   for (const p of stage.people) put(personShape(p.who, p.skin), p.at, p.turn, p.lean, 0, p.size, 1, p.keep ? 0.2 : 0.1);
+  if (stage.host) {
+    const { at, turn, size, back, acting: a, coat, hat } = stage.host, y = at[1] + a.up * size, body = -back * 0.38, up = V(0, NECK * size, 0).applyEuler(new THREE.Euler(body, turn, a.lean, "ZYX"));
+    put(bodyShape(coat, a.from, a.to, a.u, stage.host.flip), [at[0], y, at[2]], turn, a.lean, body, size, 1, 0.4);
+    put(headShape(hat, a.u < 0.5 ? a.from : a.to, a.mouth, a.blink), [at[0] + up.x, y + up.y, at[2] + up.z], turn, a.lean * 2.4, -back * 0.8, size, 1, 0.42);
+  }
   for (const p of stage.planks) put(plankShape(p.tone, p.size), p.at, 0, p.tilt, 0, 1, 1, 0.3);
   let [a, b] = [0, 0]; const tints = ["#D8543C", "#3E8CC7", "#EDB92E", "#4E9E74", "#8A5BB0", "#EE8A3B", "#5B8DB8", "#D65A7A"], colour = new THREE.Color();
   for (const p of stage.piles) {
@@ -169,10 +176,10 @@ const solidOnes = () => [...pool.filter((x) => x.visible), coins, blocks];
 function wear(kind) { for (const x of solidOnes()) x.material = kind; floor.material = kind === light ? floor.userData.white : floor.userData.colour; floor.visible = kind === paints || kind === light; }
 
 export function draw(to, stage, cam, lookId, how) {
-  const { W, H, px, samples = SAMPLES, seconds } = how, look = looks[lookId], lit = look.kind === "lit", w = Math.max(16, Math.round(W * px)), h = Math.max(16, Math.round(H * px)), N = Math.max(1, samples), K = lit ? 0 : Math.max(2, Math.ceil(samples / 2.6));
+  const { W, H, px, samples = SAMPLES, seconds, clear = false } = how, look = looks[lookId], lit = look.kind === "lit", w = Math.max(16, Math.round(W * px)), h = Math.max(16, Math.round(H * px)), N = Math.max(1, samples), K = lit ? 0 : Math.max(2, Math.ceil(samples / 2.6));
   if (gl.domElement.width !== w || gl.domElement.height !== h) gl.setSize(w, h, false);
-  const c = (x, u) => u.value.set(x), reflect = look.mirror > 0;
-  uni.uRough.value = look.rough; uni.uMetal.value = look.mirror ? 0.72 : 0.25; uni.uLumps.value = look.lumps; uni.uWood.value = look.wood; uni.uBoil.value = look.steps ? Math.floor(seconds * 6) * 0.045 : 0; uni.uMirror.value = look.mirror; uni.uTable.value = look.floor && !reflect ? 1 : 0; uni.uSize.value.set(w, h);
+  const c = (x, u) => u.value.set(x), reflect = look.mirror > 0 && !clear; uClear.value = clear ? 1 : 0;
+  uni.uRough.value = look.rough; uni.uMetal.value = look.mirror ? 0.72 : 0.25; uni.uLumps.value = look.lumps; uni.uWood.value = look.wood; uni.uBoil.value = look.steps ? Math.floor(seconds * 6) * 0.045 : 0; uni.uMirror.value = clear ? 0 : look.mirror; uni.uTable.value = look.floor && !reflect ? 1 : 0; uni.uSize.value.set(w, h);
   c(look.back[0], uni.uTop); c(look.back[1], uni.uLow); c(look.floor ?? look.back[1], uni.uFloor);
   paints.clearcoat = look.coat; paints.envMapIntensity = look.env; floor.userData.colour.transparent = reflect; mirror.visible = reflect;
   build(stage, reflect);
@@ -199,7 +206,7 @@ export function draw(to, stage, cam, lookId, how) {
     uni.uFull.value = (sun.intensity * d.y * sun.color.g + sky.intensity * f.y * sky.color.g + amb.intensity) / Math.PI;
     aim(half(n, 2) - 0.5, half(n, 3) - 0.5, Math.cos(a) * Math.sqrt(half(n, 5)) * look.lens * cam.dist * 0.12, Math.sin(a) * Math.sqrt(half(n, 5)) * look.lens * cam.dist * 0.12);
     if (reflect) { mirror.position.set((half(n, 5) - 0.5) * 0.05, 0, (half(n, 7) - 0.5) * 0.16); mirror.updateMatrixWorld(true); }
-    gl.shadowMap.needsUpdate = true; if (lit) pass(passes.room, one, true); else { gl.setClearColor(0xffffff, 1); gl.setRenderTarget(one); gl.clear(); gl.setClearColor(0x000000, 0); }
+    floor.visible = !clear; gl.shadowMap.needsUpdate = true; if (lit && clear) { gl.setRenderTarget(one); gl.clear(); } else if (lit) pass(passes.room, one, true); else { gl.setClearColor(0xffffff, 1); gl.setRenderTarget(one); gl.clear(); gl.setClearColor(0x000000, 0); }
     gl.setRenderTarget(one); gl.render(scene, camera);
     passes.add.uniforms.t.value = one.texture; passes.add.uniforms.k.value = 1 / N; pass(passes.add, sum);
   }
@@ -221,6 +228,7 @@ export function draw(to, stage, cam, lookId, how) {
   }
   gl.setRenderTarget(null);
   if (to.canvas.width !== w || to.canvas.height !== h) { to.canvas.width = w; to.canvas.height = h; }
+  if (clear) to.clearRect(0, 0, w, h);
   to.drawImage(gl.domElement, 0, 0, w, h);
 }
 function tell(r, s, c, g, m) { if (m !== info) return; m.uniforms.id.value = this.userData.id; m.uniforms.tag.value = this.userData.tag; m.uniformsNeedUpdate = true; }

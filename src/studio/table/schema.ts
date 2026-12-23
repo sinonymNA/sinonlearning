@@ -2,6 +2,7 @@
 // weighed and fought over. What it says is numbers and names; how it moves is
 // worked out in acts.ts, and how it looks is a coat of paint (looks.ts).
 import { z } from "zod";
+import { poses } from "../host.ts";
 import { folkIds, thingIds } from "./things.ts";
 
 export const acts = ["show", "split", "stacks", "price", "pass", "crowd", "scale"] as const;
@@ -34,6 +35,8 @@ export const tabletopFields = {
   buyers: count(20).default(8), buyersThen: count(20).optional(),
   tips: z.enum(["auto", "left", "right", "even"]).default("auto"),
   turnAt: z.number().min(0).optional(), // when the price moves, the crowd grows or the scale tips
+  you: z.enum(["auto", "left", "right", "off"]).default("auto"), // where the author's toy stands, if the film has one
+  pose: z.enum(["auto", ...poses]).default("auto"), // auto: it reacts to what happens on the table
   invented: z.boolean().default(false), // the numbers are an example and the picture says so
   source: z.string().default(""),
 };

@@ -54,7 +54,7 @@ function Card({ item }: { item: Item }) {
       <span className="block overflow-hidden rounded-md" style={{ height: (WIDE * 9) / 16 }}>
         {on ? <Player component={Moving} inputProps={shown} durationInFrames={120} fps={30} compositionWidth={1920} compositionHeight={1080} autoPlay loop style={{ width: WIDE, pointerEvents: "none" }} acknowledgeRemotionLicense /> : <SceneStill {...shown} width={WIDE} />}
       </span>
-      <span className="mt-1 block truncate px-0.5 text-xs font-bold text-[#1F1A15]">{item.name}</span>
+      <span className="mt-1 block truncate px-0.5 text-xs font-bold text-[var(--ink)]">{item.name}</span>
     </button>
   );
 }

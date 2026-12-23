@@ -58,10 +58,10 @@ export function Words({ scene }: { scene: Scene }) {
   return (
     <div className="space-y-2">
       <p className={note}>Pick the first and the last word of what should go.</p>
-      <div role="group" aria-label="Words in this scene" className="flex flex-wrap gap-y-0.5 rounded-lg border border-[#D8CEBC] bg-white p-2 text-[15px] leading-tight lg:text-[13px]">
+      <div role="group" aria-label="Words in this scene" className="flex flex-wrap gap-y-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2 text-[15px] leading-tight lg:text-[13px]">
         {words.map((w, i) => {
           const on = !!range && i >= range[0] && i <= range[1];
-          return <button key={i} type="button" aria-pressed={on} onClick={() => pick(i)} className={`min-h-9 min-w-9 cursor-pointer px-[3px] py-0.5 lg:min-h-0 lg:min-w-0 focus-visible:outline-2 focus-visible:outline-[#B4472E] ${on ? "bg-[#F6D2C8] text-[#A8231D] line-through" : "rounded hover:bg-[#F0E8DA]"}`}>{w.text}</button>;
+          return <button key={i} type="button" aria-pressed={on} onClick={() => pick(i)} className={`min-h-9 min-w-9 cursor-pointer px-[3px] py-0.5 lg:min-h-0 lg:min-w-0 focus-visible:outline-2 focus-visible:outline-[var(--act)] ${on ? "bg-[var(--tint)] text-[#A8231D] line-through" : "rounded hover:bg-[var(--sunk-2)]"}`}>{w.text}</button>;
         })}
       </div>
       <div className="flex flex-wrap gap-2">

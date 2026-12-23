@@ -98,10 +98,10 @@ export function Selfie({ scene, onClose }: { scene: Scene; onClose: () => void }
   const again = () => { setTake(null); setTimeout(() => { if (mirror.current) mirror.current.srcObject = stream.current; }, 0); };
   const rolling = state === "recording";
   return (
-    <div role="dialog" aria-label="Film yourself" className="fixed inset-0 z-50 flex flex-col gap-4 bg-[#2B2119] p-4 text-white sm:p-8">
-      <div className="flex items-center justify-between text-sm text-[#DCCDB4]">
+    <div role="dialog" aria-label="Film yourself" className="fixed inset-0 z-50 flex flex-col gap-4 bg-[var(--strong)] p-4 text-white sm:p-8">
+      <div className="flex items-center justify-between text-sm text-[var(--on-strong)]">
         <span>{take ? "Your take" : "Look at the lens, not at yourself"}</span>
-        <button type="button" className={iconButton + " !text-white hover:!bg-[#4A3A2C]"} aria-label="Close the camera" onClick={onClose}><X size={18} /></button>
+        <button type="button" className={iconButton + " !text-white hover:!bg-[var(--strong-2)]"} aria-label="Close the camera" onClick={onClose}><X size={18} /></button>
       </div>
       {!take && scene.narrationText.trim() && <p className="mx-auto max-h-[28dvh] max-w-3xl overflow-y-auto text-balance text-center text-xl font-semibold leading-snug sm:text-3xl">{scene.narrationText}</p>}
       <div className="relative mx-auto min-h-0 w-full max-w-4xl flex-1">
@@ -111,7 +111,7 @@ export function Selfie({ scene, onClose }: { scene: Scene; onClose: () => void }
       <div className="flex flex-wrap items-center justify-center gap-3">
         {take ? (
           <>
-            <div className="rounded-lg bg-white px-3 py-2"><ChoiceField label="How large" value={size} options={[["corner", "In the corner"], ["big", "Centre stage"]]} onChange={setSize} /></div>
+            <div className="rounded-lg bg-[var(--paper)] px-3 py-2"><ChoiceField label="How large" value={size} options={[["corner", "In the corner"], ["big", "Centre stage"]]} onChange={setSize} /></div>
             <button type="button" className={button} disabled={state === "saving"} onClick={again}><RotateCcw size={15} /> Again</button>
             <button type="button" className={lime} disabled={state === "saving"} onClick={() => void use()}><Check size={16} /> {state === "saving" ? "Saving…" : "Use it"}</button>
           </>

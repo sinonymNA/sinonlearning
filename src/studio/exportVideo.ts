@@ -5,7 +5,8 @@ import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-
 import { VideoComposition } from "./VideoComposition";
 import { POSTER_FRAME, PosterComposition, posterSize } from "./Poster";
 import { slidesOf } from "./formats";
-import { totalFrames, type Storyboard } from "./schema";
+import { ThumbComposition } from "./Thumb";
+import { totalFrames, type Post, type Storyboard } from "./schema";
 import { hasMusic } from "./music";
 import { fontPairs, type FontPairId } from "./themes";
 
@@ -71,6 +72,13 @@ export async function exportStill(sb: Storyboard, frame: number): Promise<Blob> 
   const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } };
   const still = await renderStillOnWeb({ composition: compositionOf(storyboard), inputProps: { storyboard }, frame, scale: 1, licenseKey });
   return still.blob({ format: "png" });
+}
+
+// The picture people see before they press play, 1280 by 720 for a wide film.
+export async function exportThumb(sb: Storyboard, post: Post): Promise<Blob> {
+  await loadStudioFonts(sb);
+  const still = await renderStillOnWeb({ composition: { id: "sinon-thumb", component: ThumbComposition, fps: 30, width: sb.meta.width, height: sb.meta.height, durationInFrames: 30, defaultProps: { storyboard: sb, post } }, inputProps: { storyboard: sb, post }, frame: 20, scale: 1280 / Math.max(sb.meta.width, sb.meta.height), licenseKey });
+  return still.blob({ format: "jpeg", quality: 0.92 });
 }
 
 // The poster, 1600 by 2400: sharp enough for a page of paper.

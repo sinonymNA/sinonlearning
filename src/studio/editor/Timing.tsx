@@ -59,13 +59,13 @@ function TapAlong({ before, onDone }: { before: Scene; onDone: () => void }) {
   }
   const next = queue[n];
   return (
-    <div className="space-y-2 rounded-xl bg-[#2B2119] p-3 text-white">
+    <div className="space-y-2 rounded-xl bg-[var(--strong)] p-3 text-white">
       <button type="button" autoFocus disabled={!next} onPointerDown={tap} onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); e.stopPropagation(); tap(); } }}
-        className="flex min-h-24 w-full cursor-pointer touch-manipulation flex-col items-center justify-center rounded-lg bg-[#F0BE4E] px-3 text-[#1F1A15] active:bg-[#FFD98A] disabled:opacity-60">
+        className="flex min-h-24 w-full cursor-pointer touch-manipulation flex-col items-center justify-center rounded-lg bg-[var(--accent)] px-3 text-[var(--on-accent)] active:bg-[#FFD98A] disabled:opacity-60">
         <span className="text-xs font-semibold">{next ? "Tap when it should appear" : "That was the last one"}</span>
         <span className="text-balance text-center text-lg font-bold leading-tight">{next?.name ?? "Listen to the end"}</span>
       </button>
-      <p className="text-xs text-[#DCCDB4]">{n} of {queue.length}{queue[n + 1] ? `. Then: ${queue[n + 1].name}` : ""}. The space bar works too.</p>
+      <p className="text-xs text-[var(--on-strong)]">{n} of {queue.length}{queue[n + 1] ? `. Then: ${queue[n + 1].name}` : ""}. The space bar works too.</p>
       <div className="flex gap-2">
         <button type="button" className={button} disabled={!next} onClick={() => setN(n + 1)}>Skip this one</button>
         <button type="button" className={button} onClick={() => { player.current?.pause(); finish(); }}>Stop</button>
@@ -107,9 +107,9 @@ export function TimingForm({ scene }: { scene: Scene }) {
           <p className={note}>{scene.voiceUrl ? "Things appear on the word that names them, or on your tap as the recording plays." : "Works on a guess at your pace until you record. Then it follows your voice."}</p>
           <ul aria-label="Moments in this scene" className="space-y-1">
             {moments.map((m) => (
-              <li key={m.key} className="flex items-center gap-0.5 rounded-lg border border-[#E2DACB] py-0.5 pl-2.5 pr-0.5">
+              <li key={m.key} className="flex items-center gap-0.5 rounded-lg border border-[var(--line)] py-0.5 pl-2.5 pr-0.5">
                 <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{m.name}</span>
-                <span className={`text-xs tabular-nums ${m.own ? "font-bold text-[#9A3B26]" : "text-[#6B5F50]"}`}>{m.at.toFixed(1)} s</span>
+                <span className={`text-xs tabular-nums ${m.own ? "font-bold text-[var(--act-ink)]" : "text-[var(--ink-2)]"}`}>{m.at.toFixed(1)} s</span>
                 {m.own && !/^(layer|shots|diveAt)/.test(m.key) && <button type="button" className={iconButton} aria-label={`Put ${m.name} back in its usual place`} title="Back to its usual time" onClick={() => set(m.key, undefined)}><RotateCcw size={14} /></button>}
                 <button type="button" className={iconButton} aria-label={`Land ${m.name} at the playhead`} title="Land it at the playhead" onClick={() => set(m.key, here())}><LocateFixed size={15} /></button>
                 <button type="button" className={iconButton} aria-label={`Play ${m.name}`} title="Play this moment" onClick={() => peek(m.at - 0.5, 2)}><Play size={14} /></button>
@@ -141,7 +141,7 @@ export function CameraForm({ scene }: { scene: Scene }) {
       </div>
       <p className={note}>Stop the video at the word that matters, then click a face, a signature or a town. The camera goes there at that moment.</p>
       {shots.map(({ s, i }) => (
-        <div key={i} className="space-y-2 rounded-xl border border-[#E2DACB] p-2.5">
+        <div key={i} className="space-y-2 rounded-xl border border-[var(--line)] p-2.5">
           <div className="flex items-end gap-0.5">
             <NumberField label={s.zoom > 1.01 ? "Close in at (seconds)" : "Pull back at (seconds)"} min={0} max={scene.durationInSeconds} step={0.1} value={s.at} onChange={(at) => change(i, { at }, "sa")} />
             {s.zoom > 1.01 && <button type="button" className={iconButton} aria-label="Aim it somewhere else" title="Aim it somewhere else" onClick={() => { player.current?.pause(); setAiming(i); }}><Crosshair size={15} /></button>}

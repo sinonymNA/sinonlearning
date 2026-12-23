@@ -1,4 +1,5 @@
 import "./fonts.css";
+import "./studio.css";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 // Up to the edges of a phone, and pushed up by its keyboard rather than covered.
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#2B2119" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#DCEBE6" };
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
   return children;

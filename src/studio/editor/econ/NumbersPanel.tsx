@@ -28,20 +28,20 @@ function Row({ v, econ, scenario }: { v: Variable; econ: Econ; scenario: string 
   };
   const changed = own || (scenario === BASE && v.start !== undefined && v.start !== v.value && !v.formula);
   return (
-    <li className={`rounded-lg border ${own ? "border-[#B4472E] bg-[#FFFaf4]" : "border-[#E2DACB]"} p-2`}>
+    <li className={`rounded-lg border ${own ? "border-[var(--act)] bg-[var(--tint)]" : "border-[var(--line)]"} p-2`}>
       <div className="flex items-end gap-1">
         <button type="button" aria-expanded={open} aria-label={`${v.name}: ${open ? "fewer" : "more"} settings`} className={iconButton + " !size-9 lg:!size-7"} onClick={() => setOpen(!open)}>{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button>
         {v.formula && !own ? (
-          <div className="min-w-0 flex-1"><div className="text-xs font-semibold text-[#6B5F50]">{v.name}</div>{a.ok ? <div className="text-[13px] font-bold tabular-nums">{books.say(v.id, scenario)}</div> : <p className={warn}>{a.why}</p>}</div>
+          <div className="min-w-0 flex-1"><div className="text-xs font-semibold text-[var(--ink-2)]">{v.name}</div>{a.ok ? <div className="text-[13px] font-bold tabular-nums">{books.say(v.id, scenario)}</div> : <p className={warn}>{a.why}</p>}</div>
         ) : <Amount label={v.name} value={own ? set : v.value} empty onChange={(n) => setEcon((e) => setNumber(e, v.id, n, scenario), v.id + scenario)} />}
-        {!v.formula && <span className="pb-2 text-xs text-[#6B5F50] lg:pb-1.5">{v.unit === "money" ? (v.code ?? econ.code) : v.unit === "percent" ? "%" : unitNames[v.unit].toLowerCase()}</span>}
+        {!v.formula && <span className="pb-2 text-xs text-[var(--ink-2)] lg:pb-1.5">{v.unit === "money" ? (v.code ?? econ.code) : v.unit === "percent" ? "%" : unitNames[v.unit].toLowerCase()}</span>}
         {changed && <button type="button" className={iconButton} aria-label={`Put ${v.name} back`} title={own ? "Back to the original" : `Back to ${v.start}`} onClick={() => setEcon((e) => resetNumber(e, v.id, scenario))}><RotateCcw size={14} /></button>}
       </div>
       {own && base.ok && <p className={note + " mt-1"}>The original is {books.say(v.id)}.</p>}
       {!v.formula && !a.ok && <p role="alert" className={warn}>{a.why}</p>}
       {scenario !== BASE && v.formula && !own && <button type="button" className={small} onClick={() => setEcon((e) => setNumber(e, v.id, a.ok ? Number(a.n.toPrecision(10)) : 0, scenario))}>Set it by hand here</button>}
       {open && (
-        <div className="mt-2 space-y-2.5 border-t border-[#EBE4D6] pt-2.5">
+        <div className="mt-2 space-y-2.5 border-t border-[var(--line)] pt-2.5">
           <TextField label="Name" value={v.name} onChange={(name) => patch({ name: name.slice(0, 80) })} />
           {v.formula !== undefined ? <Formula label={`Worked out from (${v.name})`} not={v.id} value={v.formula} onChange={(formula) => patch({ formula })} /> : null}
           {loop && <p role="alert" className={warn}>{loop}</p>}
@@ -63,7 +63,7 @@ function Row({ v, econ, scenario }: { v: Variable; econ: Econ; scenario: string 
           </div>
           <TextField label="Note to yourself" value={v.note} onChange={(x) => patch({ note: x.slice(0, 500) })} />
           <div>
-            <div className="text-xs font-semibold text-[#6B5F50]">Changing it changes</div>
+            <div className="text-xs font-semibold text-[var(--ink-2)]">Changing it changes</div>
             {uses.length || feeds.length ? (
               <ul className="mt-1 space-y-0.5">
                 {feeds.map((x) => <li key={x.id} className="text-xs">{x.name}</li>)}
@@ -71,7 +71,7 @@ function Row({ v, econ, scenario }: { v: Variable; econ: Econ; scenario: string 
               </ul>
             ) : <p className={note}>Nothing yet. Pick it in any amount box.</p>}
           </div>
-          <div className="flex items-center justify-between gap-2"><code className="text-[11px] text-[#6B5F50]" title="Its name in a formula or in {curly brackets}">{`{${v.id}}`}</code><button type="button" className={button} onClick={remove}><Trash2 size={14} /> Delete</button></div>
+          <div className="flex items-center justify-between gap-2"><code className="text-[11px] text-[var(--ink-2)]" title="Its name in a formula or in {curly brackets}">{`{${v.id}}`}</code><button type="button" className={button} onClick={remove}><Trash2 size={14} /> Delete</button></div>
         </div>
       )}
     </li>
@@ -86,8 +86,8 @@ function Sources({ econ }: { econ: Econ }) {
   return (
     <Section title="Sources" open={econ.sources.length > 0}>
       {econ.sources.map((s) => (
-        <details key={s.id} className="rounded-lg border border-[#E2DACB] p-2">
-          <summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{s.title} <span className="font-normal text-[#6B5F50]">({used(s.id)} number{used(s.id) === 1 ? "" : "s"})</span></summary>
+        <details key={s.id} className="rounded-lg border border-[var(--line)] p-2">
+          <summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{s.title} <span className="font-normal text-[var(--ink-2)]">({used(s.id)} number{used(s.id) === 1 ? "" : "s"})</span></summary>
           <div className="mt-2 space-y-2">
             {([["title", "Title"], ["publisher", "Publisher"], ["series", "Series or table"], ["url", "Web address"], ["released", "Released or covers"], ["got", "Date you got it"], ["units", "Units"], ["year", "Money of which year"], ["place", "Place"], ["adjusted", "Seasonal adjustment"], ["licence", "Licence"], ["edits", "What you changed"]] as const).map(([k, name]) => <TextField key={k} label={name} value={s[k]} onChange={(x) => put(s.id, { [k]: x.slice(0, k === "url" || k === "edits" ? 500 : 80) })} />)}
             <button type="button" className={button} disabled={used(s.id) > 0} title={used(s.id) ? "Numbers still point at it" : undefined} onClick={() => setEcon((e) => ({ ...e, sources: e.sources.filter((x) => x.id !== s.id) }))}><Trash2 size={14} /> Delete</button>
@@ -113,7 +113,7 @@ export function NumbersPanel() {
         <button type="button" className={button} title="The same numbers, with some of them different" onClick={() => { const name = `What if ${econ.scenarios.length + 1}`; setEcon((e) => addScenario(e, name, scenario)[0]); setPicked(addScenario(econ, name, scenario)[1]); }}><Plus size={14} /> What if</button>
       </div>
       {now && (
-        <div className="mt-3 space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
+        <div className="mt-3 space-y-2 rounded-lg bg-[var(--sunk)] p-2.5">
           <TextField label="Name of this version" value={now.name} onChange={(name) => setEcon((e) => ({ ...e, scenarios: e.scenarios.map((s) => (s.id === now.id ? { ...s, name: name.slice(0, 80) } : s)) }), "sname")} />
           {diff.length ? (
             <ul aria-label="What is different" className="space-y-1">

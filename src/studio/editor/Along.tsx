@@ -33,13 +33,13 @@ export function CaptionsSection() {
         <>
           <ol className="space-y-1.5">
             {list.map(({ scene, from, it }) => (
-              <li key={scene + it.id} className="rounded-lg border border-[#E2DACB] p-1.5">
+              <li key={scene + it.id} className="rounded-lg border border-[var(--line)] p-1.5">
                 <div className="flex items-center gap-1">
-                  <button type="button" className="min-h-10 cursor-pointer rounded px-1 text-[11px] font-bold tabular-nums text-[#9A3B26] hover:underline lg:min-h-0" onClick={() => player.current?.seekTo(Math.round((from + 0.05) * sb.meta.fps))}>{time(from)} to {time(from + it.to - it.at)}</button>
+                  <button type="button" className="min-h-10 cursor-pointer rounded px-1 text-[11px] font-bold tabular-nums text-[var(--act-ink)] hover:underline lg:min-h-0" onClick={() => player.current?.seekTo(Math.round((from + 0.05) * sb.meta.fps))}>{time(from)} to {time(from + it.to - it.at)}</button>
                   <span className="flex-1" />
                   <button type="button" className={iconButton} aria-label={`Remove the caption at ${time(from)}`} onClick={() => update((x) => without(x, "captions", scene, it.id))}><Trash2 size={14} /></button>
                 </div>
-                <textarea aria-label={`Caption at ${time(from)}`} rows={2} maxLength={400} value={it.text} className="w-full resize-none rounded border border-[#D8CEBC] px-2 py-1 text-base focus:border-[#B4472E] focus:outline-none lg:text-[13px]" onChange={(e) => update((x) => change(x, "captions", scene, it.id, { text: e.target.value }), "cap" + scene + it.id)} />
+                <textarea aria-label={`Caption at ${time(from)}`} rows={2} maxLength={400} value={it.text} className="w-full resize-none rounded border border-[var(--line)] px-2 py-1 text-base focus:border-[var(--act)] focus:outline-none lg:text-[13px]" onChange={(e) => update((x) => change(x, "captions", scene, it.id, { text: e.target.value }), "cap" + scene + it.id)} />
               </li>
             ))}
           </ol>
@@ -67,12 +67,12 @@ export function SoundsSection() {
         {list.map(({ scene, from, it }) => {
           const put = (p: Partial<typeof it>) => update((x) => change(x, "sounds", scene, it.id, p), "sound" + it.id + Object.keys(p).join());
           return (
-            <li key={scene + it.id} className="space-y-2 rounded-xl border border-[#E2DACB] p-2">
+            <li key={scene + it.id} className="space-y-2 rounded-xl border border-[var(--line)] p-2">
               <div className="flex items-center gap-1">
-                <button type="button" className="min-h-10 min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] font-bold hover:underline lg:min-h-0" onClick={() => player.current?.seekTo(Math.round(from * sb.meta.fps))}>{it.name} <span className="font-normal text-[#6B5F50]">at {time(from)}</span></button>
+                <button type="button" className="min-h-10 min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] font-bold hover:underline lg:min-h-0" onClick={() => player.current?.seekTo(Math.round(from * sb.meta.fps))}>{it.name} <span className="font-normal text-[var(--ink-2)]">at {time(from)}</span></button>
                 <button type="button" className={iconButton} aria-label={`Remove ${it.name}`} onClick={() => update((x) => without(x, "sounds", scene, it.id))}><Trash2 size={14} /></button>
               </div>
-              {isMissing(it.url) ? <p className={warn}>This sound is not in this browser. Add it again.</p> : <div className="relative h-8 overflow-hidden rounded bg-[#E3F3EC]"><Wave url={it.url} from={it.skip} seconds={it.seconds} color="#3E7C66" /></div>}
+              {isMissing(it.url) ? <p className={warn}>This sound is not in this browser. Add it again.</p> : <div className="relative h-8 overflow-hidden rounded bg-[var(--tint)]"><Wave url={it.url} from={it.skip} seconds={it.seconds} color="#3E7C66" /></div>}
               <SliderField label="Volume" min={0} max={2} step={0.05} value={it.volume} show={percent} onChange={(volume) => put({ volume })} />
               <div className="flex gap-2"><NumberField label="Fade in, s" min={0} max={30} step={0.1} value={it.fadeIn} onChange={(fadeIn) => put({ fadeIn })} /><NumberField label="Fade out, s" min={0} max={30} step={0.1} value={it.fadeOut} onChange={(fadeOut) => put({ fadeOut })} /></div>
               <div className="flex gap-2"><NumberField label="Plays for, s" min={0.1} max={3600} step={0.1} value={it.seconds} onChange={(seconds) => put({ seconds })} /><NumberField label="Skip its first, s" min={0} max={3600} step={0.1} value={it.skip} onChange={(skip) => put({ skip })} /></div>

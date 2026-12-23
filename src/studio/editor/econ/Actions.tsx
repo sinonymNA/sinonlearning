@@ -25,7 +25,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
   const [part, setPart] = useState(""), lines = o?.kind === "breakdown" ? o.lines : o?.kind === "flow" ? o.moves : [], result = any.find((v) => v.id === pick) ?? any.find((v) => v.formula) ?? any[0], [other, setOther] = useState(e.scenarios[0]?.id ?? "");
   const shapes: Record<string, string> = o && "view" in o ? ({ people: peopleNames, breakdown: viewNames, cash: cashNames, loan: loanNames, grow: growNames, plan: planNames, flow: flowNames, xray: xrayNames } as Record<string, Record<string, string>>)[o.kind] ?? {} : {};
   const done = () => { setWhat(null); setTo(null); setName(""); };
-  const tab = (k: What, label: string, Icon: typeof Eye, off = false) => <button type="button" aria-expanded={what === k} disabled={off} className={chip + (what === k ? " !border-[#B4472E]" : "")} onClick={() => setWhat(what === k ? null : k)}><Icon size={14} className="shrink-0" /> {label}</button>;
+  const tab = (k: What, label: string, Icon: typeof Eye, off = false) => <button type="button" aria-expanded={what === k} disabled={off} className={chip + (what === k ? " !border-[var(--act)]" : "")} onClick={() => setWhat(what === k ? null : k)}><Icon size={14} className="shrink-0" /> {label}</button>;
   return (
     <div className="mb-3 space-y-2" data-testid="actions">
       <div className="grid grid-cols-2 gap-1.5">
@@ -39,7 +39,7 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
         <button type="button" className={chip} title="Everything after the playhead waits two seconds longer" onClick={() => { s.update((x) => withScene(x, scene.id, (y) => hold(y as EScene, t, 2, before(x, scene.id)) as Scene)); s.say("Two more seconds here. Everything after the playhead waits."); }}><Hourglass size={14} /> Hold to explain</button>
       </div>
       {what === "change" && one && (
-        <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
+        <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5">
           <SelectField label="Change only" value={one.id} options={typed.map((v) => [v.id, v.name] as const)} onChange={(v) => { setPick(v); setTo(null); }} />
           <div className="flex items-end gap-2"><Amount key={one.id} label={`From ${now?.ok ? books.say(one.id, here) : "no value"} to`} value={to ?? current} onChange={(v) => setTo(v)} /></div>
           <TextField label="Call it" value={name} placeholder={`${one.name} changes`} onChange={setName} />
@@ -48,19 +48,19 @@ export function Actions({ scene, o }: { scene: EScene; o?: Obj }) {
         </div>
       )}
       {what === "follow" && o && (
-        <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
+        <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5">
           <SelectField label="Which one" value={part || lines[0].id} options={[...lines.map((l) => [l.id, books.text(l.name, here)] as const), ...(o.kind === "breakdown" ? [["rest", "What is left over"] as const] : [])]} onChange={setPart} />
           <button type="button" className={primary + " w-full"} onClick={() => { const [next, id] = follow(sb, scene.id, o.id, part || lines[0].id); done(); s.go(next, id, [o.id]); }}>Make the scene</button>
         </div>
       )}
       {what === "graph" && o && "view" in o && (
-        <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
+        <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5">
           <div className="flex flex-wrap gap-1.5">{Object.keys(shapes).filter((v) => v !== o.view).map((v) => <button key={v} type="button" className={button} onClick={() => { const [next, id] = turnInto(sb, scene.id, o.id, v); done(); s.go(next, id, [o.id], 1.6); setTimeout(() => s.player.current?.play(), 200); }}>{shapes[v]}</button>)}</div>
           <p className={note}>The next scene has the same {thingName(o).toLowerCase()} in a new shape, and one turns into the other.</p>
         </div>
       )}
       {what === "compare" && result && (
-        <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2.5">
+        <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2.5">
           <SelectField label="Compare" value={result.id} options={any.map((v) => [v.id, v.name] as const)} onChange={setPick} />
           <SelectField label="The original beside" value={other} options={e.scenarios.map((x) => [x.id, x.name] as const)} onChange={setOther} />
           <button type="button" className={primary + " w-full"} disabled={!other} onClick={() => { const [next, id] = beforeAfter(withEcon(sb, (x) => x), scene.id, result.id, BASE, other, ["Before", e.scenarios.find((x) => x.id === other)?.name ?? "After"]); done(); s.go(next, id); }}>Make the scene</button>

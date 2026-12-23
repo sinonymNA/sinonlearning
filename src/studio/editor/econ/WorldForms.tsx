@@ -18,7 +18,7 @@ import { useStudio } from "../store";
 import { Rows } from "./ObjectForm";
 import { Amount, BindField, small } from "./values";
 
-const Fold = ({ name, children, open }: { name: string; children: React.ReactNode; open?: boolean }) => <details className="rounded-lg border border-[#E2DACB] p-2" open={open}><summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{name}</summary><div className="mt-2 space-y-2.5">{children}</div></details>;
+const Fold = ({ name, children, open }: { name: string; children: React.ReactNode; open?: boolean }) => <details className="rounded-lg border border-[var(--line)] p-2" open={open}><summary className="min-h-9 cursor-pointer text-[13px] font-bold lg:min-h-0">{name}</summary><div className="mt-2 space-y-2.5">{children}</div></details>;
 const art = [["", "Its usual one"], ...artIds.map((a) => [a, artNames[a]] as const)] as const;
 const nice = (v: number, n = 100) => Math.round(v * n) / n;
 const Lit = ({ id, focus, set }: { id: string; focus: string[]; set: (p: { focus: string[] }) => void }) => <CheckField label="Light it, and quieten the rest" checked={focus.includes(id)} onChange={(on) => set({ focus: on ? [...focus, id] : focus.filter((x) => x !== id) })} />;
@@ -28,9 +28,9 @@ function Pad({ places, tall, onMove }: { places: TownPlace[]; tall: boolean; onM
   const box = useRef<HTMLDivElement>(null), held = useRef<string | null>(null);
   const spot = (p: TownPlace) => (tall && p.tallAt ? p.tallAt : [p.px, p.py]);
   return (
-    <div ref={box} role="group" aria-label="Where the places stand" className="relative h-40 touch-none rounded-lg border border-[#D8CEBC] bg-[#EEF3EA]"
+    <div ref={box} role="group" aria-label="Where the places stand" className="relative h-40 touch-none rounded-lg border border-[var(--line)] bg-[var(--tint)]"
       onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); if (held.current) onMove(held.current, nice(Math.min(1, Math.max(0, (e.clientX - b.left - 14) / (b.width - 28)))), nice(Math.min(1, Math.max(0, (e.clientY - b.top - 14) / (b.height - 28))))); }} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}>
-      {places.map((p) => { const [x, y] = spot(p); return <button key={p.id} type="button" aria-label={`${p.name || placeNames[p.is]}: drag it, or use the arrow keys`} className="absolute size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-[#1F1A15] bg-white text-[10px] font-bold" style={{ left: `calc(14px + ${x} * (100% - 28px))`, top: `calc(14px + ${y} * (100% - 28px))` }} title={p.name}
+      {places.map((p) => { const [x, y] = spot(p); return <button key={p.id} type="button" aria-label={`${p.name || placeNames[p.is]}: drag it, or use the arrow keys`} className="absolute size-7 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] text-[10px] font-bold" style={{ left: `calc(14px + ${x} * (100% - 28px))`, top: `calc(14px + ${y} * (100% - 28px))` }} title={p.name}
         onPointerDown={(e) => { e.preventDefault(); held.current = p.id; box.current!.setPointerCapture(e.pointerId); }} onKeyDown={(e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); onMove(p.id, nice(Math.min(1, Math.max(0, x + d[0] * 0.1))), nice(Math.min(1, Math.max(0, y + d[1] * 0.1)))); }}>{(p.name || "?").slice(0, 2)}</button>; })}
     </div>
   );
@@ -45,7 +45,7 @@ export function FlowForm({ o, scenario }: { o: ObjOf<"flow">; scenario: string }
       <BindField label="Money at the start" name={`${x.name} money`} value={x.cash} scenario={scenario} onChange={(v) => put({ cash: v })} />
       <TextField label="Owner, if two places have the same" value={x.owner} onChange={(owner) => put({ owner: owner.slice(0, 60) })} />
       {x.gauge ? (
-        <div className="space-y-2 rounded-lg bg-[#F6F1E8] p-2">
+        <div className="space-y-2 rounded-lg bg-[var(--sunk)] p-2">
           <TextField label="What is counted" value={x.gauge.name} onChange={(name) => put({ gauge: { ...x.gauge!, name: name.slice(0, 60) } })} />
           <BindField label="How many" name={x.gauge.name} value={x.gauge.value} scenario={scenario} onChange={(value) => put({ gauge: { ...x.gauge!, value } })} />
           <BindField label="Out of" name={`Most ${x.gauge.name}`} value={x.gauge.max} scenario={scenario} onChange={(max) => put({ gauge: { ...x.gauge!, max } })} />
@@ -77,7 +77,7 @@ export function FlowForm({ o, scenario }: { o: ObjOf<"flow">; scenario: string }
   return (
     <>
       <SelectField label="Drawn as" value={o.view} options={flowViews.map((v) => [v, flowNames[v]] as const)} onChange={(view) => set({ view })} />
-      {"why" in l ? <p role="alert" className={warn}>{l.why}</p> : <div data-testid="ledger" className="space-y-1 rounded-lg bg-[#F6F1E8] p-2.5 text-xs">{[...l.accounts.values()].filter((a) => l.entries.some((x) => x.from === a.id || x.to === a.id)).map((a) => <div key={a.id} className="flex justify-between gap-3"><span>{a.name}</span><b className="text-right tabular-nums">{cash(a.end, e.code)}{a.owes.n !== zero.n ? `, owes ${cash(a.owes, e.code)}` : ""}</b></div>)}{l.wrong.map((w) => <p key={w} role="alert" className={warn}>{w}</p>)}</div>}
+      {"why" in l ? <p role="alert" className={warn}>{l.why}</p> : <div data-testid="ledger" className="space-y-1 rounded-lg bg-[var(--sunk)] p-2.5 text-xs">{[...l.accounts.values()].filter((a) => l.entries.some((x) => x.from === a.id || x.to === a.id)).map((a) => <div key={a.id} className="flex justify-between gap-3"><span>{a.name}</span><b className="text-right tabular-nums">{cash(a.end, e.code)}{a.owes.n !== zero.n ? `, owes ${cash(a.owes, e.code)}` : ""}</b></div>)}{l.wrong.map((w) => <p key={w} role="alert" className={warn}>{w}</p>)}</div>}
       <Pad places={o.places} tall={tall} onMove={(id, x, y) => set({ places: o.places.map((p) => (p.id !== id ? p : tall ? { ...p, tallAt: [x, y] as [number, number] } : { ...p, px: x, py: y })) }, `pad${id}`)} />
       <p className={note}>{o.view === "town" ? "In the town each place takes the nearest free lot." : "Drag a dot to move its card."}</p>
       <Rows list={o.places} name={(p) => p.name || placeNames[p.is]} add="Add a place" onChange={(places, key) => set({ places: places.slice(0, MOST), moves: o.moves.filter((m) => places.some((p) => p.id === m.from) && places.some((p) => p.id === m.to)) }, "places" + (key ?? Math.random()))} make={(id): TownPlace => ({ id: `place-${id}`, name: "New place", is: "shop", px: 0.5, py: 0.5, owner: "", cash: 0, shutWords: "Closed" })} row={more} />

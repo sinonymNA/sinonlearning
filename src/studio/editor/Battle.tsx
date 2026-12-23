@@ -15,7 +15,7 @@ const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", 
 const lightNames = { day: "Day", dawn: "Early morning", dusk: "Evening", night: "Night", storm: "Storm clouds" } as const, soilNames = { grass: "Green grass", dry: "Dry grass", desert: "Sand", snow: "Snow", mud: "Mud" } as const;
 const states = [["stands", "Stands"], ["fights", "Fights"], ["breaks", "Breaks"], ["gone", "Is destroyed"]] as const;
 const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
-const tab = (on: boolean) => button + (on ? " !border-[#2B2119] !bg-[#F0BE4E]" : "");
+const tab = (on: boolean) => button + (on ? " !border-[var(--strong)] !bg-[var(--accent)]" : "");
 
 // How many, or nobody knows.
 function MenField({ label, value, onChange }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void }) {
@@ -100,7 +100,7 @@ export function BattleForm({ scene }: { scene: Battle }) {
         {k >= 0 && <p className={note}>Added now, it arrives in phase {k + 1}.</p>}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Units">{scene.units.map((x) => <button key={x.id} type="button" aria-pressed={x.id === unit} className={tab(x.id === unit)} onClick={() => pickUnit(x.id === unit ? null : x.id)}>{unitName(x)}</button>)}</div>
         {u && now && (
-          <div className="space-y-2.5 rounded-xl border border-[#E2DACB] p-2.5" data-testid="unit">
+          <div className="space-y-2.5 rounded-xl border border-[var(--line)] p-2.5" data-testid="unit">
             <div className="flex items-end gap-1">
               <TextField label="Name" value={u.name} placeholder="Gallic infantry" onChange={(name) => own({ name }, "n")} />
               <TextField label="Led by" value={u.commander} onChange={(commander) => own({ commander }, "c")} />

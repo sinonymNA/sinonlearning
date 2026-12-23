@@ -19,7 +19,7 @@ export function EconSceneForm({ scene }: { scene: EScene }) {
       <Section title="On this scene, in order">
         {list.length ? (
           <ol aria-label="Things on this scene" className="space-y-1">
-            {list.map(({ o, at, had }) => <li key={o.id}><button type="button" className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#E2DACB] px-2.5 text-left text-[13px] font-semibold hover:border-[#B4472E] lg:min-h-8" onClick={() => pickThings([o.id], true)}><span className="truncate">{thingName(o)}</span><span className="shrink-0 text-xs font-normal tabular-nums text-[#6B5F50]">{had ? "changes " : ""}{at.toFixed(1)} s</span></button></li>)}
+            {list.map(({ o, at, had }) => <li key={o.id}><button type="button" className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--line)] px-2.5 text-left text-[13px] font-semibold hover:border-[var(--act)] lg:min-h-8" onClick={() => pickThings([o.id], true)}><span className="truncate">{thingName(o)}</span><span className="shrink-0 text-xs font-normal tabular-nums text-[var(--ink-2)]">{had ? "changes " : ""}{at.toFixed(1)} s</span></button></li>)}
           </ol>
         ) : <p className={note}>Nothing yet. Open Add and pick a price tag, a receipt or a prop.</p>}
       </Section>

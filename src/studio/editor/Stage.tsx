@@ -245,7 +245,7 @@ export function Stage() {
       drag.current = { kind: "move", layer: l, x: p.x, y: p.y };
       return;
     }
-    if (scene.id !== now.id || layer) s.select(now.id, null, false);
+    if (scene.id !== now.id || layer || !isEcon(now)) s.select(now.id, null, false);
     if (isEcon(now)) {
       const el = document.elementsFromPoint(e.clientX, e.clientY).map((x) => (holder.current!.contains(x) ? x.closest<HTMLElement>("[data-econ]") : null)).find((x) => x && now.objects.some((o) => o.id === x.dataset.econ)), id = el?.dataset.econ;
       if (!id) {
@@ -439,7 +439,7 @@ export function Stage() {
   }
 
   // Easier to hit than it looks: the ring around it counts too.
-  const grip = "before:absolute before:-inset-2.5 before:rounded-full before:content-[''] lg:before:-inset-1 absolute size-3.5 rounded-full border-2 border-[#2B2119] bg-white shadow";
+  const grip = "before:absolute before:-inset-2.5 before:rounded-full before:content-[''] lg:before:-inset-1 absolute size-3.5 rounded-full border-2 border-[var(--strong)] bg-[var(--paper)] shadow";
   return (
     <div
       ref={holder} className="relative h-full select-none" onDragStart={(e) => e.preventDefault() /* or the browser drags selected text instead */} style={{ containerType: "size" }}
@@ -484,11 +484,11 @@ export function Stage() {
               <div data-testid="guides" className="pointer-events-none absolute inset-0">
                 {[1 / 3, 2 / 3].flatMap((p) => [<span key={"x" + p} className="absolute inset-y-0 w-px bg-white/50 shadow-[0_0_0_0.5px_rgba(0,0,0,0.35)]" style={{ left: `${p * 100}%` }} />, <span key={"y" + p} className="absolute inset-x-0 h-px bg-white/50 shadow-[0_0_0_0.5px_rgba(0,0,0,0.35)]" style={{ top: `${p * 100}%` }} />])}
                 {height > width ? <>
-                  <span className="absolute inset-x-0 top-0 h-[7%] bg-[#CA4C2C]/20" /><span className="absolute inset-x-0 bottom-0 flex h-[17%] items-end bg-[#CA4C2C]/20 p-1 text-[10px] font-bold text-[#7A2413]">Apps put words and buttons about here</span><span className="absolute bottom-[17%] right-0 h-[38%] w-[13%] bg-[#CA4C2C]/20" />
-                </> : <span className="absolute inset-[5%] border border-dashed border-[#CA4C2C]" />}
+                  <span className="absolute inset-x-0 top-0 h-[7%] bg-[var(--act)]/20" /><span className="absolute inset-x-0 bottom-0 flex h-[17%] items-end bg-[var(--act)]/20 p-1 text-[10px] font-bold text-[#7A2413]">Apps put words and buttons about here</span><span className="absolute bottom-[17%] right-0 h-[38%] w-[13%] bg-[var(--act)]/20" />
+                </> : <span className="absolute inset-[5%] border border-dashed border-[var(--act)]" />}
               </div>
             )}
-            {net && <div className="pointer-events-none absolute border border-[#2B2119] bg-[#F0BE4E]/25" style={{ left: `${net[0] * 100}%`, top: `${net[1] * 100}%`, width: `${(net[2] - net[0]) * 100}%`, height: `${(net[3] - net[1]) * 100}%` }} />}
+            {net && <div className="pointer-events-none absolute border border-[var(--strong)] bg-[var(--accent)]/25" style={{ left: `${net[0] * 100}%`, top: `${net[1] * 100}%`, width: `${(net[2] - net[0]) * 100}%`, height: `${(net[3] - net[1]) * 100}%` }} />}
             {isEcon(scene) && s.things.length > 0 && !playing && !s.clean && <StageThings scene={scene} grip={grip} />}
             {scene.type === "battle" && s.unit && !playing && !s.outline && <Picked scene={scene} id={s.unit} grip={grip} />}
             {layer && !playing && !s.clean && (
@@ -499,12 +499,12 @@ export function Stage() {
                     <span className="pointer-events-none rounded bg-[#FF5A4E] px-1.5">ends here</span>
                   </div>
                 )}
-                <div ref={box} data-testid="selection" className="pointer-events-none absolute border-2 border-[#F0BE4E] shadow-[0_0_0_1px_#2B2119]"
+                <div ref={box} data-testid="selection" className="pointer-events-none absolute border-2 border-[var(--accent)] shadow-[0_0_0_1px_#2B2119]"
                   style={{ left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.w * 100}%`, transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)` }}>
                   {["-left-2 -top-2 cursor-nwse-resize", "-right-2 -top-2 cursor-nesw-resize", "-bottom-2 -left-2 cursor-nesw-resize", "-bottom-2 -right-2 cursor-nwse-resize"].map((c) => (
                     <span key={c} data-grip="size" className={`pointer-events-auto ${grip} ${c}`} />
                   ))}
-                  <span data-grip="turn" className={`pointer-events-auto ${grip} -top-8 left-1/2 -translate-x-1/2 cursor-grab !bg-[#F0BE4E]`} />
+                  <span data-grip="turn" className={`pointer-events-auto ${grip} -top-8 left-1/2 -translate-x-1/2 cursor-grab !bg-[var(--accent)]`} />
                 </div>
               </>
             )}
@@ -515,7 +515,7 @@ export function Stage() {
             )}
             {picking && lands && !s.outline && <PickBar over={over} toPath={(l) => { const m = onScreen().map; return m ? geoPath(m.proj)({ type: "MultiPolygon", coordinates: l.shape }) ?? "" : ""; }} width={width} height={height} />}
             {s.outline && <Sketch what={s.sketch?.what} onStop={s.dropSketch} points={s.outline} width={width} height={height} toScreen={() => { const { map, field } = onScreen(); return map?.toScreen ?? (field ? (q: LonLat) => onField(field, q) : undefined); }} onDone={() => s.closeOutline()} onKeep={picking && picking.step < 0 ? () => s.closeOutline(true) : undefined} onBack={() => s.setOutline(s.outline!.slice(0, -1))} />}
-            {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
+            {s.aiming !== null && <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center"><span className="rounded-lg bg-[var(--strong)] px-3 py-1.5 text-[13px] font-bold text-white">Click what the camera should look at</span></div>}
           </div>
         </div>
       </div>
@@ -540,14 +540,14 @@ function PickBar({ over, toPath, width, height }: { over: Land | null; toPath: (
     <>
       {line && <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full"><path d={line} fill="#F0BE4E" fillOpacity={0.3} stroke="#2B2119" strokeWidth={4} strokeLinejoin="round" /></svg>}
       <div className="pointer-events-none absolute inset-x-1 top-1.5 flex flex-wrap items-start justify-center gap-1.5 lg:top-2" data-testid="pickbar">
-        <span className="hidden max-w-60 truncate rounded-lg bg-[#2B2119] px-3 py-2 text-[13px] font-bold text-white lg:block">{over ? (over.name === over.country ? over.name : over.full) : picking.step < 0 ? "Click land to add it" : "Click land it wins or loses"}</span>
+        <span className="hidden max-w-60 truncate rounded-lg bg-[var(--strong)] px-3 py-2 text-[13px] font-bold text-white lg:block">{over ? (over.name === over.country ? over.name : over.full) : picking.step < 0 ? "Click land to add it" : "Click land it wins or loses"}</span>
         <div className="pointer-events-auto flex gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" aria-pressed={picking.whole} className={`${chip} ${picking.whole ? "bg-[#F0BE4E] text-[#1F1A15]" : "bg-white text-[#1F1A15]"}`} onClick={() => setPicking({ whole: !picking.whole })}>Whole countries</button>
-          <button type="button" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => setOutline([])}>Draw round it</button>
-          <button type="button" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => startSketch("cut")}>Divide</button>
-          <button type="button" aria-label="Zoom out" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1 / 1.5)}>−</button>
-          <button type="button" aria-label="Zoom in" className={`${chip} bg-white text-[#1F1A15]`} onClick={() => by(1.5)}>+</button>
-          <button type="button" className={`${chip} bg-[#2B2119] text-white`} onClick={stopPicking}>Done</button>
+          <button type="button" aria-pressed={picking.whole} className={`${chip} ${picking.whole ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--paper)] text-[var(--ink)]"}`} onClick={() => setPicking({ whole: !picking.whole })}>Whole countries</button>
+          <button type="button" className={`${chip} bg-[var(--paper)] text-[var(--ink)]`} onClick={() => setOutline([])}>Draw round it</button>
+          <button type="button" className={`${chip} bg-[var(--paper)] text-[var(--ink)]`} onClick={() => startSketch("cut")}>Divide</button>
+          <button type="button" aria-label="Zoom out" className={`${chip} bg-[var(--paper)] text-[var(--ink)]`} onClick={() => by(1 / 1.5)}>−</button>
+          <button type="button" aria-label="Zoom in" className={`${chip} bg-[var(--paper)] text-[var(--ink)]`} onClick={() => by(1.5)}>+</button>
+          <button type="button" className={`${chip} bg-[var(--strong)] text-white`} onClick={stopPicking}>Done</button>
         </div>
       </div>
     </>
@@ -570,7 +570,7 @@ function Picked({ scene, id, grip }: { scene: Battle; id: string; grip: string }
         <ellipse cx={x} cy={y} rx={r} ry={r * lie} fill="none" stroke="#2B2119" strokeWidth={4} strokeDasharray="14 10" />
         <path d={`M${x + Math.sin(a) * r} ${y - Math.cos(a) * r * lie}L${x + Math.sin(a) * far} ${y - Math.cos(a) * far * lie}`} stroke="#2B2119" strokeWidth={4} />
       </svg>
-      <span data-grip="unitTurn" data-testid="turn-unit" className={`pointer-events-auto ${grip} -translate-x-1/2 -translate-y-1/2 cursor-grab !bg-[#F0BE4E]`} style={{ left: `${((x + Math.sin(a) * far) / width) * 100}%`, top: `${((y - Math.cos(a) * far * lie) / height) * 100}%` }} />
+      <span data-grip="unitTurn" data-testid="turn-unit" className={`pointer-events-auto ${grip} -translate-x-1/2 -translate-y-1/2 cursor-grab !bg-[var(--accent)]`} style={{ left: `${((x + Math.sin(a) * far) / width) * 100}%`, top: `${((y - Math.cos(a) * far * lie) / height) * 100}%` }} />
     </>
   );
 }
@@ -592,11 +592,11 @@ function Sketch({ what, onStop, points, width, height, toScreen, onDone, onKeep,
         {line.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i ? 9 : 16} fill={i ? "#FFFFFF" : "#F0BE4E"} stroke="#2B2119" strokeWidth={5} />)}
       </svg>
       <div className="absolute inset-x-0 top-2 flex justify-center gap-2" {...stop}>
-        <span className="rounded-lg bg-[#2B2119] px-3 py-1.5 text-[13px] font-bold text-white">{what ? askFor[what][points.length ? 1 : 0] : points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
-        {points.length > 0 && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onBack}>Undo point</button>}
-        {points.length > (what ? 1 : 2) && <button type="button" className="cursor-pointer rounded-lg bg-[#F0BE4E] px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onDone}>Done</button>}
-        {points.length > 2 && onKeep && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onKeep}>Keep my line</button>}
-        {what && <button type="button" className="cursor-pointer rounded-lg bg-white px-3 text-[13px] font-bold text-[#1F1A15]" onClick={onStop}>Cancel</button>}
+        <span className="rounded-lg bg-[var(--strong)] px-3 py-1.5 text-[13px] font-bold text-white">{what ? askFor[what][points.length ? 1 : 0] : points.length < 3 ? "Click round the edge of the land" : "Click the first point to close it"}</span>
+        {points.length > 0 && <button type="button" className="cursor-pointer rounded-lg bg-[var(--paper)] px-3 text-[13px] font-bold text-[var(--ink)]" onClick={onBack}>Undo point</button>}
+        {points.length > (what ? 1 : 2) && <button type="button" className="cursor-pointer rounded-lg bg-[var(--accent)] px-3 text-[13px] font-bold text-[var(--on-accent)]" onClick={onDone}>Done</button>}
+        {points.length > 2 && onKeep && <button type="button" className="cursor-pointer rounded-lg bg-[var(--paper)] px-3 text-[13px] font-bold text-[var(--ink)]" onClick={onKeep}>Keep my line</button>}
+        {what && <button type="button" className="cursor-pointer rounded-lg bg-[var(--paper)] px-3 text-[13px] font-bold text-[var(--ink)]" onClick={onStop}>Cancel</button>}
       </div>
     </>
   );
