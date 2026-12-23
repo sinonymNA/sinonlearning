@@ -10,7 +10,7 @@ type Pt = [number, number];
 export type Ride = "ship" | "land";
 export const boats = ["sailship", "junk", "steamship", "ship"] as const satisfies readonly ThingId[];
 export const wayOf = (ride: "auto" | ThingId): "auto" | Ride => (ride === "auto" ? "auto" : (boats as readonly string[]).includes(ride) ? "ship" : "land");
-export type Leg = { points: Pt[]; along: number[]; wet: boolean[]; long: number }; // `along`: how far each point is from the start
+export type Leg = { how: "auto" | Ride; points: Pt[]; along: number[]; wet: boolean[]; long: number }; // `along`: how far each point is from the start
 export type Isle = { outline: Pt[]; holes: Pt[][] };
 export type Chart = { key: string; w: number; d: number; stops: { at: Pt; port: Pt }[]; legs: Leg[]; land: Isle[]; waves: Pt[]; rose: Pt | null; wetAt: (x: number, z: number) => boolean };
 
@@ -32,12 +32,15 @@ const tidy = new WeakMap<number[][][][], number[][][][]>();
 const tidied = (land: number[][][][]) => { let t = tidy.get(land); if (!t) tidy.set(land, (t = land.map((p) => p.map(whole)))); return t; };
 
 // Narrow water that a coarse board would close. Suez and Panama stay shut
-// unless the story stops there: ships went round for most of history.
+// unless the story stops at the canal: ships went round for most of history.
 const straits: [LonLat, LonLat][] = [
+  [[-73.4, 21.4], [-74.4, 18.6]], [[32.7, 29.2], [34.8, 27]], [[34.8, 27], [38.5, 20.5]], [[38.5, 20.5], [42.6, 13.4]],
   [[-7, 35.9], [-4.4, 36]], [[25.8, 39.8], [27.6, 40.7]], [[27.4, 40.7], [29, 40.9]], [[28.95, 40.8], [29.3, 41.6]], [[10.6, 57.8], [12.7, 55.6]], [[12.7, 55.7], [12.6, 54.8]], [[10.7, 57.6], [10.9, 54.7]], [[1, 50.7], [2.2, 51.4]], [[42.6, 13.3], [44, 11.9]], [[55.3, 26], [57.2, 25.3]],
   [[99, 5.5], [101.6, 2.6]], [[101.4, 2.8], [104.6, 1.2]], [[104.8, -5.8], [106.6, -5.6]], [[118.2, 24.6], [121, 26.2]], [[128.8, 34.2], [130.6, 35]], [[141, -10.4], [143.5, -10.4]], [[-75, -52.6], [-68, -52.4]], [[-6.2, 53.6], [-5.4, 55.4]], [[15.5, 37.8], [15.7, 38.4]], [[-85.6, 21.6], [-84.6, 22.2]], [[-74.4, 20], [-73.4, 20.4]], [[-68, 18], [-67.6, 18.8]],
 ];
-const canals: [RegExp, [LonLat, LonLat]][] = [[/suez/i, [[32.3, 31.6], [32.6, 29.2]]], [/panama/i, [[-80, 9.7], [-79.3, 8.4]]]];
+const canals: [RegExp, [LonLat, LonLat]][] = [[/suez|port said/i, [[32.3, 31.6], [32.6, 29.2]]], [/panama canal/i, [[-80, 9.7], [-79.3, 8.4]]]], dug = (n: string) => canals.some(([re]) => re.test(n));
+
+const necks: [LonLat, LonLat][] = [[[-84.5, 10.4], [-82.4, 8.8]], [[-82.4, 8.8], [-80.2, 8.8]], [[-80.2, 8.8], [-78.8, 9.2]], [[-78.8, 9.2], [-77.3, 8]], [[32.5, 31.3], [32.5, 29.9]]];
 
 const inBox = (p: Pt, w: number, d: number) => Math.abs(p[0]) <= w / 2 && Math.abs(p[1]) <= d / 2;
 // A coast cut off at the edge of the board.
@@ -76,6 +79,7 @@ export function unrolled(stops: LonLat[]): LonLat[] {
 }
 export function spanOf(stops: LonLat[]): number { const s = unrolled(stops), x = s.map((p) => p[0]), y = s.map((p) => north(p[1])); return Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)); }
 
+const PORT = 1.2; // degrees from the sea: up the river to London, Calcutta or Canton
 type Frame = { w: number; d: number; mid: Pt; scale: number };
 function frameOf(points: Pt[], aspect: number): Frame {
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), across = Math.max(6, Math.max(...xs) - Math.min(...xs)), down = Math.max(4, Math.max(...ys) - Math.min(...ys)), [w, d] = boardFor(aspect, across, down);
@@ -88,14 +92,15 @@ function frameOf(points: Pt[], aspect: number): Frame {
 // A ship that goes round the Cape needs the Cape on the board, so the way is
 // first found on a map of the whole world, and then the board is cut to it.
 export function chartOf(places: LonLat[], names: string[], land: number[][][][], aspect: number, ride: "auto" | Ride): Chart {
-  const stops = unrolled(places), points = stops.map(([lon, lat]): Pt => [lon, north(lat)]); let room = points;
-  if (ride !== "land" && spanOf(places) > 18) {
-    const xs = points.map((p) => p[0]), mid: Pt = [(Math.min(...xs) + Math.max(...xs)) / 2, 8], wide = Math.max(360, Math.max(...xs) - Math.min(...xs) + 120), f: Frame = { w: 8, d: (8 * 150) / wide, mid, scale: 8 / wide }, first = lay(stops, names, land, f, ride, 240, aspect);
-    room = [...points, ...first.legs.flatMap((l) => l.points.filter((_, i) => ride === "ship" || l.wet[i]).map(([x, z]): Pt => [x / f.scale + mid[0], -z / f.scale + mid[1]]))];
+  const stops = unrolled(places), points = stops.map(([lon, lat]): Pt => [lon, north(lat)]); let room = points, hows: Leg["how"][] | undefined; // by sea or by land is settled on the whole world, and kept
+  if (ride !== "land" && spanOf(places) > 2) {
+    const xs = points.map((p) => p[0]), mid: Pt = [(Math.min(...xs) + Math.max(...xs)) / 2, spanOf(places) > 18 ? 8 : points.reduce((n, p) => n + p[1], 0) / points.length], wide = spanOf(places) > 18 ? Math.max(360, Math.max(...xs) - Math.min(...xs) + 120) : 100, f: Frame = { w: 8, d: (8 * 150) / wide, mid, scale: 8 / wide }, first = lay(stops, names, land, f, ride, 240, aspect); hows = first.legs.map((l) => l.how);
+    room = [...points, ...first.legs.flatMap((l) => l.points.filter((_, i) => l.how === "ship" || l.wet[i]).map(([x, z]): Pt => [x / f.scale + mid[0], -z / f.scale + mid[1]]))];
   }
-  return lay(stops, names, land, frameOf(room, aspect), ride, 150, aspect);
+  const f = frameOf(room, aspect);
+  return lay(stops, names, land, f, ride, Math.round(Math.max(150, Math.min(330, Math.max(f.w, f.d) / f.scale))), aspect, hows); // a square is never much more than a degree, or the Channel closes
 }
-function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mid, scale }: Frame, ride: "auto" | Ride, CELLS: number, aspect: number): Chart {
+function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mid, scale }: Frame, ride: "auto" | Ride, CELLS: number, aspect: number, hows?: Leg["how"][]): Chart {
   const land = tidied(coast), lower = 0, put = ([lon, y]: Pt): Pt => [(lon - mid[0]) * scale, -(y - mid[1]) * scale + lower], at = ([lon, lat]: LonLat): Pt => put([lon, north(lat)]);
   const nx = w >= d ? CELLS : Math.round((CELLS * w) / d), nz = w >= d ? Math.round((CELLS * d) / w) : CELLS, cell = w / nx, dry = new Uint8Array(nx * nz), isles: Isle[] = [];
   const cx = (x: number) => Math.max(0, Math.min(nx - 1, Math.floor((x + w / 2) / cell))), cz = (z: number) => Math.max(0, Math.min(nz - 1, Math.floor((z + d / 2) / cell))), mx = (i: number) => (i + 0.5) * cell - w / 2, mz = (j: number) => (j + 0.5) * cell - d / 2;
@@ -119,11 +124,14 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
       }
     }
   }
-  const open = new Uint8Array(nx * nz); // water by name, whatever the saw did
-  for (const [p, q] of [...straits, ...canals.filter(([re]) => names.some((n) => re.test(n))).map((c) => c[1])]) for (const turn of [-360, 0, 360]) {
+  // Every square a line passes through, corners and all.
+  const stamp = (into: Uint8Array, lines: [LonLat, LonLat][]) => { for (const [p, q] of lines) for (const turn of [-360, 0, 360]) {
     const [m, n] = [at([p[0] + turn, p[1]]), at([q[0] + turn, q[1]])]; if (!inBox(m, w, d) && !inBox(n, w, d)) continue;
-    const steps = Math.ceil(Math.hypot(n[0] - m[0], n[1] - m[1]) / cell) * 2 + 1; let was = -1; for (let s = 0; s <= steps; s++) { const x = m[0] + ((n[0] - m[0]) * s) / steps, z = m[1] + ((n[1] - m[1]) * s) / steps; if (!inBox([x, z], w, d)) continue; const i = cx(x), j = cz(z); open[j * nx + i] = 1; if (was >= 0 && was % nx !== i && Math.floor(was / nx) !== j) open[j * nx + (was % nx)] = 1; was = j * nx + i; }
-  }
+    const steps = Math.ceil(Math.hypot(n[0] - m[0], n[1] - m[1]) / cell) * 2 + 1; let was = -1; for (let s = 0; s <= steps; s++) { const x = m[0] + ((n[0] - m[0]) * s) / steps, z = m[1] + ((n[1] - m[1]) * s) / steps; if (!inBox([x, z], w, d)) continue; const i = cx(x), j = cz(z); into[j * nx + i] = 1; if (was >= 0 && was % nx !== i && Math.floor(was / nx) !== j) into[j * nx + (was % nx)] = 1; was = j * nx + i; }
+  } };
+  stamp(dry, necks); // too thin for a square, and no ship crosses them without a canal
+  const open = new Uint8Array(nx * nz); // water by name, whatever the saw did
+  stamp(open, [...straits, ...canals.filter(([re]) => names.some((n) => re.test(n))).map((c) => c[1])]);
   const wetCell = (i: number, j: number) => { const k = j * nx + i; return !dry[k] || !!open[k]; }, wetAt = (x: number, z: number) => wetCell(cx(x), cz(z));
   // How near the shore: a ship keeps off it where it can.
   const shore = new Uint8Array(nx * nz).fill(9);
@@ -134,7 +142,7 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
   const spots = stops.map((p) => at(p)), ports = spots.map((p) => near(p, true) ?? p);
   const wayBetween = (from: Pt, to: Pt, how: "auto" | Ride): Pt[] => {
     const best = new Float64Array(nx * nz).fill(Infinity), came = new Int32Array(nx * nz).fill(-1), start = cz(from[1]) * nx + cx(from[0]), end = cz(to[1]) * nx + cx(to[0]), heap: [number, number][] = [[0, start]], change = how === "auto" ? 1.5 + 0.08 * Math.hypot((to[0] - from[0]) / cell, (to[1] - from[1]) / cell) : 0;
-    const cost = (k: number) => { const wet = !dry[k] || !!open[k], s = open[k] ? 9 : shore[k]; return how === "ship" ? (wet ? 1 + (s < 2 ? 1.6 : s < 3 ? 0.5 : 0) : 900) : how === "land" ? (wet ? 60 : 1 + (s < 2 ? 0.5 : 0)) : wet ? 1 + (s < 2 ? 0.35 : 0) : 1.5; };
+    const cost = (k: number) => { const wet = !dry[k] || !!open[k], s = open[k] ? 9 : shore[k]; return how === "ship" ? (wet ? 1 + (s < 2 ? 1.6 : s < 3 ? 0.9 : s < 4 ? 0.3 : 0) : 900) : how === "land" ? (wet ? 60 : 1 + (s < 2 ? 0.5 : 0)) : wet ? 1 + (s < 2 ? 0.35 : 0) : 1.5; };
     best[start] = 0;
     while (heap.length) {
       const [, k] = heap[0], last = heap.pop()!; // a small heap, by hand
@@ -153,44 +161,53 @@ function lay(stops: LonLat[], names: string[], coast: number[][][][], { w, d, mi
   };
   // Straight where nothing is in the way, then with the corners taken off.
   const kindAt = (p: Pt) => wetAt(p[0], p[1]);
-  const clear = (a: Pt, b: Pt, wet: boolean) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cell) * 2; for (let i = 1; i < n; i++) { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n, k = cz(z) * nx + cx(x); if (wetAt(x, z) !== wet || (wet && shore[k] < 2 && i > 3 && i < n - 3)) return false; } return true; };
+  const clear = (a: Pt, b: Pt, wet: boolean, berth = 2) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / cell) * 5; for (let i = 1; i < n; i++) { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n, k = cz(z) * nx + cx(x); if (wetAt(x, z) !== wet || (wet && shore[k] < berth && !open[k] && i > 8 && i < n - 8)) return false; } return true; };
+  // Left to itself a journey goes by sea from port to port, unless that is an
+  // absurd way round, and otherwise by land, round whatever water is there.
+  const harbour = stops.map((p) => ride === "auto" && !hows && Math.min(...coast.map((l) => { let e = Infinity; const by = Math.cos((p[1] * Math.PI) / 180), lon = p[0] - Math.round(p[0] / 360) * 360; l[0].forEach((q, i) => { const o = l[0][(i || l[0].length) - 1], x = (q[0] - lon) * by, z = q[1] - p[1], u = (o[0] - lon) * by - x, v = o[1] - p[1] - z, t = Math.max(0, Math.min(1, -(x * u + z * v) / (u * u + v * v || 1))); e = Math.min(e, Math.hypot(x + u * t, z + v * t)); }); return e; })) < PORT);
+  const sane = (n: number, wet: boolean) => { const way = wet ? wayBetween(ports[n], ports[n + 1], "ship") : wayBetween(spots[n], spots[n + 1], "land"); let long = 0, wrong = 0; way.forEach((p, i) => { if (i) long += Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]); if (i > 1 && i < way.length - 2 && kindAt(p) !== wet && !(!wet && open[cz(p[1]) * nx + cx(p[0])])) wrong++; }); return !wrong && long < 2.9 * Math.hypot(spots[n + 1][0] - spots[n][0], spots[n + 1][1] - spots[n][1]) + 4 * cell; };
+  const choose = (n: number): Leg["how"] => {
+    if (ride !== "auto") return ride;
+    if (hows?.[n] === "auto") return "auto";
+    if ((hows ? hows[n] === "ship" : harbour[n] && harbour[n + 1]) && sane(n, true)) return "ship"; // the small board shows water the world map missed, and land
+    return sane(n, false) ? "land" : "auto";
+  };
   const legs = stops.slice(1).map((_, n): Leg => {
-    const how = ride, a = how === "land" ? spots[n] : how === "ship" ? ports[n] : kindAt(spots[n]) ? spots[n] : ports[n], b = how === "land" ? spots[n + 1] : how === "ship" ? ports[n + 1] : kindAt(spots[n + 1]) ? spots[n + 1] : ports[n + 1];
+    const how = choose(n), a = how === "land" ? spots[n] : how === "ship" ? ports[n] : kindAt(spots[n]) ? spots[n] : ports[n], b = how === "land" ? spots[n + 1] : how === "ship" ? ports[n + 1] : kindAt(spots[n + 1]) ? spots[n + 1] : ports[n + 1];
     // On its own it may set out by land from the town or by sea from its port, whichever is shorter.
     const raw = how !== "auto" ? wayBetween(a, b, how) : wayBetween(spots[n], spots[n + 1], "auto");
     const pulled: Pt[] = [raw[0]]; let i = 0;
-    while (i < raw.length - 1) { let j = Math.min(raw.length - 1, i + 60); const wet = kindAt(raw[Math.min(i + 1, raw.length - 1)]); while (j > i + 1 && !(raw.slice(i + 1, j).every((p) => kindAt(p) === wet) && clear(raw[i], raw[j], wet))) j--; pulled.push(raw[j]); i = j; }
+    while (i < raw.length - 1) { let j = Math.min(raw.length - 1, i + 60); const wet = kindAt(raw[Math.min(i + 1, raw.length - 1)]); while (j > i + 1 && !(raw.slice(i + 1, j).every((p) => kindAt(p) === wet) && clear(raw[i], raw[j], wet, how === "ship" ? 4 : 2))) j--; pulled.push(raw[j]); i = j; }
     let line = pulled;
-    for (let r = 0; r < 3; r++) line = line.flatMap((p, k) => (k === 0 ? [p] : k === line.length - 1 ? [p] : [[p[0] * 0.75 + line[k - 1][0] * 0.25, p[1] * 0.75 + line[k - 1][1] * 0.25] as Pt, [p[0] * 0.75 + line[k + 1][0] * 0.25, p[1] * 0.75 + line[k + 1][1] * 0.25] as Pt]));
+    if (how !== "ship") for (let r = 0; r < 3; r++) line = line.flatMap((p, k) => (k === 0 ? [p] : k === line.length - 1 ? [p] : [[p[0] * 0.75 + line[k - 1][0] * 0.25, p[1] * 0.75 + line[k - 1][1] * 0.25] as Pt, [p[0] * 0.75 + line[k + 1][0] * 0.25, p[1] * 0.75 + line[k + 1][1] * 0.25] as Pt]));
     const points: Pt[] = [line[0]]; for (let k = 1; k < line.length; k++) { const p = line[k - 1], q = line[k], m = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.05)); for (let s = 1; s <= m; s++) points.push([p[0] + ((q[0] - p[0]) * s) / m, p[1] + ((q[1] - p[1]) * s) / m]); }
-    // Taking a corner off a cape would run it aground: those points are put back to sea, and the line eased again.
-    if (how === "ship") for (let r = 0; r < 5; r++) {
-      if (r) for (let k = 2; k < points.length - 2; k++) points[k] = [0, 1].map((q) => (points[k - 2][q] + points[k - 1][q] + points[k][q] + points[k + 1][q] + points[k + 2][q]) / 5) as Pt;
-      let dryOnes = 0; points.forEach((p, k) => { if (k && k < points.length - 1 && !kindAt(p)) { const q = near(p, true); if (q) { points[k] = q; dryOnes++; } } }); if (!dryOnes) break;
-    }
-    // Two points at sea can still have the tip of a cape between them. There the line goes back to the way that was found, which never touches land.
-    if (how === "ship") {
-      const runs = (a: Pt, b: Pt) => { for (let i = 1; i < 10; i++) if (!kindAt([a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10])) return false; return true; }, nearest = (p: Pt) => { let best = 0, far = Infinity; raw.forEach((q, i) => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < far) { far = e; best = i; } }); return best; };
-      for (let k = points.length - 1; k > 0; k--) {
-        if (runs(points[k - 1], points[k])) continue;
-        // Wide enough that it joins the found way where both ends reach it over water.
-        let [lo, hi] = [k - 1, k]; while ((lo > 0 && !runs(points[lo], raw[nearest(points[lo])])) || (hi < points.length - 1 && !runs(raw[nearest(points[hi])], points[hi]))) { if (lo > 0) lo--; if (hi < points.length - 1) hi++; if (hi - lo > 40) break; }
-        points.splice(lo + 1, hi - lo - 1, ...raw.slice(nearest(points[lo]), nearest(points[hi]) + 1)); k = lo + 1;
+    // A ship swings wide round a cape. The line is smoothed, then drawn back out wherever that took it near the
+    // shore, its neighbours with it; where the water is too narrow for that it stays on the way that was found.
+    if (how === "ship" && points.length > 4) {
+      const n = points.length, keel = (p: Pt) => { if (!inBox(p, w - cell, d - cell)) return -1; const k = cz(p[1]) * nx + cx(p[0]); return open[k] ? 9 : dry[k] ? -1 : shore[k]; };
+      const afloat = (m: Pt, o: Pt) => { for (let i = 1; i < 6; i++) if (keel([m[0] + ((o[0] - m[0]) * i) / 6, m[1] + ((o[1] - m[1]) * i) / 6]) < 0) return false; return true; };
+      const bad = (l: Pt[], k: number) => k > 0 && k < n - 1 && (keel(l[k]) < Math.min(2, keel(points[k])) || !afloat(l[k], l[k + 1]) || !afloat(l[k - 1], l[k]));
+      let soft = points; for (let r = 0; r < 60; r++) { const was: Pt[] = soft; soft = was.map((p, k) => (k && k < n - 1 ? [(was[k - 1][0] + was[k + 1][0]) / 2, (was[k - 1][1] + was[k + 1][1]) / 2] : p)); }
+      for (let r = 0; r < 40; r++) {
+        let worst = -1, off = 0; for (let k = 1; k < n - 1; k++) if (bad(soft, k)) { const e = Math.hypot(points[k][0] - soft[k][0], points[k][1] - soft[k][1]); if (e > off) { off = e; worst = k; } } if (worst < 0) break;
+        const by = [points[worst][0] - soft[worst][0], points[worst][1] - soft[worst][1]]; soft = soft.map((p, k): Pt => { const g = Math.exp(-((((k - worst) * 0.05) / 0.4) ** 2)) * Math.min(1, k / worst, (n - 1 - k) / (n - 1 - worst)); return [p[0] + by[0] * g, p[1] + by[1] * g]; });
       }
+      for (let r = 0; r < 30; r++) { const held = soft.map((_, k) => bad(soft, k)); if (!held.some(Boolean)) break; soft = soft.map((p, k): Pt => { let near = 99; for (let q = Math.max(0, k - 12); q <= Math.min(n - 1, k + 12); q++) if (held[q]) near = Math.min(near, Math.abs(q - k)); const g = near < 3 ? 1 : near > 12 ? 0 : (12 - near) / 9; return [p[0] + (points[k][0] - p[0]) * g, p[1] + (points[k][1] - p[1]) * g]; }); }
+      soft.forEach((p, k) => (points[k] = p));
     }
     const along = [0]; for (let k = 1; k < points.length; k++) along.push(along[k - 1] + Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]));
     const wet = points.map((p) => (how === "ship" ? true : how === "land" ? false : kindAt(p)));
     // A creek is no reason to get off the camel, nor an islet to leave the ship.
     if (how === "auto") for (let k = 0; k < wet.length; ) { let e = k; while (e < wet.length && wet[e] === wet[k]) e++; if (along[Math.min(e, along.length - 1)] - along[k] < 0.3 && (k > 0 || e < wet.length)) { const as = k > 0 ? wet[k - 1] : wet[e]; for (let q = k; q < e; q++) wet[q] = as; } k = e; }
-    return { points, along, wet, long: along[along.length - 1] };
+    return { how, points, along, wet, long: along[along.length - 1] };
   });
   // A stop on an island too small for the saw gets a little ground to stand on.
-  if (CELLS < 200) spots.forEach((p) => { if (!near(p, false) || isles.every((l) => l.outline.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.22)) && wetAt(p[0], p[1])) isles.push({ outline: Array.from({ length: 11 }, (_, i): Pt => { const a = (i / 11) * Math.PI * 2, q = 0.1 + 0.022 * Math.sin(i * 2.7); return [p[0] + Math.cos(a) * q, p[1] + Math.sin(a) * q]; }), holes: [] }); });
+  spots.forEach((p) => { if (!near(p, false) || isles.every((l) => l.outline.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.22)) && wetAt(p[0], p[1])) isles.push({ outline: Array.from({ length: 11 }, (_, i): Pt => { const a = (i / 11) * Math.PI * 2, q = 0.1 + 0.022 * Math.sin(i * 2.7); return [p[0] + Math.cos(a) * q, p[1] + Math.sin(a) * q]; }), holes: [] }); });
   // Little waves where there is room for them, and a compass in an empty corner of the sea.
   const all = legs.flatMap((l) => l.points), calm = (x: number, z: number, r: number) => { for (let v = -r; v <= r; v += cell) for (let u = -r; u <= r; u += cell) if (Math.abs(x + u) > w / 2 - 0.12 || Math.abs(z + v) > d / 2 - 0.12 || dry[cz(z + v) * nx + cx(x + u)]) return false; return true; };
   let rose: Pt | null = null, room = 0.62; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) for (const o of [0.62, 0.95]) { const p: Pt = [sx * (w / 2 - o), sz * (d / 2 - o)]; const gap = Math.min(...all.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])), ...spots.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1]))); if (calm(p[0], p[1], 0.4) && gap > room) { room = gap; rose = p; } }
   const waves: Pt[] = []; for (let i = 0; i < 260 && waves.length < 34; i++) { const h = (n: number) => { const s = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s); }, p: Pt = [(h(1) - 0.5) * (w - 0.5), (h(2) - 0.5) * (d - 0.5)]; if (calm(p[0], p[1], 0.17) && (!rose || Math.hypot(p[0] - rose[0], p[1] - rose[1]) > 0.62) && !waves.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.55) && !all.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.14)) waves.push(p); }
-  return { key: `${stops.map((p) => p.map((v) => v.toFixed(2)).join()).join(";")}:${aspect < 0.9 ? "t" : aspect > 1.2 ? "w" : "s"}:${ride}:${names.filter((n) => /suez|panama/i.test(n)).length}`, w, d, stops: spots.map((p, i) => ({ at: p, port: ports[i] })), legs, land: isles, waves, rose, wetAt };
+  return { key: `${stops.map((p) => p.map((v) => v.toFixed(2)).join()).join(";")}:${aspect < 0.9 ? "t" : aspect > 1.2 ? "w" : "s"}:${ride}:${names.filter(dug).length}`, w, d, stops: spots.map((p, i) => ({ at: p, port: ports[i] })), legs, land: isles, waves, rose, wetAt };
 }
 // Where the traveller is, a part `u` of the way along a leg, and which way it faces.
 export function onLeg(leg: Leg, u: number): { at: Pt; toward: Pt; wet: boolean } {
@@ -215,7 +232,7 @@ export const detailOf = (s: Voyage, countries: CountryInfo[] = []): "110m" | "50
 export function charted<T extends Voyage>(s: T, land: number[][][][], countries: CountryInfo[], detail: string, aspect: number): T & Charted {
   const found = s.parts.map((p) => ({ p, at: stopAt(p, countries) })).filter((x): x is { p: Voyage["parts"][number]; at: LonLat } => !!x.at);
   if (!found.length || !land.length) return s;
-  const ride = wayOf(s.ride), names = found.map((x) => x.p.label), key = JSON.stringify([found.map((x) => x.at), names.filter((n) => /suez|panama/i.test(n)), ride, detail, Math.round(aspect * 100)]), had = laidOut.get(s)?.get(key);
+  const ride = wayOf(s.ride), names = found.map((x) => x.p.label), key = JSON.stringify([found.map((x) => x.at), names.filter(dug), ride, detail, Math.round(aspect * 100)]), had = laidOut.get(s)?.get(key);
   if (had) return had as T & Charted;
   let chart = charts.get(key);
   if (!chart) { chart = chartOf(found.map((x) => x.at), names, land, aspect, ride); if (charts.size > 16) charts.delete(charts.keys().next().value!); charts.set(key, chart); }

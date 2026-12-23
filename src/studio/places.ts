@@ -308,7 +308,71 @@ Omaha|-95.94|41.26
 Promontory Summit|-112.55|41.62
 Sacramento|-121.49|38.58
 Oregon City|-122.61|45.36
-Fort Laramie|-104.56|42.21`;
+Fort Laramie|-104.56|42.21
+Cordoba,Córdoba|-4.78|37.88
+Toledo|-4.02|39.86
+Taghaza|-5|23.6
+Turfan,Turpan|89.19|42.95
+Lanzhou|103.83|36.06
+Tabriz|46.29|38.08
+Fort Vancouver|-122.66|45.62
+Dawson City|-139.43|64.06
+Port Arthur|121.26|38.81
+Tianjin,Tientsin|117.2|39.13
+Jeddah|39.19|21.49
+Tangier|-5.8|35.77
+Dakar|-17.45|14.69
+Freetown|-13.23|8.48
+Massawa|39.45|15.61
+Khartoum|32.53|15.6
+Nairobi|36.82|-1.29
+Kimberley|24.76|-28.74
+Kufa|44.4|32.03
+Cambay,Khambhat|72.62|22.31
+Pataliputra,Patna|85.14|25.61
+Taxila|72.8|33.74
+Herat|62.2|34.35
+Nishapur|58.8|36.21
+Rayy|51.43|35.59
+Palmyra|38.27|34.55
+Petra|35.44|30.33
+Sidon|35.37|33.56
+Corinth|22.93|37.94
+Luxor|32.64|25.69
+Meroe|33.75|16.94
+Kumbi Saleh,Koumbi Saleh|-7.97|15.77
+Niani|-8.38|11.38
+Walata,Oualata|-7.02|17.3
+Awdaghust,Aoudaghost|-10.41|17.42
+Mbanza Kongo|14.24|-6.27
+Gorée|-17.4|14.67
+Bodh Gaya|84.99|24.7
+Multan|71.47|30.2
+Tbilisi|44.79|41.72
+Sinope|35.15|42.03
+Smyrna,Izmir|27.14|38.42
+Ephesus|27.34|37.94
+Susa|48.26|32.19
+Ctesiphon|44.58|33.09
+Ravenna|12.2|44.42
+Pisa|10.4|43.72
+Ceuta|-5.31|35.89
+Oran|-0.64|35.7
+Tripoli|13.19|32.89
+Mossel Bay|22.14|-34.18
+Port Said|32.3|31.26
+Rangoon,Yangon|96.16|16.8
+Makassar|119.43|-5.14
+Cebu|123.89|10.32
+Callao|-77.13|-12.05
+Valparaiso,Valparaíso|-71.62|-33.05
+Montevideo|-56.19|-34.9
+Recife,Pernambuco|-34.88|-8.05
+Tikal|-89.62|17.22
+Cahokia|-90.06|38.65
+Chichen Itza,Chichén Itzá|-88.57|20.68
+Palenque|-92.05|17.48
+Cholula|-98.3|19.06`;
 
 // Words a script uses for a country, to the name in the map data. Former
 // states (the USSR, the Ottoman Empire) are left out: their borders were not

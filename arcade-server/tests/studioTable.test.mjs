@@ -120,13 +120,22 @@ test('the example film opens in every look, and old episodes still open', () => 
 // ---- History on the table.
 const lands = Object.fromEntries(['110m', '50m'].map((d) => { const topo = JSON.parse(readFileSync(new URL(`../../node_modules/world-atlas/countries-${d}.json`, import.meta.url))), g = feature(topo, topo.objects.land).features?.[0]?.geometry ?? feature(topo, topo.objects.land).geometry; return [d, g.type === 'Polygon' ? [g.coordinates] : g.coordinates] }))
 const voyage = (stops, more = {}) => made({ act: 'voyage', ride: 'sailship', invented: false, durationInSeconds: 10, parts: stops.map((label) => ({ label })), ...more }), sail = (s, aspect) => charted(s, lands[detailOf(s)], [], detailOf(s), aspect)
-const routes = [['London', 'Calcutta', 'Canton'], ['Palos', 'Canary Islands', 'San Salvador Island'], ['Lisbon', 'Cape of Good Hope', 'Calicut'], ['Boston', 'Canton'], ['Acapulco', 'Manila'], ['Seville', 'Rio de Janeiro', 'Guam', 'Manila', 'Cape of Good Hope', 'Seville'], ['Venice', 'Constantinople', 'Caffa'], ['Quanzhou', 'Malacca', 'Calicut', 'Hormuz'], ['Liverpool', 'New York']]
+const routes = [['London', 'Calcutta', 'Canton'], ['Palos', 'Canary Islands', 'San Salvador Island'], ['Lisbon', 'Cape of Good Hope', 'Calicut'], ['Boston', 'Canton'], ['Acapulco', 'Manila'], ['Seville', 'Rio de Janeiro', 'Guam', 'Manila', 'Cape of Good Hope', 'Seville'], ['Venice', 'Constantinople', 'Caffa'], ['Quanzhou', 'Malacca', 'Calicut', 'Hormuz'], ['Liverpool', 'New York'], ['London', 'Suez Canal', 'Calcutta'], ['New York', 'Panama Canal', 'San Francisco'], ['New York', 'Panama City', 'San Francisco']]
 test('a ship keeps to the water on every famous route, and reaches every stop', () => {
   for (const r of routes) for (const aspect of [16 / 9, 9 / 16, 1]) {
     const s = sail(voyage(r), aspect), where = `${r.join(' to ')} ${aspect.toFixed(2)}`; assert.ok(s.chart, where); assert.equal(s.chart.stops.length, r.length, where); assert.equal(s.chart.legs.length, r.length - 1)
-    for (const l of s.chart.legs) for (let u = 0.04; u <= 0.96; u += 0.02) { const p = onLeg(l, u); assert.ok(s.chart.wetAt(...p.at), `${where}: aground at ${p.at.map((v) => v.toFixed(2))}`) }
+    for (const l of s.chart.legs) for (let u = 0.04; u <= 0.96; u += 0.005) { const p = onLeg(l, u); assert.ok(s.chart.wetAt(...p.at), `${where}: aground at ${p.at.map((v) => v.toFixed(2))}`) }
     for (const l of s.chart.legs) for (const [x, z] of l.points) assert.ok(Math.abs(x) < s.chart.w / 2 && Math.abs(z) < s.chart.d / 2, `${where}: off the board`)
   }
+})
+test('left to itself a journey goes by sea or by land as people did, and no ship crosses land without its canal', () => {
+  const way = (...r) => sail(voyage(r, { ride: 'auto' }), 16 / 9).chart.legs.map((l) => l.how).join()
+  for (const r of [['London', 'Calcutta', 'Canton'], ['Lisbon', 'Calicut'], ['Venice', 'Constantinople'], ['Boston', 'New York'], ['Alexandria', 'Rome'], ['Mombasa', 'Zanzibar'], ['Suez Canal', 'Calcutta']]) assert.match(way(...r), /^ship(,ship)*$/, r.join())
+  for (const r of [['Samarkand', "Xi'an"], ['Constantinople', 'Samarkand'], ['Damascus', 'Mecca'], ['Timbuktu', 'Cairo'], ['New York', 'San Francisco'], ['Berlin', 'Moscow'], ['Delhi', 'Calcutta'], ['Moscow', 'Vladivostok']]) assert.equal(way(...r), 'land', r.join())
+  // London to Paris is partly both, and only on water in the Channel.
+  const [cross] = sail(voyage(['London', 'Paris'], { ride: 'auto' }), 16 / 9).chart.legs; assert.equal(cross.how, 'auto'); assert.ok(cross.wet.includes(true) && cross.wet.includes(false))
+  const long = (...r) => { const c = sail(voyage(r), 16 / 9).chart, [a, b] = [c.stops[0].at, c.stops.at(-1).at]; return c.legs.reduce((n, l) => n + l.long, 0) / Math.hypot(a[0] - b[0], a[1] - b[1]) }
+  assert.ok(long('New York', 'San Francisco') > 3, 'round the Horn'); assert.ok(long('New York', 'Panama Canal', 'San Francisco') < 2.4); assert.ok(long('London', 'Calcutta') > 1.25 * long('London', 'Suez Canal', 'Calcutta'))
 })
 test('a voyage stays in the picture and its names keep clear of each other', () => {
   for (const r of routes) for (const [W, H] of shapes) for (const host of [undefined, { style: 'paper', polo: '#2F7D5C' }]) {
