@@ -1,6 +1,6 @@
 # Sinon Story Studio (`/studio`)
 
-Makes pop history videos in the browser. Paste a script and get a draft; then drag, drop, draw and record on it; then export an MP4. No backend, no accounts, no map tiles, no paid APIs, and no AI that writes or draws. (The optional narrator is an AI voice; it reads only what the author wrote, on the author's own device.) Clips, pictures and recordings never leave the computer.
+Makes pop history videos in the browser. Paste a script and get a draft; then drag, drop, draw and record on it; then export an MP4 or publish it. No backend (but for passing a film on to TikTok or Instagram), no accounts, no map tiles, no paid APIs, and no AI that writes or draws. (The optional narrator is an AI voice; it reads only what the author wrote, on the author's own device.) Clips, pictures and recordings never leave the computer.
 
 ## Making an episode
 
@@ -19,6 +19,10 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 6. **Sign it.** The credits scene says who researched, wrote and told it, and lists every source in the episode. It stays last.
 7. **Export** the video (for everyone, or for class with its question cards), a one-page class sheet, a thumbnail, subtitles (SRT), credits, or a `.story` project file with everything in it. The same story also makes a poster (1600 by 2400), PowerPoint slides (pictures of the scenes, your script as speaker notes) and a new vertical short from the scenes you pick.
 8. **Go back.** A version is kept every few minutes with a picture of it (the clock in the header); keep one by name before a big change. After one visit the studio also opens, edits and exports with no internet.
+
+9. **Publish** (the last step on the path). The wide film and the tall short stand side by side, with the title, the words and the picture that go out with them. See "Publishing" below.
+
+The first screen (`Home.tsx`) has one box for the topic and the length, your films, and the six steps from idea to published (`path.ts`: learn, tell, choose, build, voice, publish). In the editor the film comes first: a panel opens only for what is clicked, or stays when it is pinned. The first screen is in daylight and the editor has its lights low; the lamp switches either (`editor/lights.ts`). All colours of the studio itself are variables in `app/studio/studio.css`, so a new control needs no colours of its own. A screen that is always dark, like the scissors, uses fixed colours.
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
@@ -63,6 +67,8 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/keep.ts` | IndexedDB that survives a phone putting the page to sleep: a lost connection is opened again and the work retried. |
 | `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. `rescue` keeps the words of an episode in localStorage when nothing else saves. |
 | `src/studio/cutout.ts`, `commons.ts` | Background removal for plain backgrounds; free picture search. |
+| `src/studio/host.ts`, `scenes/Me.tsx`, `scenes/HostLayer.tsx`, `editor/You.tsx` | The author as a drawn figure: what it wears and does, the drawing, the figure as a layer on any scene, and the choices. |
+| `src/studio/publish/`, `editor/publish/` | Sending a film to YouTube, TikTok, Instagram or the phone's own share sheet, and where viewers left. |
 | `src/studio/exportVideo.ts` | Codec check, MP4 render, stills, download. |
 | `src/studio/editor/` | `StudioApp` (shell), `store` (state, undo, autosave), `Home`, `Stage`, `Timeline`, `panels` (left), `forms` (right), `Recorder`, `Trim` (choosing the part of a clip), `ExportPanel`, `fields`. |
 
@@ -198,12 +204,14 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 | File | What it is |
 |---|---|
-| `table/schema.ts` | The scene: `act` (`show`, `split`, `stacks`, `price`, `pass`, `crowd`, `scale`), `thing`, `parts`, prices, buyers and goods |
-| `table/things.ts` | 35 things and the little people, as outlines, and the everyday names they answer to |
+| `table/schema.ts` | The scene: `act` (`show`, `split`, `stacks`, `price`, `pass`, `crowd`, `scale`, `voyage`, `clash`), `thing`, `parts`, prices, buyers and goods |
+| `table/things.ts` | 47 things and the little people, as outlines, and the everyday names they answer to |
 | `table/acts.ts` | The only clock and the only answer to where everything stands (`stageAt`, `camAt`, `tableTimes`) |
 | `table/labels.ts` | Which look a scene has (`lookOfTable`), and where the words go: clear of each other, held still for the whole scene |
 | `table/looks.ts` | The six looks: colours and light only, never where a thing stands |
 | `table/shapes.js`, `world.js`, `sheets.js` | three.js, loaded when first needed: shapes, light, and the printed looks |
+| `table/chart.ts`, `history.ts` | Maps carved for a journey, and two sides that meet |
+| `table/own.ts`, `mine.ts`, `editor/Maker.tsx` | Things made from a photo: the shape, the list of them, making one |
 | `table/check.ts`, `film.ts`, `examples.ts` | The Coach's notes; the example film; scenes for the screenshots |
 
 - **Shares are true.** A pie is cut by angle and a strip is sawn where its front has that share of the area (`sawAt`), so a tenth of a pay slip is a tenth of what is seen. Piles are as high as their numbers.
@@ -212,9 +220,49 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 - **To add a thing:** one entry in `things.ts` (outline, everyday names, `pie` or `strips`), then `node --no-warnings scripts/table-shots.mjs <dev>/studio out.png --looks all`.
 - Without WebGL the words and numbers still show on the plain colour.
 
+### Voyages and two sides (`voyage`, `clash`)
+
+`table/chart.ts` turns a journey into a carved map with a way across it, `table/history.ts` moves the ship or caravan along it and lines up two sides. Both are pure and use the clock in `acts.ts`.
+
+- **Ships stay on water.** The way is searched on a grid of the real coast (110m, or 50m when the journey is short), opened at straits and canals by name, then pulled straight; a stretch that would touch land goes back to the way as it was found. Nine famous routes are tested in all three shapes.
+- **A stop nobody can find is left out**, never guessed; the form asks where it is. New places go into `places.ts`.
+- **Two sides stand in true proportion** and the picture says how many each figure stands for. With no numbers both are drawn alike.
+- **Toys do not tell of suffering.** The prompt and the Coach keep slavery, massacres, genocide and famine off the table.
+
+### Things from a photo (`table/own.ts`)
+
+**The thing > Make one from a photo**: choose or take a photo, draw round the object once, name it. A picture that already has no background needs no outline.
+
+- The outline comes from the scissors (`cutLines` in `snip.ts`), with holes such as the handle of a cup. `backdrop` recognises a plain table or wall behind the object by its slowly changing colour.
+- `mould` blows the outline up into one closed body: how high the skin stands is the root of the solution of Poisson's equation inside the outline, which rounds it evenly with no ridges. `round` 0 is a board and 1 a balloon. The photo lies on both sides, evened out in brightness.
+- What was photographed from above would balance on a corner, so it gets a small wooden base (`wobbly`).
+- It is sawn like every flat thing: shares of its front are true to about one part in a hundred (tested with a hole in it).
+- A scene carries its own things in `own` (at most 12), so moving, saving and sending it works as before. The picture lies in the media library. `table/mine.ts` keeps them for other films (`storystudio-things`).
+- A lost picture leaves the thing in one plain colour, and a lost thing leaves a parcel.
+
 ## Everyday Economics
 
 `/studio/economics` is a second front door to the same studio, for economics and personal finance. How to make a film: `docs/economics-guide.md`. What was built, decided and checked: `docs/economics-progress.md`.
+
+## The host
+
+The author as an original flat graphic (`scenes/Me.tsx`): shapes drawn for this studio, in a golf polo and khakis, never a photograph and never made by an image model. There are four ways to draw it (cut paper, screen print, ink line, bold), and each table look adds its own finish. No picture of the author is in the project. It stands at the table in `tabletop` scenes and reacts to what happens (`acts.ts`), or on any other scene as a `host` layer. Choices are in **You** and are kept for the next film.
+
+## Publishing
+
+One press makes both cuts and sends them. A cut that has not changed is not made twice, and one place failing does not hold up the others.
+
+| Place | How | Needs |
+|---|---|---|
+| YouTube | From the browser straight to YouTube; the key lasts an hour and is never stored | The author's own Google client ID, pasted in once (the app shows how), or `NEXT_PUBLIC_STUDIO_GOOGLE_CLIENT_ID` |
+| TikTok | Through this site, into the author's TikTok inbox as a draft | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, a TikTok developer app, a signed-in teacher |
+| Instagram | Through this site, as a Reel | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, a professional account, a signed-in teacher |
+| Phone | The phone's own share sheet, with the file | Nothing |
+
+- The first time, Google says it has not checked the app, which is the author’s own; the app explains what to press.
+- Set `STUDIO_SITE_URL` when the site is behind a proxy, so that TikTok and Instagram send the author back to the right address.
+- **Where viewers left:** a film sent to YouTube can be asked how long people stayed. The answer lies over the timeline and names the scene that lost the most. It belongs to the film as it was sent (`sent` in the storyboard).
+- Only pressing a button here sends a film anywhere. TikTok and Instagram have been tested against stand-ins only, not the real services.
 
 ## Beside the pictures
 

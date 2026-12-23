@@ -168,7 +168,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
               <p className="mt-1">Save the project file below and open it in an up-to-date Chrome or Edge on a computer. {support.problems[0]}</p>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-[var(--on-strong)]">Rendering happens in this tab, so keep it open and in front. Your files are never uploaded. Remotion, the video engine, is told that a render ran on this site.</p>
+          <p className="text-xs leading-relaxed text-[var(--on-strong)]">Rendering happens in this tab, so keep it open and in front. Nothing is uploaded from here. Remotion, the video engine, is told that a render ran on this site.</p>
         </div>
         {(gone > 0 || empty > 0) && (
           <p className={warn}>

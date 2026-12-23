@@ -49,7 +49,7 @@ const list = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T
 export const countryList = (): CountryInfo[] => [...(worldNow("50m") ?? worldNow("110m"))?.countries.values() ?? []].map(({ name, center, zoom }) => ({ name, center, zoom }));
 
 // Type a city or country, pick it, and it goes on the map.
-export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: ReturnType<typeof searchPlaces>[number]) => void }) {
+export function PlaceFinder({ label, onPick, lost = "Not in the list. Drop a pin on the map by hand instead." }: { label: string; lost?: string; onPick: (p: ReturnType<typeof searchPlaces>[number]) => void }) {
   const [text, setText] = useState("");
   const found = useMemo(() => (text.length > 1 ? searchPlaces(text, countryList()) : []), [text]);
   return (
@@ -64,7 +64,7 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
               </button>
             </li>
           ))}
-          {!found.length && <li className={note + " px-3 py-2"}>Not in the list. Drop a pin on the map by hand instead.</li>}
+          {!found.length && <li className={note + " px-3 py-2"}>{lost}</li>}
         </ul>
       )}
     </div>

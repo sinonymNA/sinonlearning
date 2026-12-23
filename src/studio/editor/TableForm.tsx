@@ -90,7 +90,7 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
                   <button type="button" aria-label={`Remove ${p.label || `stop ${i + 1}`}`} className={small} onClick={() => set({ parts: parts.filter((_, k) => k !== i) })}><Trash2 aria-hidden size={14} /></button>
                 </div>
                 {!at && p.label.trim() && <p className="text-[12px] font-bold leading-snug text-[var(--act-ink)]">“{p.label}” is not on my list of places, so it is left out until you say where it is.</p>}
-                {(!at && p.label.trim()) || p.coords ? <PlaceFinder label={p.coords ? "Move it to" : "It is near"} onPick={(q) => part(i, { coords: q.coords }, "c")} /> : null}
+                {(!at && p.label.trim()) || p.coords ? <PlaceFinder label={p.coords ? "Move it to" : "It is near"} lost="Not in the list either. Type the nearest large city." onPick={(q) => part(i, { coords: q.coords }, "c")} /> : null}
                 <TextField label="What happens here" value={p.note} placeholder="Opium comes aboard" onChange={(n) => part(i, { note: n }, "n")} />
                 <ThingField label="Picks up" value={p.thing} part={i} empty="Nothing" /><OwnThing id={p.thing} />
                 <CheckField label="This is the one that matters" checked={p.keep} onChange={(keep) => part(i, { keep }, "k")} />
