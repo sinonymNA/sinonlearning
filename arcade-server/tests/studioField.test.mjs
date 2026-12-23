@@ -70,7 +70,7 @@ test('the same second always gives the same field', () => {
     const t = restOf(s, 1), a = everybody(s, t, 1.12), b = everybody(structuredClone(s), t, 1.12)
     assert.deepEqual(a.all, b.all)
     assert.deepEqual(puffsAt(s, t, a.now), puffsAt(s, t, b.now))
-    for (const o of a.all) for (const [k, v] of Object.entries(o)) if (k !== 'part') assert.ok(Number.isFinite(v), `${s.id}: ${o.part} ${k}`)
+    for (const o of a.all) for (const [k, v] of Object.entries(o)) if (k !== 'part' && k !== 'vessel') assert.ok(Number.isFinite(v), `${s.id}: ${o.part} ${k}`)
     for (const v of coverAt(landOf(s.ground), 500, 500)) assert.ok(v >= 0 && v <= 1)
   }
 })

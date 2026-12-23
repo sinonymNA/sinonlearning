@@ -3,12 +3,13 @@
 import { ArrowDown, Eye, PenLine, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { sceneAt } from "../actions";
-import { engine, fieldAt, phaseNow, plans, planned, restOf, withMove, withoutPhase, withoutSide, withoutUnit, type Battle, type Move } from "../battle";
-import { groundKinds, lights, soils, unitKinds } from "../schema";
+import { engine, fieldAt, phaseNow, plans, planned, restOf, vesselOf, withMove, withoutPhase, withoutSide, withoutUnit, type Battle, type Move } from "../battle";
+import { groundKinds, lights, soils, unitKinds, vessels } from "../schema";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, Section, SelectField, SliderField, TextField } from "./fields";
 import { MainMedia, PlaceFinder } from "./forms";
 import { useFrame, useStudio } from "./store";
 
+const vesselNames = { galley: "Galley, with oars", warship: "Sailing warship", steamer: "Paddle steamer", junk: "Chinese junk", carrier: "Aircraft carrier" } as const;
 const kindNames = { foot: "Foot", horse: "Horse", guns: "Guns", tanks: "Tanks", ships: "Ships", planes: "Planes", command: "Command" } as const;
 const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", wood: "Wood", town: "Town", marsh: "Marsh", sea: "Sea or lake", island: "Island", chain: "Chain" } as const;
 const lightNames = { day: "Day", dawn: "Early morning", dusk: "Evening", night: "Night", storm: "Storm clouds" } as const, soilNames = { grass: "Green grass", dry: "Dry grass", desert: "Sand", snow: "Snow", mud: "Mud" } as const;
@@ -106,6 +107,7 @@ export function BattleForm({ scene }: { scene: Battle }) {
               <button type="button" className={iconButton} aria-label={`Remove ${unitName(u)}`} onClick={() => { put(withoutUnit(scene, u.id)); pickUnit(null); }}><Trash2 size={15} /></button>
             </div>
             <SelectField label="Kind" value={u.kind} options={unitKinds.map((x) => [x, kindNames[x]] as const)} onChange={(kind) => own({ kind }, "k")} />
+            {u.kind === "ships" && <SelectField label="Ship" value={vesselOf(scene, u)} options={vessels.map((x) => [x, vesselNames[x]] as const)} onChange={(vessel) => own({ vessel }, "k")} />}
             {scene.sides.length > 1 && <SelectField label="Side" value={String(u.side)} options={scene.sides.map((_, n) => [String(n), sideName(n)] as const)} onChange={(v) => own({ side: Number(v) }, "s")} />}
             <SliderField label="Width of its front" min={0.03} max={0.4} step={0.005} value={u.w} show={(v) => `${Math.round(v * 100)}%`} onChange={(w) => own({ w }, "w")} />
             <p className="pt-1 text-[13px] font-bold">{k < 0 ? "At the start" : `In phase ${k + 1}`}</p>

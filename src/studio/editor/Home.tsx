@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { Clapperboard, FolderOpen, Plus, Trash2 } from "lucide-react";
 import { blankScene, readStoryboard, withAspect, type Meta, type Scene, type Storyboard } from "../schema";
 import { demoStoryboard } from "../demo";
+import { opiumStoryboard } from "../opium";
 import { battles } from "../battles";
 import { boardFrom, credits, templates } from "../templates";
 import { withLook } from "../actions";
@@ -191,6 +192,10 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
             <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withLook(demoStoryboard, look))}>
               <span className="block h-5 rounded-sm bg-[#F0BE4E]" aria-hidden />
               <span className="mt-2 block font-bold">See a finished one</span><span className={note}>The Osaka rice market, ready to pull apart.</span>
+            </button>
+            <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withLook(opiumStoryboard, look))}>
+              <span className="block h-5 rounded-sm bg-[#9A3B26]" aria-hidden />
+              <span className="mt-2 block font-bold">The Opium Wars</span><span className={note}>Four minutes, read aloud: maps, museum pieces and a sea battle. Retell it your way.</span>
             </button>
           </div>
           <h2 className="mb-1 mt-8 text-lg font-bold">Example battles</h2>

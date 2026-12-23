@@ -24,7 +24,8 @@ export function Words({ scene }: { scene: Scene }) {
     setBusy(true);
     try {
       let exact = ranges, voice: { voiceUrl: string; voiceSeconds: number } | undefined;
-      const blob = itemOf(scene.voiceUrl)?.blob;
+      // A take that came with an example is a file of the studio's own.
+      const blob = itemOf(scene.voiceUrl)?.blob ?? (scene.voiceUrl?.startsWith("/studio/") ? await fetch(scene.voiceUrl).then((r) => (r.ok ? r.blob() : undefined)) : undefined);
       if (scene.voiceUrl) {
         const heard = blob && (await hear(blob));
         if (!heard) return say("That recording cannot be opened for cutting. Record it again, or split the scene instead.", true);

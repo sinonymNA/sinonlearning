@@ -512,7 +512,7 @@ export function draw(to, s, seconds, view, { W, H, colors, tone, warm, grey = fa
   gl.toneMappingExposure = at("light");
   // Everybody.
   const crowd = crowdOf(s, W, H), { all, now } = everybody(s, seconds, crowd), hues = colors.map((c) => { const h = {}, x = c3(c); x.getHSL(h, THREE.SRGBColorSpace); return x.setHSL(h.h, h.s * 0.94, Math.min(0.6, Math.max(0.31, h.l * 1.06)), THREE.SRGBColorSpace); }), by = new Map();
-  for (const o of all) { const key = o.part === "foot" ? `foot ${s.dress} ${o.side % 2}` : ["flag", "tank", "plane"].includes(o.part) ? o.part : `${o.part} ${s.dress}`; if (!by.has(key)) by.set(key, []); by.get(key).push(o); }
+  for (const o of all) { const key = o.part === "ship" ? `ship ${o.vessel}` : o.part === "foot" ? `foot ${s.dress} ${o.side % 2}` : ["flag", "tank", "plane"].includes(o.part) ? o.part : `${o.part} ${s.dress}`; if (!by.has(key)) by.set(key, []); by.get(key).push(o); }
   const make = { foot: (d, w) => figures.footman(d, Number(w)), horse: figures.horseman, gun: figures.gun, ship: figures.ship, flag: figures.flag, tank: figures.tank, boat: figures.boat, plane: figures.plane };
   for (const key of by.keys()) if (!pools.has(key)) { const [part, ...rest] = key.split(" "); pool(key, () => make[part](...rest)); }
   for (const [key, p] of pools) fill(p, by.get(key) ?? [], hues);

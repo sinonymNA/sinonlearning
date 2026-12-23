@@ -3,7 +3,7 @@
 // names only on whoever is doing it, and at the end who won.
 import { useContext, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { DOWN, endsAt, fieldAt, fieldView, focusAt, leavesAt, modelled, onField, opensAt, passes, phaseTimes, restOf, strengths, trailPoints, UP, viewAt, type Battle, type FieldView, type Now } from "../battle";
+import { DOWN, endsAt, fieldAt, fieldView, focusAt, leavesAt, modelled, onField, opensAt, passes, phaseTimes, restOf, strengths, trailPoints, UP, vesselOf, viewAt, type Battle, type FieldView, type Now } from "../battle";
 import { playable } from "../media";
 import { mapColors, mix, wordsOn } from "../palette";
 import { aroundPoint, clash, place, type Box, type Places } from "../place";
@@ -80,7 +80,7 @@ function Field({ scene }: { scene: Battle }) {
     const boxOf = (n: Now, v: FieldView): Box => {
       if (v.tilt) {
         // The corners of the ranks on the ground, and the heads and flag above them.
-        const [rw, rd] = reachOf(n.unit, crowdOf(scene, W, H)), a = (n.angle * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], fly = n.unit.kind === "planes" ? 95 : 0, tall = n.unit.kind === "ships" ? n.unit.w * 700 * (scene.dress === "modern" ? 0.2 : 0.5) : n.unit.kind === "planes" ? 20 : 34;
+        const [rw, rd] = reachOf(n.unit, crowdOf(scene, W, H)), a = (n.angle * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], fly = n.unit.kind === "planes" ? 95 : 0, tall = n.unit.kind === "ships" ? n.unit.w * 700 * (vesselOf(scene, n.unit) === "carrier" ? 0.2 : 0.5) : n.unit.kind === "planes" ? 20 : 34;
         const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([p, q]) => [fly, fly + tall].map((up) => onField(v, [n.x + (c * p * rw - s * q * rd) / 1600, n.y + (s * p * rw + c * q * rd) / 900], up)));
         return { l: Math.min(...pts.map((p) => p[0])) - 6, r: Math.max(...pts.map((p) => p[0])) + 6, t: Math.min(...pts.map((p) => p[1])) - 6, b: Math.max(...pts.map((p) => p[1])) + 6 };
       }
@@ -150,7 +150,9 @@ function Field({ scene }: { scene: Battle }) {
       {behind}
       {shot.lands.map(({ g, at }, i) => <div key={i} style={{ position: "absolute", left: at[0], top: at[1], transform: "translate(-50%, -50%)", whiteSpace: "nowrap", fontFamily: f.text, fontStyle: "italic", fontWeight: 600, fontSize: size * 0.9, borderRadius: 6, color: ground, opacity: 0.92 * progress(seconds, which ? shot.from + 0.9 : opensAt(scene) + 0.2, which ? shot.from + 1.3 : opensAt(scene) + 0.6) * (shots.list[which + 1] ? 1 - progress(seconds, shots.list[which + 1].from - 0.25, shots.list[which + 1].from) : 1), padding: "0 8px", backgroundColor: t.land }}>{g.label}</div>)}
       {now.map((n) => {
-        const g = tags.get(n.unit.id)!, by = g.h > 10 ? nowAt(shots.list, seconds, (s) => s.by.get(n.unit.id), (a, b, u) => lerp(a, b, u)) : null, seen = n.show * named(n.unit.id), c = colors[n.unit.side] ?? inks[0], [x, y] = onField(view, [n.x, n.y]);
+        // A name that changes sides fades and comes back there: gliding, it would cross its own men.
+        let dip = 1;
+        const g = tags.get(n.unit.id)!, by = g.h > 10 ? nowAt(shots.list, seconds, (s) => s.by.get(n.unit.id), (a, b, u) => { if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 70) return lerp(a, b, u); dip = Math.abs(2 * u - 1); return u < 0.5 ? a : b; }) : null, seen = n.show * named(n.unit.id) * dip, c = colors[n.unit.side] ?? inks[0], [x, y] = onField(view, [n.x, n.y]);
         if (!by || seen <= 0.02) return null;
         const tag = keepIn([x + by[0], y + by[1]], g.w, g.h, m), more = [g.more, n.men === undefined ? "" : n.men.toLocaleString("en-US")].filter(Boolean).join("  ");
         return (

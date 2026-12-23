@@ -196,7 +196,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     const go = travelled(l, Math.min(1, u)), { p: tip, dir } = along(l, go), pts = drawnLine(l, go), color = r.color ?? overLand, all = l.long[l.long.length - 1];
     const spot = r.label ? nowAt(shots, seconds, (s) => s.routes.get(i), mixed) : undefined, size = routeTag(r.label ?? "", f, portrait), held = spot && keepIn(besideLine(l, spot, size.w, size.h, r.style === "army" ? 34 : 16), size.w, size.h, mount);
     return { r, i, go, color, tip, angle: Math.atan2(dir[1], dir[0]), d: "M" + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L"), march: r.style === "army" ? marchOf(l, go, r.left) : "",
-      stops: r.via.map((v, k) => ({ p: at(v)!, on: go * all >= l.long[l.stops[k]] - 1 })), tag: spot && held && { ...size, at: held.at, on: held.seen * progress(u, spot[0] * 0.8, spot[0] * 0.8 + 0.2) } };
+      stops: (r.smooth ? [] : r.via).map((v, k) => ({ p: at(v)!, on: go * all >= l.long[l.stops[k]] - 1 })), tag: spot && held && { ...size, at: held.at, on: held.seen * progress(u, spot[0] * 0.8, spot[0] * 0.8 + 0.2) } };
   });
 
   const paper: CSSProperties = { position: "absolute", inset: 0, ...(t.world ? { clipPath: `inset(${mount.y}px ${width - mount.x - mount.w}px ${height - mount.y - mount.h}px ${mount.x}px)` } : {}) };

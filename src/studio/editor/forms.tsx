@@ -214,8 +214,9 @@ function MapForm({ scene }: { scene: SceneOf<"map"> }) {
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className={button} onClick={() => startSketch("route", i)}><PenLine size={14} /> Draw it again</button>
               <span className={note}>{r.via.length ? `${r.via.length} stop${r.via.length > 1 ? "s" : ""} on the way.` : "Straight there."}</span>
-              {r.via.length > 0 && <button type="button" className={button} onClick={() => route(i, { via: [] })}>No stops</button>}
+              {r.via.length > 0 && <button type="button" className={button} onClick={() => route(i, { via: [], smooth: undefined })}>No stops</button>}
             </div>
+            {r.via.length > 0 && <CheckField label="Glide past them in one easy curve" checked={!!r.smooth} onChange={(on) => route(i, { smooth: on || undefined })} />}
             <SliderField label="Seconds on the way" min={0.4} max={Math.max(2, Math.floor(scene.durationInSeconds))} step={0.1} value={r.takes ?? Math.round(routeSpan(scene, i) * 10) / 10} show={(v) => `${v.toFixed(1)} s`} onChange={(takes) => route(i, { takes })} />
             <SliderField label="Bend" min={-0.6} max={0.6} step={0.02} value={r.bend} onChange={(bend) => route(i, { bend })} />
             <details>

@@ -4,9 +4,13 @@
 import type { Scene, Storyboard } from "./schema.ts";
 
 const COUNTED = /^\s*(?:,\d|%|(?:people|men|women|soldiers|workers|tons?|miles|km|feet|metres|meters|years|dollars|pounds|ships|bales|cases|acres|copies|words|times|days|houses|banks|coins)\b)/i;
-// "1832", "the 1830s", "the 18th century". A price or a head count is not a year.
+// "1832", "the 1830s", "the late 1700s", "the 18th century". A price or a head count is not a year.
 export function yearsIn(text: string): number[] {
-  const years = [...text.matchAll(/(?<![\d$£€¥,.])(1\d{3}|20[0-2]\d)(s?)(?!\d)/g)].filter((m) => !COUNTED.test(text.slice(m.index + m[0].length))).map((m) => Number(m[1]) + (m[2] ? 5 : 0));
+  const years = [...text.matchAll(/(?<![\d$£€¥,.])(1\d{3}|20[0-2]\d)(s?)(?!\d)/g)].filter((m) => !COUNTED.test(text.slice(m.index + m[0].length))).map((m) => {
+    if (!m[2]) return Number(m[1]);
+    const part = /\b(early|mid|late)[ -](?:the )?$/i.exec(text.slice(0, m.index))?.[1].toLowerCase(), long = part && m[1].endsWith("00") ? 100 : 10; // with "late", the 1700s are the century
+    return Number(m[1]) + long * (part === "early" ? 0.15 : part === "late" ? 0.85 : 0.5);
+  }).map(Math.floor);
   const centuries = [...text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)[ -]centur/gi)].map((m) => Number(m[1]) * 100 - 50).filter((y) => y >= 50 && y <= 2050);
   return [...years, ...centuries];
 }

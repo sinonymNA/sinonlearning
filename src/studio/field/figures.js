@@ -143,11 +143,27 @@ function sail(w, h, belly, at, side, turn = 0) {
   g.computeVertexNormals();
   return bit(g, "#efe3c6", { side, at, turn: [0, turn, 0] });
 }
-export function ship(dress) {
-  if (dress === "modern") // an aircraft carrier
+export function ship(vessel) {
+  if (vessel === "carrier")
     return all(hull(0.15, 0.03, 0.06, 0.02, "#6d7780", 0.72), bit(box(0.17, 0.014, 0.98), "#7d7462", { at: [0, 0.078, 0] }), bit(box(0.006, 0.003, 0.9), "#e8e0c8", { at: [0, 0.087, 0] }), bit(box(0.165, 0.003, 0.09), "#ffffff", { side: 1, at: [0, 0.087, 0.44] }), bit(box(0.165, 0.003, 0.11), "#ffffff", { side: 1, at: [0, 0.087, -0.43] }), bit(box(0.035, 0.07, 0.14), "#6d7780", { side: 0.3, at: [0.08, 0.12, -0.05] }), bit(box(0.03, 0.05, 0.06), "#59626a", { at: [0.08, 0.175, -0.06] }), bit(tube(0.004, 0.006, 0.12, 5), "#3a4046", { at: [0.08, 0.25, -0.06] }), [0.36, 0.3, 0.24].flatMap((z, i) => [-0.035, 0.03].map((x) => [bit(box(0.05, 0.006, 0.012), "#4b555d", { side: 0.6, at: [x, 0.092, z + i * 0.004] }), bit(box(0.01, 0.01, 0.045), "#4b555d", { side: 0.6, at: [x, 0.092, z + 0.008] })])));
   const mast = (z, h) => bit(tube(0.007, 0.012, h, 6), "#4b3421", { at: [0, 0.05 + h / 2, z] }), yard = (y, z, w) => bit(tube(0.006, 0.006, w, 5), "#4b3421", { at: [0, y, z], turn: [0, 0, Math.PI / 2] });
-  if (dress === "muskets") // a ship of the line
+  if (vessel === "steamer") { // an iron paddle steamer: low, black, a tall funnel, wheels in boxes at her sides
+    const z = 0.03, box2 = (s) => [
+      bit(new THREE.CylinderGeometry(0.115, 0.115, 0.06, 20, 1, false, 0, Math.PI), "#1d2023", { at: [s * 0.108, 0.05, z], turn: [0, 0, Math.PI / 2] }), bit(new THREE.CylinderGeometry(0.075, 0.075, 0.066, 16, 1, false, 0, Math.PI), "#ffffff", { side: 1, at: [s * 0.108, 0.052, z], turn: [0, 0, Math.PI / 2] }),
+      bit(new THREE.TorusGeometry(0.115, 0.007, 5, 18, Math.PI), "#e0c374", { at: [s * 0.139, 0.05, z], turn: [0, Math.PI / 2, 0] }), bit(box(0.066, 0.012, 0.27), "#a98558", { at: [s * 0.108, 0.05, z] }),
+      Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return bit(box(0.045, 0.028, 0.007), "#9b6b3e", { at: [s * 0.108, 0.04 + Math.cos(a) * 0.085, z + Math.sin(a) * 0.09], turn: [a, 0, 0] }); })];
+    return all(hull(0.16, 0.035, 0.075, 0.03, "#1b1e21", 0), bit(box(0.135, 0.012, 0.82), "#b99261", { at: [0, 0.066, 0.02] }), [-1, 1].map(box2),
+      bit(tube(0.031, 0.036, 0.36, 14), "#131517", { at: [0, 0.24, -0.06] }), bit(tube(0.0385, 0.0385, 0.022, 14), "#c0392b", { at: [0, 0.385, -0.06] }), bit(tube(0.036, 0.036, 0.012, 14), "#2e3236", { at: [0, 0.42, -0.06] }), bit(box(0.08, 0.05, 0.13), "#7a5331", { at: [0, 0.095, 0.13] }), bit(box(0.24, 0.01, 0.045), "#d9c08a", { at: [0, 0.168, z] }),
+      mast(-0.27, 0.44), mast(0.29, 0.4), yard(0.42, -0.27, 0.24), sail(0.22, 0.16, 0.03, [0, 0.33, -0.276], 0), [-0.38, 0.41].map((q) => bit(tube(0.013, 0.018, 0.13, 8), "#3a3d40", { at: [0, 0.095, q], turn: [q < 0 ? -1.45 : 1.45, 0, 0] })),
+      bit(box(0.12, 0.07, 0.002), "#ffffff", { side: 1, at: [0.06, 0.25, 0.49] }), bit(tube(0.0035, 0.0035, 0.22, 4), "#4b3421", { at: [0, 0.18, 0.49] }));
+  }
+  if (vessel === "junk") { // a war junk: a high stern, a painted band, stiff sails ribbed with bamboo
+    const ribbed = (w, h, y, z, t) => [sail(w, h, 0.012, [w * 0.08, y, z], 0.12, t), Array.from({ length: 6 }, (_, i) => bit(tube(0.0032, 0.0032, w * 1.03, 4), "#7a5530", { at: [w * 0.08, y - h / 2 + (h * i) / 5, z], turn: [0, t, Math.PI / 2] }))];
+    return all(hull(0.24, 0.045, 0.085, 0.13, "#7c4f2c", 0), bit(box(0.2, 0.022, 0.5), "#ffffff", { side: 0.9, at: [0, 0.066, 0.02] }), bit(box(0.17, 0.07, 0.16), "#8d5a33", { at: [0, 0.17, 0.4] }), bit(box(0.19, 0.012, 0.19), "#5b3a20", { at: [0, 0.21, 0.4] }), bit(box(0.16, 0.012, 0.6), "#b08c5c", { at: [0, 0.068, -0.02] }),
+      [[-0.32, 0.36, 0.2, 0.22], [-0.02, 0.56, 0.32, 0.36], [0.27, 0.38, 0.18, 0.2]].flatMap(([z, h, w, tall]) => [mast(z, h), ribbed(w, tall, 0.07 + h * 0.6, z - 0.012, 0.28)]),
+      bit(box(0.09, 0.055, 0.002), "#ffffff", { side: 1, at: [0.045, 0.6, -0.02] }), bit(box(0.07, 0.045, 0.002), "#ffffff", { side: 1, at: [0.035, 0.42, 0.27] }));
+  }
+  if (vessel === "warship") // a ship of the line
     return all(hull(0.2, 0.05, 0.1, 0.05, "#3a2a1e", 0), bit(box(0.187, 0.02, 0.6), "#ffffff", { side: 0.85, at: [0, 0.062, 0.05] }), [[-0.3, 0.42], [0, 0.5], [0.28, 0.38]].flatMap(([z, h]) => [mast(z, h), [0.62, 0.92].map((q) => yard(0.05 + h * q, z, h * (0.85 - q * 0.4))), sail(h * 0.6, h * 0.34, 0.035, [0, 0.05 + h * 0.44, z], 0.05), sail(h * 0.46, h * 0.26, 0.03, [0, 0.05 + h * 0.77, z], 0.05)]), bit(box(0.09, 0.05, 0.002), "#ffffff", { side: 1, at: [0.045, 0.27, 0.49] }), bit(tube(0.003, 0.003, 0.2, 4), "#4b3421", { at: [0, 0.2, 0.49] }));
   // A galley: oars, one broad sail, shields along the side.
   return all(hull(0.19, 0.04, 0.075, 0.09, "#6e482a", 0), [-1, 1].flatMap((s) => Array.from({ length: 9 }, (_, i) => bit(tube(0.0035, 0.0045, 0.2, 4), "#a98558", { limb: 1, py: 0.07, sign: s, at: [s * 0.155, 0.025, -0.24 + i * 0.062], turn: [0, 0, s * 1.02] }))), [-1, 1].flatMap((s) => Array.from({ length: 8 }, (_, i) => bit(tube(0.024, 0.024, 0.006, 9), i % 2 ? "#e6d7ae" : "#ffffff", { side: i % 2 ? 0 : 1, at: [s * 0.094, 0.072, -0.21 + i * 0.062], turn: [0, 0, Math.PI / 2] }))), mast(-0.04, 0.5), yard(0.5, -0.04, 0.36), sail(0.34, 0.3, 0.06, [0, 0.35, -0.045], 0.12), bit(new THREE.PlaneGeometry(0.1, 0.27), "#ffffff", { side: 1, at: [0, 0.34, -0.112] }), bit(new THREE.PlaneGeometry(0.1, 0.27), "#ffffff", { side: 1, at: [0, 0.34, -0.085], turn: [0, Math.PI, 0] }), bit(tube(0.008, 0.014, 0.16, 6), "#6e482a", { at: [0, 0.17, 0.49], turn: [0.3, 0, 0] }), bit(tube(0.006, 0.013, 0.18, 6), "#6e482a", { at: [0, 0.18, -0.5], turn: [-0.35, 0, 0] }));

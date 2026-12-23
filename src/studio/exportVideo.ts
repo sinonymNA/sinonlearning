@@ -118,6 +118,7 @@ export async function exportVideo(
     scale,
     signal,
     licenseKey,
+    ...(process.env.NEXT_PUBLIC_STUDIO_PIECES ? (window as { __studioPiece?: object }).__studioPiece : {}), // builds that render one video in several browsers
     onProgress: (p) => onProgress(p.progress),
   });
   return getBlob();

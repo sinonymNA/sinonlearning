@@ -2,7 +2,7 @@
 // little soldiers, riders, cannons and ships, standing up. They march, fight,
 // run away and fall. Every place comes from the frame and a fixed roll of the
 // dice, so a still is always the same. In field pixels, feet at the bottom.
-import type { Battle, Now } from "../battle";
+import { vesselOf, type Battle, type Now, type Vessel } from "../battle";
 import { mix } from "../palette";
 import { afloatAt, riverAt, seaAt, standAt, type Land } from "../terrain";
 import { dice } from "./shared";
@@ -79,11 +79,39 @@ function tank(out: Paint, p: Pose) {
   out.body += poly(at, [[-24, -11], [-28, -21], [-11, -22], [-9, -35], [10, -35], [14, -22], [27, -21], [30, -11]]);
 }
 
-function Vessel({ w, dress, color, dark, line, frame, f, going }: { w: number; dress: Dress; color: string; dark: string; line: string; frame: number; f: number; going: boolean }) {
+function Ship({ w, vessel, color, dark, line, frame, f, going }: { w: number; vessel: Vessel; color: string; dark: string; line: string; frame: number; f: number; going: boolean }) {
   const pts = (p: P[]) => p.map(([x, y]) => `${n1(x * w)},${n1(y * w)}`).join(" "), wave = Math.sin(frame / 9) * 0.012, s = { stroke: line, strokeWidth: 4.5, strokeLinejoin: "round" } as const;
   return (
     <g transform={`scale(${f} 1)`}>
-      {dress === "modern" ? (
+      {vessel === "steamer" ? (
+        <>
+          {[0, 1, 2, 3].map((i) => { const u = ((frame / 34 + i / 4) % 1), r = w * (0.03 + u * 0.075); return <circle key={i} cx={n1(-w * (0.02 + u * 0.3))} cy={n1(-w * (0.42 + u * 0.12))} r={n1(r)} fill={mix(dark, "#8A8A8A", 0.5)} opacity={0.6 * (1 - u)} />; })}
+          <path d={`M${n1(-w * 0.28)} ${n1(-w * 0.06)}V${n1(-w * 0.4)}M${n1(w * 0.27)} ${n1(-w * 0.06)}V${n1(-w * 0.43)}`} stroke={line} strokeWidth={6} strokeLinecap="round" />
+          <polygon points={pts([[0.25, -0.41], [0.25, -0.13], [0.09 + wave, -0.13]])} fill={mix(color, "#FFFFFF", 0.75)} {...s} />
+          <polygon points={pts([[-0.05, -0.06], [-0.045, -0.4], [0.02, -0.4], [0.025, -0.06]])} fill={dark} {...s} />
+          <polygon points={pts([[-0.48, -0.09], [0.52, -0.1], [0.42, 0.1], [-0.42, 0.1]])} fill={mix(dark, "#30343A", 0.5)} {...s} />
+          <path d={`M${n1(-w * 0.15)} ${n1(w * 0.03)}A${n1(w * 0.14)} ${n1(w * 0.14)} 0 0 1 ${n1(w * 0.13)} ${n1(w * 0.03)}Z`} fill={color} {...s} />
+        </>
+      ) : vessel === "junk" ? (
+        <>
+          <path d={[[-0.28, 0.3], [0.02, 0.52], [0.3, 0.34]].map(([x, h]) => `M${n1(x * w)} ${n1(-w * 0.06)}V${n1(-h * w)}`).join("")} stroke={line} strokeWidth={6} strokeLinecap="round" />
+          {[[-0.28, 0.29, 0.13], [0.02, 0.5, 0.22], [0.3, 0.33, 0.14]].map(([x, h, b]) => (
+            <g key={x}>
+              <polygon points={pts([[x - b * 0.35, -h], [x + b * 0.45, -h + 0.03], [x + b * 0.75 + wave, -0.13], [x - b * 0.45, -0.12]])} fill={mix(color, "#F1DFB4", 0.45)} {...s} />
+              <path d={[0.25, 0.5, 0.75].map((q) => `M${n1((x - b * (0.35 + q * 0.1)) * w)} ${n1((-h + (h - 0.12) * q) * w)}L${n1((x + b * (0.45 + q * 0.3)) * w)} ${n1((-h + 0.03 + (h - 0.16) * q) * w)}`).join("")} stroke={line} strokeWidth={3} />
+            </g>
+          ))}
+          <polygon points={pts([[-0.5, -0.24], [-0.32, -0.22], [-0.28, -0.08], [0.38, -0.08], [0.52, -0.17], [0.4, 0.1], [-0.36, 0.1]])} fill={mix(WOOD, dark, 0.1)} {...s} />
+          <polygon points={pts([[-0.33, -0.055], [0.41, -0.055], [0.4, -0.01], [-0.35, -0.01]])} fill={color} {...s} strokeWidth={3} />
+        </>
+      ) : vessel === "warship" ? (
+        <>
+          <path d={[-0.28, 0, 0.27].map((x, i) => `M${n1(x * w)} ${n1(-w * 0.08)}V${n1(-w * [0.44, 0.54, 0.42][i])}`).join("")} stroke={line} strokeWidth={6} strokeLinecap="round" />
+          {[[-0.28, 0.42], [0, 0.52], [0.27, 0.4]].flatMap(([x, h]) => [[h * 0.42, 0.1, 0.115], [h * 0.42 + 0.005, h * 0.5, 0.085]].map(([tall, up, b], i) => <polygon key={`${x} ${i}`} points={pts([[x - b, -up - tall], [x + b, -up - tall], [x + b + 0.035 + wave, -up - tall * 0.45], [x + b, -up], [x - b, -up]])} fill={mix(color, "#FFFFFF", 0.7)} {...s} strokeWidth={3.5} />))}
+          <polygon points={pts([[-0.5, -0.15], [-0.4, -0.09], [0.4, -0.09], [0.6, -0.17], [0.42, 0.1], [-0.42, 0.1]])} fill={mix(WOOD, dark, 0.35)} {...s} />
+          <polygon points={pts([[-0.44, -0.045], [0.45, -0.045], [0.44, 0.005], [-0.43, 0.005]])} fill={color} {...s} strokeWidth={3} />
+        </>
+      ) : vessel === "carrier" ? (
         <>
           <path d={`M${n1(w * 0.19)} ${n1(-w * 0.18)}V${n1(-w * 0.34)}`} stroke={line} strokeWidth={4.5} strokeLinecap="round" />
           <polygon points={pts([[0.19, -0.34], [0.06 + wave, -0.325], [0.19, -0.26]])} fill={color} {...s} strokeWidth={3} />
@@ -165,7 +193,7 @@ export function Troop({ n, at, k, grain, dress, color, dark, land, alert, frame,
     const rock = Math.sin(frame / 19 + seed) * 1.6 + broken * 11 + gone * 24;
     return (
       <g transform={outer} {...whole}>
-        <g transform={`translate(0 ${n1(gone * w * 0.08)}) rotate(${(rock * look).toFixed(2)})`}><Vessel w={w} dress={dress} color={mix(fill, dark, broken * 0.3)} dark={dark} line={line} frame={frame} f={look} going={going} /></g>
+        <g transform={`translate(0 ${n1(gone * w * 0.08)}) rotate(${(rock * look).toFixed(2)})`}><Ship w={w} vessel={vesselOf({ dress }, n.unit)} color={mix(fill, dark, broken * 0.3)} dark={dark} line={line} frame={frame} f={look} going={going} /></g>
         {broken > 0 && <g opacity={broken}><Smoke x={0} y={-w * 0.12} r={w * 0.17} frame={frame} ink={dark} seed={seed} fire={alert} /></g>}
         {fights > 0 && <Smoke x={look * w * 0.3} y={-w * 0.16} r={w * 0.13} frame={frame} ink={dark} seed={seed} />}
       </g>

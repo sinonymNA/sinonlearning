@@ -20,6 +20,10 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 
 Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for more); S splits; Delete, Ctrl+D, Ctrl+Z, Ctrl+Shift+Z; Alt+arrows reorder a focused scene; Escape deselects.
 
+## The Opium Wars episode
+
+`opium.ts` is a whole four-minute episode built from the teacher's own telling, opened from Home. It is there to be retold in somebody's own words. Its pictures are museum pieces (`public/studio/china/CREDITS.md`), and the narrator's takes come with it (`opiumVoice.ts`, `china/voice/*.mp3`), so it plays the moment it is opened. A scene whose words change is offered to the narrator again; the takes are only right for the words they were made from (tested). The subject is told with facts and dates, and nobody is drawn as an addict.
+
 ## Files
 
 | File | What it does |
@@ -108,7 +112,7 @@ Read colours with `themeOf(meta)`, never `themes[...]`: it adds the episode's ac
 
 They are the author's claim: whole provinces of today are close to an old border, not exact, and the app says so beside the button. A name is as large as its land allows moves clear of pins, and gets a tag when it does not fit.
 
-Routes in the `army` style are thick arrows, never the colour of the land they cross. `via` holds the stops: a route pauses at each.
+Routes in the `army` style are thick arrows, never the colour of the land they cross. `via` holds the stops: a route pauses at each. With `smooth` they are only turns, as on a voyage round a cape: one easy curve, no halts and no dots.
 
 - **One clock.** Pins, routes, front lines and steps can all carry a `year`, with months and days ("6 June 1944"). Everything dated the same day happens together, and land taken by an army waits for its arrow (`march` in `clock.ts`). An army that only passes through takes nothing: gains are always written down as steps.
 - **One holder** (`oneHolder`): what one territory wins, the other loses in the same moment. `breakUp` makes successor states out of one territory.
@@ -127,6 +131,7 @@ A battle is told **for somebody who knows nothing about battles**. That is the r
 - It opens with who is fighting and why (`intro`) and a large label on each army (`sides[].name`, `note`); it ends with who won and what it cost (`outcome`, `outcomeNote`, at `endsAt`).
 - One plain sentence at a time (`phases[].title`), never a sentence and then a short punchy one ("They attack the walls. Twice they are pushed back."). The author asked for this everywhere in a video: examples, the sample episode and the chatbot briefs are tested for it, and the Coach points it out in a draft (`choppy` in `text.ts`). Only the units doing something in that sentence have names (`named` in `BattleScene`), ground is named only when the sentence mentions it, everybody else steps back, and the camera (`viewAt`) moves in on `focus`.
 - A battle is a **scale model** (`look: "model"`): photographed ground, hills, water, walls, sunlight and hundreds of soldiers. See "The model" below. `look: "flat"` is the drawing on paper it used to be, and what a browser without 3D shows.
+- A unit of ships can say what it sails in (`vessel`: galley, warship, steamer, junk, carrier); left out, it suits `dress`. Two navies must never look alike when they were not.
 - In the drawing, too, people and not symbols: `Troops.tsx` draws soldiers, riders, cannons, tanks, ships and planes standing up, dressed by `dress` (shields, muskets, modern). They march, fight, run with their hands up, and fall. `troops: "blocks"` brings the map maker's blocks back.
 - `battles.ts` holds five finished examples, shown on the first screen. Tests hold them to it: short sentences, no military words, time to read each, everybody talked about inside the picture in every shape. Small words are measured in their own face with `smallWidth` (never `widthOf`, which is for headlines).
 
@@ -220,5 +225,5 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 - `node --test arcade-server/tests/studio*.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
 - `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,lands,mapping,battle,storage,older,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,opium,demo,cutouts,phone,limits,words,commands,offline,lands,mapping,battle,storage,older,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
 - `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter, or at given seconds instead of `all`. It stops if the storyboard is refused, so a typing mistake can never show you the sample instead.

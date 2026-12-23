@@ -10,6 +10,8 @@ export type Battle = SceneOf<"battle">;
 export type Unit = Battle["units"][number];
 export type Move = Battle["phases"][number]["moves"][number];
 export type Ground = Battle["ground"][number];
+export type Vessel = NonNullable<Unit["vessel"]>;
+export const vesselOf = (s: Pick<Battle, "dress">, u: Pick<Unit, "vessel">): Vessel => u.vessel ?? ({ shields: "galley", muskets: "warship", modern: "carrier" } as const)[s.dress];
 type P = [number, number];
 export const FIELD: P = [1600, 900];
 export const DOWN = 2.9, UP = 1.7; // the way in from the map, and back out to it

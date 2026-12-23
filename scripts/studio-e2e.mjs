@@ -1137,6 +1137,22 @@ const tests = {
     return `a poster, ${long.scenes.length} slides with notes, a ${on - 1}-scene short`
   },
 
+  // The four-minute example: opened from Home with its voice, ready to be cut and changed.
+  async opium() {
+    const { page, errors, close } = await open()
+    await page.getByRole('button', { name: /^The Opium Wars/ }).click()
+    const sb = await board(page), long = sb.scenes.filter((s) => s.audience !== 'class').reduce((n, s) => n + s.durationInSeconds, 0)
+    assert.ok(long > 230 && long < 255 && sb.scenes.length === 23, `${long} s, ${sb.scenes.length} scenes`)
+    for (const s of sb.scenes.filter((x) => x.voiceUrl)) assert.equal((await page.request.get(new URL(s.voiceUrl, page.url()).href)).status(), 200, s.voiceUrl)
+    sb.scenes = [sb.scenes[0], sb.scenes.at(-1)]
+    await setBoard(page, sb)
+    const { path } = await render(page, 'opium')
+    assert.ok(loudness(path, 0.2, 2.8) > loudness(path, 6, 9) + 3, 'the narrator is heard over the music')
+    assert.deepEqual(errors, [])
+    await close()
+    return `${Math.round(long)} s, read aloud`
+  },
+
   async demo() {
     const { page, errors, outside, close } = await open({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^See a finished one/ }).click()

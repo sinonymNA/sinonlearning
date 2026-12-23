@@ -5,44 +5,15 @@ import { pinAt, routeAt } from "../clock";
 import type { LonLat } from "../lands";
 import type { View } from "../lod";
 import { aroundPoint, place, type Box, type Item, type Places } from "../place";
-import type { MapScene, Pin, Route } from "../schema";
+import type { MapScene, Pin } from "../schema";
 import type { FontPair } from "../themes";
 import { widthOf } from "../type";
+import { along, ease, lineOf, lineThrough, type Line, type P } from "../line";
 import { spotOf, territoryAt, type Domain, type Spot } from "./Territories";
 
-export type P = [number, number];
+export * from "../line";
+
 export type Frame = { x: number; y: number; w: number; h: number };
-export const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-
-// A journey on screen, as points an even step apart, with its stops.
-export type Line = { pts: P[]; long: number[]; stops: number[] };
-export function lineOf(r: Pick<Route, "from" | "to" | "via" | "bend">, at: (p: LonLat) => P | null): Line | null {
-  const marks = [r.from, ...r.via, r.to].map(at), pts: P[] = [], stops: number[] = [], bend = r.bend * (r.via.length ? 0.5 : 1);
-  if (marks.some((m) => !m)) return null; // part of it is behind the globe
-  for (let k = 1; k < marks.length; k++) {
-    const a = marks[k - 1]!, b = marks[k]!, mid = lerp(a, b, 0.5);
-    const c: P = [mid[0] + (b[1] - a[1]) * bend, mid[1] - Math.abs(b[0] - a[0]) * bend * 0.9 - Math.abs(b[1] - a[1]) * (r.via.length ? 0 : 0.05)];
-    for (let i = k > 1 ? 1 : 0; i <= 20; i++) pts.push(lerp(lerp(a, c, i / 20), lerp(c, b, i / 20), i / 20));
-    stops.push(pts.length - 1);
-  }
-  const long = [0];
-  for (let i = 1; i < pts.length; i++) long.push(long[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, long, stops };
-}
-export function lineThrough(points: (P | null)[]): Line | null {
-  const pts = points.filter((p): p is P => !!p), long = [0];
-  for (let i = 1; i < pts.length; i++) long.push(long[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return pts.length > 1 ? { pts, long, stops: [pts.length - 1] } : null;
-}
-// The point this far along it (0 to 1), and which way it is heading there.
-export function along(l: Line, u: number): { p: P; dir: P; i: number } {
-  const want = Math.min(1, Math.max(0, u)) * l.long[l.long.length - 1];
-  let i = 1;
-  while (i < l.pts.length - 1 && l.long[i] < want) i++;
-  const [a, b] = [l.pts[i - 1], l.pts[i]], d = l.long[i] - l.long[i - 1] || 1;
-  return { p: lerp(a, b, (want - l.long[i - 1]) / d), dir: [(b[0] - a[0]) / d, (b[1] - a[1]) / d], i };
-}
-
 export const markerOf = (pin: Pin, [x, y]: P): Box => (pin.style === "flag" ? { l: x - 15, r: x + 76, t: y - 94, b: y + 10 } : pin.style === "burst" ? { l: x - 42, r: x + 42, t: y - 42, b: y + 42 } : { l: x - 24, r: x + 24, t: y - 24, b: y + 24 });
 export type NameBox = { size: number; wide: number; x: number; y: number; over: boolean };
 // As large as its land allows, as a mapmaker letters it.
@@ -135,32 +106,12 @@ export function shotsOf(o: { scene: MapScene; domains: Domain[]; fronts: { i: nu
   return shots;
 }
 
-const ease = (t: number) => t * t * (3 - 2 * t);
 // The place of one label now: where this shot puts it, gliding there from the last.
 export function nowAt<T, S extends { from: number } = Shot>(shots: S[], t: number, get: (s: S) => T | undefined, between: (a: T, b: T, u: number) => T): T | undefined {
   let k = 0;
   shots.forEach((s, i) => { if (t >= s.from) k = i; });
   const b = shots[k] && get(shots[k]), a = k ? get(shots[k - 1]) : undefined, u = k ? Math.min(1, (t - shots[k].from) / 0.7) : 1;
   return b === undefined ? a : a === undefined || u >= 1 ? b : between(a, b, ease(u));
-}
-// How far along it is at a share of its time: each leg eased, a halt at each stop.
-export function travelled(l: Line, u: number): number {
-  const all = l.long[l.long.length - 1] || 1, ends = l.stops.map((i) => l.long[i] / all), n = ends.length, halt = n > 1 ? Math.min(0.1, 0.35 / n) : 0;
-  let t = u, from = 0;
-  for (let k = 0; k < n; k++) {
-    const share = (ends[k] - from) * (1 - halt * (n - 1));
-    if (t <= share) return from + (ends[k] - from) * ease(Math.max(0, t / (share || 1)));
-    t -= share;
-    if (t <= halt) return ends[k];
-    t -= halt;
-    from = ends[k];
-  }
-  return 1;
-}
-// The points from its start to here.
-export function drawnLine(l: Line, u: number): P[] {
-  const { p, i } = along(l, u);
-  return [...l.pts.slice(0, i), p];
 }
 // An army on the march. Left alone it is narrow where it sets out and broad
 // where it strikes; told what is left of it, it starts whole and wastes away.

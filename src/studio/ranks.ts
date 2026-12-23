@@ -1,12 +1,12 @@
 // Everybody on a model battlefield: where each soldier, horse, cannon and ship
 // stands at a moment, which way it faces and what it is doing. How many there
 // are says how large a unit is on the field, never how many there were. Pure.
-import { fieldAt, focusAt, phaseTimes, trailPoints, type Battle, type Now, type Unit } from "./battle.ts";
+import { fieldAt, focusAt, phaseTimes, trailPoints, vesselOf, type Battle, type Now, type Unit, type Vessel } from "./battle.ts";
 import { afloatAt, FH, FW, landOf, roll, seaAt, standAt, WATER } from "./terrain.ts";
 
 export type Part = "foot" | "horse" | "gun" | "ship" | "plane" | "tank" | "flag" | "boat";
 // walk, fight: how much of it, 0 to 1. down: fallen. dim: not who we are looking at.
-export type One = { part: Part; side: number; x: number; y: number; h: number; turn: number; walk: number; fight: number; down: number; dim: number; size: number; seed: number; tilt: number };
+export type One = { part: Part; side: number; x: number; y: number; h: number; turn: number; walk: number; fight: number; down: number; dim: number; size: number; seed: number; tilt: number; vessel?: Vessel };
 export const MAN = 25;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), RAD = Math.PI / 180;
@@ -89,7 +89,7 @@ export function everybody(s: Battle, t: number, crowd = 1): { all: One[]; now: N
         for (const [k, [dx, dy]] of [[-17, 4], [17, 8], [-12, 28], [13, 30]].entries()) add("foot", x + dx * crowd, dy * crowd, 100 + c * 5 + k, { fight: 0 });
       }
     } else if (unit.kind === "ships") {
-      add("ship", 0, 0, 0, { size: unit.w * FW * step(0, 1, n.show), h: WATER - gone * unit.w * FW * 0.11, down: gone, tilt: gone, turn: turn, walk: going, fight: fights });
+      add("ship", 0, 0, 0, { vessel: vesselOf(s, unit), size: unit.w * FW * step(0, 1, n.show), h: WATER - gone * unit.w * FW * 0.11, down: gone, tilt: gone, turn: turn, walk: going, fight: fights });
     } else if (unit.kind === "planes") {
       for (let c = 0; c < 5; c++) { const k = c - 2, fate = roll(c, ui, 44) * 0.6, fall = step(fate, fate + 0.4, gone); add("plane", k * q.gx, Math.abs(k) * q.gx * 0.62, c, { size: Math.max(46, unit.w * FW * 0.4) * n.show, h: Math.max(land.high(cx, cy), WATER) + (95 + Math.sin(t * 1.3 + c) * 4) * (1 - fall) + 4, down: 0, tilt: fall, turn, walk: 1, fight: fights }); }
     } else {
@@ -126,6 +126,8 @@ export function puffsAt(s: Battle, t: number, now: Now[], crowd = 1): Puff[] {
     if (unit.kind === "ships") {
       const long = unit.w * FW;
       if (going) stream(16, 1.8, 1, (i, age, k) => { const q = (roll(i, k, 70) - 0.5) * long * 0.2 * (1 + age); return { x: cx - fx * (long * 0.42 + age * long * 0.4) - fy * q, y: cy - fy * (long * 0.42 + age * long * 0.4) + fx * q, h: WATER + 2, size: long * (0.07 + age * 0.1), alpha: 0.4 * (1 - age), tone: "foam", seed: roll(i, k, 71) }; });
+      // A steamer smokes whatever it does, from the funnel, and leaves the smoke behind.
+      if (vesselOf(s, unit) === "steamer" && gone < 0.5) stream(14, 2.6, 1 - gone, (i, age, k) => { const q = (roll(i, k, 78) - 0.5) * long * 0.05 * (1 + age * 3), back = long * (0.06 - age * (going ? 0.55 : 0.24)); return { x: cx + fx * back - fy * q, y: cy + fy * back + fx * q, h: WATER + long * (0.42 + age * 0.26), size: long * (0.05 + age * 0.2), alpha: 0.5 * Math.min(1, age / 0.05) * (1 - age), tone: "smoke", seed: roll(i, k, 79) }; });
       const burns = Math.max(fights * (powder ? 0.55 : 0.12), gone, is("breaks"));
       if (burns > 0.15) stream(22, 3.2, burns, (i, age, k) => { const q = (roll(i, k, 72) - 0.5) * long * 0.5; return { x: cx + fx * q + age * long * 0.26, y: cy + fy * q, h: 14 + age * long * 0.62, size: long * (0.09 + age * 0.3), alpha: 0.6 * Math.min(1, age / 0.06) * (1 - age), tone: gone + is("breaks") > 0.3 && age < 0.13 ? "fire" : "smoke", seed: roll(i, k, 73) }; });
     }

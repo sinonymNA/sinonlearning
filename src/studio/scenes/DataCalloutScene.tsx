@@ -92,6 +92,8 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
   const cw = stack ? 920 : 840, ch = portrait ? 640 : square ? (bullets.length ? 300 : 400) : bullets.length ? 440 : 580;
   // The chart's own colour has to show on white paper.
   const ink = t.world ? t.onCard : "#0B2E21";
+  // With no chart beside the number, the points have the side to themselves.
+  const large = !points && !square, disc = large ? 76 : 52;
   const chartColor = scene.accentColor ?? (t.accent === "#C4F54A" ? "#12A15E" : t.accent);
   return (
     <AbsoluteFill>
@@ -127,9 +129,9 @@ export function DataCalloutScene({ scene }: { scene: DataCalloutData }) {
             {bullets.map((b, i) => {
               const on = progress(frame, bulletAt(i), bulletAt(i) + 14);
               return (
-                <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 24, opacity: on, transform: `translateX(${(1 - on) * 90}px)`, marginTop: i ? -14 : 0 }}>
-                  <div style={{ width: 52, height: 52, flexShrink: 0, borderRadius: 26, backgroundColor: accent, color: t.onAccent, display: "flex", alignItems: "center", justifyContent: "center", ...displayType(f, 32) }}>{i + 1}</div>
-                  <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: portrait ? 48 : 38, lineHeight: 1.28, color: t.ink }}>{b}</div>
+                <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: large ? 32 : 24, opacity: on, transform: `translateX(${(1 - on) * 90}px)`, marginTop: i && !large ? -14 : 0 }}>
+                  <div style={{ width: disc, height: disc, flexShrink: 0, borderRadius: disc / 2, backgroundColor: accent, color: t.onAccent, display: "flex", alignItems: "center", justifyContent: "center", ...displayType(f, disc * 0.6) }}>{i + 1}</div>
+                  <div style={{ fontFamily: f.text, fontWeight: 600, fontSize: large ? 58 : portrait ? 48 : 38, lineHeight: 1.28, color: t.ink }}>{b}</div>
                 </div>
               );
             })}

@@ -151,6 +151,7 @@ export const routeSchema = z.object({
   arrow: z.boolean().default(true),
   bend: z.number().min(-1).max(1).default(0.22),
   via: z.array(lonLat).max(24).default([]), // stops on the way: it halts at each
+  smooth: z.boolean().optional(), // those are only turns in the way: one easy curve past them, no halts
   takes: z.number().min(0.2).max(60).optional(), // seconds from start to end
   left: z.number().min(0.03).max(1).optional(), // an army: the share of it that arrives, drawn as its width
   traveller: z.enum(["none", "ship", "train", "plane", "truck", "coins", "wheat", "swords", "scroll"]).default("none"),
@@ -327,6 +328,8 @@ export const documentSceneSchema = z.object({
 
 // A battle from above. Places are fractions of the field; 0 degrees faces up.
 export const unitKinds = ["foot", "horse", "guns", "tanks", "ships", "planes", "command"] as const;
+// What a unit of ships sails in. Left out: what suits the soldiers' arms.
+export const vessels = ["galley", "warship", "steamer", "junk", "carrier"] as const;
 export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea", "island", "chain"] as const;
 export const soils = ["grass", "dry", "desert", "snow", "mud"] as const;
 export const lights = ["day", "dawn", "dusk", "night", "storm"] as const;
@@ -355,6 +358,7 @@ export const battleSceneSchema = z.object({
     id: z.string().min(1), side: z.number().int().min(0).max(3).default(0), kind: z.enum(unitKinds).default("foot"),
     name: z.string().default(""), commander: z.string().default(""), men,
     x: across, y: across, angle: degrees.default(0), w: z.number().min(0.02).max(0.6).default(0.12),
+    vessel: z.enum(vessels).optional(),
     sure: z.boolean().default(true), // false: nobody knows exactly where, and it is drawn so
     enters: z.number().int().min(0).max(12).default(0), // the phase in which it arrives; 0: there from the start
   })).max(40).default([]),
