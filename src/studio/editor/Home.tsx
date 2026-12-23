@@ -67,15 +67,17 @@ function Builder({ answers, onChange }: { answers: Answers; onChange: (a: Answer
 
 // One film about money, in each of the six ways it can be made.
 function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string, wait?: boolean) => void }) {
-  const wide = useWide(), boards = useMemo(() => lookIds.map((id) => ({ id, board: withAspect(tableFilm(id), shape) })), [shape]), w = wide ? (shape === "9:16" ? 150 : shape === "1:1" ? 230 : 340) : shape === "9:16" ? 96 : 150;
+  const wide = useWide(), w = wide ? (shape === "9:16" ? 150 : shape === "1:1" ? 230 : 340) : shape === "9:16" ? 96 : 150, [across, down] = shape.split(":").map(Number);
   return (
     <section aria-label="Money on the table" className="max-lg:order-3">
       <h2 className="text-lg font-bold">Money on the table</h2>
       <p className={note + " mb-3"}>One example film, made in six ways. Open it in the look you like, play it, then put your own story in it. You can change the look at any time.</p>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3">
-        {boards.map(({ id, board }) => (
-          <button key={id} type="button" aria-label={`New film in ${looks[id].name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(board, undefined, true)}>
-            <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={board.econ} scene={board.scenes[2]} meta={board.meta} width={w} /></span>
+        {lookIds.map((id) => (
+          <button key={id} type="button" aria-label={`New film in ${looks[id].name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(withAspect(tableFilm(id), shape), undefined, true)}>
+            {/* A picture of the film, made by scripts/table-stills.mjs. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><img src={`/studio/table/${id}-${shape.replace(":", "x")}.webp`} alt="" width={w} height={Math.round((w * down) / across)} style={{ width: w, height: "auto", maxWidth: "100%" }} /></span>
             <span className="mt-2 block font-bold">{looks[id].name}</span><span className={note}>{looks[id].about}.</span>
           </button>
         ))}

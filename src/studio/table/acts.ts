@@ -182,7 +182,7 @@ export function seen(c: Cam, [x, y, z]: V3): [number, number, number] {
   return [0.5 + ((dot(p, right) * k) / c.aspect + c.shift[0]) / 2, 0.5 - (dot(p, up) * k + c.shift[1]) / 2, deep];
 }
 export const FOV = (27 * Math.PI) / 180;
-export const roomFor = (s: Table, aspect: number): Room => { const words = s.headline.trim() || (s.act === "show" && s.number.trim()), tall = aspect < 0.9, big = s.act === "show" && !!s.number.trim(); if (aspect > 1.2 && s.act === "split" && things[s.thing].cut === "pie") return { l: words ? 0.36 : 0.12, r: words ? 0.93 : 0.88, t: 0.14, b: 0.9 }; return aspect > 1.2 && big ? { l: 0.46, r: 0.94, t: 0.13, b: 0.87 } : { l: tall ? 0.105 : 0.07, r: tall ? 0.895 : 0.93, t: (words ? (tall ? (big ? 0.4 : 0.27) : aspect > 1.2 ? 0.275 : 0.315) : 0.12) + (s.act === "show" && !s.parts.length ? 0 : 0.045), b: tall ? 0.8 : 0.85 }; };
+export const roomFor = (s: Table, aspect: number): Room => { const words = s.headline.trim() || (s.act === "show" && s.number.trim()), tall = aspect < 0.9, big = s.act === "show" && !!s.number.trim(); if (aspect > 1.2 && s.act === "split" && things[s.thing].cut === "pie") return { l: words ? 0.36 : 0.12, r: words ? 0.93 : 0.88, t: 0.19, b: 0.855 }; return aspect > 1.2 && big ? { l: 0.46, r: 0.94, t: 0.13, b: 0.87 } : { l: tall ? 0.105 : 0.07, r: tall ? 0.895 : 0.93, t: (words ? (tall ? (big ? 0.4 : 0.27) : aspect > 1.2 ? 0.275 : 0.315) : 0.12) + (s.act === "show" && !s.parts.length ? 0 : 0.045), b: tall ? 0.8 : 0.85 }; };
 // The camera stands where everything that is ever on the table fits its room.
 const cams = new WeakMap<Table, Map<number, Cam>>();
 export function camFor(s: Table, aspect: number): Cam {

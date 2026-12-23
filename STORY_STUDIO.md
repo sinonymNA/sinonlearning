@@ -192,6 +192,26 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 `diveTimes` in `sound.ts` is the only clock: the set comes on, the camera goes, it arrives in the static, the static clears, and it may leave again. The scene, its sound effects, the trimmer, the Coach and splitting all read it. The way in never takes more than 60% of a scene. The clip starts, and is first heard, when the static clears (a painting shows its picture all along). The set is drawn from one camera in frame pixels rather than with a CSS scale, so it stays sharp close up.
 
+## Things on a table
+
+`tabletop` is real 3D made in the browser: a burger cut into its true shares, piles of coins, a shirt handed from the farmer to the shop, a crowd round four tickets. It came out of ten style tests; the author chose toys, clay, studio, banknote, torn collage and comic. Nothing outside the site is needed to make one.
+
+| File | What it is |
+|---|---|
+| `table/schema.ts` | The scene: `act` (`show`, `split`, `stacks`, `price`, `pass`, `crowd`, `scale`), `thing`, `parts`, prices, buyers and goods |
+| `table/things.ts` | 35 things and the little people, as outlines, and the everyday names they answer to |
+| `table/acts.ts` | The only clock and the only answer to where everything stands (`stageAt`, `camAt`, `tableTimes`) |
+| `table/labels.ts` | Which look a scene has (`lookOfTable`), and where the words go: clear of each other, held still for the whole scene |
+| `table/looks.ts` | The six looks: colours and light only, never where a thing stands |
+| `table/shapes.js`, `world.js`, `sheets.js` | three.js, loaded when first needed: shapes, light, and the printed looks |
+| `table/check.ts`, `film.ts`, `examples.ts` | The Coach's notes; the example film; scenes for the screenshots |
+
+- **Shares are true.** A pie is cut by angle and a strip is sawn where its front has that share of the area (`sawAt`), so a tenth of a pay slip is a tenth of what is seen. Piles are as high as their numbers.
+- **One picture is sixteen.** `draw` renders the scene sixteen times with the lamp, the sky and the lens moved a hair and adds them up, which gives soft shadows without any baked light. While a film plays it uses fewer, and it settles to all sixteen when it stands still. An export always uses sixteen, at the size of the file (`table.size`).
+- **The look is for the film** (`meta.table`; `auto` follows the theme), and a scene can have its own. The clay and collage looks move twelve times a second.
+- **To add a thing:** one entry in `things.ts` (outline, everyday names, `pie` or `strips`), then `node --no-warnings scripts/table-shots.mjs <dev>/studio out.png --looks all`.
+- Without WebGL the words and numbers still show on the plain colour.
+
 ## Everyday Economics
 
 `/studio/economics` is a second front door to the same studio, for economics and personal finance. How to make a film: `docs/economics-guide.md`. What was built, decided and checked: `docs/economics-progress.md`.
@@ -245,6 +265,8 @@ They live in the scene they start in (`strips.ts`), so they follow it when it is
 `next.config.ts` points `mediabunny` (the MP4 library inside Remotion) at its single-file build. Without that, production builds run some of its modules twice and any export with sound fails, while the development server works. Always run the browser check against `npm run build && npm run start` before shipping.
 
 ## Checks
+
+Tabletop: `node --test arcade-server/tests/studioTable.test.mjs`, `node scripts/studio-fit-check.mjs <dev>/studio table`, `node --no-warnings scripts/table-e2e.mjs <prod>/studio <outDir> [parts]` (brief, paste, edit, reopen, phone, no 3D, offline, and an MP4 in each look held against the editor).
 
 - `node --test arcade-server/tests/studio*.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
 - `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.

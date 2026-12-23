@@ -4,6 +4,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type Poin
 import { Thumbnail } from "@remotion/player";
 import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, Boxes, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
+import { Small } from "../scenes/TabletopScene";
 import { sceneAt, withLayer, withScene } from "../actions";
 import { before as sceneBefore, isEcon, shifted, withObject } from "../econ/edit";
 import { arrivesAt } from "../econ/stage";
@@ -64,14 +65,14 @@ const Drawn = memo(function Drawn({ scene, meta, econ, width, lon, lat, year }: 
 });
 // A battle is a whole landscape to build: only once somebody can see it.
 export function SceneStill(p: { scene: Scene; meta: Meta; econ?: Econ; width: number } & Where) {
-  const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle");
+  const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle" && p.scene.type !== "tabletop");
   useEffect(() => {
     if (seen || !box.current) return;
     const eye = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "80px" });
     eye.observe(box.current);
     return () => eye.disconnect();
   }, [seen]);
-  return seen ? <Drawn {...p} /> : <span ref={box} className="block" style={{ width: p.width, height: Math.round((p.width * p.meta.height) / p.meta.width) }} />;
+  return seen ? <Small.Provider value><Drawn {...p} /></Small.Provider> : <span ref={box} className="block" style={{ width: p.width, height: Math.round((p.width * p.meta.height) / p.meta.width) }} />;
 }
 
 function Playhead({ px }: { px: number }) {

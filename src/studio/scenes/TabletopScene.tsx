@@ -1,6 +1,6 @@
 // Things on a table, and the words that go with them. The picture is made by
 // table/world.js; the headline, the numbers and the names are laid over it.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AbsoluteFill, useCurrentFrame, useCurrentScale, useDelayRender, useRemotionEnvironment, useVideoConfig } from "remotion";
 import type { SceneOf } from "../schema";
 import { camAt, seen, stageAt, type Cam, type Stage } from "../table/acts";
@@ -25,10 +25,17 @@ function useWorld(): boolean {
   return !!world;
 }
 
+// The small pictures on the timeline are drawn one at a time, with a breath in
+// between, so that a film full of them never holds up the page.
+export const Small = createContext(false);
+const line = new Map<object, () => void>(); let walking = false;
+const walk = () => { const next = line.entries().next(); if (next.done) { walking = false; return; } line.delete(next.value[0]); next.value[1](); setTimeout(walk, 24); };
+const queue = (who: object, job: () => void) => { line.delete(who); line.set(who, job); if (!walking) { walking = true; setTimeout(walk, 24); } };
+
 const same = (was: unknown[], ...now: unknown[]) => now.every((v, i) => v === was[i]);
 const FINE = 16, pace = { at: 0, seconds: 0, samples: 6, slow: 0, fine: 1, scene: null as unknown };
 function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; seconds: number; look: LookId }) {
-  const { width: W, height: H } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), drawn = useRef<unknown[]>([]), scale = useCurrentScale({ dontThrowIfOutsideOfRemotion: true }), { isRendering } = useRemotionEnvironment();
+  const { width: W, height: H } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), drawn = useRef<unknown[]>([]), scale = useCurrentScale({ dontThrowIfOutsideOfRemotion: true }), { isRendering } = useRemotionEnvironment(), small = useContext(Small);
   useLayoutEffect(() => {
     const to = canvas.current?.getContext("2d");
     if (!to || !world || world.lost()) return;
@@ -39,15 +46,18 @@ function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; second
       world!.draw(to, stageAt(scene, seconds, W / H), camAt(scene, seconds, W / H), look, { W, H, px, samples, seconds });
     };
     if (isRendering) return draw(table.size, FINE);
+    if (small) { // drawn a little larger than it is shown
+      const who = to.canvas; queue(who, () => { if (who.isConnected) draw(Math.min(1, scale * 1.7), 5); });
+      return () => void line.delete(who);
+    }
     // No finer than the screen can show, and quicker while it plays. As soon
     // as it stands still it is drawn exactly as it will be in the finished film.
-    const px = Math.min(1, Math.max(0.1, Math.round(scale * Math.min(2, devicePixelRatio || 1) * 20) / 20)), now = performance.now(), gap = now - pace.at, moves = scale > 0.15 && gap < 1500 && (scene !== pace.scene || (seconds > pace.seconds && seconds - pace.seconds < 1));
+    const px = Math.min(1, Math.max(0.1, Math.round(scale * Math.min(2, devicePixelRatio || 1) * 20) / 20)), now = performance.now(), gap = now - pace.at, moves = gap < 1500 && (scene !== pace.scene || (seconds > pace.seconds && seconds - pace.seconds < 1));
     if (moves) {
       pace.slow = Math.max(0, pace.slow + (gap > 60 ? 1 : -0.2));
       if (pace.slow > 4) { if (pace.samples > 2) pace.samples -= 2; else if (pace.fine > 0.4) pace.fine *= 0.75; pace.slow = 0; }
     }
-    if (scale > 0.15) Object.assign(pace, { at: now, seconds, scene });
-    if (scale <= 0.24) return draw(Math.min(1, px * 1.7), 5); // a small still, drawn larger than it is shown
+    Object.assign(pace, { at: now, seconds, scene });
     if (!moves && same(drawn.current, scene, seconds, look)) return draw(px, FINE); // only its size changed
     draw(moves ? Math.max(0.1, px * pace.fine) : px, moves ? pace.samples : 4);
     const rest = setTimeout(() => draw(px, FINE), 320);

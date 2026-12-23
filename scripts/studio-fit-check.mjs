@@ -2,16 +2,19 @@
 // with awkward text (long words, big numbers, long labels) and measures each
 // line of type in every font, look and shape.
 // node scripts/studio-fit-check.mjs [http://localhost:3161/studio]   (a development server)
-// Add 1:1 (or any shapes, with commas) to check only those.
+// Add 1:1 (or any shapes, with commas) to check only those, and the word table
+// to check the tabletop scenes instead (their words only, so with 3D switched off).
 import { chromium } from 'playwright'
 import { blankScene } from '../src/studio/schema.ts'
 import { planned } from '../src/studio/battle.ts'
 import { fontPairIds, themes } from '../src/studio/themes.ts'
+const table = process.argv.includes('table'), shapesAsked = process.argv.slice(3).find((a) => a.includes(':'))
 const url = process.argv[2] ?? 'http://localhost:3161/studio'
 const pic = (n) => ({ mediaUrl: `/studio/pack/${n}.webp`, mediaType: 'image' })
 const long = 'Industrialization transformed Constantinople and Massachusetts forever'
 const vs = (layout, more) => ({ type: 'versus', layout, durationInSeconds: 4, headline: 'Constantinople against Massachusetts', left: { label: 'Constantinople and the empire', value: '1,250,000 soldiers', note: 'Counted by the government in 1914' }, right: { label: 'Massachusetts', value: '$9,875,000,000', note: 'A long note about where this comes from' }, ...more })
-const scenes = [
+const onTable = (act, more) => ({ type: 'tabletop', act, headline: 'Industrialization *transformed* Constantinople', source: 'Bureau of Labor Statistics of the Commonwealth of Massachusetts, 1912', parts: [{ label: 'Transportation and industrialization', amount: 1250000 }, { label: 'Massachusetts', amount: 990000.5 }, { label: 'Labor', amount: 400000 }, { label: 'Constantinople', amount: 1900000, keep: true }], ...more })
+const scenes = (table ? [...['show', 'split', 'stacks', 'price', 'pass', 'crowd', 'scale'].map((a) => onTable(a, { thing: 'burger', from: 1250000, to: 7300000.25, goods: 3, goodsThen: 12, buyers: 5, buyersThen: 20, number: '$7,300,000 million' })), onTable('split', { thing: 'paycheck' }), onTable('split', { thing: 'bill', parts: Array.from({ length: 8 }, (_, i) => ({ label: `Department ${i + 1} of Massachusetts`, amount: 10 + i * 7 })) }), onTable('scale', { headline: '', parts: [{ label: 'Four years of university in Massachusetts', amount: 250000, thing: 'book' }, { label: 'Four years of wages', amount: 160000, thing: 'coin' }] })] : [
   { type: 'title', kicker: 'Constantinople, 1453', title: long, subtitle: 'What everybody gets wrong about the Industrial Revolution', backdrop: 'map' },
   { type: 'title', title: 'Antidisestablishmentarianism', align: 'center' },
   { type: 'map', focusCoords: [29, 41], zoom: 5, headline: 'Constantinople, the Ottoman Empire', subtitle: 'After the conquest', pins: [{ label: 'Constantinople', coords: [29, 41] }] },
@@ -35,11 +38,12 @@ const scenes = [
   // Dated land, a front with a long name, numbers on land with a long unit.
   { type: 'map', camera: 'still', projection: 'mercator', focusCoords: [10, 50], zoom: 6, water: true, relief: true, headline: 'Industrialization', areas: [{ label: 'The Austro-Hungarian Monarchy', home: true, year: 1900, lands: ['Austria', 'Hungary'], steps: [{ year: 1914.5, add: ['Poland'] }] }], fronts: [{ label: 'The Constantinople front line', year: 1914, points: [[4, 51], [6, 49], [7, 47.6]], steps: [{ year: 1915, points: [[8, 52], [9, 48]] }] }], figures: { label: 'Kilograms of industrial coal burned in 1914', unit: ' tonnes', as: 'circles', items: [{ land: 'Germany', value: 987654321 }, { land: 'France', value: 1250000 }] } },
   ...['ring', 'landing'].map((id, i) => { const b = planned(blankScene('battle'), id); return { ...b, id: undefined, headline: ['The battle of Constantinople and Massachusetts', 'Constantinople'][i], opens: 'Before sunrise, 29 September 1453', source: 'The Constantinople Gazette', intro: 'The Commonwealth of Massachusetts has invaded Constantinople. Nobody expected the industrial infantry to come by sea in September.', outcome: 'The Commonwealth of Massachusetts wins', outcomeNote: 'Constantinople becomes the capital of Massachusetts, and stays so for a hundred years.', dress: ['muskets', 'modern'][i], sides: [{ name: 'The Commonwealth of Massachusetts', note: 'More than 1,250,000 soldiers' }, { name: 'Constantinople', note: 'Nobody knows how many defenders' }], units: b.units.map((u) => ({ ...u, name: 'Massachusetts industrial infantry', commander: 'General Featherstonehaugh', men: 1250000 })), phases: b.phases.map((p) => ({ ...p, time: 'The following afternoon', title: 'The industrial infantry of Massachusetts gives way' })), ground: [...b.ground, { kind: 'river', label: 'The river of Constantinople', points: [[0.05, 0.1], [0.1, 0.9]] }] } }),
-].map((s, i) => ({ durationInSeconds: 4, ...s, id: `s${i}` }))
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium' })
+]).map((s, i) => ({ durationInSeconds: 4, ...s, id: `s${i}` }))
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium', args: table ? ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'] : [] })
 const looks = fontPairIds.map((fonts, i) => ({ fonts, theme: ['journal', 'museum', 'atlas'][i % 3] })).concat([['letterpress', 'journal'], ['gallery', 'museum'], ...['warroom', 'newsreel', 'comic', 'casefile'].map((w) => [themes[w].fonts ?? 'letterpress', w])].map(([fonts, theme]) => ({ fonts, theme })))
+if (table) looks.push(...['toys', 'clay', 'studio', 'banknote', 'collage', 'comic'].map((t) => ({ table: t })))
 let bad = 0, seen = 0
-await Promise.all((process.argv[3] ?? '9:16,16:9,1:1').split(',').map(async (aspectRatio) => {
+await Promise.all((shapesAsked ?? '9:16,16:9,1:1').split(',').map(async (aspectRatio) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   await page.goto(url)
   await page.getByRole('button', { name: /^See a finished one/ }).click()

@@ -12,7 +12,17 @@ npm run dev                         # while changing the code
 
 Use Chrome or Edge on a computer. After the first visit it also works with no internet (production build only). Everything stays in your browser: save the project file from **Export** for a copy of your own.
 
-## Your first five minutes: a $15 burger becomes $16
+## From an idea to a film
+
+1. On the Everyday Economics page, under **Make it with a chatbot**, choose **Economics and money**, type a topic and a length, and press **Copy the chatbot prompt**. Paste it into any chatbot.
+2. It asks what you already know, then gives you a reading that fills your gaps.
+3. You tell it back the way you would tell your class. Talking is fine. That telling is the script.
+4. It asks what you want to see: which thing stands for the idea, which of the six looks, how each idea moves, which numbers are real, which pictures and clips. You decide.
+5. It gives you a file. Paste it under **I have a script** and press **Make my storyboard**.
+
+Then it is yours to change: every number, thing, person and label is in the panel on the right; **Clip**, **Photos** and **Into the TV** add footage; the narrator or your own voice reads it. A 3D film takes longer to export than a flat one, and a computer with a graphics card is much quicker.
+
+## Your first five minutes with the flat films: a $15 burger becomes $16
 
 1. On the Everyday Economics page press **Where a $15 burger goes**. It opens as your own copy.
 2. Open **Numbers** on the left. Change **Price of one burger** from 15 to 16. The tag, the receipt, the total, what is left over and the margin follow in every scene. Under the number it says where it is used.
