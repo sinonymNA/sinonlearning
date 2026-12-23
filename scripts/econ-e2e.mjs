@@ -16,9 +16,9 @@ async function open({ first = false, viewport = { width: 1440, height: 900 } } =
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(e.message))
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (r) => { outside.push(r.request().url()); return r.fulfill({ json: { success: true, billable: false, classification: 'development' } }) })
-  if (!first) await page.addInitScript(() => localStorage.setItem('studio:economics', '1'))
   await page.goto(url + '/economics')
-  if (!first) await page.getByRole('heading', { name: 'Everyday Economics' }).waitFor()
+  await page.getByRole('heading', { name: 'Everyday Economics' }).waitFor()
+  if (first) await page.getByRole('button', { name: /^New film from .*burger/i }).first().click()
   return { page, context, errors, outside, close: () => { assert.deepEqual(errors, []); return context.close() } }
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true })

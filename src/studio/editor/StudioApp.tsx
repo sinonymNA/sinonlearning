@@ -14,7 +14,6 @@ import { CoachPanel, AddPanel, JsonPanel, MediaPanel, ScriptPanel, SoundPanel, S
 import { NumbersPanel } from "./econ/NumbersPanel";
 import { ThingInspector } from "./econ/ObjectForm";
 import { isEcon } from "../econ/edit";
-import { burgerFilm } from "../econ/films";
 import { ExportDialog } from "./ExportPanel";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
@@ -73,7 +72,6 @@ function Sheet({ name, title, full, side, onClose, children }: { name: string; t
   );
 }
 
-const SEEN = "studio:economics"; // set once the first film has been shown
 export default function StudioApp({ workspace = "story" }: { workspace?: "story" | "economics" }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [open, setOpen] = useState<Project | null>(null);
@@ -92,16 +90,8 @@ export default function StudioApp({ workspace = "story" }: { workspace?: "story"
         if (old) localStorage.removeItem(OLD);
       } catch {} // an unreadable old episode stays where it was
       await refresh();
-      try {
-        // The first time here there is a film to look at, stopped on its best picture.
-        if (workspace === "economics" && !localStorage.getItem(SEEN)) {
-          localStorage.setItem(SEEN, "1");
-          begin(burgerFilm(), undefined, true);
-        }
-      } catch {} // a private window: the films are on the first screen
     })();
     // Once, when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [waiting, setWaiting] = useState(false);
   const [hello, setHello] = useState<string>();

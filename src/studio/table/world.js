@@ -57,7 +57,7 @@ vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(0.0)), vec3(1.0/2.4
 float dots(vec2 p, float cell, float a, float dark){ float c = cos(a), s = sin(a); vec2 q = mat2(c, -s, s, c)*p/cell; q = fract(q) - 0.5; float r = sqrt(clamp(dark, 0.0, 1.0)/3.1416)*1.12; float w = 0.7/cell; return 1.0 - smoothstep(r - w, r + w, length(q)); }
 float edge(vec2 uv, float r, out float outer){ vec4 a = texture2D(tInfo, uv); vec3 fa = texture2D(tFlat, uv).rgb; float e = 0.0; outer = 0.0;
   for (int i = 0; i < 8; i++) { float k = float(i)*0.7854; vec2 o = vec2(cos(k), sin(k))*r*uPx; vec4 b = texture2D(tInfo, uv + o); vec3 fb = texture2D(tFlat, uv + o).rgb;
-    float id = step(0.002, abs(a.z - b.z)); outer = max(outer, id); float n = smoothstep(0.55, 0.9, length(a.xy - b.xy)); float p = smoothstep(0.16, 0.3, length(sqrt(fa) - sqrt(fb))); e = max(e, max(id, max(n, p))); }
+    float id = step(0.002, abs(a.z - b.z)); outer = max(outer, id); float n = smoothstep(0.55, 0.9, length(a.xy - b.xy)); float p = smoothstep(0.16, 0.3, length(sqrt(fa) - sqrt(fb)))*smoothstep(0.04, 0.09, min(lum(fa), lum(fb))); e = max(e, max(id, max(n, p))); }
   return e; }
 void main(){
   vec2 uv = vUv, p = vec2(vUv.x*uTall*uPx.y/uPx.x, vUv.y*uTall) + uShift; vec4 it = texture2D(tInfo, uv); float me = step(0.0005, it.z), L = texture2D(tLight, uv).g; vec3 paint = texture2D(tFlat, uv).rgb, sheet = texture2D(tSheet, uv).rgb, c;

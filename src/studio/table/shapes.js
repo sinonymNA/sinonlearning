@@ -1,7 +1,7 @@
 // The outlines of things.ts given depth: turned, sawn, carved and painted. One
 // mesh for each piece, with its paint, shine and roughness kept in the points.
 import * as THREE from "three";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { between, folk, sawAt, things } from "./things.ts";
 
@@ -30,14 +30,14 @@ class Bench {
   done() {
     const g = new THREE.BufferGeometry(), put = (name, a, k) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), k));
     put("position", this.p, 3); put("normal", this.n, 3); put("color", this.c, 3); put("finish", this.s, 2);
-    g.computeBoundingSphere();
-    return g;
+    const lean = mergeVertices(g, 1e-4); lean.computeBoundingSphere(); g.dispose();
+    return lean;
   }
 }
 const move = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
 // Turned on a lathe, from one angle to another, and closed where it is cut.
-function lathe(bench, part, a0, a1, m, around = 88) {
+function lathe(bench, part, a0, a1, m, around = 64) {
   const line = part.line, [cx, cz] = part.at ?? [0, 0], bend = (r, y, a) => {
     const [c, s] = [Math.cos(a), Math.sin(a)];
     if (part.ruffle) { const k = Math.max(0, Math.min(1, (r - 0.55) / 0.5)); r *= 1 + k * (0.045 * Math.sin(a * 7 + 1) + 0.03 * Math.sin(a * 13)); y += k * k * (0.085 * Math.sin(a * 17 + 1.5 * Math.sin(a * 3)) + 0.03 * Math.sin(a * 29) - 0.05); }
@@ -80,7 +80,7 @@ const solid = (points, deep, bevel) => {
   return toCreasedNormals(g, 0.7);
 };
 function seeds(bench, part, a0, a1) {
-  const dome = part.line, seed = new THREE.IcosahedronGeometry(1, 1), whole = a1 - a0 > TAU - 1e-3;
+  const dome = part.line, seed = new THREE.SphereGeometry(1, 7, 4), whole = a1 - a0 > TAU - 1e-3;
   for (let i = 0; i < 84; i++) {
     const a = (i * 2.39996) % TAU, r = 0.1 + 0.83 * Math.sqrt((i + 0.5) / 84), gap = 0.055 / r;
     if (!whole && !((a > a0 + gap && a < a1 - gap) || (a + TAU > a0 + gap && a + TAU < a1 - gap))) continue;
@@ -122,10 +122,10 @@ export const pieceShape = (id, cut) => keep(`${id}:${cut.map((c) => c.toFixed(4)
 });
 
 const SKINS = ["#EFC6A0", "#8A5A3C", "#D9A273", "#F3D3B4", "#6B4430", "#C98B5E"], HAIR = ["#3A2518", "#1F1714", "#6A3B22", "#C98F3E", "#1B1512", "#4A2E1E"];
-const ball = new THREE.SphereGeometry(1, 28, 20), dot = new THREE.SphereGeometry(1, 12, 8);
-const smooth = (points) => { const out = []; for (let i = 0; i < points.length - 1; i++) for (let s = 0; s < 5; s++) { const at = (k) => points[Math.max(0, Math.min(points.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], t = s / 5; out.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return [...out, points[points.length - 1]]; };
+const ball = new THREE.SphereGeometry(1, 18, 12), dot = new THREE.SphereGeometry(1, 8, 6);
+const smooth = (points) => { const out = []; for (let i = 0; i < points.length - 1; i++) for (let s = 0; s < 3; s++) { const at = (k) => points[Math.max(0, Math.min(points.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], t = s / 3; out.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return [...out, points[points.length - 1]]; };
 export const personShape = (who, skin) => keep(`who:${who}:${skin % 6}`, () => {
-  const f = folk[who], b = new Bench(), flesh = SKINS[skin % 6], turned = (line, color, m, more) => lathe(b, { line, color, ...more }, 0, TAU, m, 40);
+  const f = folk[who], b = new Bench(), flesh = SKINS[skin % 6], turned = (line, color, m, more) => lathe(b, { line, color, ...more }, 0, TAU, m, 26);
   turned(smooth([[0, 0], [0.19, 0], [0.225, 0.03], [0.205, 0.18], [0.165, 0.34], [0.12, 0.45], [0.075, 0.5], [0, 0.51]]), f.coat);
   turned(smooth([[0.12, 0.415], [0.145, 0.43], [0.13, 0.475], [0.09, 0.49]]), f.top); // a scarf
   // A large head, looking up at whoever is watching.
@@ -148,7 +148,7 @@ export const personShape = (who, skin) => keep(`who:${who}:${skin % 6}`, () => {
   if (hat === "crown") turned([[0.135, 0.08], [0.15, 0.08], [0.162, 0.17], [0.147, 0.172], [0.135, 0.08]], f.top, back, { zig: 0.11, zigFrom: 0.08 });
   return b.done();
 });
-export const coinShape = () => keep("coin", () => { const b = new Bench(); lathe(b, { line: [[0, 0], [0.37, 0], [0.395, 0.12], [0.395, 0.86], [0.37, 0.98], [0.33, 0.98], [0.315, 0.86], [0, 0.86]], color: "#E7B33C" }, 0, TAU, undefined, 40); return b.done(); }); // one high, scaled to what it is worth
+export const coinShape = () => keep("coin", () => { const b = new Bench(); lathe(b, { line: [[0, 0], [0.37, 0], [0.395, 0.12], [0.395, 0.86], [0.37, 0.98], [0.33, 0.98], [0.315, 0.86], [0, 0.86]], color: "#E7B33C" }, 0, TAU, undefined, 30); return b.done(); }); // one high, scaled to what it is worth
 export const blockShape = () => keep("block", () => new Bench().geometry(new RoundedBoxGeometry(0.72, 0.985, 0.72, 3, 0.05), "#FFFFFF", move(0, 0.5, 0)).done());
 export const plankShape = (tone, size) => keep(`${tone}:${size.map((v) => v.toFixed(2))}`, () => {
   const b = new Bench(), [w, h, d] = size;

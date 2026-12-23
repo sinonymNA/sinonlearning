@@ -25,6 +25,7 @@ function useWorld(): boolean {
   return !!world;
 }
 
+const same = (was: unknown[], ...now: unknown[]) => now.every((v, i) => v === was[i]);
 const FINE = 16, pace = { at: 0, seconds: 0, samples: 6, slow: 0, fine: 1, scene: null as unknown };
 function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; seconds: number; look: LookId }) {
   const { width: W, height: H } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), drawn = useRef<unknown[]>([]), scale = useCurrentScale({ dontThrowIfOutsideOfRemotion: true }), { isRendering } = useRemotionEnvironment();
@@ -46,8 +47,9 @@ function Picture3({ scene, seconds, look }: { scene: SceneOf<"tabletop">; second
       if (pace.slow > 4) { if (pace.samples > 2) pace.samples -= 2; else if (pace.fine > 0.4) pace.fine *= 0.75; pace.slow = 0; }
     }
     if (scale > 0.15) Object.assign(pace, { at: now, seconds, scene });
-    if (!moves) return draw(px, scale > 0.15 ? FINE : 8);
-    draw(Math.max(0.1, px * pace.fine), pace.samples);
+    if (scale <= 0.24) return draw(Math.min(1, px * 1.7), 5); // a small still, drawn larger than it is shown
+    if (!moves && same(drawn.current, scene, seconds, look)) return draw(px, FINE); // only its size changed
+    draw(moves ? Math.max(0.1, px * pace.fine) : px, moves ? pace.samples : 4);
     const rest = setTimeout(() => draw(px, FINE), 320);
     return () => clearTimeout(rest);
   });

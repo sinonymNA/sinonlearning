@@ -17,7 +17,7 @@ const box = (x: number, y: number, w: number, h: number, r = 0.05): Pt[] => {
 };
 const disc = (x: number, y: number, r: number, ry = r, n = 36): Pt[] => Array.from({ length: n }, (_, i): Pt => [x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * ry]);
 // Through the points, softly.
-export function soft(q: Pt[], steps = 6, closed = false): Pt[] {
+export function soft(q: Pt[], steps = 4, closed = false): Pt[] {
   const at = (i: number) => (closed ? q[(i + q.length) % q.length] : q[Math.max(0, Math.min(q.length - 1, i))]), out: Pt[] = [], last = closed ? q.length : q.length - 1;
   for (let i = 0; i < last; i++) for (let s = 0; s < steps; s++) {
     const t = s / steps, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];

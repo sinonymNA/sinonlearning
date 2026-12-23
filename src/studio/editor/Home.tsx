@@ -66,7 +66,7 @@ function Builder({ answers, onChange }: { answers: Answers; onChange: (a: Answer
 }
 
 // One film about money, in each of the six ways it can be made.
-function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string) => void }) {
+function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string, wait?: boolean) => void }) {
   const wide = useWide(), boards = useMemo(() => lookIds.map((id) => ({ id, board: withAspect(tableFilm(id), shape) })), [shape]), w = wide ? (shape === "9:16" ? 150 : shape === "1:1" ? 230 : 340) : shape === "9:16" ? 96 : 150;
   return (
     <section aria-label="Money on the table" className="max-lg:order-3">
@@ -74,7 +74,7 @@ function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: 
       <p className={note + " mb-3"}>One example film, made in six ways. Open it in the look you like, play it, then put your own story in it. You can change the look at any time.</p>
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3">
         {boards.map(({ id, board }) => (
-          <button key={id} type="button" aria-label={`New film in ${looks[id].name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(board)}>
+          <button key={id} type="button" aria-label={`New film in ${looks[id].name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(board, undefined, true)}>
             <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={board.econ} scene={board.scenes[2]} meta={board.meta} width={w} /></span>
             <span className="mt-2 block font-bold">{looks[id].name}</span><span className={note}>{looks[id].about}.</span>
           </button>
@@ -85,7 +85,7 @@ function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: 
 }
 
 // The economics films, each an ordinary project to open, play and change.
-function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string) => void; first: boolean }) {
+function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string, wait?: boolean) => void; first: boolean }) {
   const wide = useWide(), boards = useMemo(() => films.map((f) => ({ ...f, board: withAspect(f.make(), shape) })), [shape]), w = wide ? (shape === "9:16" ? 112 : shape === "1:1" ? 180 : 262) : shape === "9:16" ? 96 : 138;
   return (
     <section aria-label="Everyday Economics" className={first ? "" : "max-lg:order-3"}>
@@ -94,7 +94,7 @@ function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew:
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
         <button type="button" className={tile + " flex flex-col items-stretch p-4"} onClick={() => onNew(withAspect(blankEcon(), shape))}><Plus size={20} className="text-[#9A3B26]" /><span className="mt-2 block font-bold">New economics film</span><span className={note}>An empty table and your own numbers.</span></button>
         {boards.map((f) => (
-          <button key={f.id} type="button" aria-label={`New film from ${f.name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(f.board)}>
+          <button key={f.id} type="button" aria-label={`New film from ${f.name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(f.board, undefined, true)}>
             <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={f.board.econ} scene={f.board.scenes[0]} meta={f.board.meta} width={w} /></span>
             <span className="mt-2 block font-bold">{f.name}</span><span className={note}>{f.about}. {f.seconds} s. Opens as a fresh copy.</span>
           </button>
@@ -104,7 +104,7 @@ function EconFilms({ shape, onNew, first }: { shape: Meta["aspectRatio"]; onNew:
   );
 }
 
-export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGone }: { workspace?: "story" | "economics"; projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard, word?: string) => void; onGone: () => void }) {
+export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGone }: { workspace?: "story" | "economics"; projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard, word?: string, wait?: boolean) => void; onGone: () => void }) {
   const wide = useWide();
   // Someone on a phone is most likely making a Short, a Reel or a TikTok.
   const [picked, setPicked] = useState<Meta["aspectRatio"] | null>(null);
