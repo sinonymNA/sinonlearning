@@ -5,7 +5,7 @@
 // node scripts/studio-e2e.mjs [url] [outDir] [only,these]     KEEP=1 leaves the files.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -359,7 +359,10 @@ const tests = {
     const settings = page.locator('[aria-label="Settings"]')
     await page.getByRole('button', { name: /^Blank/ }).click()
     await button(page, 'Add Into the TV scene').click()
-    await settings.getByLabel('Upload clip or picture').setInputFiles(join(dir, 'clip.mp4'))
+    // The file it came from is gone a moment later; the studio has its own copy.
+    const lent = join(dir, 'lent.mp4'); copyFileSync(join(dir, 'clip.mp4'), lent)
+    await settings.getByLabel('Upload clip or picture').setInputFiles(lent)
+    await page.getByTestId('trim').waitFor(); await page.waitForTimeout(800); rmSync(lent)
     const bar = page.getByTestId('trim').locator('div.cursor-ew-resize')
     await bar.waitFor()
     await page.getByLabel('Start of the clip').fill('0')

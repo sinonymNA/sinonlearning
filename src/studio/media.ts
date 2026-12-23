@@ -79,9 +79,14 @@ function measure(url: string, type: MediaItem["type"]): Promise<{ aspect?: numbe
   });
 }
 
-export async function addMedia(blob: Blob, name: string, more: Partial<MediaItem> = {}): Promise<MediaItem> {
-  const type = kindOf(blob.type, name);
+const HOLD = 100e6; // bytes that may be copied in one go
+export async function addMedia(given: Blob, name: string, more: Partial<MediaItem> = {}): Promise<MediaItem> {
+  const type = kindOf(given.type, name);
   if (!type) throw new Error(`${name} is not a picture, video or sound file.`);
+  // A copy of its own from the start: the file it came from may be moved, renamed
+  // or saved over, and a film must not stop because of that. (A private window
+  // stores only a link to the file, so what comes back from storage is not enough.)
+  const blob = given instanceof File && given.size < HOLD ? new Blob([await given.arrayBuffer()], { type: given.type }) : given;
   const id = Math.random().toString(36).slice(2, 11);
   const url = URL.createObjectURL(blob);
   urls.set(id, url);
@@ -89,6 +94,13 @@ export async function addMedia(blob: Blob, name: string, more: Partial<MediaItem
   if (db) {
     try {
       await files.use("media", "readwrite", (s) => s.put(item));
+      // One too large for that is read from storage from here on.
+      const kept = blob !== given ? undefined : await files.use<MediaItem | undefined>("media", "readonly", (s) => s.get(id)).catch(() => undefined);
+      if (kept?.blob?.size === blob.size) {
+        item.blob = kept.blob;
+        urls.set(id, URL.createObjectURL(kept.blob));
+        URL.revokeObjectURL(url);
+      }
     } catch (e) {
       publish([item, ...items]);
       throw new Error(`${name} works for now, but this browser ${isFull(e) ? "is out of space" : "would not store it"}, so it will be gone after a reload.`);

@@ -115,6 +115,9 @@ export async function exportSlides(sb: Storyboard, onSlide: (n: number, of: numb
   return (await deck.write({ outputType: "blob" })) as Blob;
 }
 
+// What a stopped export says when it was a clip or a voice that could not be read.
+const plainly = (e: unknown) => (e instanceof Error && /Extracting (frame|audio)/.test(e.message) ? new Error("one of your clips or recordings could not be read. Reload the page and try again. If it stops at the same place, take that clip out and add it once more.") : e);
+
 export async function exportVideo(
   storyboard: Storyboard,
   { format, scale, silent = false, signal, onProgress }: { format: Format; scale: number; silent?: boolean; signal: AbortSignal; onProgress: (p: number) => void },
@@ -137,6 +140,8 @@ export async function exportVideo(
       onProgress: (p) => onProgress(p.progress),
     });
     return await getBlob();
+  } catch (e) {
+    throw plainly(e);
   } finally {
     table.size = 1;
   }
