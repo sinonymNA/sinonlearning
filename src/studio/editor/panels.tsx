@@ -13,7 +13,9 @@ import { notesFor } from "../notes";
 import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
-import { layoutPrompt, partnerPrompt, planFor } from "../prompt";
+import { layoutPrompt, partnerPrompt, picturesFor, planFor } from "../prompt";
+import { linkIn, linksOf } from "../links";
+import { readAnswer } from "../mend";
 import { withLook, withOwnLook } from "../actions";
 import { lookFrom, themeOf } from "../look";
 import { pixelsOf } from "./pixels";
@@ -122,10 +124,13 @@ export function AddPanel() {
 
 // Turns pasted text into an episode. A chatbot's answer arrives as a
 // storyboard, which this recognises too.
-export function readScript(text: string): { board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string } {
-  if (/^\s*(```|\{)/.test(text) || /"scenes"\s*:/.test(text)) {
-    const res = readStoryboard(text);
-    return res.ok ? { board: res.storyboard, title: res.storyboard.meta.title, scenes: res.storyboard.scenes } : { title: "", scenes: [], error: res.errors[0] };
+export function readScript(text: string): { board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string; word?: string } {
+  if (/[“”"]\s*scenes\s*[“”"]\s*:/.test(text) || /^\s*(```|\{)/.test(text)) {
+    const res = readAnswer(text);
+    if (!res.ok) return { title: "", scenes: [], error: res.error };
+    const { storyboard: board, mended } = res, links = linksOf(board).length;
+    const word = [links && `Fetching ${links} picture${links > 1 ? "s" : ""}.`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`].filter(Boolean).join(" ");
+    return { board, title: board.meta.title, scenes: board.scenes, word: word || undefined };
   }
   const { title, scenes } = scriptToScenes(text, countryList());
   return scenes.length ? { title, scenes } : { title: "", scenes: [], error: "Write or paste a few sentences first." };
@@ -141,18 +146,23 @@ function Copy({ label, text }: { label: string; text: string }) {
     </>
   );
 }
-// Turns any chatbot into someone who teaches the story, asks questions and checks facts.
+// The way from what somebody knows to an episode, with a chatbot for the legwork.
+const way = ["You say what you already know", "It writes a reading that fills your gaps", "You tell the story out loud, like in class", "It asks what you want, and you send picture links", "You get your script as a file to paste here"];
 export function PartnerPrompt() {
   const [topic, setTopic] = useState("");
-  const [minutes, setMinutes] = useState(3);
+  const [minutes, setMinutes] = useState(4);
   const plan = planFor(minutes);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
+      <ol className="space-y-1">
+        {way.map((w, i) => (
+          <li key={w} className="flex items-start gap-2 text-[13px] leading-snug"><span aria-hidden className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#F0E8DA] text-[11px] font-bold">{i + 1}</span>{w}</li>
+        ))}
+      </ol>
       <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={setTopic} />
       <NumberField label="Length of the video, in minutes" value={minutes} min={0.5} max={20} step={0.5} onChange={setMinutes} />
-      <p className={note}>For {plan.length} you write about {plan.words.toLocaleString("en-US")} words. First you read a chapter of about {plan.chapter.toLocaleString("en-US")}.</p>
-      <Copy label="Copy: research partner" text={partnerPrompt(topic, minutes)} />
-      <p className={note}>Paste it into any chatbot. It teaches you the story as a pop history chapter, has you tell it back, then points to sources and checks your facts. It is told not to write the script, because that part is yours.</p>
+      <Copy label="Copy the chatbot prompt" text={partnerPrompt(topic, minutes)} />
+      <p className={note}>Paste it into any chatbot. For {plan.length} you tell about {plan.words.toLocaleString("en-US")} words of story and pick about {picturesFor(minutes)} pictures. The words stay yours: it only tidies them.</p>
     </div>
   );
 }
@@ -191,15 +201,18 @@ export function ScriptPanel() {
     if (replace) {
       update((x) => (got.board ? { ...got.board, meta: { ...x.meta, title: got.board.meta.title } } : { ...x, scenes: got.scenes }));
       select(got.scenes[0].id, null, false);
-      say("Episode replaced. Undo brings the old one back.");
-    } else addScenes(got.scenes);
+      say(`Episode replaced. Undo brings the old one back. ${got.word ?? ""}`.trim());
+    } else {
+      addScenes(got.scenes);
+      if (got.word) say(got.word);
+    }
     setText("");
   }
   return (
     <>
       {reading && <Teleprompter onClose={() => setReading(false)} />}
       <Section title="Paste a script">
-        <TextField label="Script" rows={6} value={text} placeholder={"One paragraph per scene. Places, numbers, dates and quotes become maps, charts, timelines and quote cards."} onChange={setText} />
+        <TextField label="Script" rows={6} value={text} placeholder={"One paragraph per scene, or a chatbot's whole answer. Places, numbers, dates and quotes become maps, charts, timelines and quote cards."} onChange={setText} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primary} disabled={!text.trim()} onClick={() => make(false)}>Add as scenes</button>
           <button type="button" className={button} disabled={!text.trim()} onClick={() => make(true)}>Replace episode</button>
@@ -208,7 +221,7 @@ export function ScriptPanel() {
       <Section title="Work with a chatbot" open={false}>
         <PartnerPrompt />
         <Copy label="Copy: lay out my script" text={layoutPrompt(text || sb.scenes.map((s) => s.narrationText.trim()).filter(Boolean).join("\n\n"))} />
-        <p className={note}>The second one hands over your finished script and asks for scenes, with your words left exactly as they are. Paste the answer above.</p>
+        <p className={note}>Already have a finished script? The second one asks only for scenes, with your words left exactly as they are. Paste either answer above.</p>
       </Section>
       <Section title="Narration">
         <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>
@@ -227,7 +240,7 @@ export function ScriptPanel() {
 }
 
 export function MediaPanel() {
-  const { placeMedia: place, addFiles, say, sb, hunt } = useStudio();
+  const { placeMedia: place, addFiles, addLink, fetching, say, sb, hunt } = useStudio();
   const items = useLibrary();
   const [words, setWords] = useState(hunt?.words ?? "");
   const [found, setFound] = useState<FreePicture[] | null>(null);
@@ -241,6 +254,8 @@ export function MediaPanel() {
   useEffect(() => () => search.current?.abort(), []);
   async function go(from = where) {
     if (!words.trim()) return;
+    const link = linkIn(words);
+    if (link) return void addLink(link).then(() => setWords(""));
     search.current?.abort();
     const mine = (search.current = new AbortController());
     setBusy("search");
@@ -281,7 +296,7 @@ export function MediaPanel() {
     <>
       <Section title="Yours">
         <FileButton label="Upload pictures and clips" accept="image/*,video/*" multiple className={primary + " w-full"} onFiles={(f) => void addFiles(f)}><Upload size={15} /> Upload</FileButton>
-        <p className={note}>Or drop files anywhere, or paste a picture you copied. Several at once become a scene each. They stay in this browser.</p>
+        <p className={note}>Or drop files anywhere, or paste a picture or the link to one, which is fetched from its own site. Several at once become a scene each. They stay in this browser.</p>
         <div className="grid grid-cols-2 gap-2">
           {seen.map((m) => (
             <div key={m.id} className="group relative">
@@ -303,8 +318,9 @@ export function MediaPanel() {
         <ChoiceField label="Look in" value={where} options={[["museums", "Museums"], ["commons", "Wikimedia"]]} onChange={(v) => { setWhere(v); setFound(null); if (words.trim()) void go(v); }} />
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void go(); }}>
           <TextField label={where === "museums" ? "Search the Smithsonian" : "Search Wikimedia Commons"} value={words} placeholder={where === "museums" ? "Andrew Jackson" : "Tokugawa Osaka print"} onChange={setWords} />
-          <button type="submit" aria-label="Search" className={button + " !px-2.5 !py-2"} disabled={busy === "search"}><Search size={15} /></button>
+          <button type="submit" aria-label="Search" className={button + " !px-2.5 !py-2"} disabled={busy === "search" || fetching > 0}><Search size={15} /></button>
         </form>
+        {fetching > 0 && <p role="status" className={note}>Fetching {fetching} picture{fetching > 1 ? "s" : ""}…</p>}
         <p className={note}>{where === "museums" ? "43,000 portraits, prints, coins, stamps and objects, all free to use. The search happens on this page; the pictures come from the Smithsonian." : "Only reusable pictures are shown. Your search words go to Wikimedia."} The credit is filled in for you.</p>
         {found && !found.length && <p className={note}>Nothing free was found. Try fewer words, or the object&apos;s museum name.</p>}
         <div ref={results} className="grid scroll-mt-2 grid-cols-2 gap-2">

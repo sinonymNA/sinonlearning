@@ -61,6 +61,23 @@ export function pictureOf([title, maker, date, museum, id, page]: Row): FreePict
   };
 }
 
+// The object a Smithsonian link is about: the picture's own address has its
+// number in it, and an object's page ends in the number or name kept here.
+export function rowOfLink(rows: Row[], link: string): Row | null {
+  let url = link;
+  try { url = decodeURIComponent(link); } catch {}
+  if (!/^https?:\/\/(?:[\w-]+\.)*si\.edu\/|^https?:\/\/n2t\.net\/ark:\/65665\//i.test(url)) return null;
+  const id = /[?&]id=([\w.-]+)/.exec(url)?.[1] ?? "", bare = url.split("#")[0].replace(/\/$/, "").toLowerCase();
+  return rows.find((r) => id === `${museums[r[3]].code}-${r[4]}`)
+    ?? rows.find((r) => {
+      const page = r[5].toLowerCase(), m = museums[r[3]].code;
+      if (page.startsWith("https:")) return bare === page.replace(/\/$/, "");
+      // Art is known by a plain number, which means nothing on another museum's pages.
+      if (m === "SAAM") return /americanart\.si\.edu/.test(bare) && new RegExp(`[-/=]${page}$`).test(bare);
+      return m === "NASM" || m === "NMAH" ? bare.endsWith(page) : bare.endsWith(`_${page}`);
+    }) ?? null;
+}
+
 let loading: Promise<Row[]> | null = null;
 const load = () =>
   (loading ??= fetch("/studio/museum.json").then((r) => {
@@ -71,3 +88,9 @@ const load = () =>
     throw e;
   }));
 export const searchMuseums = async (words: string) => searchRows(await load(), words).map(pictureOf);
+export async function museumByLink(link: string): Promise<FreePicture | null> {
+  if (!/\bsi\.edu\/|\/ark:\/65665\//i.test(link)) return null;
+  const row = rowOfLink(await load(), link);
+  if (!row) throw new Error("That one is not in the studio's list of free Smithsonian pictures. Look for it in Media, under Museums.");
+  return pictureOf(row);
+}

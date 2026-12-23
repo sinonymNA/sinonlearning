@@ -158,5 +158,16 @@ export function fitTake(s: Scene, voiceUrl: string, seconds: number, speech?: [n
   const layers = s.layers.map((l) => ({ ...l, start: Math.min(l.start, Math.max(0, length - 1)), end: l.end !== undefined && l.end >= length ? undefined : l.end }));
   const taken: Scene = { ...s, voiceBy: undefined, voiceUrl, voiceSeconds: seconds || undefined, speech, durationInSeconds: length, layers, shots: s.shots.map((c) => ({ ...c, at: Math.min(c.at, Math.max(0, length - 0.8)) })) };
   const words = narrationTimes(taken);
+  // Until now the pace was a guess. What was timed by it, such as a circle or a
+  // close-up, moves with the words it was timed to; the opening stays put.
+  if (!s.voiceUrl && old.length === words.length && old.length) {
+    const moved = (at: number) => {
+      if (at < 0.6) return at;
+      const i = old.reduce((m, w, k) => (Math.abs(w.from - at) < Math.abs(old[m].from - at) ? k : m), 0);
+      return tidy(Math.min(Math.max(0, length - 0.8), Math.max(0, at + words[i].from - old[i].from)));
+    };
+    taken.layers = taken.layers.map((l, i) => ({ ...l, start: moved(s.layers[i].start) }));
+    taken.shots = taken.shots.map((c, i) => ({ ...c, at: moved(s.shots[i].at) }));
+  }
   return landOnWords(line >= 0 && words[line] ? { ...taken, hushAt: tidy(words[line].from) } : taken);
 }

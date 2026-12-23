@@ -5,6 +5,7 @@ import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
 import { fieldAt } from "./battle.ts";
 import { creditOf } from "./credits.ts";
+import { isLink } from "./media.ts";
 import { oldMap, outOfTime, sceneYears, storyAt, yearsIn } from "./era.ts";
 import { momentsOf } from "./moments.ts";
 import { musicPlan } from "./music.ts";
@@ -28,7 +29,7 @@ function beats(s: Scene): number[] {
   return [0, ...own, ...more, ...ends, s.durationInSeconds].map((t) => Math.min(t, s.durationInSeconds)).sort((x, y) => x - y);
 }
 // Every picture in a scene, with where it came from.
-function pictures(s: Scene): { name: string; credit: string }[] {
+function pictures(s: Scene): { url: string; name: string; credit: string }[] {
   const all = [
     ...("mediaUrl" in s && s.mediaUrl ? [{ url: s.mediaUrl, name: s.mediaName, credit: s.type === "framedClip" || s.type === "dive" || s.type === "document" ? s.sourceLabel : "" }] : []),
     ...(s.type === "photos" ? s.items.map((p) => ({ url: p.mediaUrl, name: p.mediaName, credit: p.credit ?? "" })) : []),
@@ -36,7 +37,7 @@ function pictures(s: Scene): { name: string; credit: string }[] {
     ...(s.type === "timeline" ? s.events.map((e) => ({ url: e.mediaUrl ?? "", name: "", credit: "" })) : []),
     ...s.layers.flatMap((l) => (l.kind === "image" ? [{ url: l.mediaUrl, name: l.mediaName, credit: "" }] : [])),
   ];
-  return all.filter((p) => p.url).map((p) => ({ name: (cutoutOf(p.url)?.name ?? p.name ?? "").replace(/\.\w{2,5}$/, ""), credit: p.credit || (creditOf(p.url) ?? "") }));
+  return all.filter((p) => p.url).map((p) => ({ url: p.url, name: (cutoutOf(p.url)?.name ?? p.name ?? "").replace(/\.\w{2,5}$/, ""), credit: p.credit || (creditOf(p.url) ?? "") }));
 }
 const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video"; // a clip supplies its own change
 
@@ -52,6 +53,7 @@ export function notesFor(sb: Storyboard): Note[] {
   if (scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
 
   scenes.forEach((s, i) => {
+    for (const p of pictures(s)) if (isLink(p.url)) add(s, "Missing", `${p.name ? `“${p.name}”` : "A picture"} is still only a link to ${/^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(p.url)?.[1] ?? "a site"}. Open it, save the picture, and drop it on this scene.`);
     if (s.type === "versus" && s.layout === "bars" && !comparable(s.left.value, s.right.value)) add(s, "Proof", "These cannot be drawn to scale. Give both sides a number of the same thing, or pick another arrangement.");
     if (s.type === "versus" && s.layout === "reveal" && !(s.left.mediaUrl && s.right.mediaUrl)) add(s, "Missing", "Then and now needs two pictures, ideally taken from the same spot.");
     if (s.type === "versus" && s.layout === "tape" && !s.rows.length) add(s, "Missing", "The tale of the tape has no rows yet.");

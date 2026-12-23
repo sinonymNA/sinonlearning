@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { isFull, keep } from "./keep.ts";
 import { upToDate, type Storyboard } from "./schema.ts";
 
-export type MediaItem = { id: string; name: string; type: "image" | "video" | "audio"; blob: Blob; added: number; aspect?: number; seconds?: number; credit?: string };
+export type MediaItem = { id: string; name: string; type: "image" | "video" | "audio"; blob: Blob; added: number; aspect?: number; seconds?: number; credit?: string; from?: string };
 export type Project = { id: string; updated: number; storyboard: Storyboard };
 
 let items: MediaItem[] = [];
@@ -107,10 +107,14 @@ export async function removeMedia(id: string) {
 }
 
 export const refOf = (m: MediaItem) => "media:" + m.id;
+export const itemFrom = (link: string) => items.find((m) => m.from === link); // brought in from this address before
 export const itemOf = (url: string | undefined) => (url?.startsWith("media:") ? items.find((m) => m.id === url.slice(6)) : undefined);
-// An address the page can load, or "" when the file is not in this browser.
+// An address the page can load, or "" when the file is not in this browser. A
+// link to another site is not played from there: it is brought in first (links.ts),
+// or the picture would be missing from the exported video.
 export const playable = (url: string | undefined) =>
-  !url || url.startsWith("blob:") ? "" : url.startsWith("media:") ? (urls.get(url.slice(6)) ?? "") : url;
+  !url || /^(blob|https?):/i.test(url) ? "" : url.startsWith("media:") ? (urls.get(url.slice(6)) ?? "") : url;
+export const isLink = (url: string | undefined) => /^https?:\/\//i.test(url ?? "");
 export const isMissing = (url: string | undefined) => !!url && !playable(url);
 
 // The words and settings of the last episode that would not save, in the small

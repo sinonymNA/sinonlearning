@@ -4,7 +4,7 @@
 export type FreePicture = { id: string; title: string; thumb: string; full: string; spare?: string; page: string; credit: string; licence: string };
 
 type Field = { value?: string };
-type Info = { url: string; thumburl?: string; width: number; mime: string; descriptionurl: string; extmetadata?: Record<string, Field> };
+type Info = { url: string; thumburl?: string; width: number; size?: number; mime: string; descriptionurl: string; extmetadata?: Record<string, Field> };
 const strip = (html = "") => new DOMParser().parseFromString(html, "text/html").body.textContent!.replace(/\s+/g, " ").trim();
 const FREE = /^(public domain|pd|cc0|cc[- ]by(?:[- ]sa)?[- ]\d|no restrictions)/i;
 
@@ -30,9 +30,29 @@ export async function searchCommons(words: string, signal?: AbortSignal): Promis
     });
 }
 
+// One file by its name. Whatever its licence, somebody chose it, and the
+// credit says what the licence is.
+export async function commonsFile(title: string, signal?: AbortSignal): Promise<FreePicture | null> {
+  const q = new URLSearchParams({
+    action: "query", format: "json", origin: "*", titles: `File:${title}`, redirects: "1",
+    prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1920", iiextmetadatafilter: "LicenseShortName|Artist",
+  });
+  const res = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { signal });
+  if (!res.ok) throw new Error(`Wikimedia answered ${res.status}.`);
+  const json = (await res.json()) as { query?: { pages?: Record<string, { pageid?: number; title: string; imageinfo?: Info[] }> } };
+  const p = Object.values(json.query?.pages ?? {})[0], i = p?.imageinfo?.[0];
+  if (!i) return null;
+  if (/^video\//.test(i.mime) && (i.size ?? 0) > 120e6) throw new Error("That film is too large to bring in. Save a shorter piece of it by hand.");
+  // The original when it is a size to use, and Wikimedia's own copy when it is a scan too large or a kind browsers do not draw.
+  const whole = /^video\/(webm|mp4)$/.test(i.mime) || (/^image\/(jpeg|png|webp|gif)$/.test(i.mime) && i.width <= 1920);
+  const clean = p.title.replace(/^File:/, "").replace(/_/g, " "), name = /^image\/(png|svg)/.test(i.mime) ? clean.replace(/\.\w+$/, ".png") : clean.replace(/\.\w+$/, "");
+  const licence = strip(i.extmetadata?.LicenseShortName?.value), artist = strip(i.extmetadata?.Artist?.value).slice(0, 60);
+  return { id: String(p.pageid ?? title), title: name, thumb: i.thumburl ?? i.url, full: whole ? i.url : (i.thumburl ?? i.url), page: i.descriptionurl, licence, credit: [artist, licence, "Wikimedia Commons"].filter(Boolean).join(", ") };
+}
+
 // Museums keep pictures far larger than any video needs.
 const MOST = 2400;
-async function shrink(blob: Blob): Promise<Blob> {
+export async function shrink(blob: Blob): Promise<Blob> {
   const img = await createImageBitmap(blob).catch(() => null);
   if (!img) return blob;
   const k = MOST / Math.max(img.width, img.height);
@@ -52,6 +72,7 @@ export async function fetchPicture(p: FreePicture): Promise<{ blob: Blob; name: 
     const res = url ? await fetch(url).catch(() => null) : null;
     const blob = res?.ok ? await res.blob().catch(() => null) : null;
     if (blob && /^image\//.test(blob.type)) return { blob: await shrink(blob), name: p.title.slice(0, 80) };
+    if (blob && /^video\//.test(blob.type)) return { blob, name: p.title.slice(0, 80) };
   }
   throw new Error("That picture would not download. Open its page and save it by hand.");
 }

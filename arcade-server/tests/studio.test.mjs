@@ -254,14 +254,14 @@ Then, one cold morning, nobody came to bid.`;
 test("the chatbot prompt shows a storyboard this page can open", () => {
   const res = parseStoryboard(JSON.parse(JSON.stringify(promptExample)));
   assert.ok(res.ok, res.errors?.join());
-  // The research prompt asks for facts and sources and leaves the writing to the teller.
+  // The chatbot teaches, asks and tidies, and leaves the telling to the teller.
   assert.ok(partnerPrompt("Silk Road").includes("Silk Road"));
   assert.ok(/source/i.test(partnerPrompt("Silk Road")));
-  // It teaches first, for a video of the length asked for, and still leaves the script alone.
+  // It is briefed for a video of the length asked for.
   const half = partnerPrompt("Silk Road", 0.5), ten = partnerPrompt("Silk Road", 10);
   assert.ok(half.includes("30 seconds") && half.includes("one main idea") && half.includes("about 80 words"));
   assert.ok(ten.includes("10 minutes") && ten.includes("about 1560 words") && ten.includes("in parts"));
-  for (const p of [half, ten]) { assert.ok(/chapter/.test(p) && /Do not write a script/.test(p) && /Never invent/.test(p) && !/undefined|NaN/.test(p)); for (const b of beats) assert.ok(p.includes(b.ask)); }
+  for (const p of [half, ten]) { assert.ok(/chapter/.test(p) && /My telling is the script/.test(p) && /Never invent/.test(p) && !/undefined|NaN/.test(p)); }
   for (let m = 0.5; m <= 20; m += 0.5) { const p = planFor(m); assert.ok(p.chapter >= 1000 && p.chapter <= 4000 && p.ideas >= 1 && p.words > 0); }
   // The layout prompt carries the script whole.
   assert.ok(layoutPrompt("My own words.").includes("My own words."));

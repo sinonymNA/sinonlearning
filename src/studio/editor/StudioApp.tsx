@@ -6,6 +6,7 @@ import { GraduationCap, ArrowLeft, Braces, Check, ChevronDown, ChevronLeft, Chev
 import { newId, parseStoryboard, type Storyboard } from "../schema";
 import { loadWorld } from "../geo";
 import { loadStudioFonts } from "../exportVideo";
+import { linkIn } from "../links";
 import { listProjects, openLibrary, saveProject, useLibrary, type Project } from "../media";
 import { button, iconButton, lime } from "./fields";
 import { LayerInspector, SceneInspector } from "./forms";
@@ -82,15 +83,17 @@ export default function StudioApp() {
       await refresh();
     })();
   }, []);
-  function begin(storyboard: Storyboard) {
+  const [hello, setHello] = useState<string>();
+  function begin(storyboard: Storyboard, word?: string) {
     const p: Project = { id: newId("episode"), updated: Date.now(), storyboard };
     saveProject(p).catch(() => setSaved(false));
+    setHello(word);
     setOpen(p);
   }
   if (!projects) return <main className="flex h-dvh items-center justify-center bg-[#FAF6EE] font-semibold text-[#2B2119]">Opening your studio…</main>;
-  if (!open) return <Home projects={projects} saved={saved} onOpen={setOpen} onNew={begin} onGone={() => void refresh()} />;
+  if (!open) return <Home projects={projects} saved={saved} onOpen={(p) => { setHello(undefined); setOpen(p); }} onNew={begin} onGone={() => void refresh()} />;
   return (
-    <StudioProvider key={open.id} id={open.id} first={open.storyboard}>
+    <StudioProvider key={open.id} id={open.id} first={open.storyboard} hello={hello}>
       <Editor id={open.id} onNew={begin} onHome={() => void refresh().then(() => setOpen(null))} />
     </StudioProvider>
   );
@@ -146,9 +149,15 @@ function Editor({ id, onHome, onNew }: { id: string; onHome: () => void; onNew: 
     };
     const paste = (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])];
-      if (!files.length) return;
+      // A copied link to a picture works like the picture.
+      const words = e.clipboardData?.getData("text/plain").trim() ?? "", link = /\s/.test(words) ? "" : linkIn(words);
+      if (!files.length && (!link || typing(e))) return;
       e.preventDefault();
-      void live.current.addFiles(files);
+      if (files.length) void live.current.addFiles(files);
+      else {
+        live.current.say("Fetching that picture…");
+        void live.current.addLink(link);
+      }
     };
     addEventListener("keydown", key);
     addEventListener("paste", paste);

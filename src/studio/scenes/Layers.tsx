@@ -4,7 +4,7 @@ import { AbsoluteFill, Easing, Img, useCurrentFrame, useVideoConfig } from "remo
 import type { Halo, Layer, LayerOf } from "../schema";
 import { fontPairs, handFont } from "../themes";
 import { icons } from "../icons";
-import { playable } from "../media";
+import { isLink, playable } from "../media";
 import { dice, displayType, inkOn, lift, Paper, Picture, progress, smooth, Tape, usePop, useStyle } from "./shared";
 
 // Strokes for each hand-drawn mark, in a w by h box, in drawing order.
@@ -84,7 +84,7 @@ function ImageLayer({ l, w, h }: { l: LayerOf<"image">; w: number; h: number }) 
     <Picture src={src} type={l.mediaType} look={l.look} crop={l} flip={l.flip} startFrom={l.startFromSeconds} muted={l.muted} fit="cover" />
   ) : (
     <div style={{ position: "absolute", inset: 0, backgroundColor: t.contour, color: t.ink, fontFamily: f.text, fontSize: 26, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 12 }}>
-      {l.mediaName ? `${l.mediaName} is not in this browser` : "Choose a picture"}
+      {!l.mediaName || isLink(l.mediaUrl) ? "Waiting for a picture" : `${l.mediaName} is not in this browser`}
     </div>
   );
   if (l.style === "torn") return <Paper torn w={w} h={h} seed={w} pad={Math.max(8, w * 0.028)}>{picture}</Paper>;

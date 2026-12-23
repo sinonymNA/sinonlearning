@@ -14,14 +14,17 @@ import { followed } from "../scenes/follow";
 import type { Picking } from "./picking";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
+import { bringIn, linksOf, swapLinks } from "../links";
 import type { Snipping } from "./Scissors";
 import { addMedia, kindOf, playable, refOf, rescue, saveProject, type MediaItem } from "../media";
 
 type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
-type Action = { do: "set"; sb: Storyboard; key: string; at: number } | { do: "undo" } | { do: "redo" };
+type Action = { do: "set"; sb: Storyboard; key: string; at: number } | { do: "undo" } | { do: "redo" } | { do: "all"; f: (sb: Storyboard) => Storyboard };
 function reduce(h: History, a: Action): History {
   if (a.do === "undo") return h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], next: [h.now, ...h.next], key: "", at: 0 } : h;
   if (a.do === "redo") return h.next.length ? { past: [...h.past, h.now], now: h.next[0], next: h.next.slice(1), key: "", at: 0 } : h;
+  // Something true of every version, such as a picture that has arrived: no step of its own.
+  if (a.do === "all") return { ...h, past: h.past.map(a.f), now: a.f(h.now), next: h.next.map(a.f) };
   if (a.sb === h.now) return h;
   // Typing in one field, one drag, or one go at tapping along, is one step back.
   const same = a.key !== "" && a.key === h.key && (a.at - h.at < 900 || a.key.startsWith("tap"));
@@ -65,6 +68,9 @@ type Studio = {
   hunt: { words: string } | null; // what to look for in the free pictures
   find: (words: string) => void;
   say: (text: string, bad?: boolean) => void;
+  bringLinks: (again?: boolean) => void; // tries the picture links in the episode
+  addLink: (link: string) => Promise<void>; // a picture by its address, on this scene
+  fetching: number; // how many are on their way
   hush: () => void;
   undo: () => void;
   redo: () => void;
@@ -110,10 +116,10 @@ export function keepMakers(people: { role: string; name: string }[]) {
 // Scenes with a picture of their own.
 export const hasMain = (s: Scene): s is Extract<Scene, { mediaUrl: string }> => "mediaUrl" in s;
 
-export function StudioProvider({ id, first, children }: { id: string; first: Storyboard; children: ReactNode }) {
+export function StudioProvider({ id, first, hello, children }: { id: string; first: Storyboard; hello?: string; children: ReactNode }) {
   const [h, dispatch] = useReducer(reduce, { past: [], now: first, next: [], key: "", at: 0 });
   const [picked, setPicked] = useState<{ scene: string; layer: string | null }>({ scene: first.scenes[0].id, layer: null });
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(hello ? { text: hello } : null);
   const [savedAs, setSavedAs] = useState<Storyboard>(first);
   const [pinning, setPinning] = useState(false);
   const [aiming, setAiming] = useState<number | null>(null);
@@ -167,6 +173,41 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
     };
   }, [keepIt]);
 
+  // Links that a chatbot's answer came with, or that were typed in: each is
+  // tried once, and the picture takes the link's place in every version.
+  const [fetching, setFetching] = useState(0);
+  const tried = useRef(new Set<string>());
+  const bringLinks = useCallback((again = false) => {
+    if (again) tried.current.clear();
+    const links = linksOf(latest.current.sb).filter((l) => !tried.current.has(l));
+    if (!links.length) return;
+    links.forEach((l) => tried.current.add(l));
+    setFetching((n) => n + links.length);
+    void (async () => {
+      let wrong = "", came = 0;
+      await Promise.all(links.map(async (l) => {
+        try {
+          const got = new Map([[l, await bringIn(l)]]);
+          came++;
+          tried.current.delete(l); // it may come again, in a new version of the file
+          dispatch({ do: "all", f: (x) => swapLinks(x, got) });
+        } catch (e) {
+          wrong = (e as Error).message;
+        }
+        setFetching((n) => n - 1);
+      }));
+      const lost = links.length - came;
+      setNotice(lost
+        ? { bad: true, text: `${came ? `${came} picture${came > 1 ? "s" : ""} came in. ` : ""}${lost} link${lost > 1 ? "s" : ""} could not be copied. ${lost > 1 ? "" : wrong + " "}The Coach says which, and you can drop the picture in by hand.` }
+        : { text: `${came} picture${came > 1 ? "s" : ""} came in from ${came > 1 ? "their links" : "its link"}.` });
+    })();
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => bringLinks(), 700); // not while a link is still being typed
+    return () => clearTimeout(t);
+  }, [sb, bringLinks]);
+
+  const here = useRef<Studio | null>(null);
   const peeking = useRef<() => void>(() => {});
   useEffect(() => () => peeking.current(), []);
   const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
@@ -253,6 +294,17 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       // Several at once become one scene each, in order.
       else if (seen.length > 1)
         addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), aspect: m.aspect, mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
+    };
+    const addLink: Studio["addLink"] = async (link) => {
+      setFetching((n) => n + 1);
+      try {
+        const got = await bringIn(link);
+        (here.current ?? { placeMedia }).placeMedia(got); // on the episode as it is by now
+      } catch (e) {
+        say(`${(e as Error).message} Save the picture and drop it here instead.`, true);
+      } finally {
+        setFetching((n) => n - 1);
+      }
     };
     const peek: Studio["peek"] = (from, seconds) => {
       peeking.current();
@@ -368,7 +420,7 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
         peek(layer.start - 0.1, 1.9);
-      }, say, update, addScenes, addLayer, placeMedia, addFiles,
+      }, say, update, addScenes, addLayer, placeMedia, addFiles, addLink, bringLinks, fetching,
       saved: sb === savedAs,
       canUndo: h.past.length > 0,
       canRedo: h.next.length > 0,
@@ -418,7 +470,10 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say]);
+  }, [sb, scene, layer, notice, pinning, aiming, outline, sketch, unit, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching]);
+  useEffect(() => {
+    here.current = value;
+  });
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -140,6 +140,57 @@ const tests = {
     return 'script and chatbot answer become scenes, undo, bad JSON explained'
   },
 
+  // A chatbot's whole answer, mistakes and all, becomes an episode, and the
+  // links in it become pictures with their credits.
+  async process() {
+    const { page, errors, outside, close } = await open()
+    const settings = page.locator('[aria-label="Settings"]'), link = 'https://commons.wikimedia.org/wiki/File:Osaka_castle.png'
+    await button(page, 'I have a script').click()
+    await page.getByLabel('Your script').fill('Here is your file!\n```json\n' + JSON.stringify({ meta: { title: 'Two castles', score: 'curious' }, scenes: [
+      { type: 'title', durationInSeconds: 3, title: 'Two *castles*', narrationText: 'Who builds the same castle twice?' },
+      { type: 'framedClip', durationInSeconds: 2, frameStyle: 'gold', mediaUrl: `[the castle](${link})`, mediaName: 'The castle', caption: 'Osaka', narrationText: 'This one burned down, and they put it right back up again.', layers: [{ kind: 'text', font: 'hand', text: 'again!', x: 0.83, y: 0.2, when: 'back up again' }] },
+      { type: 'framedClip', durationInSeconds: 4, mediaUrl: 'https://example.com/lost.jpg', mediaName: 'The other one', narrationText: 'The other one is still a ruin.' },
+    ] }) + '\n```\nPaste that into the studio.')
+    await page.getByText('That is a storyboard file').waitFor()
+    await button(page, 'Make my storyboard').click()
+    await page.getByTestId('stage').waitFor()
+    await page.getByRole('status').or(page.getByRole('alert')).getByText('1 link could not be copied').first().waitFor()
+    let sb = await board(page)
+    const [, first, second] = sb.scenes
+    assert.match(first.mediaUrl, /^media:/)
+    assert.deepEqual([first.sourceLabel, first.frameStyle, first.mediaName], ['A Photographer, CC BY-SA 4.0, Wikimedia Commons', 'evidenceCard', 'The castle'])
+    assert.ok(first.durationInSeconds >= 5 && first.layers[0].start > 2.5, 'long enough for its words, and the note waits for its own')
+    assert.equal(second.mediaUrl, 'https://example.com/lost.jpg')
+    // The one that failed says so, and a link that works can be pasted on it.
+    await tool(page, 'Coach')
+    await page.getByRole('button', { name: /still only a link to example\.com/ }).click()
+    await settings.getByText('This picture is still a link').waitFor()
+    await tool(page, 'Media')
+    await button(page, 'Wikimedia').click()
+    await page.getByLabel('Search Wikimedia Commons').fill(link)
+    await button(page, 'Search').click()
+    await settings.getByText('This picture is still a link').waitFor({ state: 'detached' })
+    sb = await board(page)
+    assert.equal(sb.scenes[2].mediaUrl, sb.scenes[1].mediaUrl, 'the same picture is kept once')
+    // Undo gives back the link, never the first picture's.
+    await button(page, 'Undo').click()
+    sb = await board(page)
+    assert.match(sb.scenes[1].mediaUrl, /^media:/)
+    // Copied and pasted, with no field in sight.
+    await tool(page, 'Add')
+    await button(page, 'Add Clip scene').click()
+    await page.evaluate((l) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', l)
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, link)
+    await settings.getByLabel('Source').and(page.locator('input[value*="A Photographer"]')).waitFor()
+    assert.ok(outside.every((o) => /^https:\/\/((commons|upload)\.wikimedia\.org|example\.com)\//.test(o.url) || !/castle|Osaka/i.test(o.url + (o.body ?? ''))))
+    assert.deepEqual(errors, [])
+    await close()
+    return 'a chatbot answer with mistakes opens, links become credited pictures, a dead link is named and replaced'
+  },
+
   async editing() {
     const { page, errors, outside, close } = await open()
     await page.getByRole('button', { name: /^Blank/ }).click()
@@ -421,14 +472,14 @@ const tests = {
   async author() {
     const { page, errors, outside, close } = await open()
     assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1)
-    // The research partner is briefed for a topic and a length.
+    // The chatbot is briefed for a topic and a length.
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
     await page.getByLabel('Topic', { exact: true }).fill('Paper money')
     await page.getByLabel('Length of the video, in minutes').fill('5')
-    await page.getByText('For 5 minutes you write about 780 words').waitFor()
-    await button(page, 'Copy: research partner').click()
+    await page.getByText('For 5 minutes you tell about 780 words').waitFor()
+    await button(page, 'Copy the chatbot prompt').click()
     const brief = await page.evaluate(() => window.__copied)
-    for (const w of ['Paper money', '5 minutes long', 'about 780 words', 'four main ideas', 'Write a chapter']) assert.ok(brief.includes(w), w)
+    for (const w of ['Paper money', '5 minutes long', 'about 780 words', 'four main ideas', 'STEP 3. I TELL THE STORY']) assert.ok(brief.includes(w), w)
     await button(page, 'Museum walk look').click()
     const ask = page.locator('#beat')
     await ask.fill('Who had more railroads in the Civil War?')

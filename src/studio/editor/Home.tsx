@@ -61,7 +61,7 @@ function Builder({ answers, onChange }: { answers: Answers; onChange: (a: Answer
   );
 }
 
-export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard) => void; onGone: () => void }) {
+export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Project[]; saved: boolean; onOpen: (p: Project) => void; onNew: (sb: Storyboard, word?: string) => void; onGone: () => void }) {
   const wide = useWide();
   // Someone on a phone is most likely making a Short, a Reel or a TikTok.
   const [picked, setPicked] = useState<Meta["aspectRatio"] | null>(null);
@@ -90,7 +90,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
     const got = readScript(words);
     if (got.error) return setProblem(got.error);
     const board = got.board && !picked ? got.board : withAspect(got.board ?? boardFrom(got.title, got.scenes), shape);
-    onNew(/"theme"\s*:/.test(words) ? board : withLook(board, look));
+    onNew(/"theme"\s*:/.test(words) ? board : withLook(board, look), got.word);
   }
   async function open(f: File) {
     try {
@@ -120,7 +120,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
             </div>
             {mode === "paste" ? (
               <textarea aria-label="Your script" rows={8} value={script} onChange={(e) => { setScript(e.target.value); setProblem(""); }}
-                placeholder={"In 1637 one tulip bulb in Amsterdam cost as much as a house.\n\nThe flowers came from Constantinople…"}
+                placeholder={"Paste your script, or the whole file a chatbot made for you.\n\nIn 1637 one tulip bulb in Amsterdam cost as much as a house…"}
                 className="mt-4 w-full rounded-xl border-2 border-transparent bg-white p-4 text-base leading-relaxed lg:text-[15px] text-[#1F1A15] placeholder:text-[#7A6D5C] focus:border-[#F0BE4E] focus:outline-none" />
             ) : <Builder answers={answers} onChange={(a) => { setAnswers(a); setProblem(""); }} />}
             <h3 className="mb-2 mt-5 text-sm font-bold">The look</h3>
@@ -136,7 +136,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button type="button" className={lime + " !px-5 !py-2.5 !text-[15px] disabled:!opacity-70"} disabled={!words.trim()} onClick={start}><Clapperboard size={17} /> Make my storyboard</button>
-              <span className="text-xs text-[#DCCDB4]">{words.trim() ? `About ${Math.round(words.trim().split(/\s+/).length / 2.6)} seconds when you read it aloud.` : "Your words, set as scenes. No AI is used."}</span>
+              <span className="text-xs text-[#DCCDB4]">{/"scenes"\s*:/.test(words) ? "That is a storyboard file. Its scenes open as they are." : words.trim() ? `About ${Math.round(words.trim().split(/\s+/).length / 2.6)} seconds when you read it aloud.` : "Your words, set as scenes. No AI is used."}</span>
             </div>
             {problem && <p role="alert" className="mt-3 text-sm text-[#FFB4AE]">{problem}</p>}
           </div>
@@ -145,7 +145,7 @@ export function Home({ projects, saved, onOpen, onNew, onGone }: { projects: Pro
               <SceneStill scene={sample.scenes[0]} meta={sample.meta} width={shape === "9:16" ? 214 : shape === "1:1" ? 330 : 380} />
             </div>
             <div className="rounded-2xl bg-white p-5 text-[#1F1A15]">
-              <h3 className="mb-1 text-sm font-bold">Want a research partner?</h3>
+              <h3 className="mb-1 text-sm font-bold">Make it with a chatbot</h3>
               <PartnerPrompt />
             </div>
           </div>

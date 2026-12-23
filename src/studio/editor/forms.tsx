@@ -5,7 +5,7 @@ import { effects, halos, transitions, looks, versusLayouts, type Effect, type La
 import { worldNow } from "../geo";
 import { searchPlaces, type CountryInfo } from "../places";
 import { readingTime } from "../script";
-import { addMedia, isMissing, itemOf, playable, refOf } from "../media";
+import { addMedia, isLink, isMissing, itemOf, playable, refOf } from "../media";
 import { cutOut } from "../cutout";
 import { creditOf, creditsOf } from "../credits";
 import { comparable, isNote, wanted } from "../type";
@@ -68,6 +68,20 @@ export function PlaceFinder({ label, onPick }: { label: string; onPick: (p: Retu
   );
 }
 
+// Why there is no picture: its file is on another computer, or it is a link
+// that has not been, or could not be, copied.
+function Missing({ url, name }: { url: string; name?: string }) {
+  const { fetching, bringLinks } = useStudio();
+  if (!isMissing(url)) return null;
+  if (!isLink(url)) return <p className={warn}>{name ?? "This file"} is not in this browser. Add it again.</p>;
+  if (fetching) return <p role="status" className={note}>Fetching the picture…</p>;
+  return (
+    <p className={warn}>
+      This picture is still a link. <a href={url} target="_blank" rel="noreferrer" className="font-semibold underline">Open it</a>, save the picture and drop it here, or <button type="button" className="min-h-10 cursor-pointer font-semibold underline lg:min-h-0" onClick={() => bringLinks(true)}>try again</button>.
+    </p>
+  );
+}
+
 // The picture or clip a scene is built around.
 export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
   const { addMain, setScene } = useMain();
@@ -92,7 +106,7 @@ export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string 
           {src && scene.mediaType !== "video" && <button type="button" className={button} onClick={() => { player.current?.pause(); setSnipping({ url: scene.mediaUrl, name: scene.mediaName ?? "Picture", credit: creditOf(scene.mediaUrl) }); }}><SquareScissors size={14} /> Cut someone out</button>}
         </div>
       </div>
-      {isMissing(scene.mediaUrl) && <p className={warn}>{scene.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
+      <Missing url={scene.mediaUrl} name={scene.mediaName} />
       {!has && <button type="button" className={button} onClick={() => find(ask)}><Search size={14} /> {ask ? `Find ${ask.length > 26 ? ask.slice(0, 25).trim() + "…" : ask}` : "Find a free picture"}</button>}
       {!has && <p className={note}>{ask ? "This note is for you. It is never shown in the video." : "Or drop a file on the video, or paste a picture."}</p>}
     </div>
@@ -735,7 +749,7 @@ export function LayerInspector({ layer: l }: { layer: Layer }) {
       {l.kind === "image" && (
         <>
           <Section title="Picture">
-            {isMissing(l.mediaUrl) && <p className={warn}>{l.mediaName ?? "This file"} is not in this browser. Add it again.</p>}
+            <Missing url={l.mediaUrl} name={l.mediaName} />
             <ChoiceField label="Frame" value={l.style} options={[["plain", "None"], ["print", "Taped print"], ["polaroid", "Polaroid"], ["torn", "Torn paper"], ["frame", "Hung or pinned up"], ["circle", "Circle"]]} onChange={(style) => set({ style, ...(style === "circle" ? { aspect: 1 } : {}) })} />
             <SelectField label="Colour" value={l.look} options={lookOptions} onChange={(look) => set({ look })} />
             <div className="flex gap-4">
