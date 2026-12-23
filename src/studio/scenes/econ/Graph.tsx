@@ -11,6 +11,7 @@ import { show } from "../../econ/units";
 import type { FontPair } from "../../themes";
 import { smallWidth } from "../../type";
 import { standOut } from "../shared";
+import { Sheet } from "../Sheet";
 import { Flip, lerp, lineOf, Patterns, soft, span, useEcon, Words } from "./bits";
 
 export const axisSay = (v: number, a: Axis, code: string) => show(of(Math.round(v * 1e6) / 1e6), a.unit === "money" ? { dims: { [code]: 1 }, kind: "plain" } : { dims: {}, kind: a.unit === "percent" ? "percent" : "plain" }, { code, exact: false });
@@ -121,7 +122,7 @@ export function GraphObject({ st, W, H }: { st: State; W: number; H: number; ent
   const gapText = target?.gap ? `${target.gap > 0 ? "Shortage" : "Surplus"} ${sayX(Math.abs(target.gap))}` : "", below = (target?.gap ?? 0) > 0;
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         <Patterns id={id}><clipPath id={`c-${id}`}><rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} /></clipPath></Patterns>
         <g opacity={frame}>
           {ticksX.map((v) => <path key={v} d={`M${px(v)} ${y1}V${y1 + 12 * u}`} stroke={theme.ink} strokeWidth={sw * 0.8} />)}
@@ -141,7 +142,7 @@ export function GraphObject({ st, W, H }: { st: State; W: number; H: number; ent
         {g.arrows && gap && ghost && m?.free && !shifts.length && opened > 0.4 && <>{along(now.runs.get(g.demand), m.free[0], gap.d, "along-d")}{along(now.runs.get(g.supply), m.free[0], gap.s, "along-s")}</>}
         {g.arrows && ghost && shifts.map((c) => { const old = ghost.runs.get(c.id)!, cur = now.runs.get(c.id)!, both = old.pts.map((q, i) => [q, cur.pts[i]] as const).filter(([q, r]) => r && [q, r].every((v) => inX(v[0]) && inY(v[1]))); if (!both.length) return null; const pick = both[Math.floor(both.length * (c.id === g.supply ? 0.8 : 0.8))]; return arrow(at(pick[0]), at(pick[1]), `shift-${c.id}`, faded); })}
         {dots.map((d, i) => d.seen > 0 && <circle key={i} cx={d.p[0]} cy={d.p[1]} r={13 * u * Math.min(1, 0.4 + d.seen * 0.6)} fill={d.hollow ? theme.bg : theme.ink} stroke={theme.ink} strokeWidth={sw} opacity={d.seen} />)}
-      </svg>
+      </Sheet>
       {g.title && <Words x={0} y={head * 0.42} size={46 * u} weight={800} room={W} opacity={frame}>{books.text(g.title, st.to.scenario)}</Words>}
       <Words x={0} y={y0 - 52 * u} size={small} weight={700} opacity={frame} room={x1}>{g.up.name}</Words>
       <Words x={x1 + 16 * u} y={y1 + 98 * u} size={small} weight={700} align="right" opacity={frame} room={x1}>{g.across.name}</Words>
@@ -157,7 +158,7 @@ export function GraphObject({ st, W, H }: { st: State; W: number; H: number; ent
       {tags.map((k) => { const b = beside(k.p, k.text); return <Words key={k.key} x={b.x} y={b.y} size={38 * u} weight={700} align={b.align} plate={b.plate} opacity={k.seen}>{k.text}</Words>; })}
       {shades.map(({ s, on, area }) => { if (!area.ok || on <= 0.3) return null; const [x, y] = at(area.middle), text = books.text(s.name || areaNames[s.kind], st.to.scenario), wide = smallWidth(text, f, 34 * u), xs = area.pts.map((q) => px(q[0])), room = Math.max(...xs) - Math.min(...xs); return (
         <Fragment key={`n-${s.id}`}>
-          {wide * 0.55 > room ? (() => { const end = areaOf(s, g, b.runs, b.market, books, st.to.scenario), o0 = outside((end.ok ? end : area).pts.map(at), text, taxAt ? [taxAt] : []), here = area.pts.map(at), mid = (n: 0 | 1) => (Math.min(...here.map((q) => q[n])) + Math.max(...here.map((q) => q[n]))) / 2, o = { ...o0, l: o0.l + mid(0) - o0.to[0], y: o0.y + mid(1) - o0.to[1], to: [mid(0), mid(1)] as Pt }, up = o.y < o.to[1], beside_ = o.l > o.to[0] || o.l + o.w < o.to[0]; return <>{!beside_ && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${o.to[0]} ${o.y + (up ? 26 : -26) * u}V${o.to[1]}`} stroke={theme.ink} strokeWidth={sw * 0.8} opacity={on} /></svg>}<Words x={o.l} y={o.y} size={36 * u} weight={700} plate={o.plate} opacity={on}>{text}</Words></>; })() : <Words x={x} y={y} size={34 * u} weight={700} align="center" room={room * 0.6} lines={2} opacity={on}>{text}</Words>}
+          {wide * 0.55 > room ? (() => { const end = areaOf(s, g, b.runs, b.market, books, st.to.scenario), o0 = outside((end.ok ? end : area).pts.map(at), text, taxAt ? [taxAt] : []), here = area.pts.map(at), mid = (n: 0 | 1) => (Math.min(...here.map((q) => q[n])) + Math.max(...here.map((q) => q[n]))) / 2, o = { ...o0, l: o0.l + mid(0) - o0.to[0], y: o0.y + mid(1) - o0.to[1], to: [mid(0), mid(1)] as Pt }, up = o.y < o.to[1], beside_ = o.l > o.to[0] || o.l + o.w < o.to[0]; return <>{!beside_ && <Sheet W={W} H={H}><path d={`M${o.to[0]} ${o.y + (up ? 26 : -26) * u}V${o.to[1]}`} stroke={theme.ink} strokeWidth={sw * 0.8} opacity={on} /></Sheet>}<Words x={o.l} y={o.y} size={36 * u} weight={700} plate={o.plate} opacity={on}>{text}</Words></>; })() : <Words x={x} y={y} size={34 * u} weight={700} align="center" room={room * 0.6} lines={2} opacity={on}>{text}</Words>}
         </Fragment>
       ); })}
     </>

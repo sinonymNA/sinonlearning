@@ -3,6 +3,7 @@
 //
 // The MP4 exporter redraws the DOM on a canvas, so keep to what it supports:
 // one gradient per element, and SVG (never tiled CSS gradients) for patterns.
+import { Sheet } from "./Sheet";
 import { mountOf } from "../mount";
 import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
@@ -182,12 +183,12 @@ export function Neatline({ w, h }: { w: number; h: number }) {
   for (let i = 0; i < nx; i += 2) ticks += `M${(i / nx) * w} ${b / 2}h${w / nx}M${(i / nx) * w} ${h - b / 2}h${w / nx}`;
   for (let i = 0; i < ny; i += 2) ticks += `M${b / 2} ${(i / ny) * h}v${h / ny}M${w - b / 2} ${(i / ny) * h}v${h / ny}`;
   return (
-    <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+    <Sheet W={w} H={h} pad={16}>
       <path d={ticks} stroke={t.ink} strokeWidth={b - 5} strokeOpacity={0.85} />
       <rect x={0} y={0} width={w} height={h} fill="none" stroke={t.ink} strokeWidth={3} />
       <rect x={b} y={b} width={w - b * 2} height={h - b * 2} fill="none" stroke={t.ink} strokeWidth={3} />
       <rect x={-9} y={-9} width={w + 18} height={h + 18} fill="none" stroke={t.ink} strokeWidth={2} strokeOpacity={0.6} />
-    </svg>
+    </Sheet>
   );
 }
 

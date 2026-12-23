@@ -66,7 +66,7 @@ for (const job of jobs) {
       sh('rm', '-f', `${got}.a.png`, `${got}.b.png`)
       far.push(Number(/\(([\d.e-]+)\)/.exec(out)?.[1] ?? 1))
     }
-    assert.ok(Math.max(...far) < 0.045, `the file and the editor differ: ${far.map((x) => x.toFixed(3))}`)
+    assert.ok(Math.max(...far) < 0.025, `the file and the editor differ (a frame two seconds off is 0.04 or more): ${far.map((x) => x.toFixed(3))}`)
     log.push({ name: job.name, path, width, height, seconds: frames / fps, sound: !!a, bytes: Number(p.format.size), took, differs: far })
     console.log(`ok   ${job.name}: ${width}x${height}, ${(frames / fps).toFixed(1)} s, ${a ? 'sound' : 'silent'}, ${(p.format.size / 1e6).toFixed(1)} MB, made in ${took.toFixed(0)} s; three frames match the editor (${far.map((x) => x.toFixed(3)).join(', ')})`)
   } catch (e) { failed++; console.log(`FAIL ${job.name}: ${e.message.slice(0, 500)}`) }

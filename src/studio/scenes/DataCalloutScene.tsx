@@ -1,5 +1,6 @@
 // The number that matters: it counts up big, beside a chart on a paper card
 // that draws itself, or points that land one by one.
+import { Sheet } from "./Sheet";
 import { useId } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import type { DataCalloutScene as DataCalloutData } from "../schema";
@@ -37,7 +38,7 @@ function Chart({ kind, points, names, color, ink, faint, w, h, t }: ChartProps &
   const last = xy[xy.length - 1];
   return (
     <div style={{ position: "relative", width: w, height: h }}>
-      <svg width={w} height={h} style={{ display: "block", overflow: "visible" }}>
+      <Sheet W={w} H={h} pad={40}>
         <defs>
           <clipPath id={reveal}>
             <rect width={drawnTo(xy, t)} height={h} />
@@ -58,7 +59,7 @@ function Chart({ kind, points, names, color, ink, faint, w, h, t }: ChartProps &
             return <rect key={i} x={x(i) - slot * 0.36} width={slot * 0.72} y={v >= 0 ? base - tall : base} height={tall} fill={color} fillOpacity={v === hi ? 1 : 0.55} />;
           })
         )}
-      </svg>
+      </Sheet>
       {names?.slice(0, points.length).map((n, i) => (
         <div key={i} style={{ position: "absolute", left: x(i) - 100, width: 200, top: h - foot + 12, textAlign: "center", fontFamily: f.text, fontWeight: 700, fontSize: nameSize, color: ink }}>
           {n}

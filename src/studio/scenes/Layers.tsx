@@ -1,4 +1,5 @@
 // Layers: the photos, words, hand-drawn marks and icons placed on a scene.
+import { Sheet } from "./Sheet";
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Halo, Layer, LayerOf } from "../schema";
@@ -34,7 +35,7 @@ export function Mark({ shape, w, h, color, thickness, t }: { shape: LayerOf<"mar
   const list = strokes(shape, w, h);
   const wide = shape === "highlight" ? h : thickness;
   return (
-    <svg width={w} height={h} style={{ overflow: "visible", display: "block" }}>
+    <div style={{ position: "relative", width: w, height: h }}><Sheet W={w} H={h} pad={thickness * 2 + 12}>
       {list.map((d, i) => {
         const part = Math.min(1, Math.max(0, t * list.length - i));
         if (part <= 0) return null;
@@ -43,7 +44,7 @@ export function Mark({ shape, w, h, color, thickness, t }: { shape: LayerOf<"mar
             strokeWidth={wide} strokeLinecap={shape === "highlight" ? "butt" : "round"} strokeLinejoin="round" />
         );
       })}
-    </svg>
+    </Sheet></div>
   );
 }
 

@@ -10,6 +10,7 @@ import { partTimes, type State } from "../../econ/stage";
 import { spread, topShare } from "../../econ/spread";
 import { of } from "../../econ/exact";
 import { show, type Unit } from "../../econ/units";
+import { Sheet } from "../Sheet";
 import { Flip, lerp, lineOf, Patterns, soft, span, useEcon, Words } from "./bits";
 
 type Who = { id: string; name: string; v: number; ok: boolean; say: string; color: string; i: number };
@@ -80,7 +81,7 @@ export function PeopleObject({ st, W, H }: { st: State; W: number; H: number; en
   const topN = o.top > 0 && facts.gini !== null ? topShare(facts, o.top) : null;
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         <Patterns id={o.id} />
         {o.list.map((q, i) => {
           const a = la.spots.get(q.id), b = lb.spots.get(q.id), on = when.has(q.id) ? soft(span(t, when.get(q.id)!, 0.6)) : 1;
@@ -105,7 +106,7 @@ export function PeopleObject({ st, W, H }: { st: State; W: number; H: number; en
             {lorenz.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={11 * u} fill={theme.bg} stroke={theme.ink} strokeWidth={sw} />)}
           </g>
         )}
-      </svg>
+      </Sheet>
       {o.title && <Words x={0} y={36 * u} size={44 * u} weight={800} room={W}>{books.text(o.title, st.to.scenario)}</Words>}
       {o.numbers && (lines.length > 0 || (at !== null && upright)) && B.map((q) => { const b = lb.spots.get(q.id)!, w = q.say.length * 32 * u; return (lines.some((l) => Math.abs(yOf(l.v) - b.ly) < 30 * u) || (at !== null && Math.abs(yOf(at) - b.ly) < 30 * u)) && <div key={q.id} style={{ position: "absolute", left: b.lx - w / 2, top: b.ly - 26 * u, width: w, height: 52 * u, backgroundColor: theme.bg, opacity: lined }} />; })}
       {o.numbers && o.view !== "lorenz" && B.map((q) => { const a = la.spots.get(q.id), b = lb.spots.get(q.id)!, z = a ?? b, on = when.has(q.id) ? span(t, when.get(q.id)! + 0.3, 0.4) : 1, wide = o.view === "queue" ? (lb.x1 - lb.x0) / Math.max(1, B.length) : b.w, was1 = A.find((x) => x.id === q.id)?.say ?? q.say, share = `${Math.round((q.v / (facts.total || 1)) * 100)}%`, a1 = was.view === "share" ? `${Math.round(((A.find((x) => x.id === q.id)?.v ?? 0) / (A.reduce((s, x) => s + x.v, 0) || 1)) * 100)}%` : was1; return <Flip key={q.id} a={a1} b={o.view === "share" ? share : q.say} p={p} x={lerp(z.lx, b.lx, p)} y={lerp(z.ly, b.ly, p)} size={Math.min(50 * u, Math.max(36 * u, wide * 0.34))} room={o.view === "share" ? undefined : wide * 1.02} display align="center" opacity={on * (at !== null && q.v < at - 1e-9 ? 0.45 : 1)} />; })}

@@ -8,6 +8,7 @@ import { BASE } from "../../econ/model";
 import { seriesColor } from "../../econ/look";
 import { unitOf, show } from "../../econ/units";
 import { isWhole, type Q } from "../../econ/exact";
+import { Sheet } from "../Sheet";
 import { fitted, Flip, lerp, lineOf, Patterns, Prop, soft, span, useEcon, Words } from "./bits";
 import { smallWidth } from "../../type";
 import { standOut } from "../shared";
@@ -70,7 +71,7 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
   return (
     <>
       {paper > 0 && <Receipt W={W} H={H} o={paper} data={isReceipt ? b : a} total={[amountOf(pa, "total"), amountOf(pb, "total")]} p={p} lines={[pa, pb]} grow={isReceipt && !both ? enter : 1} />}
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         <Patterns id={id}>
           {(b.view === "house" || a.view === "house") && bar && <clipPath id={`house-${id}`}><path d={housePath(lb.bar ?? bar, H)} /></clipPath>}
         </Patterns>
@@ -110,7 +111,7 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
             {[...G.laid.marks.values()].map((m, i) => <rect key={i} x={m.x - 11 * u} y={m.y} width={m.w + 11 * u} height={m.h} />)}
           </g>
         )}
-      </svg>
+      </Sheet>
       {b.view === "basket" && pb.lines.map((l) => {
         const spot = lb.icons.get(l.id), n = Math.max(0, Math.min(12, Math.round(books.n(l.line?.qty ?? 1, st.to.scenario)))), s = seen(l.id);
         if (!spot) return null;
@@ -155,7 +156,7 @@ export function BreakdownObject({ st, W, H, enter }: { st: State; W: number; H: 
         const on = kept || both ? 1 : Math.min(1, ...pb.lines.map((l) => seen(l.id))), text = b.totalName, size = 72 * u, w = Math.max(...[pa, pb].map((q) => q ? amountOf(q, "total").length : 0)) * size * 0.62, wide = Math.min(W * 0.55, smallWidth(text, f, 44 * u) * 1.04), x0 = (W - wide - 28 * u - w) / 2;
         return (
           <>
-            <svg width={W} height={8} style={{ position: "absolute", left: 0, top: H - 112 * u, overflow: "visible" }}><path d={`M${W * 0.12} 0H${lerp(W * 0.12, W * 0.88, on)}`} stroke={theme.ink} strokeWidth={lineOf(u) * 1.2} strokeLinecap="round" /></svg>
+            <div style={{ position: "absolute", left: 0, top: H - 112 * u }}><Sheet W={W} H={8}><path d={`M${W * 0.12} 0H${lerp(W * 0.12, W * 0.88, on)}`} stroke={theme.ink} strokeWidth={lineOf(u) * 1.2} strokeLinecap="round" /></Sheet></div>
             <Words x={x0} y={H - 48 * u} size={44 * u} weight={700} room={W * 0.55} opacity={on}>{text}</Words>
             <Flip a={amountOf(pa, "total")} b={amountOf(pb, "total")} p={p} x={x0 + wide + 28 * u} y={H - 50 * u} size={size} display opacity={on} />
           </>
@@ -203,11 +204,11 @@ function Receipt({ W, H, o, data, total, p, lines, grow }: { W: number; H: numbe
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, opacity: o, clipPath: grow < 1 ? `inset(0px -40px 0px -40px)` : undefined, overflow: grow < 1 ? "hidden" : undefined }}>
       <div style={{ position: "absolute", left: 0, top: (1 - grow) * H, width: W, height: H }}>
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        <Sheet W={W} H={H}>
           <path d={paper} fill={ink} opacity={0.16} transform={`translate(${9 * u} ${11 * u})`} />
           <path d={paper} fill={look.sheet} stroke={ink} strokeWidth={lineOf(u)} strokeLinejoin="round" />
           <path d={`M${pad} ${pt(rule)}H${pt(W - pad)}`} stroke={ink} strokeWidth={3 * u} strokeDasharray={`${10 * u} ${9 * u}`} />
-        </svg>
+        </Sheet>
         <Words x={W / 2} y={66 * u} size={38 * u} align="center" weight={800} color={ink} room={W - pad * 2}>{data.title || "Receipt"}</Words>
         {rows.map((r, i) => (
           <div key={r.id}>

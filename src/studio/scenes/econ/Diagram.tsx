@@ -6,6 +6,7 @@ import { arriving } from "../../econ/parts";
 import { partTimes, type State } from "../../econ/stage";
 import { smallWidth } from "../../type";
 import { mixed } from "../../econ/look";
+import { Sheet } from "../Sheet";
 import { Flip, lerp, lineOf, Patterns, Prop, soft, span, useEcon, Words } from "./bits";
 
 const cut = (v: number) => Math.min(1, Math.max(0, v));
@@ -34,13 +35,13 @@ export function DiagramObject({ st, W, H }: { st: State; W: number; H: number; e
   };
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         <Patterns id={o.id} />
         {B.rules.filter((r) => r.thin).map((r) => <path key={r.id} d={`M${r.d[0]} ${r.d[1]}H${lerp(r.d[0], r.d[2], frame)}`} stroke={mixed(theme.bg, theme.ink, 0.16)} strokeWidth={2.5 * u} opacity={rules.has(r.id) ? 1 : cut((p - 0.4) * 2)} />)}
         {left.map((m) => { const q = 1 - cut(p * 2.2); return q > 0 && <rect key={`x${m.id}`} transform={m.lift ? `translate(0 ${m.lift / 2})` : undefined} x={m.x} y={m.y} width={m.w} height={m.h} fill={paint(m.fill)} opacity={m.lift === undefined ? q : q * 0.6} />; })}
         {B.marks.map((m) => rect(m, olds.get(m.id)))}
         {B.rules.filter((r) => !r.thin).map((r) => { const a = rules.get(r.id), on = seen(r.part, r.part ? 1 : 0) * (a ? 1 : cut((p - 0.6) * 2.5)), d = a && p < 1 ? r.d.map((v, i) => lerp(a.d[i], v, p)) : r.d; return on > 0 && <path key={r.id} d={`M${d[0]} ${d[1]}L${lerp(d[0], d[2], on)} ${lerp(d[1], d[3], on)}`} stroke={theme.ink} strokeWidth={sw * (r.heavy ? 1.7 : 1)} strokeLinecap="round" strokeDasharray={r.dash ? `${14 * u} ${12 * u}` : undefined} opacity={r.dash ? 0.55 : 1} />; })}
-      </svg>
+      </Sheet>
       {B.pics.map((x) => { const a = pics.get(x.id), k = a && p < 1 ? p : 1, on = seen(x.part) * (a ? 1 : p < 1 ? cut((p - 0.5) * 2) : 1); return on > 0 && <Prop key={x.id} art={x.art} x={a ? lerp(a.x, x.x, k) : x.x} y={a ? lerp(a.y, x.y, k) : x.y} w={a ? lerp(a.w, x.w, k) : x.w} h={a ? lerp(a.h, x.h, k) : x.h} shadow={false} opacity={on} />; })}
       {!now && A.pics.filter((x) => !B.pics.some((y) => y.id === x.id)).map((x) => <Prop key={`x${x.id}`} art={x.art} x={x.x} y={x.y} w={x.w} h={x.h} shadow={false} opacity={1 - cut(p * 2)} />)}
       {gone.map((l) => { const q = 1 - cut(p * 3); return q > 0 && <Words key={`x${l.id}`} x={l.x} y={l.y} size={l.size} align={l.align} weight={l.weight} display={l.display} room={l.room} lines={l.lines} opacity={q}>{l.text}</Words>; })}

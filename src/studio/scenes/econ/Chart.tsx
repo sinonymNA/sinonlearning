@@ -10,6 +10,7 @@ import { arriving } from "../../econ/parts";
 import { partTimes, type State } from "../../econ/stage";
 import { smallWidth } from "../../type";
 import { standOut } from "../shared";
+import { Sheet } from "../Sheet";
 import { lerp, lineOf, soft, span, useEcon, Words } from "./bits";
 import { axisSay } from "./Graph";
 
@@ -46,8 +47,8 @@ export function ChartObject({ st, W, H }: { st: State; W: number; H: number; ent
           const X0 = wideY + 34 * u + (i % cols) * (w + gap), Y0 = top + Math.floor(i / cols) * (h + gap), a = Y0 + 62 * u, b = Y0 + h - 56 * u, qx = (v: number) => X0 + ((v - R.x[0]) / (R.x[1] - R.x[0])) * w, qy = (v: number) => b - ((v - R.y[0]) / (R.y[1] - R.y[0])) * (b - a), on = seen(l.s.id);
           return (
             <Fragment key={l.s.id}>
-              <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${X0} ${a}V${b}H${X0 + w}`} fill="none" stroke={theme.ink} strokeWidth={sw} opacity={frame} />{ticksY.map((v) => <path key={v} d={`M${X0} ${qy(v)}H${X0 + w}`} stroke={mixed(theme.bg, theme.ink, 0.16)} strokeWidth={2 * u} opacity={frame} />)}
-                {pieces(l.pts).map((g, k) => <path key={k} d={path(g.slice(0, Math.max(2, Math.ceil(g.length * on))).map((q) => [qx(q.x), qy(q.y!)] as const))} fill="none" stroke={colorOf(i)} strokeWidth={7 * u} strokeLinejoin="round" opacity={on * dim(l.s.id)} />)}</svg>
+              <Sheet W={W} H={H}><path d={`M${X0} ${a}V${b}H${X0 + w}`} fill="none" stroke={theme.ink} strokeWidth={sw} opacity={frame} />{ticksY.map((v) => <path key={v} d={`M${X0} ${qy(v)}H${X0 + w}`} stroke={mixed(theme.bg, theme.ink, 0.16)} strokeWidth={2 * u} opacity={frame} />)}
+                {pieces(l.pts).map((g, k) => <path key={k} d={path(g.slice(0, Math.max(2, Math.ceil(g.length * on))).map((q) => [qx(q.x), qy(q.y!)] as const))} fill="none" stroke={colorOf(i)} strokeWidth={7 * u} strokeLinejoin="round" opacity={on * dim(l.s.id)} />)}</Sheet>
               <Words x={X0 + 8 * u} y={Y0 + 26 * u} size={40 * u} weight={800} room={w} opacity={on}>{named[i]}</Words>
               {i % cols === 0 && ticksY.map((v) => <Words key={v} x={X0 - 14 * u} y={qy(v)} size={small} weight={500} align="right" opacity={frame}>{sayY(v)}</Words>)}
               <Words x={X0} y={b + 32 * u} size={small} weight={500} opacity={frame}>{sayX(R.x[0])}</Words><Words x={X0 + w} y={b + 32 * u} size={small} weight={500} align="right" opacity={frame}>{sayX(R.x[1])}</Words>
@@ -60,7 +61,7 @@ export function ChartObject({ st, W, H }: { st: State; W: number; H: number; ent
   const markWords = at === null ? "" : c.follow && now ? (now.still || now.grain !== "year" ? sayDate(now.v, now.grain === "day" ? "month" : now.grain, true) : sayX(at)) : sayX(at), thenWords = then === null ? "" : c.sinceName || sayDate(then, grainOf(c.since!), true), apart = (v: number, words: string, size: number) => (smallWidth(words, f, size * u) + smallWidth(sayX(v), f, small)) / 2 + 26 * u;
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         {ticksY.map((v) => <path key={v} d={`M${x0} ${py(v)}H${lerp(x0, x1, frame)}`} stroke={mixed(theme.bg, theme.ink, 0.16)} strokeWidth={2.5 * u} />)}
         {c.events.map((e) => { const on = seen(e.id, 0.5), x = px(e.px); return on > 0 && x >= x0 - 1 && x <= x1 + 1 && <path key={e.id} d={`M${x} ${lerp(y1, y0, on)}V${y1}`} stroke={theme.ink} strokeWidth={sw} strokeDasharray={`${10 * u} ${9 * u}`} opacity={0.75} />; })}
         {slope ? lines.map((l, i) => { const real = l.pts.filter((q) => q.y !== null), a = real[0], b = real[real.length - 1], on = seen(l.s.id); return a && b && on > 0 && <g key={l.s.id} opacity={dim(l.s.id)}><path d={`M${x0} ${py(a.y!)}L${lerp(x0, x1, on)} ${py(lerp(a.y!, b.y!, on))}`} stroke={colorOf(i)} strokeWidth={8 * u} /><circle cx={x0} cy={py(a.y!)} r={13 * u} fill={colorOf(i)} stroke={theme.ink} strokeWidth={sw} />{on > 0.95 && <circle cx={x1} cy={py(b.y!)} r={13 * u} fill={colorOf(i)} stroke={theme.ink} strokeWidth={sw} />}</g>; })
@@ -78,7 +79,7 @@ export function ChartObject({ st, W, H }: { st: State; W: number; H: number; ent
         {range.cut && !slope && <path d={`M${x0 - 14 * u} ${y1 - 18 * u}l${28 * u} ${-10 * u}M${x0 - 14 * u} ${y1 - 32 * u}l${28 * u} ${-10 * u}`} stroke={theme.ink} strokeWidth={sw} opacity={frame} />}
         {then !== null && !bars && then >= R.x[0] - 1e-9 && <g><path d={`M${px(then)} ${y0 - 8 * u}V${y1}`} stroke={theme.ink} strokeWidth={5 * u} strokeDasharray={`${14 * u} ${11 * u}`} />{lines.map((l, i) => { const a = readingAt(l.pts, then), b = at === null ? null : readingAt(l.pts, at); return a && <g key={l.s.id} opacity={seen(l.s.id) * dim(l.s.id)}>{b && b.x !== a.x && <path d={`M${px(a.x)} ${py(a.y!)}H${px(b.x)}V${py(b.y!)}`} fill="none" stroke={theme.ink} strokeWidth={3.5 * u} />}<circle cx={px(a.x)} cy={py(a.y!)} r={14 * u} fill={theme.bg} stroke={colorOf(i)} strokeWidth={6 * u} /></g>; })}</g>}
         {at !== null && at >= R.x[0] - 1e-9 && at <= R.x[1] + 1e-9 && <g><path d={`M${px(at)} ${y0 - 8 * u}V${y1}`} stroke={theme.ink} strokeWidth={6 * u} />{!bars && lines.map((l, i) => { const q = readingAt(l.pts, at); return q && <circle key={l.s.id} cx={px(q.x)} cy={py(q.y!)} r={14 * u} fill={colorOf(i)} stroke={theme.ink} strokeWidth={sw} opacity={seen(l.s.id) * dim(l.s.id)} />; })}</g>}
-      </svg>
+      </Sheet>
       {c.title && <Words x={0} y={head * 0.42} size={46 * u} weight={800} room={W} opacity={frame}>{books.text(c.title, st.to.scenario)}</Words>}
       {c.up.name && <Words x={0} y={y0 - 40 * u} size={small} weight={700} room={W} opacity={frame}>{c.up.name + (range.cut && !slope ? " (does not start at zero)" : "")}</Words>}
       {c.across.name && !names && <Words x={x1} y={y1 + 94 * u} size={small} weight={700} align="right" room={x1 - x0} opacity={frame}>{c.across.name}</Words>}

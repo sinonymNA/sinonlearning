@@ -77,6 +77,35 @@ const tests = {
     await close()
     return 'opens on the burger, stopped, with Play; then on the first screen'
   },
+  // Somebody who has never seen it, using only what is written on the screen:
+  // the price, one reveal, a vertical video, an export under way.
+  async teacher() {
+    const { page, close } = await open({ first: true, viewport: { width: 1366, height: 768 } })
+    await page.getByTestId('stage').waitFor()
+    let presses = 0
+    const press = async (l) => { presses++; assert.ok(await l.isVisible(), 'in view without looking for it'); await l.click() }
+    await press(page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Numbers' }))
+    const price = page.getByRole('list', { name: 'Shared numbers' }).getByRole('textbox', { name: 'Price of one burger', exact: true })
+    await press(price); await page.keyboard.press('Control+a'); await page.keyboard.type('16'); await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await press(page.getByRole('list', { name: 'Scenes' }).getByRole('button').nth(2))
+    const bar = page.getByRole('list', { name: 'Things on this scene, in time' }).getByRole('button').first(), before = await board(page), b = await bar.boundingBox()
+    presses++; await drag(page, [b.x + b.width / 2, b.y + b.height / 2], [b.x + b.width / 2 + 24, b.y + b.height / 2])
+    const after = await board(page), starts = (x) => x.scenes[2].objects.map((o) => o.at ?? 0)
+    assert.notDeepEqual(starts(after), starts(before), 'the reveal has moved')
+    presses++; await page.getByLabel('Shape of the video').selectOption('9:16')
+    await page.waitForTimeout(500)
+    assert.equal((await board(page)).meta.aspectRatio, '9:16')
+    await seek(page, 14.6)
+    assert.match(await frame(page), /\$16/)
+    await page.getByTestId('stage').screenshot({ path: join(dir, 'teacher.png') })
+    await press(button(page, 'Export'))
+    await press(page.getByRole('button', { name: 'Render MP4' }))
+    await page.waitForFunction(() => Number(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')) >= 1, null, { timeout: 60000 })
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await close()
+    return `$16, a later reveal, vertical, and an export under way in ${presses} presses`
+  },
   async price() {
     const { page, close } = await open()
     await film(page, 'Where a $15 burger goes')

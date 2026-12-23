@@ -11,6 +11,7 @@ import { datesIn, grainOf, sayDate } from "../../econ/dates";
 import { cmp, sub } from "../../econ/exact";
 import { show } from "../../econ/units";
 import { smallWidth, widthOf } from "../../type";
+import { Sheet } from "../Sheet";
 import { Flip, lerp, lineOf, Patterns, Prop, soft, span, useEcon, Words } from "./bits";
 import { standOut } from "../shared";
 
@@ -25,7 +26,7 @@ export function DateObject({ st, W, H }: { st: State; W: number; H: number; ente
   return (
     <>
       <Words x={x} y={y} size={size} display align={o.align}>{words}</Words>
-      {bar && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${px(lo)} ${by}H${px(hi)}`} stroke={theme.ink} strokeWidth={sw} opacity={0.4} /><path d={`M${px(lo)} ${by}H${px(now.v)}`} stroke={theme.ink} strokeWidth={sw * 1.8} />{list.map((d) => <path key={d.id} d={`M${px(yearOf(d.to)!)} ${by - 11 * u}v${22 * u}`} stroke={theme.ink} strokeWidth={sw} />)}<circle cx={px(now.v)} cy={by} r={12 * u} fill={look.series[0]} stroke={theme.ink} strokeWidth={sw} /></svg>}
+      {bar && <Sheet W={W} H={H}><path d={`M${px(lo)} ${by}H${px(hi)}`} stroke={theme.ink} strokeWidth={sw} opacity={0.4} /><path d={`M${px(lo)} ${by}H${px(now.v)}`} stroke={theme.ink} strokeWidth={sw * 1.8} />{list.map((d) => <path key={d.id} d={`M${px(yearOf(d.to)!)} ${by - 11 * u}v${22 * u}`} stroke={theme.ink} strokeWidth={sw} />)}<circle cx={px(now.v)} cy={by} r={12 * u} fill={look.series[0]} stroke={theme.ink} strokeWidth={sw} /></Sheet>}
       {said && <Words x={x} y={(bar ? by + 24 * u : y + size * 0.6) + 42 * u} size={44 * u} weight={700} align={o.align} room={W} lines={3} opacity={soft(span(now.since, 0, 0.35))}>{said}</Words>}
     </>
   );
@@ -51,13 +52,13 @@ export function TagObject({ st, W, H }: Box) {
   const size = Math.min(h * (label ? 0.5 : 0.6), (w * 0.62) / Math.max(0.2, widthOf(text, f, 1)));
   return (
     <div style={{ position: "absolute", left: x, top: y, width: w, height: h, transform: Math.abs(turn) < 1 ? `scaleX(${Math.max(0.02, Math.abs(turn))})` : undefined }}>
-      <svg width={w} height={h} viewBox="0 0 200 124" style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={w} H={h} box={[200, 124]} pad={w * 0.14}>
         <path d="M24 62Q-6 34 -18 -14" fill="none" stroke={ink} strokeWidth={3} strokeLinecap="round" />
         <path d="M38 10H184Q194 10 194 20V104Q194 114 184 114H38L8 78V46Z" fill={ink} opacity={0.17} transform="translate(5 7)" />
         <path d="M38 10H184Q194 10 194 20V104Q194 114 184 114H38L8 78V46Z" fill={look.sheet} stroke={ink} strokeWidth={3.4} strokeLinejoin="round" />
         <path d="M44 18H178Q186 18 186 26V98Q186 106 178 106H44L16 75V49Z" fill="none" stroke={look.series[0]} strokeWidth={2.4} strokeLinejoin="round" />
         <circle cx={28} cy={62} r={8} fill={look.wall} stroke={ink} strokeWidth={3} />
-      </svg>
+      </Sheet>
       <Words x={w * 0.565} y={h * (label ? 0.42 : 0.5)} size={size} display align="center" color={ink}>{text}</Words>
       {label && <Words x={w * 0.565} y={h * 0.76} size={Math.max(h * 0.13, 24 * u)} align="center" weight={700} color={ink} room={w * 0.68}>{label}</Words>}
     </div>
@@ -75,7 +76,7 @@ export function FigureObject({ st, W, H }: Box) {
   const wide = widthOf(b, f, size), then = before ? Math.min(size * 0.62, Math.max(size * 0.44, 48 * u)) : 0, more = before ? widthOf(before, f, then) + 24 * u : 0, left = o.align === "left" ? 0 : o.align === "center" ? (W - wide - more) / 2 : W - wide, nx = o.align === "center" ? left + wide / 2 : x;
   return (
     <>
-      {tone === "good" && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${left - 14 * u} ${top + size * 0.12}H${left + wide + 14 * u}V${top + size * 0.46}H${left - 14 * u}Z`} fill={look.good} opacity={0.9} /></svg>}
+      {tone === "good" && <Sheet W={W} H={H}><path d={`M${left - 14 * u} ${top + size * 0.12}H${left + wide + 14 * u}V${top + size * 0.46}H${left - 14 * u}Z`} fill={look.good} opacity={0.9} /></Sheet>}
       <Flip a={a} b={b} p={st.p} x={nx} y={top} size={size} display align={o.align} color={color} />
       {before && <Words x={o.align === "right" ? left - 24 * u : left + wide + 24 * u} y={top} size={then} display align={o.align === "right" ? "right" : "left"} opacity={0.7} style={{ textDecoration: "line-through" }}>{before}</Words>}
       {label && <Words x={x} y={top + size * 0.55 + small * 1.12} size={small} align={o.align} weight={600} room={W} lines={2}>{label}</Words>}
@@ -91,13 +92,13 @@ export function NoteObject({ st, W, H }: Box) {
   return (
     <>
       {o.to && (
-        <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        <Sheet W={W} H={H}>
           {/* A line from the words to what they are about. */}
           {(() => { const { W: FW, H: FH } = { W: st.place.w, H: st.place.h }, tx = W / 2 + ((o.to.x - st.place.x) * W) / FW, ty = H / 2 + ((o.to.y - st.place.y) * H) / FH, d = Math.hypot(tx - W / 2, ty - H / 2) || 1, k = Math.min(1, Math.min(Math.abs((W / 2 + 10 * u) / ((tx - W / 2) / d || 1e-6)), Math.abs((H / 2 + 6 * u) / ((ty - H / 2) / d || 1e-6))) / d), sx = W / 2 + (tx - W / 2) * k, sy = H / 2 + (ty - H / 2) * k;
             return <><path d={`M${sx} ${sy}L${tx} ${ty}`} stroke={theme.ink} strokeWidth={sw} strokeLinecap="round" /><circle cx={tx} cy={ty} r={9 * u} fill={theme.ink} /></>; })()}
-        </svg>
+        </Sheet>
       )}
-      {paper && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><rect x={8 * u} y={9 * u} width={W} height={H} fill={look.onSheet} opacity={0.15} /><rect width={W} height={H} fill={look.sheet} stroke={color} strokeWidth={sw * (o.look === "stamp" ? 2 : 1)} /></svg>}
+      {paper && <Sheet W={W} H={H}><rect x={8 * u} y={9 * u} width={W} height={H} fill={look.onSheet} opacity={0.15} /><rect width={W} height={H} fill={look.sheet} stroke={color} strokeWidth={sw * (o.look === "stamp" ? 2 : 1)} /></Sheet>}
       <Flip a={a} b={b} p={st.p} x={x} y={H / 2} size={size} align={o.align} display={head || o.look === "stamp"} weight={700} room={W - pad * 2} lines={Math.max(1, Math.floor((H - pad) / (size * 0.9)))} color={color} />
     </>
   );
@@ -118,7 +119,7 @@ export function BarsObject({ st, W, H }: Box) {
   const first = at[0], last = at[at.length - 1], gap = first && last && first.y.ok && last.y.ok && at.length > 1 ? sub(last.y.v, first.y.v) : null, gone = o.diff && gap ? (kept && (was.diff ?? false) ? 1 : soft(span(t, Math.max(...times) + 0.8, 0.6))) : 0;
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         <Patterns id={o.id} />
         {at.map(({ i, j, v, mid }) => {
           const len = Math.abs(v) * k, fill = v < 0 || i.tone === "bad" ? `url(#bad-${o.id})` : i.tone === "good" ? `url(#good-${o.id})` : seriesColor(look, j, i.color);
@@ -129,7 +130,7 @@ export function BarsObject({ st, W, H }: Box) {
           const y0 = zero - first.v * k, y1 = zero - last.v * k, x = size * n + 26 * u;
           return <g stroke={theme.ink} strokeWidth={sw} fill="none" opacity={gone} strokeLinecap="round"><path d={`M${first.mid + thick / 2 + 8 * u} ${y0}H${x}`} strokeDasharray={`${8 * u} ${10 * u}`} /><path d={`M${last.mid + thick / 2 + 8 * u} ${y1}H${x}`} strokeDasharray={`${8 * u} ${10 * u}`} /><path d={`M${x} ${y0}V${y1}`} strokeWidth={sw * 1.6} /></g>;
         })()}
-      </svg>
+      </Sheet>
       {o.title && <Words x={0} y={head * 0.4} size={42 * u} weight={800} room={W}>{books.text(o.title, st.to.scenario)}</Words>}
       {at.map(({ i, j, s, v, mid }) => {
         const [x, y] = words(j), end = o.sideways ? zero + v * k : zero - v * k;

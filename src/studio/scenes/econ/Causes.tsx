@@ -1,6 +1,7 @@
 // Causes and what they lead to, as the author claims it. Each arrow says how,
 // and how sure that is; one that only holds under a condition shows the
 // condition. Nothing here works out a number.
+import { Sheet } from "../Sheet";
 import { fitted, lerp, lineOf, Prop, soft, span, useEcon, Words } from "./bits";
 import { mixed } from "../../econ/look";
 import { arriving } from "../../econ/parts";
@@ -26,7 +27,7 @@ export function CausesObject({ st, W, H }: { st: State; W: number; H: number; en
   const edge = (c: { x: number; y: number; w: number; h: number }, x: number, y: number, gap: number) => { const dx = x - c.x, dy = y - c.y, k = Math.min((c.w / 2 + gap) / Math.max(1e-6, Math.abs(dx)), (c.h / 2 + gap) / Math.max(1e-6, Math.abs(dy))); return [c.x + dx * k, c.y + dy * k] as const; };
   return (
     <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <Sheet W={W} H={H}>
         {o.links.map((l) => {
           const a = cards.get(l.from), b = cards.get(l.to), on = seen(l.id);
           if (!a || !b || on <= 0) return null;
@@ -34,7 +35,7 @@ export function CausesObject({ st, W, H }: { st: State; W: number; H: number; en
           return <path key={l.id} d={`M${x0} ${y0}L${e[0]} ${e[1]}M${e[0] - dx * h - dy * h * 0.6} ${e[1] - dy * h + dx * h * 0.6}L${e[0]} ${e[1]}L${e[0] - dx * h + dy * h * 0.6} ${e[1] - dy * h - dx * h * 0.6}`} fill="none" stroke={ink} strokeWidth={7 * u} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={l.only || l.proof === "disputed" || l.proof === "assumed" ? `${18 * u} ${15 * u}` : undefined} opacity={lit(l.id)} />;
         })}
         {[...cards.values()].map((c) => { const on = seen(c.n.id); return on > 0 && <g key={c.n.id} opacity={on * lit(c.n.id)}><rect x={c.x - c.w / 2 + 6 * u} y={c.y - c.h / 2 + 7 * u} width={c.w} height={c.h} fill={theme.ink} opacity={0.14} /><rect x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} fill={look.sheet} stroke={theme.ink} strokeWidth={sw * 1.2} /></g>; })}
-      </svg>
+      </Sheet>
       {[...cards.values()].map((c) => {
         const on = seen(c.n.id) * lit(c.n.id), x = c.x - c.w / 2 + 22 * u + c.art, all = c.a.set.length * c.a.s * 1.12 + c.b.set.length * c.b.s * 1.15, y = c.y - all / 2;
         return on > 0 && (
