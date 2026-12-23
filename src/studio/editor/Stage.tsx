@@ -288,9 +288,9 @@ export function Stage() {
         for (let i = 0; i < 6; i++) { next = withMove(now, d.id, d.k, { x: round(clamp(to[0] + d.dx, -0.1, 1.1), 1000), y: round(clamp(to[1] + d.dy, -0.1, 1.1), 1000) }); to = offField(viewAt(next, onScreen().seconds, world, width, height), [p.x * width, p.y * height]); }
         s.setScene({ ...next }, "drag" + stroke.current, now.id);
       } else {
-        const n = fieldAt(now, restOf(now, d.k)).find((x) => x.unit.id === d.id), q = n && onField(field, [n.x, n.y]);
-        if (!q) return;
-        const turn = Math.round((Math.atan2(p.x * width - q[0], q[1] - p.y * height) * 180) / Math.PI), near = Math.round(turn / 15) * 15;
+        const n = fieldAt(now, restOf(now, d.k)).find((x) => x.unit.id === d.id);
+        if (!n) return;
+        const turn = Math.round((Math.atan2((at[0] - n.x) * 1600, (n.y - at[1]) * 900) * 180) / Math.PI), near = Math.round(turn / 15) * 15;
         s.setScene({ ...withMove(now, d.id, d.k, { angle: Math.abs(turn - near) < 4 && !e.altKey ? near : turn }) }, "drag" + stroke.current, now.id);
       }
     } else if (d.kind === "pin") {
@@ -451,15 +451,15 @@ function Picked({ scene, id, grip }: { scene: Battle; id: string; grip: string }
   if (sb.scenes[at.index]?.id !== scene.id) return null;
   const v = viewAt(scene, at.seconds, mountOf((themeOf(sb.meta) as Theme).world, width, height), width, height), n = fieldAt(scene, at.seconds).find((x) => x.unit.id === id);
   if (!n) return null;
-  const [x, y] = onField(v, [n.x, n.y]), r = Math.max(34, n.unit.w * 800 * v.k + 12), a = (n.angle * Math.PI) / 180, far = r + height * 0.035;
+  const [x, y] = onField(v, [n.x, n.y]), r = Math.max(34, n.unit.w * 800 * v.k + 12), a = (n.angle * Math.PI) / 180, lie = v.tilt ? Math.sin((v.tilt.pitch * Math.PI) / 180) : 1, far = r + height * 0.035; // the ring lies on the ground
   return (
     <>
       <svg viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
-        <circle cx={x} cy={y} r={r} fill="none" stroke="#FFFFFF" strokeWidth={7} />
-        <circle cx={x} cy={y} r={r} fill="none" stroke="#2B2119" strokeWidth={4} strokeDasharray="14 10" />
-        <path d={`M${x + Math.sin(a) * r} ${y - Math.cos(a) * r}L${x + Math.sin(a) * far} ${y - Math.cos(a) * far}`} stroke="#2B2119" strokeWidth={4} />
+        <ellipse cx={x} cy={y} rx={r} ry={r * lie} fill="none" stroke="#FFFFFF" strokeWidth={7} />
+        <ellipse cx={x} cy={y} rx={r} ry={r * lie} fill="none" stroke="#2B2119" strokeWidth={4} strokeDasharray="14 10" />
+        <path d={`M${x + Math.sin(a) * r} ${y - Math.cos(a) * r * lie}L${x + Math.sin(a) * far} ${y - Math.cos(a) * far * lie}`} stroke="#2B2119" strokeWidth={4} />
       </svg>
-      <span data-grip="unitTurn" data-testid="turn-unit" className={`pointer-events-auto ${grip} -translate-x-1/2 -translate-y-1/2 cursor-grab !bg-[#F0BE4E]`} style={{ left: `${((x + Math.sin(a) * far) / width) * 100}%`, top: `${((y - Math.cos(a) * far) / height) * 100}%` }} />
+      <span data-grip="unitTurn" data-testid="turn-unit" className={`pointer-events-auto ${grip} -translate-x-1/2 -translate-y-1/2 cursor-grab !bg-[#F0BE4E]`} style={{ left: `${((x + Math.sin(a) * far) / width) * 100}%`, top: `${((y - Math.cos(a) * far * lie) / height) * 100}%` }} />
     </>
   );
 }

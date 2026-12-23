@@ -328,12 +328,17 @@ export const documentSceneSchema = z.object({
 // A battle from above. Places are fractions of the field; 0 degrees faces up.
 export const unitKinds = ["foot", "horse", "guns", "tanks", "ships", "planes", "command"] as const;
 export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea", "island", "chain"] as const;
+export const soils = ["grass", "dry", "desert", "snow", "mud"] as const;
+export const lights = ["day", "dawn", "dusk", "night", "storm"] as const;
 const across = z.number().min(-0.5).max(1.5), men = z.number().min(0).max(1e8).optional(), degrees = z.number().min(-360).max(720);
 export const battleSceneSchema = z.object({
   ...base,
   ...media, // an old map of the field, to trace over
   type: z.literal("battle"),
   mapShown: z.number().min(0).max(1).default(0.5), // how strongly that map shows in the video
+  look: z.enum(["model", "flat"]).default("model"), // a scale model with light and shadow, or a drawing on paper
+  light: z.enum(lights).default("day"),
+  soil: z.enum(soils).default("grass"), // what the model stands on
   troops: z.enum(["men", "blocks"]).default("men"), // little soldiers, or the map maker's blocks
   dress: z.enum(["shields", "muskets", "modern"]).default("shields"), // what they carry
   intro: z.string().default(""), // who is fighting and why, for somebody who has never heard of it
@@ -356,6 +361,7 @@ export const battleSceneSchema = z.object({
   phases: z.array(z.object({
     time: z.string().default(""), title: z.string().default(""), at: when,
     moves: z.array(z.object({ unit: z.string(), x: across, y: across, angle: degrees.optional(), men, bend: z.number().min(-1).max(1).default(0), status: z.enum(["stands", "fights", "breaks", "gone"]).default("stands") })).max(40).default([]),
+    light: z.enum(lights).optional(), // the hour has changed
     focus: z.array(z.string()).max(40).default([]), // the turning point: the others step back
   })).max(12).default([]),
   ground: z.array(z.object({ kind: z.enum(groundKinds), label: z.string().default(""), points: z.array(z.tuple([across, across])).min(2).max(80) })).max(40).default([]),

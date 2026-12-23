@@ -11,7 +11,7 @@ It is a one-person studio, so the test for every idea is: does it help one autho
 - Six worlds, and a look made from any picture.
 - Territories of real provinces that grow and shrink by year, a clock on the map, a camera that follows, rivers and lakes.
 - One clock with real dates for everything on a map; front lines; provinces divided along a line; successor states; six kinds of hold; mountains; numbers on land; your own atlas; borders from a file.
-- Battles told for somebody who knows nothing about them: little soldiers, one plain sentence at a time, a camera that moves in, who won; five finished examples; down from the map and back, traced over an old plan.
+- Battles told for somebody who knows nothing about them: a lit scale model with hundreds of soldiers, real ground, water, walls and weather, one plain sentence at a time, a camera that moves in, who won; five finished examples; down from the map and back, traced over an old plan.
 - Army arrows, documents read line by line, two accounts side by side.
 - One story, many forms: video, class version, class sheet, vertical short, poster, thumbnail, slides, subtitles.
 
@@ -39,7 +39,7 @@ Next, best first:
 4. **Battles you keep.** Save a battlefield to the atlas like a territory, to come back to it from another side in another episode.
 5. **Through a commander's eyes.** The same battle again, showing only what one side could know.
 
-Not worth it: borders drawn by a chatbot (they look certain and are wrong), simulated spread of plagues or ideas (invented data that looks measured), borders worked out from old maps by a machine, a tilted 3D camera (labels get harder to read and nothing is explained better), a dozen more map styles (six worlds restyle every map already), 8K and ProRes, an API, separate modes for beginners and professionals.
+Not worth it: borders drawn by a chatbot (they look certain and are wrong), simulated spread of plagues or ideas (invented data that looks measured), borders worked out from old maps by a machine, a tilted 3D camera for maps of countries (labels get harder to read and nothing is explained better; a battlefield is different, because there the hill, the wall and the river are the explanation), a dozen more map styles (six worlds restyle every map already), 8K and ProRes, an API, separate modes for beginners and professionals.
 
 ## Decided against
 

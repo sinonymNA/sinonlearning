@@ -44,7 +44,7 @@ function Still({ scene, meta, lon, lat, year }: { scene: Scene; meta: Meta } & W
   );
 }
 // One frame of a scene, late enough that everything has arrived.
-export const SceneStill = memo(function SceneStill({ scene, meta, width, lon, lat, year }: { scene: Scene; meta: Meta; width: number } & Where) {
+const Drawn = memo(function Drawn({ scene, meta, width, lon, lat, year }: { scene: Scene; meta: Meta; width: number } & Where) {
   const props = useMemo(() => ({ scene, meta, lon, lat, year }), [scene, meta, lon, lat, year]);
   const n = sceneFrames(scene, meta.fps);
   return (
@@ -52,6 +52,17 @@ export const SceneStill = memo(function SceneStill({ scene, meta, width, lon, la
       style={{ width, height: (width * meta.height) / meta.width, pointerEvents: "none" }} />
   );
 });
+// A battle is a whole landscape to build: only once somebody can see it.
+export function SceneStill(p: { scene: Scene; meta: Meta; width: number } & Where) {
+  const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle");
+  useEffect(() => {
+    if (seen || !box.current) return;
+    const eye = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "80px" });
+    eye.observe(box.current);
+    return () => eye.disconnect();
+  }, [seen]);
+  return seen ? <Drawn {...p} /> : <span ref={box} className="block" style={{ width: p.width, height: Math.round((p.width * p.meta.height) / p.meta.width) }} />;
+}
 
 function Playhead({ px }: { px: number }) {
   const { player, sb } = useStudio();

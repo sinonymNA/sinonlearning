@@ -871,6 +871,45 @@ const tests = {
     return 'route, front, cut, numbers, atlas and border file'
   },
 
+  // A phone that has closed the browser's storage behind the page's back.
+  async storage() {
+    const { page, errors, close } = await open()
+    await page.evaluate(() => {
+      const real = IDBDatabase.prototype.transaction, lost = new WeakSet()
+      window.__storage = 'fine'
+      IDBDatabase.prototype.transaction = function (...a) {
+        // "nap": the connections open now are lost, new ones work. "gone": nothing works.
+        if (window.__storage === 'nap') { lost.add(this); window.__storage = 'awake' }
+        if (window.__storage === 'gone' || lost.has(this)) throw new DOMException('The connection was lost', 'InvalidStateError')
+        return real.apply(this, a)
+      }
+    })
+    await page.getByRole('button', { name: /^Blank/ }).click()
+    const name = (title) => setBoard(page, { meta: { title }, scenes: [{ id: 't', type: 'title', durationInSeconds: 3, title }] })
+    await name('Before the nap'); await page.waitForTimeout(1200)
+    await page.evaluate(() => { window.__storage = 'nap' })
+    await name('After the nap'); await page.waitForTimeout(1500)
+    assert.equal(await page.getByText(/not saving|not working right now/).count(), 0, 'nobody notices a nap')
+    // Storage that stays away: a spare copy, and an honest word.
+    await page.evaluate(() => { window.__storage = 'gone' })
+    await name('Written in the dark')
+    await page.getByText(/in a spare copy/).waitFor()
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Written in the dark' }).click()
+    assert.equal((await board(page)).scenes[0].title, 'Written in the dark')
+    // And it catches up by itself once storage is back.
+    await page.evaluate(() => { const real = IDBDatabase.prototype.transaction; window.__dead = true; IDBDatabase.prototype.transaction = function (...a) { if (window.__dead) throw new DOMException('The connection was lost', 'InvalidStateError'); return real.apply(this, a) } })
+    await name('Back again')
+    await page.getByText(/in a spare copy/).waitFor()
+    await page.evaluate(() => { window.__dead = false })
+    await page.getByText('Saved again. Nothing was lost.').waitFor()
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Back again' }).waitFor()
+    assert.deepEqual(errors, [])
+    await close()
+    return 'a nap nobody noticed, a spare copy, and caught up again'
+  },
   // A battle: a plan pulled about by hand, one phase at a time.
   async battle() {
     const { page, errors, outside, close } = await open()
@@ -916,6 +955,18 @@ const tests = {
     s = await it()
     assert.deepEqual([s.ground.length, s.ground[0].kind, s.ground[0].points.length], [1, 'river', 3])
     near(s.ground[0].points[1][0], 0.18, 0.01, 'river')
+    // The model: its ground and its light, and the plain drawing instead of it.
+    await openTo(/^The battle/)
+    await page.getByLabel('The ground', { exact: true }).selectOption({ label: 'Snow' })
+    await page.getByLabel('The light', { exact: true }).first().selectOption({ label: 'Early morning' })
+    await openTo(/^What happens/)
+    await page.getByLabel('The light', { exact: true }).last().selectOption({ label: 'Night' })
+    s = await it()
+    assert.deepEqual([s.look, s.soil, s.light, s.phases[1].light], ['model', 'snow', 'dawn', 'night'])
+    await page.getByRole('button', { name: 'Drawing', exact: true }).click()
+    assert.equal((await it()).look, 'flat')
+    await page.getByRole('button', { name: 'Scale model', exact: true }).click()
+    assert.equal((await it()).look, 'model')
     // Added in a phase, a unit arrives in it. A place brings the camera down to it.
     await page.locator('details', { has: page.locator('summary', { hasText: /^Units/ }) }).getByRole('button', { name: 'Guns' }).click()
     assert.ok((await it()).units.at(-1).enters >= 1)
@@ -924,6 +975,15 @@ const tests = {
     await page.getByRole('button', { name: /^Brussels/ }).first().click()
     s = await it(); near(s.coords[1], 50.8, 0.3, 'Brussels')
     await page.keyboard.press('Control+z'); assert.equal((await it()).coords, undefined); await page.keyboard.press('Control+Shift+z')
+    // The model is slow to draw without a graphics chip: a short piece of it, then all of the drawing.
+    const whole = await board(page)
+    await setBoard(page, { ...whole, meta: { ...whole.meta, width: 640, height: 360 }, scenes: [{ ...whole.scenes[0], coords: undefined, durationInSeconds: 1, phases: [] }] })
+    const model = await render(page, 'model')
+    assert.ok(Number(probe(model.path)[0].nb_read_packets) >= 29)
+    const snow = colour(model.path, 0.9, 0.45, 0.8, 0.2, 0.06)
+    assert.ok(Math.min(...snow) > 110 && Math.max(...snow) - Math.min(...snow) < 70, `snow in the early morning: ${snow}`)
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+    await setBoard(page, { ...whole, scenes: whole.scenes.map((x) => ({ ...x, look: 'flat' })) })
     const { path } = await render(page, 'battle')
     assert.ok(Number(probe(path)[0].nb_read_packets) >= 200)
     assert.equal(await page.getByText('could not be drawn').count(), 0)

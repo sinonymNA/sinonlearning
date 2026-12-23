@@ -6,7 +6,8 @@ import { groundKinds, blankScene, newLayer, sceneFrames, sceneStarts, type Area,
 import { phaseNow, planned, restOf } from "../battle";
 import { insertScenes, moveScene, removeScene, copyScene, popIt, sceneAt, splitScene, withLayer, withMeta, withScene } from "../actions";
 import { creditsOf } from "../credits";
-import { remember } from "../versions";
+import { isFull } from "../keep";
+import { makeRoom, remember } from "../versions";
 import { landsNow, loadLands } from "../geo";
 import { landInside, withLand } from "../lands";
 import { followed } from "../scenes/follow";
@@ -14,7 +15,7 @@ import type { Picking } from "./picking";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
 import type { Snipping } from "./Scissors";
-import { addMedia, kindOf, playable, refOf, saveProject, type MediaItem } from "../media";
+import { addMedia, kindOf, playable, refOf, rescue, saveProject, type MediaItem } from "../media";
 
 type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
 type Action = { do: "set"; sb: Storyboard; key: string; at: number } | { do: "undo" } | { do: "redo" };
@@ -127,13 +128,44 @@ export function StudioProvider({ id, first, children }: { id: string; first: Sto
   const scene = sb.scenes.find((s) => s.id === picked.scene) ?? sb.scenes[0];
   const layer = scene.layers.find((l) => l.id === picked.layer) ?? null;
 
+  // Kept half a second after the last change, and at once when the app is put
+  // away. If it fails it goes on trying, with a copy in the small storage.
+  const [failed, setFailed] = useState(0);
+  const latest = useRef({ sb, savedAs });
+  useEffect(() => {
+    latest.current = { sb, savedAs };
+  });
+  const keepIt = useCallback(async () => {
+    const { sb, savedAs } = latest.current, p = { id, updated: Date.now(), storyboard: sb };
+    if (sb === savedAs) return;
+    try {
+      await saveProject(p).catch(async (e) => {
+        if (!isFull(e) || !(await makeRoom())) throw e;
+        await saveProject(p);
+      });
+      setSavedAs(sb);
+      setFailed((n) => (n && setNotice({ text: "Saved again. Nothing was lost.", bad: false }), 0));
+      void remember(id, sb).catch(() => {});
+    } catch (e) {
+      const safe = rescue(p);
+      setFailed((n) => n + 1);
+      setNotice({ bad: true, text: isFull(e) ? "This phone or computer is out of space, so the episode is not saving. Delete a few clips, or use Export, then Project file." : safe ? "Saving is not working right now, so your words and scenes are in a spare copy. It keeps trying by itself." : "This browser is not saving. Use Export, then Project file, to keep your work." });
+    }
+  }, [id]);
   useEffect(() => {
     if (sb === savedAs) return;
-    const t = setTimeout(() => {
-      saveProject({ id, updated: Date.now(), storyboard: sb }).then(() => (void remember(id, sb).catch(() => {}), setSavedAs(sb)), () => setNotice({ text: "This browser could not save. Use Export, then Project file, to keep your work.", bad: true }));
-    }, 500);
+    const t = setTimeout(() => void keepIt(), 500 + Math.min(20000, failed * 3000));
     return () => clearTimeout(t);
-  }, [sb, savedAs, id]);
+  }, [sb, savedAs, failed, keepIt]);
+  useEffect(() => {
+    const away = () => void keepIt();
+    document.addEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", away);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", away);
+    };
+  }, [keepIt]);
 
   const peeking = useRef<() => void>(() => {});
   useEffect(() => () => peeking.current(), []);

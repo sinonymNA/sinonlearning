@@ -2,6 +2,7 @@
 // in this browser (IndexedDB), so an episode still has its media after a
 // reload. A storyboard points at one as "media:<id>". Nothing is uploaded.
 import { useSyncExternalStore } from "react";
+import { isFull, keep } from "./keep.ts";
 import { upToDate, type Storyboard } from "./schema.ts";
 
 export type MediaItem = { id: string; name: string; type: "image" | "video" | "audio"; blob: Blob; added: number; aspect?: number; seconds?: number; credit?: string };
@@ -10,14 +11,12 @@ export type Project = { id: string; updated: number; storyboard: Storyboard };
 let items: MediaItem[] = [];
 const urls = new Map<string, string>();
 const watchers = new Set<() => void>();
-let db: IDBDatabase | null = null;
+let db = false; // whether this browser stores anything
+const files = keep("storystudio", (d) => {
+  d.createObjectStore("media", { keyPath: "id" });
+  d.createObjectStore("projects", { keyPath: "id" });
+});
 
-const done = <T,>(r: IDBRequest<T>) =>
-  new Promise<T>((ok, no) => {
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => no(r.error);
-  });
-const store = (name: "media" | "projects", mode: IDBTransactionMode) => db!.transaction(name, mode).objectStore(name);
 
 function publish(next: MediaItem[]) {
   items = next;
@@ -30,13 +29,8 @@ let opening: Promise<boolean> | null = null;
 export function openLibrary(): Promise<boolean> {
   return (opening ??= (async () => {
     try {
-      const req = indexedDB.open("storystudio", 1);
-      req.onupgradeneeded = () => {
-        req.result.createObjectStore("media", { keyPath: "id" });
-        req.result.createObjectStore("projects", { keyPath: "id" });
-      };
-      db = await done(req);
-      publish(((await done(store("media", "readonly").getAll())) as MediaItem[]).sort((a, b) => b.added - a.added));
+      publish(((await files.use("media", "readonly", (s) => s.getAll())) as MediaItem[]).sort((a, b) => b.added - a.added));
+      db = true;
       void navigator.storage?.persist?.().catch(() => {});
       return true;
     } catch {
@@ -94,10 +88,10 @@ export async function addMedia(blob: Blob, name: string, more: Partial<MediaItem
   const item: MediaItem = { id, name, type, blob, added: Date.now(), ...(await measure(url, type)), ...more };
   if (db) {
     try {
-      await done(store("media", "readwrite").put(item));
-    } catch {
+      await files.use("media", "readwrite", (s) => s.put(item));
+    } catch (e) {
       publish([item, ...items]);
-      throw new Error(`${name} works for now, but this browser is out of space, so it will be gone after a reload.`);
+      throw new Error(`${name} works for now, but this browser ${isFull(e) ? "is out of space" : "would not store it"}, so it will be gone after a reload.`);
     }
   }
   publish([item, ...items]);
@@ -105,7 +99,7 @@ export async function addMedia(blob: Blob, name: string, more: Partial<MediaItem
 }
 
 export async function removeMedia(id: string) {
-  if (db) await done(store("media", "readwrite").delete(id));
+  if (db) await files.use("media", "readwrite", (s) => s.delete(id));
   const url = urls.get(id);
   if (url) URL.revokeObjectURL(url);
   urls.delete(id);
@@ -119,10 +113,34 @@ export const playable = (url: string | undefined) =>
   !url || url.startsWith("blob:") ? "" : url.startsWith("media:") ? (urls.get(url.slice(6)) ?? "") : url;
 export const isMissing = (url: string | undefined) => !!url && !playable(url);
 
-export const listProjects = async (): Promise<Project[]> =>
-  db ? ((await done(store("projects", "readonly").getAll())) as Project[]).map((p) => ({ ...p, storyboard: upToDate(p.storyboard) })).sort((a, b) => b.updated - a.updated) : [];
-export const saveProject = async (p: Project) => void (db && (await done(store("projects", "readwrite").put(p))));
-export const deleteProject = async (id: string) => void (db && (await done(store("projects", "readwrite").delete(id))));
+// The words and settings of the last episode that would not save, in the small
+// storage that nearly always works: read back in once, the next time.
+const RESCUE = "storystudio:rescue";
+export function rescue(p: Project): boolean {
+  try {
+    localStorage.setItem(RESCUE, JSON.stringify(p));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const rescued = () => { try { return JSON.parse(localStorage.getItem(RESCUE) ?? "null") as Project | null; } catch { return null; } };
+const settled = (id: string) => { try { if (rescued()?.id === id) localStorage.removeItem(RESCUE); } catch {} };
+
+export async function listProjects(): Promise<Project[]> {
+  const list = db ? ((await files.use("projects", "readonly", (s) => s.getAll())) as Project[]) : [], safe = rescued();
+  if (safe?.storyboard && !list.some((p) => p.id === safe.id && p.updated >= safe.updated)) list.splice(0, list.length, safe, ...list.filter((p) => p.id !== safe.id));
+  return list.map((p) => ({ ...p, storyboard: upToDate(p.storyboard) })).sort((a, b) => b.updated - a.updated);
+}
+export async function saveProject(p: Project) {
+  if (!db) return;
+  await files.use("projects", "readwrite", (s) => s.put(p));
+  settled(p.id);
+}
+export async function deleteProject(id: string) {
+  if (db) await files.use("projects", "readwrite", (s) => s.delete(id));
+  settled(id);
+}
 
 // Every media reference in a storyboard, wherever it sits.
 export function mediaIds(sb: Storyboard): string[] {
@@ -152,7 +170,7 @@ export async function unpackProject(file: Blob): Promise<unknown | null> {
     at += size;
     if (items.some((x) => x.id === item.id) || !/^[a-z0-9]+$/.test(item.id)) continue;
     const kept = { ...item, blob } as MediaItem;
-    if (db) await done(store("media", "readwrite").put(kept));
+    if (db) await files.use("media", "readwrite", (s) => s.put(kept));
     added.push(kept);
   }
   publish([...added, ...items]);

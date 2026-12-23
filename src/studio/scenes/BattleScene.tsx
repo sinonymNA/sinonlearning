@@ -3,19 +3,22 @@
 // names only on whoever is doing it, and at the end who won.
 import { useContext, useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { DOWN, endsAt, fieldAt, fieldView, focusAt, leavesAt, onField, opensAt, passes, phaseTimes, restOf, strengths, trailPoints, UP, viewAt, type Battle, type FieldView, type Now } from "../battle";
+import { DOWN, endsAt, fieldAt, fieldView, focusAt, leavesAt, modelled, onField, opensAt, passes, phaseTimes, restOf, strengths, trailPoints, UP, viewAt, type Battle, type FieldView, type Now } from "../battle";
 import { playable } from "../media";
 import { mapColors, mix, wordsOn } from "../palette";
 import { aroundPoint, clash, place, type Box, type Places } from "../place";
 import { mapSceneSchema } from "../schema";
 import { fitSize, linesOf, smallWidth, widthOf } from "../type";
 import { BattleGround, middlesOf } from "./BattleGround";
+import { FieldModel, useModel } from "./FieldModel";
+import { crowdOf, reachOf } from "../ranks";
 import { keepIn, lerp, lineThrough, marchOf, nowAt, type P } from "./labels";
 import { MapScene } from "./MapScene";
 import { BehindWords, isDark, MapBed, MapRim, Picture, progress, smooth, Strip, useMount, usePortrait, useStyle, WorldBackdrop } from "./shared";
 import { roomOf, Troop } from "./Troops";
 
 export function BattleScene({ scene }: { scene: Battle }) {
+  useModel(modelled(scene)); // awake before the camera comes down
   const { t: look } = useStyle(), frame = useCurrentFrame(), { fps, width, height } = useVideoConfig(), seconds = frame / fps;
   const above = useMemo(() => (scene.coords ? mapSceneSchema.parse({ id: scene.id, type: "map", durationInSeconds: Math.min(4.2, scene.durationInSeconds), projection: "mercator", camera: "fly", focusCoords: scene.coords, zoom: 14, relief: true, water: true, borders: "none", clock: false, pins: [{ label: scene.place, coords: scene.coords, style: "burst", at: 0.7 }] }) : null), [scene.coords, scene.id, scene.durationInSeconds, scene.place]);
   if (!above) return <Field scene={scene} />;
@@ -33,6 +36,7 @@ export function BattleScene({ scene }: { scene: Battle }) {
 type Shot = { from: number; by: Map<string, P>; off: Set<string>; flags: Map<string, P>; lands: { g: Battle["ground"][number]; at: P }[] };
 type Tag = { name: string; more: string; w: number; h: number; size: number };
 function Field({ scene }: { scene: Battle }) {
+  const model = modelled(scene), built = useModel(model);
   const behind = useContext(BehindWords), { t, f } = useStyle(), frame = useCurrentFrame(), { width: W, height: H, fps } = useVideoConfig(), tall = usePortrait(), m = useMount(), low = W <= H;
   const seconds = frame / fps, base = useMemo(() => fieldView(scene, m, W, H), [scene, m, W, H]), view = viewAt(scene, seconds, m, W, H, base), times = phaseTimes(scene), end = endsAt(scene), n = scene.phases.length;
   // Where the story is: -1 before it begins, then each phase, then who won.
@@ -47,12 +51,12 @@ function Field({ scene }: { scene: Battle }) {
     const full = Math.max(u.name ? smallWidth(u.name, f, size) : 0, more ? smallWidth(more, f, size * 0.76) : 0), k = Math.min(1, (tall ? 330 : 400) / Math.max(1, full));
     return [u.id, { name: u.name, more: u.commander && `led by ${u.commander}`, size: size * k, w: full * k + 32, h: ((u.name ? size * 1.3 : 0) + (more ? size * 0.76 * 1.35 : 0)) * k + 8 }];
   })), [scene.units, scene.phases, f, size, tall]);
-  const titleX = m.x + (t.world ? 40 : tall ? 70 : 80), titleY = m.y + (t.world ? 34 : tall ? 150 : 70), titleW = tall ? Math.min(900, m.w - 80) : low ? m.w - 140 : Math.min(1120, m.w * 0.64);
+  const titleX = m.x + (t.world ? 40 : tall ? 70 : 80), titleY = m.y + (t.world ? 34 : tall ? 150 : 70), titleW = tall ? Math.min(900, m.w - 80) : low ? m.w - 80 : Math.min(1120, m.w * 0.64);
   // What the card says at each point of the story, and the room that takes.
   const tellings = useMemo(() => {
     const card = (time: string, big: string, small: string, plain: boolean) => {
       let y = titleY, wide = 0;
-      const parts = ([[time, "accent", tall ? 60 : 52, tall ? 42 : 36], [big, "card", tall ? 230 : 150, plain ? (tall ? 66 : 58) : tall ? 104 : 88], [small, plain ? "accent" : "card", tall ? 210 : 120, tall ? 50 : 42]] as const).filter(([x]) => x.trim()).map(([text, kind, h, max]) => {
+      const parts = ([[time, "accent", tall ? 60 : 52, tall ? 42 : 36], [big, "card", tall ? 230 : low && !plain ? 100 : 150, plain ? (tall ? 66 : 58) : tall ? 104 : low ? 68 : 88], [small, plain ? "accent" : "card", tall ? 210 : 120, tall ? 50 : low ? 34 : 42]] as const).filter(([x]) => x.trim()).map(([text, kind, h, max]) => {
         const size = fitSize(text, f, titleW, h, max, 0.96), lines = linesOf(text, f, titleW - size * 0.96, size).map((l) => { const all = text.split(/\s+/).filter(Boolean); return l.map((i) => all[i]).join(" "); }), at = y;
         y += lines.length * size * 1.12 + size * 0.42 + 8; wide = Math.max(wide, ...lines.map((l) => widthOf(l, f, size) + size));
         return { text, kind, fit: [titleW, h, max] as [number, number, number], y: at };
@@ -60,19 +64,26 @@ function Field({ scene }: { scene: Battle }) {
       return { parts, box: parts.length ? { l: titleX, r: titleX + Math.min(titleW, wide), t: titleY, b: y } : null };
     };
     return [card(scene.opens, scene.headline ?? "", scene.intro, false), ...scene.phases.map((p) => card(p.time, p.title, "", true)), card("", scene.outcome, scene.outcomeNote, false)];
-  }, [scene.opens, scene.headline, scene.intro, scene.phases, scene.outcome, scene.outcomeNote, f, titleX, titleY, titleW, tall]);
+  }, [scene.opens, scene.headline, scene.intro, scene.phases, scene.outcome, scene.outcomeNote, f, titleX, titleY, titleW, tall, low]);
   const rows = scene.sides.map((s, i) => ({ name: s.name, i, total: totals[i] })).filter((r) => r.name.trim()), rowH = tall ? 54 : 44, rowSize = tall ? 34 : 28;
   const keyW = Math.min(tall ? 620 : 520, Math.max(0, ...rows.map((r) => smallWidth(r.name, f, rowSize) + (r.total === null ? 0 : smallWidth("0,000,000", f, rowSize)))) + 110), keyB = low && !tall ? m.y + m.h * 0.96 : tall ? m.y + m.h * 0.94 : 0;
   const rests = useMemo(() => [-1, ...scene.phases.map((_, i) => i)].map((p) => { const at = restOf(scene, p); return { p, v: viewAt(scene, at, m, W, H, base), eyes: new Set(scene.phases[p]?.focus ?? []), here: fieldAt(scene, at).filter((n) => n.show > 0) }; }), [scene, m, W, H, base]);
   const keyL = low ? m.x + 40 : m.x + m.w - 44 - keyW, keyH = rows.length * rowH + 22, keyT = low ? keyB - keyH : titleY, keyBox: Box | null = rows.length ? { l: keyL, r: keyL + keyW, t: keyT, b: keyT + keyH } : null;
   const wide = (n: Pick<Now, "unit" | "men">) => { const full = n.unit.men; return n.unit.w * 1600 * view.k * (scene.troops === "blocks" && full && n.men !== undefined ? Math.max(0.45, Math.sqrt(Math.min(1.6, n.men / full))) : 1); };
 
-  const banners = scene.sides.map((x) => { const a = tall ? 48 : 46, most = tall ? 400 : 430, full = Math.max(smallWidth(x.name, f, a), smallWidth(x.note, f, a * 0.62)), g = Math.min(1, most / Math.max(1, full)) * a; return { size: g, w: (full * g) / a + 44, h: g * 1.25 + (x.note.trim() ? g * 0.62 * 1.3 : 0) + 18 }; });
+  const banners = scene.sides.map((x) => { const a = tall ? 48 : low ? 36 : 46, most = tall ? 400 : 430, full = Math.max(smallWidth(x.name, f, a), smallWidth(x.note, f, a * 0.62)), g = Math.min(1, most / Math.max(1, full)) * a; return { size: g, w: (full * g) / a + 44, h: g * 1.25 + (x.note.trim() ? g * 0.62 * 1.3 : 0) + 18 }; });
   const x0 = (n: Now, v: FieldView) => onField(v, [n.x, n.y])[0];
   // Every phase has its places for the names, and they glide from one to the next.
   const shots = useMemo(() => {
     let before: Places | undefined;
-    const boxOf = (n: Now, v: FieldView): Box => { const [x, y] = onField(v, [n.x, n.y]), q = roomOf(n, grain), more = n.status === "fights" ? 12 : 0; return { l: x - (q.l + more) * v.k, r: x + (q.r + more) * v.k, t: y - (q.t + more) * v.k, b: y + (q.b + more) * v.k }; };
+    const boxOf = (n: Now, v: FieldView): Box => {
+      if (v.tilt) {
+        // The corners of the ranks on the ground, and the heads and flag above them.
+        const [rw, rd] = reachOf(n.unit, crowdOf(scene, W, H)), a = (n.angle * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)], fly = n.unit.kind === "planes" ? 95 : 0, tall = n.unit.kind === "ships" ? n.unit.w * 700 * (scene.dress === "modern" ? 0.2 : 0.5) : n.unit.kind === "planes" ? 20 : 34;
+        const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([p, q]) => [fly, fly + tall].map((up) => onField(v, [n.x + (c * p * rw - s * q * rd) / 1600, n.y + (s * p * rw + c * q * rd) / 900], up)));
+        return { l: Math.min(...pts.map((p) => p[0])) - 6, r: Math.max(...pts.map((p) => p[0])) + 6, t: Math.min(...pts.map((p) => p[1])) - 6, b: Math.max(...pts.map((p) => p[1])) + 6 };
+      }
+      const [x, y] = onField(v, [n.x, n.y]), q = roomOf(n, grain), more = n.status === "fights" ? 12 : 0; return { l: x - (q.l + more) * v.k, r: x + (q.r + more) * v.k, t: y - (q.t + more) * v.k, b: y + (q.b + more) * v.k }; };
     const sides = scene.sides.some((x) => x.name.trim());
     const always = [{ l: W * 0.12, r: W * 0.88, t: H * 0.87, b: H }], edge: Box = { l: m.x + 14, r: m.x + m.w - 14, t: m.y + 14, b: m.y + m.h - 14 };
     const list: Shot[] = rests.map(({ p, v, eyes, here: all }) => {
@@ -118,9 +129,10 @@ function Field({ scene }: { scene: Battle }) {
           <div style={{ position: "absolute", left: view.x, top: view.y, width: 1600 * view.k, height: 900 * view.k, opacity: scene.mapShown }}><Picture src={old} type={scene.mediaType} fit="contain" /></div>
         </div>
       )}
+      {built && view.tilt && <FieldModel scene={scene} seconds={seconds} view={view} colors={colors} tone={t.land} grey={t.world === "newsreel"} clip={clip.clipPath} />}
       <svg width={W} height={H} style={{ position: "absolute", inset: 0, ...clip }}>
-        <g transform={`matrix(${view.k} 0 0 ${view.k} ${view.x} ${view.y})`} ><BattleGround ground={scene.ground} look={{ land: t.land, sea: t.ocean, shore: t.waterline, ink: dark }} /></g>
-        {now.map((n) => {
+        {!model && <g transform={`matrix(${view.k} 0 0 ${view.k} ${view.x} ${view.y})`} ><BattleGround ground={scene.ground} look={{ land: t.land, sea: t.ocean, shore: t.waterline, ink: dark }} /></g>}
+        {!model && now.map((n) => {
           const l = n.trail && n.trail.fade > 0 && n.trail.u > 0.02 && n.show > 0 ? lineThrough(trailPoints(n.trail).map((p) => onField(view, p))) : null;
           return l && <path key={n.unit.id} d={marchOf(l, n.trail!.u)} fill={mix(t.land, colors[n.unit.side] ?? inks[0], n.status === "breaks" ? 0.3 : 0.6)} stroke={dark} strokeOpacity={0.6} strokeWidth={5} strokeLinejoin="round" paintOrder="stroke" opacity={0.75 * n.trail!.fade * (back > 0 && !on.has(n.unit.id) ? 1 - back : 1) * faded(n.unit.id)} />;
         })}
@@ -128,7 +140,7 @@ function Field({ scene }: { scene: Battle }) {
           const by = shot.off.has(n.unit.id) ? shot.by.get(n.unit.id) : undefined, [x, y] = onField(view, [n.x, n.y]);
           return by && <path key={n.unit.id} d={`M${x} ${y}L${x + by[0]} ${y + by[1]}`} stroke={colors[n.unit.side] ?? inks[0]} strokeWidth={4} opacity={n.show * named(n.unit.id) * progress(seconds, shot.from + 0.5, shot.from + 0.8)} />;
         })}
-        {[...now].sort((a, b) => Number(on.has(a.unit.id)) - Number(on.has(b.unit.id)) || a.y - b.y).map((n) => {
+        {!model && [...now].sort((a, b) => Number(on.has(a.unit.id)) - Number(on.has(b.unit.id)) || a.y - b.y).map((n) => {
           const own = { n, at: onField(view, [n.x, n.y]), color: colors[n.unit.side] ?? inks[0], dark, land: t.land, alert: t.alert, frame, seen: faded(n.unit.id) };
           return scene.troops === "men" ? <Troop key={n.unit.id} {...own} k={view.k} grain={grain} dress={scene.dress} /> : <Block key={n.unit.id} {...own} w={wide(n)} />;
         })}

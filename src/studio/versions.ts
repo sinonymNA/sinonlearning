@@ -1,39 +1,29 @@
 // Earlier versions of an episode, kept in this browser beside the episode
 // itself: one every few minutes of work, and any the author names.
+import { keep } from "./keep.ts";
 import { upToDate, type Storyboard } from "./schema.ts";
 
 export type Version = { id: string; project: string; at: number; name?: string; storyboard: Storyboard };
 const EVERY = 4 * 60_000, KEEP = 40;
 
-let opening: Promise<IDBDatabase | null> | null = null;
-const open = () =>
-  (opening ??= new Promise((ok) => {
-    try {
-      const req = indexedDB.open("storystudio-versions", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("versions", { keyPath: "id" }).createIndex("project", "project");
-      req.onsuccess = () => ok(req.result);
-      req.onerror = () => ok(null);
-    } catch {
-      ok(null);
-    }
-  }));
-const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => {
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => no(r.error);
-});
-const store = async (mode: IDBTransactionMode) => (await open())?.transaction("versions", mode).objectStore("versions") ?? null;
+const files = keep("storystudio-versions", (d) => void d.createObjectStore("versions", { keyPath: "id" }).createIndex("project", "project"));
 
 export async function listVersions(project: string): Promise<Version[]> {
-  const s = await store("readonly");
-  return s ? ((await done(s.index("project").getAll(project))) as Version[]).map((v) => ({ ...v, storyboard: upToDate(v.storyboard) })).sort((a, b) => b.at - a.at) : [];
+  if (!(await files.ready())) return [];
+  return ((await files.use("versions", "readonly", (s) => s.index("project").getAll(project))) as Version[]).map((v) => ({ ...v, storyboard: upToDate(v.storyboard) })).sort((a, b) => b.at - a.at);
 }
 export async function putVersion(v: Version) {
-  const s = await store("readwrite");
-  if (s) await done(s.put(v));
+  if (await files.ready()) await files.use("versions", "readwrite", (s) => s.put(v));
 }
 export async function dropVersions(ids: string[]) {
-  const s = await store("readwrite");
-  if (s) await Promise.all(ids.map((id) => done(s.delete(id))));
+  if (await files.ready()) await Promise.all(ids.map((id) => files.use("versions", "readwrite", (s) => s.delete(id))));
+}
+// Makes room when the browser is full: earlier versions nobody named go first.
+export async function makeRoom(): Promise<number> {
+  if (!(await files.ready())) return 0;
+  const old = ((await files.use("versions", "readonly", (s) => s.getAll())) as Version[]).filter((v) => !v.name).map((v) => v.id);
+  await dropVersions(old);
+  return old.length;
 }
 export const forgetProject = async (project: string) => dropVersions((await listVersions(project)).map((v) => v.id));
 

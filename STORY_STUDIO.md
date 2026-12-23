@@ -51,7 +51,10 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 | `src/studio/palette.ts`, `place.ts`, `holders.ts` | Ten territory colours that stay apart; the label solver; who holds which land at a moment. |
 | `src/studio/cut.ts`, `figures.ts`, `borders.ts`, `atlas.ts` | Provinces divided along a line; numbers on land; a GeoJSON border file turned into territories; your saved territories (localStorage `studio:atlas`). |
 | `src/studio/battle.ts`, `mount.ts` | A battle's clock, positions, plans and edits; the part of the frame a map or battlefield fills. |
-| `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. |
+| `src/studio/terrain.ts`, `ranks.ts` | The model battlefield, worked out and pure: the lie of the land and what covers it; where every soldier, horse, ship and puff of smoke is at a moment. |
+| `src/studio/field/`, `scenes/FieldModel.tsx` | The same, drawn in 3D (three.js, loaded only when a battle is shown). `figures.js` builds the people and machines, `world.js` the land, water and light. |
+| `src/studio/keep.ts` | IndexedDB that survives a phone putting the page to sleep: a lost connection is opened again and the work retried. |
+| `src/studio/media.ts` | The library and projects in IndexedDB (`storystudio`), and the project file format. `rescue` keeps the words of an episode in localStorage when nothing else saves. |
 | `src/studio/cutout.ts`, `commons.ts` | Background removal for plain backgrounds; free picture search. |
 | `src/studio/exportVideo.ts` | Codec check, MP4 render, stills, download. |
 | `src/studio/editor/` | `StudioApp` (shell), `store` (state, undo, autosave), `Home`, `Stage`, `Timeline`, `panels` (left), `forms` (right), `Recorder`, `Trim` (choosing the part of a clip), `ExportPanel`, `fields`. |
@@ -123,7 +126,8 @@ A battle is told **for somebody who knows nothing about battles**. That is the r
 
 - It opens with who is fighting and why (`intro`) and a large label on each army (`sides[].name`, `note`); it ends with who won and what it cost (`outcome`, `outcomeNote`, at `endsAt`).
 - One plain sentence at a time (`phases[].title`). Only the units doing something in that sentence have names (`named` in `BattleScene`), ground is named only when the sentence mentions it, everybody else steps back, and the camera (`viewAt`) moves in on `focus`.
-- People, not symbols: `Troops.tsx` draws soldiers, riders, cannons, tanks, ships and planes standing up, dressed by `dress` (shields, muskets, modern). They march, fight, run with their hands up, and fall. `troops: "blocks"` brings the map maker's blocks back.
+- A battle is a **scale model** (`look: "model"`): photographed ground, hills, water, walls, sunlight and hundreds of soldiers. See "The model" below. `look: "flat"` is the drawing on paper it used to be, and what a browser without 3D shows.
+- In the drawing, too, people and not symbols: `Troops.tsx` draws soldiers, riders, cannons, tanks, ships and planes standing up, dressed by `dress` (shields, muskets, modern). They march, fight, run with their hands up, and fall. `troops: "blocks"` brings the map maker's blocks back.
 - `battles.ts` holds five finished examples, shown on the first screen. Tests hold them to it: short sentences, no military words, time to read each, everybody talked about inside the picture in every shape. Small words are measured in their own face with `smallWidth` (never `widthOf`, which is for headlines).
 
 A `battle` scene is a field of 1600 by 900 seen from above; places on it are fractions and 0 degrees faces up the screen. `units` say who stood where at the start. Each of the `phases` holds the `moves` made in it, so changing one phase never changes another. `fieldAt(scene, t)` answers where everyone is; the scene, the sounds, the Coach and the stage all read it. `phaseTimes` is the clock, and each phase can be tapped to a word like any other moment.
@@ -134,6 +138,22 @@ A `battle` scene is a field of 1600 by 900 seen from above; places on it are fra
 - The ground (river, road, wall, hill, wood, town, marsh, sea) is drawn on the field. An old plan can be laid underneath to trace, then hidden or left showing.
 - `coords` starts the scene on the map and comes down to the field; `back` goes up again at the end.
 - The field moves down to stay clear of the headline, and a tall or square video closes in on the units (`fieldView`).
+
+### The model
+
+- `modelled(scene)` says whether a battle is one. Then `viewAt` returns a view with a `tilt` (a camera standing south of the field, looking down at 41 to 58 degrees), and `onField`/`offField` go through it, hills included. The 3D camera is set from that same view, so names, arrows, clicks and drags always agree with the picture. Never place anything with a second camera.
+- `terrain.ts` and `ranks.ts` are pure and seeded: the same second gives the same picture in the preview, a thumbnail and the export. No clocks or randomness in `field/` either: `draw(canvas, scene, seconds, view, …)`.
+- One WebGL canvas serves everything (phones allow only a few) and each picture is copied to an ordinary canvas. The land is kept between frames; only people, smoke and paint on the ground are set each time.
+- **Nobody walks on water.** Across a river they wade, at the edge of a sea they stay on the shore (`ashore`), and out at sea they go in boats. The Coach says so when an army ends up at sea or a ship on land.
+- `soil` (grass, dry, desert, snow, mud) and `light` (day, dawn, dusk, night, storm) set the scene; a phase can change the light.
+- How many soldiers are drawn says how large a unit is on the field, **never how many there were**. Numbers are said in words.
+- `crowdOf` draws people larger on tall videos and when there would be too many. In the preview, a device that cannot keep up gets a coarser picture while it plays (`pace`) and a sharp one when it stops. Exports are always full size.
+- The newsreel world is black and white with the two sides hand-coloured, so it is still clear who is who.
+- Surfaces are Poly Haven CC0, made by `scripts/studio-field.mjs` and credited in `public/studio/field/CREDITS.md`. Everything standing on them is original and built in code.
+
+## Saving
+
+Every change is saved half a second later, and again when the page is put away. `keep.ts` reopens storage the phone has closed; when the disk is full, unnamed old versions are dropped first (`makeRoom`); when nothing works, the words and settings go to a spare copy in localStorage and come back on the first screen. `node scripts/studio-e2e.mjs <url>/studio out storage` breaks storage on purpose to check all of it.
 
 ## Documents
 
@@ -200,5 +220,5 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 - `node --test arcade-server/tests/studio*.test.mjs`: format, old episodes, script drafting, places, editing, captions, subtitles, cut-outs, theme contrast, fonts and licences, dive timing, photo scenes, the Coach, map detail.
 - `node scripts/studio-fit-check.mjs <dev url>/studio [9:16,16:9,1:1]`: awkward words in every scene, font and shape; fails if any leave the frame. Needs the development server. About a minute.
-- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,lands,mapping,battle,older,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
+- `node scripts/studio-e2e.mjs <url>/studio [outDir] [script,editing,files,tv,sound,author,demo,cutouts,phone,limits,words,commands,offline,lands,mapping,battle,storage,older,tools,formats,timing,score,film,classroom]`: the whole editor by mouse and keyboard, and real exports. Wikimedia is mocked. Needs `ffmpeg` and `ffprobe`.
 - `node scripts/studio-shot.mjs <url>/studio <outDir> all [storyboard.json] ['{"theme":"daylight"}']`: a still of every scene from the real exporter, or at given seconds instead of `all`. It stops if the storyboard is refused, so a typing mistake can never show you the sample instead.

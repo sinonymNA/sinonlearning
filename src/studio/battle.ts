@@ -4,6 +4,7 @@
 import { land } from "./clock.ts";
 import type { Rect } from "./mount.ts";
 import type { SceneOf } from "./schema.ts";
+import { landOf } from "./terrain.ts";
 
 export type Battle = SceneOf<"battle">;
 export type Unit = Battle["units"][number];
@@ -78,10 +79,44 @@ export function focusAt(s: Battle, t: number): { on: Set<string>; back: number }
 
 // Where the field lies on screen: clear of the headline above it. A wide video
 // shows all of it; a tall or square one closes in on where the units are.
-export type FieldView = { k: number; x: number; y: number };
+//
+// `x`, `y` and `k` are a sheet of paper seen from straight above. With a tilt
+// the same sheet is a table seen from the south: `cx`, `cy` is the spot on
+// screen the camera looks at, `far` its distance there in field pixels times k.
+export type Tilt = { cx: number; cy: number; far: number; pitch: number; high: (x: number, y: number) => number };
+export type FieldView = { k: number; x: number; y: number; tilt?: Tilt };
+// Whether a battle is built as a model. A browser without 3D gets the drawing.
+export const engine = { works: true };
+export const modelled = (s: Battle) => engine.works && s.look === "model" && s.troops === "men" && !(s.mediaUrl && s.mapShown > 0);
+const RAD = Math.PI / 180;
+// Points of the field, in its own pixels, to the screen.
+function seenFrom(v: FieldView, t: Tilt, x: number, y: number, up: number): P {
+  const dx = x - (t.cx - v.x) / v.k, dy = y - (t.cy - v.y) / v.k, s = Math.sin(t.pitch * RAD), c = Math.cos(t.pitch * RAD), k = v.k / Math.max(0.05, 1 - ((dy * c + up * s) * v.k) / t.far);
+  return [t.cx + dx * k, t.cy + (dy * s - up * c) * k];
+}
+// The nearest view, up to `most`, that holds a piece of the field in a window.
+function sight(s: Battle, [l, r, t, b]: number[], [L, R, T, B]: number[], most: number, pitch: number, H: number): FieldView {
+  const { high } = landOf(s.ground), far = H * 2.1, x = (l + r) / 2, y = (t + b) / 2, cx = (L + R) / 2;
+  let k = most, lo = 0, hi = 0;
+  for (let i = 0; i < 12; i++) {
+    const v = { k, x: cx - x * k, y: -y * k }, tilt = { cx, cy: 0, far, pitch, high }, pts = [seenFrom(v, tilt, l, t, 44), seenFrom(v, tilt, r, t, 44), seenFrom(v, tilt, l, b, 0), seenFrom(v, tilt, r, b, 0)];
+    lo = Math.min(...pts.map((p) => p[1])); hi = Math.max(...pts.map((p) => p[1]));
+    const over = Math.max((Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]))) / (R - L), (hi - lo) / (B - T));
+    if (over <= 1.002) break;
+    k /= over;
+  }
+  const cy = (T + B) / 2 - (lo + hi) / 2;
+  return { k, x: cx - x * k, y: cy - y * k, tilt: { cx, cy, far, pitch, high } };
+}
 export function fieldView(s: Battle, m: Rect, W: number, H: number): FieldView {
   const pts = [...s.units.map((u) => ({ ...u, r: (u.w * FIELD[0]) / 2 })), ...s.phases.flatMap((p) => p.moves.map((v) => ({ ...v, r: ((s.units.find((u) => u.id === v.unit)?.w ?? 0) * FIELD[0]) / 2 })))];
   const head = !!s.headline?.trim(), says = !!s.intro.trim() || s.phases.some((p) => p.title.trim());
+  if (modelled(s)) {
+    const xs = pts.flatMap((p) => [p.x * FIELD[0] - p.r, p.x * FIELD[0] + p.r]), ys = pts.map((p) => p.y * FIELD[1]), low = W <= H, square = low && H < W * 1.2;
+    const all = pts.length ? [Math.min(...xs) - 30, Math.max(...xs) + 30, Math.min(...ys) - 50, Math.max(...ys) + 60] : [0, FIELD[0], 0, FIELD[1]];
+    const top = m.y + H * ((head ? (low && !square ? 0.13 : 0.15) : 0.03) + (says ? (low && !square ? 0.06 : 0.09) : 0));
+    return sight(s, all, [m.x + 24, m.x + m.w - 24, top, low ? m.y + m.h * (square ? 0.84 : 0.78) : Math.min(m.y + m.h, H * 0.87)], 2, low && !square ? 58 : 52, H);
+  }
   if (W > H) {
     const full = Math.min(m.w / FIELD[0], m.h / FIELD[1]);
     const ceiling = (x: number) => m.y + H * (x < 0.52 ? (head ? 0.2 : 0.03) + (says ? 0.09 : 0) : 0.17);
@@ -108,6 +143,12 @@ function lens(s: Battle, k: number, base: FieldView, m: Rect, W: number, H: numb
   if (!seen.length) return base;
   const [l, right, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], low = W <= H, square = low && H < W * 1.2;
   const head = whole ? (k < 0 ? (low && !square ? 0.31 : 0.4) : low && !square ? 0.25 : 0.3) : (s.headline?.trim() ? (low && !square ? 0.14 : 0.2) : 0.03) + (s.phases.some((p) => p.title.trim()) ? (low && !square ? 0.06 : 0.09) : 0);
+  if (base.tilt) {
+    const tall = low && !square, near = whole ? 30 : tall ? 60 : 80, foot = low ? m.y + m.h * (square ? (k < 0 ? 0.88 : 0.84) : 0.78) : Math.min(m.y + m.h - 10, H * (k < 0 && s.sides.some((x) => x.name.trim()) ? 0.77 : 0.86)); // room below for the name of the nearer army
+    // A square has little room under its words, but the armies always get a fair share of it.
+    const up = square && k < 0 ? Math.min(m.y + H * 0.42, foot - H * 0.26) : m.y + H * (whole ? (k < 0 ? (tall ? 0.33 : 0.37) : tall ? 0.24 : 0.27) : tall ? 0.19 : 0.23), most = Math.min(3.4, base.k * (whole ? 1.25 : 2.5));
+    return sight(s, [Math.min(...xs) + side - near, Math.max(...xs) - side + near, Math.min(...ys) + 10, Math.max(...ys) + 10], [m.x + 24, m.x + m.w - 24, up, foot], most, whole ? (tall ? 58 : 52) : tall ? 47 : 41, H);
+  }
   const top = m.y + H * head, foot = low ? m.y + m.h * (square ? 0.84 : 0.76) : Math.min(m.y + m.h - 20, H * 0.86), k2 = Math.min(base.k * (whole ? 1 : 1.55), (m.w - 60) / (right - l), (foot - top) / (b - t));
   if (!whole && k2 < base.k * 1.05) return base;
   return { k: k2, x: m.x + m.w / 2 - ((l + right) / 2) * k2, y: (top + foot) / 2 - ((t + b) / 2) * k2 };
@@ -118,14 +159,30 @@ export function viewAt(s: Battle, t: number, m: Rect, W: number, H: number, base
   const a = lens(s, k - 1, base, m, W, H), u = ease((t - times[k]) / Math.min(1.5, phaseSpan(s, times, k)));
   if (u >= 1) return b;
   // The middle of the picture travels, and the size grows by an even share.
+  if (a.tilt && b.tilt) {
+    const k = a.k * (b.k / a.k) ** u, p = a.tilt, q = b.tilt, at = (v: FieldView, t: Tilt): P => [(t.cx - v.x) / v.k, (t.cy - v.y) / v.k], [c, d] = [at(a, p), at(b, q)], cx = p.cx + (q.cx - p.cx) * u, cy = p.cy + (q.cy - p.cy) * u;
+    return { k, x: cx - (c[0] + (d[0] - c[0]) * u) * k, y: cy - (c[1] + (d[1] - c[1]) * u) * k, tilt: { ...q, cx, cy, pitch: p.pitch + (q.pitch - p.pitch) * u } };
+  }
   const z = a.k * (b.k / a.k) ** u, mid = (v: FieldView): P => [(W / 2 - v.x) / v.k, (H / 2 - v.y) / v.k], [p, q] = [mid(a), mid(b)];
   return { k: z, x: W / 2 - (p[0] + (q[0] - p[0]) * u) * z, y: H / 2 - (p[1] + (q[1] - p[1]) * u) * z };
 }
 // Whether a line from a unit to its name runs over somebody else: such a name
 // would seem to belong to them.
 export const passes = ([ax, ay]: P, [bx, by]: P, others: { l: number; r: number; t: number; b: number }[]) => others.some((o) => Array.from({ length: 25 }, (_, i) => [ax + ((bx - ax) * i) / 24, ay + ((by - ay) * i) / 24]).some(([x, y]) => x > o.l && x < o.r && y > o.t && y < o.b));
-export const onField = (v: FieldView, [x, y]: P): P => [v.x + x * FIELD[0] * v.k, v.y + y * FIELD[1] * v.k];
-export const offField = (v: FieldView, [x, y]: P): P => [(x - v.x) / v.k / FIELD[0], (y - v.y) / v.k / FIELD[1]];
+export const onField = (v: FieldView, [x, y]: P, up = 0): P => v.tilt ? seenFrom(v, v.tilt, x * FIELD[0], y * FIELD[1], up + Math.max(-7, v.tilt.high(x * FIELD[0], y * FIELD[1]))) : [v.x + x * FIELD[0] * v.k, v.y + y * FIELD[1] * v.k];
+export function offField(v: FieldView, [x, y]: P): P {
+  if (!v.tilt) return [(x - v.x) / v.k / FIELD[0], (y - v.y) / v.k / FIELD[1]];
+  // Back along the line of sight, to where it meets the ground.
+  const t = v.tilt, s = Math.sin(t.pitch * RAD), c = Math.cos(t.pitch * RAD);
+  let up = 0, out: P = [0, 0];
+  for (let i = 0; i < 18; i++) {
+    const q = (y - t.cy) / v.k, dy = (q * (1 - (up * s * v.k) / t.far) + up * c) / (s + (q * c * v.k) / t.far), k = v.k / (1 - ((dy * c + up * s) * v.k) / t.far);
+    out = [(t.cx - v.x) / v.k + (x - t.cx) / k, (t.cy - v.y) / v.k + dy];
+    const here = Math.max(-7, t.high(...out));
+    up += (here - up) * (i < 3 ? 1 : 0.5); // a steep slope is walked up to, not jumped over
+  }
+  return [out[0] / FIELD[0], out[1] / FIELD[1]];
+}
 
 // ---- Editing ---------------------------------------------------------------
 // Puts a unit somewhere in a phase: at the start, or as a move.

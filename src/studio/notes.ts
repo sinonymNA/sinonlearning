@@ -2,12 +2,14 @@
 // no AI: they look at the opening, the pace, the variety and the proof.
 import type { Scene, Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
+import { fieldAt } from "./battle.ts";
 import { creditOf } from "./credits.ts";
 import { oldMap, outOfTime, sceneYears, storyAt, yearsIn } from "./era.ts";
 import { momentsOf } from "./moments.ts";
 import { musicPlan } from "./music.ts";
 import { cutoutOf } from "./pack.ts";
 import { diveTimes, questionTimes, versusTimes } from "./sound.ts";
+import { FH, FW, landOf, seaAt, WATER } from "./terrain.ts";
 import { comparable, todoIn, wanted } from "./type.ts";
 
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Variety" | "Proof" | "Missing"; text: string };
@@ -75,6 +77,9 @@ export function notesFor(sb: Storyboard): Note[] {
       else if (!s.phases.length) add(s, "Pace", "Nothing happens in this battle yet. Add a phase and drag the units to where they went.");
       if (s.units.length && !s.source.trim()) add(s, "Proof", "Say whose account this battle follows. Accounts of battles disagree about nearly everything.");
       if (s.units.some((u) => u.men !== undefined) && s.units.some((u) => u.men === undefined)) add(s, "Proof", "Some units have numbers and others do not, so the totals are left out. Fill them in, or say on screen that nobody knows.");
+      const land = landOf(s.ground), sea = s.ground.some((g) => g.kind === "sea"), last = fieldAt(s, 1e4).filter((n) => n.status !== "gone");
+      if (last.some((n) => n.unit.kind !== "ships" && n.unit.kind !== "planes" && seaAt(land, n.x * FW, n.y * FH) < -20)) add(s, "Missing", "An army ends the battle out at sea, so it sits there in boats. Drag it ashore.");
+      if (sea && last.some((n) => n.unit.kind === "ships" && land.high(n.x * FW, n.y * FH) > WATER + 8)) add(s, "Missing", "A ship ends the battle on dry land. Drag it to the water.");
       if (s.phases.length > 1 && !s.phases.some((p) => p.focus.length)) add(s, "Pace", "Which moment decided it? Mark the turning point, and the rest of the field steps back.");
     }
     // History has to hold up.

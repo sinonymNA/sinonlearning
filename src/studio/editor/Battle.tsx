@@ -3,14 +3,15 @@
 import { ArrowDown, Eye, PenLine, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { sceneAt } from "../actions";
-import { fieldAt, phaseNow, plans, planned, restOf, withMove, withoutPhase, withoutSide, withoutUnit, type Battle, type Move } from "../battle";
-import { groundKinds, unitKinds } from "../schema";
+import { engine, fieldAt, phaseNow, plans, planned, restOf, withMove, withoutPhase, withoutSide, withoutUnit, type Battle, type Move } from "../battle";
+import { groundKinds, lights, soils, unitKinds } from "../schema";
 import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberField, Section, SelectField, SliderField, TextField } from "./fields";
 import { MainMedia, PlaceFinder } from "./forms";
 import { useFrame, useStudio } from "./store";
 
 const kindNames = { foot: "Foot", horse: "Horse", guns: "Guns", tanks: "Tanks", ships: "Ships", planes: "Planes", command: "Command" } as const;
 const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", wood: "Wood", town: "Town", marsh: "Marsh", sea: "Sea or lake", island: "Island", chain: "Chain" } as const;
+const lightNames = { day: "Day", dawn: "Early morning", dusk: "Evening", night: "Night", storm: "Storm clouds" } as const, soilNames = { grass: "Green grass", dry: "Dry grass", desert: "Sand", snow: "Snow", mud: "Mud" } as const;
 const states = [["stands", "Stands"], ["fights", "Fights"], ["breaks", "Breaks"], ["gone", "Is destroyed"]] as const;
 const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
 const tab = (on: boolean) => button + (on ? " !border-[#2B2119] !bg-[#F0BE4E]" : "");
@@ -37,7 +38,18 @@ export function BattleForm({ scene }: { scene: Battle }) {
         <TextField label="Who is fighting, and why" value={scene.intro} placeholder="Hannibal has invaded Italy. Rome sends a huge army to stop him." onChange={(intro) => setScene({ intro })} />
         <p className={note}>For somebody who has never heard of this battle. One or two short sentences.</p>
         <ChoiceField label="They carry" value={scene.dress} options={[["shields", "Shields"], ["muskets", "Muskets"], ["modern", "Modern arms"]] as const} onChange={(dress) => setScene({ dress }, "")} />
-        <ChoiceField label="Drawn as" value={scene.troops} options={[["men", "Men and ships"], ["blocks", "Map maker’s blocks"]] as const} onChange={(troops) => setScene({ troops }, "")} />
+        <ChoiceField label="Drawn as" value={scene.troops === "blocks" ? "blocks" : scene.look} options={[["model", "Scale model"], ["flat", "Drawing"], ["blocks", "Map maker’s blocks"]] as const} onChange={(v) => setScene(v === "blocks" ? { troops: "blocks" } : { troops: "men", look: v }, "")} />
+        {scene.troops === "men" && scene.look === "model" && (
+          <>
+            {!engine.works && <p className={note}>This browser cannot draw in 3D, so you see the drawing. The model comes back in one that can.</p>}
+            {engine.works && !!scene.mediaUrl && scene.mapShown > 0 && <p className={note}>The model shows once the traced map is faded out.</p>}
+            <div className="flex gap-2">
+              <SelectField label="The ground" value={scene.soil} options={soils.map((v) => [v, soilNames[v]] as const)} onChange={(soil) => setScene({ soil }, "")} />
+              <SelectField label="The light" value={scene.light} options={lights.map((v) => [v, lightNames[v]] as const)} onChange={(light) => setScene({ light }, "")} />
+            </div>
+            <p className={note}>The soldiers show who stood where. Put how many there really were in the numbers.</p>
+          </>
+        )}
         <TextField label="Whose account this follows" value={scene.source} placeholder="Polybius, Histories, book 3" onChange={(source) => setScene({ source })} />
         <p className={note}>{scene.units.length ? "Start again from a plan. It replaces the units, phases and ground:" : "Start from a plan, then pull it about:"}</p>
         <div className="flex flex-wrap gap-1.5">{Object.entries(plans).map(([id, p]) => <button key={id} type="button" className={button} title={p.about} onClick={() => { put(planned(scene, id)); pickUnit(null); say(`${p.about}. Undo brings the old one back.`); }}>{p.name}</button>)}</div>
@@ -60,6 +72,7 @@ export function BattleForm({ scene }: { scene: Battle }) {
               <TextField label="Time" value={phase.time} placeholder="Noon" onChange={(time) => setScene({ phases: at(scene.phases, k, { time }) }, `pt${k}`)} />
               <TextField label="What happens" value={phase.title} placeholder="The centre gives way" onChange={(title) => setScene({ phases: at(scene.phases, k, { title }) }, `pn${k}`)} />
             </div>
+            {scene.troops === "men" && scene.look === "model" && <SelectField label="The light" value={phase.light ?? "same"} options={[["same", "Stays as it was"], ...lights.map((v) => [v, lightNames[v]] as const)] as const} onChange={(v) => setScene({ phases: at(scene.phases, k, { light: v === "same" ? undefined : v }) }, "")} />}
             <div className="flex flex-wrap gap-2">
               {u && <button type="button" aria-pressed={phase.focus.includes(u.id)} className={tab(phase.focus.includes(u.id))} onClick={() => setScene({ phases: at(scene.phases, k, { focus: phase.focus.includes(u.id) ? phase.focus.filter((f) => f !== u.id) : [...phase.focus, u.id] }) }, "")}><Eye size={14} /> All eyes on {unitName(u)}</button>}
               {phase.focus.length > 0 && <button type="button" className={button} onClick={() => setScene({ phases: at(scene.phases, k, { focus: [] }) }, "")}>Show everyone again</button>}
