@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { artIds, artNames } from "../../econ/art";
 import { crossing, crossingWords, areaNames, solve, stretchAt, stretchWords } from "../../econ/graph";
-import { linesOf } from "../../econ/chart";
+import { linesOf, yearOf } from "../../econ/chart";
 import { econOf, moveAlong, shiftCurve, type EScene } from "../../econ/edit";
 import { BASE, booksOf } from "../../econ/model";
 import { formNames, peopleNames, proofNames } from "../../econ/names";
@@ -11,6 +11,7 @@ import { spread } from "../../econ/spread";
 import { axisSay } from "../../scenes/econ/Graph";
 import { button, CheckField, ChoiceField, ColorField, note, primary, SelectField, SliderField, TextField, warn } from "../fields";
 import { useStudio } from "../store";
+import { titleOf } from "../Timeline";
 import { Rows } from "./ObjectForm";
 import { Amount, BindField, numberIn, small } from "./values";
 
@@ -163,7 +164,7 @@ export function PeopleForm({ o, scenario }: { o: ObjOf<"people">; scenario: stri
 }
 
 export function CausesForm({ o }: { o: ObjOf<"causes"> }) {
-  const { setThing: set } = useStudio(), names = o.nodes.map((n) => [n.id, n.name || n.id] as const);
+  const { sb, select, setThing: set } = useStudio(), names = o.nodes.map((n) => [n.id, n.name || n.id] as const);
   const loop = (() => { const seen = new Set<string>(), on = new Set<string>(), go = (id: string): boolean => { if (on.has(id)) return true; if (seen.has(id)) return false; seen.add(id); on.add(id); const r = o.links.filter((l) => l.from === id).some((l) => go(l.to)); on.delete(id); return r; }; return o.nodes.some((n) => go(n.id)); })();
   return (
     <>
@@ -176,13 +177,14 @@ export function CausesForm({ o }: { o: ObjOf<"causes"> }) {
           </>
         )} />
       <Fold name={`Arrows (${o.links.length})`} open>
-        <Rows list={o.links} name={(l) => `${o.nodes.find((n) => n.id === l.from)?.name ?? "?"} → ${o.nodes.find((n) => n.id === l.to)?.name ?? "?"}`} add="Add an arrow" onChange={(links, key) => set({ links }, "links" + (key ?? Math.random()))} make={(id) => ({ id, from: o.nodes[0]?.id ?? "", to: o.nodes[1]?.id ?? "", how: "", only: "", later: "", proof: "argued" as const, way: "" as const })}
+        <Rows list={o.links} name={(l) => `${o.nodes.find((n) => n.id === l.from)?.name ?? "?"} → ${o.nodes.find((n) => n.id === l.to)?.name ?? "?"}`} add="Add an arrow" onChange={(links, key) => set({ links }, "links" + (key ?? Math.random()))} make={(id) => ({ id, from: o.nodes[0]?.id ?? "", to: o.nodes[1]?.id ?? "", how: "", only: "", later: "", scene: "", proof: "argued" as const, way: "" as const })}
           row={(l, put) => (
             <>
               <div className="flex gap-2"><SelectField label="From" value={l.from} options={names} onChange={(from) => put({ from })} /><SelectField label="To" value={l.to} options={names} onChange={(to) => put({ to })} /></div>
               <TextField label="How it works" placeholder="Shops pay more for flour" value={l.how} onChange={(how) => put({ how: how.slice(0, 120) })} />{!l.how.trim() && !l.only.trim() && <p className={warn}>Say how one leads to the other, or viewers have to take it on trust.</p>}
               <TextField label="Only if" value={l.only} onChange={(only) => put({ only: only.slice(0, 120) })} />
               <TextField label="After how long" value={l.later} onChange={(later) => put({ later: later.slice(0, 60) })} />
+              <div className="flex items-end gap-2"><SelectField label="The scene that shows it" value={l.scene} options={[["", "None"], ...sb.scenes.map((s) => [s.id, titleOf(s)] as const)]} onChange={(scene) => put({ scene })} />{l.scene && <button type="button" className={button} onClick={() => select(l.scene)}>Go there</button>}</div>
               <SelectField label="How sure is it" value={l.proof} options={proofIds.map((p) => [p, proofNames[p]] as const)} onChange={(proof) => put({ proof })} />
               <ChoiceField label="It means" value={l.way} options={[["", "Not said"], ["more", "More"], ["less", "Less"]]} onChange={(way) => put({ way })} />
             </>
@@ -215,7 +217,11 @@ export function ChartForm({ o, scenario }: { o: ObjOf<"chart">; scenario: string
     <>
       <SelectField label="Drawn as" value={o.form} options={chartForms.map((f) => [f, formNames[f]] as const)} onChange={(form) => set({ form })} />
       <Rows list={o.series} name={(s) => s.name} add="Add a line" make={(id) => ({ id, name: "New line", dash: false, rows: [[1, 1], [2, 2], [3, 3]] as [number, number][] })} onChange={(l, key) => set({ series: l }, "series" + (key ?? Math.random()))} row={row} />
-      {o.cursor === undefined ? <button type="button" className={small} onClick={() => set({ cursor: lines[0]?.pts[Math.floor(lines[0].pts.length / 2)]?.x ?? 0 })}>Put a marker on a moment</button> : <><BindField label="The marker stands at" value={o.cursor} scenario={scenario} onChange={(cursor) => set({ cursor })} /><CheckField label="Draw only up to it" checked={o.upTo} onChange={(upTo) => set({ upTo })} /><button type="button" className={small} onClick={() => set({ cursor: undefined, upTo: false })}>No marker</button></>}
+      <CheckField label="The marker follows this scene's date" checked={o.follow} onChange={(follow) => set({ follow })} />
+      {o.follow && <CheckField label="Draw only up to it" checked={o.upTo} onChange={(upTo) => set({ upTo })} />}
+      <TextField label="Compare with an earlier date" value={o.since ?? ""} placeholder="1929 or 1929-10" onChange={(v) => set({ since: v.slice(0, 12) || undefined })} />
+      {o.since && (yearOf(o.since) === null ? <p role="alert" className={warn}>Write a year, or a year and a month like 1929-10.</p> : <TextField label="Call that date" value={o.sinceName} onChange={(v) => set({ sinceName: v.slice(0, 60) })} />)}
+      {o.follow ? null : o.cursor === undefined ? <button type="button" className={small} onClick={() => set({ cursor: lines[0]?.pts[Math.floor(lines[0].pts.length / 2)]?.x ?? 0 })}>Put a marker on a moment</button> : <><BindField label="The marker stands at" value={o.cursor} scenario={scenario} onChange={(cursor) => set({ cursor })} /><CheckField label="Draw only up to it" checked={o.upTo} onChange={(upTo) => set({ upTo })} /><button type="button" className={small} onClick={() => set({ cursor: undefined, upTo: false })}>No marker</button></>}
       <Fold name={`Moments (${o.events.length})`}><Rows list={o.events} name={(x) => x.name} add="Name a moment" make={(id) => ({ id, name: "What happened", px: lines[0]?.pts[1]?.x ?? 0 })} onChange={(l, key) => set({ events: l }, "events" + (key ?? Math.random()))} row={(x, put) => <><TextField label="What happened" value={x.name} onChange={(name) => put({ name: name.slice(0, 80) })} /><Amount label="When (across)" value={x.px} onChange={(v) => v !== null && put({ px: v })} /></>} /></Fold>
       <Fold name="Axes"><TextField label="Name across" value={o.across.name} onChange={(name) => set({ across: { ...o.across, name: name.slice(0, 60) } })} /><TextField label="Name up" value={o.up.name} onChange={(name) => set({ up: { ...o.up, name: name.slice(0, 60) } })} /><ChoiceField label="Up is counted in" value={o.up.unit} options={[["number", "Numbers"], ["money", "Money"], ["percent", "Percent"]]} onChange={(unit) => set({ up: { ...o.up, unit } })} /><div className="flex gap-2"><Amount label="Lowest up" value={o.up.lo ?? null} empty onChange={(v) => set({ up: { ...o.up, lo: v ?? undefined } })} /><Amount label="Highest up" value={o.up.hi ?? null} empty onChange={(v) => set({ up: { ...o.up, hi: v ?? undefined } })} /></div><CheckField label="Begin at zero" checked={o.zero} onChange={(zero) => set({ zero })} />{!o.zero && <p className={note}>The chart says when it does not start at zero.</p>}</Fold>
       <CheckField label="Names at the ends of the lines" checked={o.ends} onChange={(ends) => set({ ends })} />

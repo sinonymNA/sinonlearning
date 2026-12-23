@@ -10,6 +10,8 @@ import { aprOf, owedAfter, schedule } from "./loan.ts";
 export type Node =
   | { t: "num"; v: Q; money?: true } // written with a dollar sign: an amount of the episode's money
   | { t: "ref"; id: string; at?: string }
+  | { t: "day"; day: string } // "1932-07": only inside look(...)
+  | { t: "name"; id: string } // of a dataset or one of its columns
   | { t: "neg"; a: Node }
   | { t: "op"; op: "+" | "-" | "*" | "/" | "^" | "<" | ">" | "<=" | ">=" | "="; a: Node; b: Node }
   | { t: "call"; f: FnName; args: Node[] };
@@ -22,12 +24,14 @@ export const functions = {
   owed: { args: [4, 5], about: "owed(borrowed, yearly rate, months, after how many, extra a month): what is still owed then" },
   apr: { args: [4, 4], about: "apr(borrowed, yearly rate, months, fee taken out): the yearly rate with the fee counted" },
   saved: { args: [4, 5], about: "saved(start, put in each month, yearly rate, months, first month): start, deposits and growth" },
+  look: { args: [3, 3], about: "look(dataset, column, 1932): one reading from your data" },
+  tax: { args: [2, 2], about: "tax(income, dataset): each part of an income at the rate for that part. The first column says where each part begins, the second its rate" },
   grow: { args: [3, 3], about: "grow(amount, rate each period, periods)" },
 } as const;
 export type FnName = keyof typeof functions;
 
 export class BadFormula extends Error {}
-const token = /\s*(?:(\$?(?:\d+(?:\.\d*)?|\.\d+))(%?)|([A-Za-z_][\w]*)(?:@([A-Za-z_][\w]*))?|(<=|>=|[-+*/^(),<>=]))/y;
+const token = /\s*(?:(\$?(?:\d+(?:\.\d*)?|\.\d+))(%?)|([A-Za-z_][\w]*)(?:@([A-Za-z_][\w]*))?|(<=|>=|[-+*/^(),<>=])|["'\u201C\u201D]([^"'\u201C\u201D]{0,20})["'\u201C\u201D])/y;
 
 const parsed = new Map<string, Node | BadFormula>();
 export function read(text: string): Node {
@@ -44,14 +48,14 @@ export function read(text: string): Node {
 function parseText(text: string): Node {
   if (text.length > 500) throw new BadFormula("That formula is too long.");
   const src = text.replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/[\u2212–]/g, "-");
-  type T = { v?: Q; money?: true; id?: string; at?: string; op?: string };
+  type T = { v?: Q; money?: true; id?: string; at?: string; op?: string; day?: string };
   const list: T[] = [];
   token.lastIndex = 0;
   while (token.lastIndex < src.length) {
     if (!src.slice(token.lastIndex).trim()) break;
     const from = token.lastIndex, m = token.exec(src);
     if (!m) throw new BadFormula(`"${src.slice(from).trim().slice(0, 12)}" is not something a formula can use.`);
-    list.push(m[1] ? { v: m[2] ? mul(parse(m[1].replace("$", ""))!, of(0.01)) : parse(m[1].replace("$", ""))!, ...(m[1][0] === "$" ? { money: true as const } : {}) } : m[3] ? { id: m[3], at: m[4] } : { op: m[5] });
+    list.push(m[6] !== undefined ? { day: m[6] } : m[1] ? { v: m[2] ? mul(parse(m[1].replace("$", ""))!, of(0.01)) : parse(m[1].replace("$", ""))!, ...(m[1][0] === "$" ? { money: true as const } : {}) } : m[3] ? { id: m[3], at: m[4] } : { op: m[5] });
   }
   if (!list.length) throw new BadFormula("The formula is empty.");
   let i = 0, depth = 0;
@@ -65,6 +69,7 @@ function parseText(text: string): Node {
   const atom = (): Node => {
     const x = list[i++];
     if (!x) throw new BadFormula("The formula stops too soon.");
+    if (x.day !== undefined) return { t: "day", day: x.day };
     if (x.v) return { t: "num", v: x.v, ...(x.money ? { money: true as const } : {}) };
     if (x.op === "(") { if (++depth > 40) throw new BadFormula("Too many brackets."); const a = compare(); need(")"); depth--; return a; }
     if (x.id) {
@@ -77,6 +82,10 @@ function parseText(text: string): Node {
       need(")");
       const [lo, hi] = functions[f].args;
       if (args.length < lo || args.length > hi) throw new BadFormula(`${f} needs ${lo === hi ? lo : `${lo} to ${hi}`} values.`);
+      // These speak of a dataset by its name, and not of a shared number.
+      const bare = f === "look" ? [0, 1] : f === "tax" ? [1] : [];
+      for (const k of bare) { const a = args[k]; if (a.t !== "ref" || a.at) throw new BadFormula(`${f} needs the name of ${f === "look" && k === 1 ? "a column" : "a dataset"} there.`); args[k] = { t: "name", id: a.id }; }
+      if (f === "look" && args[2].t === "op") throw new BadFormula("Put a month in quotation marks: \"1932-07\".");
       return { t: "call", f, args };
     }
     throw new BadFormula(`"${x.op}" is in the wrong place.`);
@@ -90,18 +99,28 @@ function parseText(text: string): Node {
 }
 
 export function refs(n: Node, into: { id: string; at?: string }[] = []): { id: string; at?: string }[] {
-  if (n.t === "ref") into.push({ id: n.id, at: n.at });
+  if (n.t === "ref") { if (n.id !== "now") into.push({ id: n.id, at: n.at }); }
   else if (n.t === "neg") refs(n.a, into);
   else if (n.t === "op") { refs(n.a, into); refs(n.b, into); }
   else if (n.t === "call") n.args.forEach((a) => refs(a, into));
   return into;
 }
 
+export function tablesIn(n: Node, into: string[] = []): string[] {
+  if (n.t === "neg") tablesIn(n.a, into);
+  else if (n.t === "op") { tablesIn(n.a, into); tablesIn(n.b, into); }
+  else if (n.t === "call") { const at = n.f === "look" ? 0 : n.f === "tax" ? 1 : -1; n.args.forEach((a, i) => (a.t === "name" ? i === at && into.push(a.id) : tablesIn(a, into))); }
+  return into;
+}
+
 export type Got = { v: Q; u: Unit };
 export class NoValue extends Error {}
+export type Tables = { reading: (set: string, column: string, at: string) => Got; brackets: (set: string) => { from: Q; rate: Q }[] };
+const noTables: Tables = { reading: () => { throw new NoValue("There is no data here."); }, brackets: () => { throw new NoValue("There is no data here."); } };
 // `look` gives the value behind a name, or throws a NoValue saying why there is none.
-export function work(n: Node, look: (id: string, at?: string) => Got, code = "USD"): Got {
+export function work(n: Node, look: (id: string, at?: string) => Got, code = "USD", tables: Tables = noTables): Got {
   const go = (x: Node): Got => {
+    if (x.t === "name" || x.t === "day") throw new BadFormula(x.t === "day" ? "A date can only be used to look something up." : "The name of a dataset is not a number.");
     if (x.t === "num") return { v: x.v, u: x.money ? { dims: { [code]: 1 }, kind: "plain" } : bareUnit };
     if (x.t === "ref") return look(x.id, x.at);
     if (x.t === "neg") { const a = go(x.a); return { v: neg(a.v), u: a.u }; }
@@ -124,6 +143,14 @@ export function work(n: Node, look: (id: string, at?: string) => Got, code = "US
       return { v: yes ? one : zero, u: bareUnit };
     }
     if (x.f === "if") { const c = go(x.args[0]), a = x.args[1], b = x.args[2]; return go(c.v.n !== 0n ? a : b); }
+    if (x.f === "look") { const [set, column, at] = x.args as [{ id: string }, { id: string }, Node], when = at.t === "day" ? at.day : at.t === "ref" && at.id === "now" ? "now" : String(num(go(at).v)); return tables.reading(set.id, column.id, when); }
+    if (x.f === "tax") {
+      const income = go(x.args[0]), list = tables.brackets((x.args[1] as { id: string }).id);
+      if (income.v.n < 0n) throw new NoValue("There is no tax on an income below zero.");
+      // Only the part of the income inside each bracket is taxed at its rate.
+      const due = list.reduce((s, b, i) => { const top = list[i + 1]?.from, high = top && cmp(income.v, top) > 0 ? top : income.v, part = sub(high, b.from); return part.n > 0n ? add(s, mul(part, b.rate)) : s; }, zero);
+      return { v: due, u: income.u };
+    }
     const args = x.args.map(go), all = () => args.reduce((u, a) => added(u, a.u), bareUnit);
     const best = (way: 1 | -1) => args.reduce((m, a) => (cmp(a.v, m.v) === way ? a : m)).v;
     if (x.f === "min") return { v: best(-1), u: all() };
@@ -161,6 +188,7 @@ export function work(n: Node, look: (id: string, at?: string) => Got, code = "US
 export function plot(n: Node, look: (id: string, at?: string) => number | null): number | null {
   const go = (x: Node): number => {
     if (x.t === "num") return num(x.v);
+    if (x.t === "name" || x.t === "day") return NaN;
     if (x.t === "ref") return look(x.id, x.at) ?? NaN;
     if (x.t === "neg") return -go(x.a);
     if (x.t === "op") {

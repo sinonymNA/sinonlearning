@@ -2,10 +2,10 @@
 // its id from scene to scene, so the next scene picks it up exactly where the
 // last one left it and carries it to its new place, size, form and numbers.
 // Depends on the time and nothing else. Pure.
-import type { Ease, Key, Obj } from "./schema.ts";
+import type { DateStop, Ease, Key, Obj } from "./schema.ts";
 import { BASE } from "./model.ts";
 
-export type EconScene = { id: string; durationInSeconds: number; objects: Obj[]; scenario: string };
+export type EconScene = { id: string; durationInSeconds: number; objects: Obj[]; scenario: string; dates?: DateStop[] };
 export type Place = { x: number; y: number; w: number; h: number; rotation: number; opacity: number };
 export type Part = { o: Obj; scenario: string; apart: number };
 export type State = {
@@ -106,12 +106,12 @@ export { BASE };
 
 // The parts of a breakdown or a chart are named one at a time, in the order
 // they are listed, once the thing itself is in place.
-export function partTimes(scene: EconScene, previous: EconScene | null, o: Obj, parts: { id: string; at?: number; takes?: number }[]): number[] {
+export function partTimes(scene: EconScene, previous: EconScene | null, o: Obj, parts: { id: string; at?: number; takes?: number; quick?: boolean }[]): number[] {
   const before = previous?.objects.find((x) => x.id === o.id && here(previous, x)), at = arrivesAt(scene, previous, o);
   const first = at + (o.over ?? (before ? 1.1 : ENTER)) * 0.75, step = Math.min(0.45, Math.max(0.05, (scene.durationInSeconds - first - 0.8) / Math.max(1, parts.length)));
   // What goes on coming in for a while holds back whatever is named after it.
   let held = 0;
-  return parts.map((x, i) => { const at = x.at ?? first + i * step + held; if (x.takes) held = Math.max(0, at + x.takes - first - (i + 1) * step + 0.2); return at; });
+  return parts.map((x, i) => { const at = x.at ?? Math.max(0, first + i * step + held); if (x.quick) held -= Math.max(0, step - 0.12); if (x.takes) held = Math.max(held, at + x.takes - first - (i + 1) * step + 0.2); return at; });
 }
 // Was this part already there, in the same form, when the scene began?
 export const wasThere = (previous: EconScene | null, o: Obj, same: (x: Obj) => boolean) => { const b = previous?.objects.find((x) => x.id === o.id && here(previous, x)); return !!b && same(b); };

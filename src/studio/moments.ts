@@ -80,6 +80,7 @@ export function momentsOf(scene: Scene, previous: Scene | null = null): Moment[]
         put: (s, at) => (s.type === "dataCallout" ? { ...s, bulletTimes: at === undefined ? undefined : (s.bulletPoints ?? []).map((_, k) => (k === i ? at : bulletTime(s, k))).map((x) => Math.min(x, HIDDEN)) } : s) }));
   } else if (scene.type === "econ") {
     const back = previous?.type === "econ" ? previous : null;
+    scene.dates.forEach((d) => list.push({ key: `date:${d.id}`, name: short(`${d.to}${d.name ? `: ${d.name}` : ""}`), words: d.name || d.to, at: d.at, own: true, put: (s, at) => (at === undefined || s.type !== "econ" ? s : { ...s, dates: s.dates.map((x) => (x.id === d.id ? { ...x, at } : x)).sort((a, b) => a.at - b.at) }) }));
     for (const o of scene.objects) {
       const had = !!back && has(back, o.id), put = (f: (x: Obj) => Obj) => (s: Scene) => (s.type === "econ" ? { ...s, objects: s.objects.map((x) => (x.id === o.id ? f(x) : x)) } : s);
       list.push({ key: `object:${o.id}`, name: short(`${thingName(o)}${had ? " changes" : ""}`), words: thingName(o), at: arrivesAt(scene, back, o), own: o.at !== undefined, put: (s, at) => put((x) => ({ ...x, at }))(s) });

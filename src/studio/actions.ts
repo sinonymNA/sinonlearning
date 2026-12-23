@@ -1,5 +1,6 @@
 // Edits to a storyboard as pure functions, so every one can be undone and tested.
 import { framedClipSceneSchema, halos, newId, sceneFrames, type Layer, type Meta, type OwnLook, type Scene, type Storyboard } from "./schema.ts";
+import { splitDates } from "./econ/dates.ts";
 import { isEcon, splitObjects } from "./econ/edit.ts";
 import { diveTimes, frontTimes, HIDDEN, stepTimes } from "./sound.ts";
 import { captionChunks } from "./text.ts";
@@ -88,7 +89,7 @@ export function splitScene(sb: Storyboard, id: string, at: number): Storyboard {
     // Kept but never shown, so that the others keep their colours.
     Object.assign(first, retime(first, Object.fromEntries(momentsOf(s).filter((m) => m.own && m.at >= cut && /^(pins|routes|areas|fronts):\d+$/.test(m.key)).map((m) => [m.key, HIDDEN]))));
   }
-  if (isEcon(s) && isEcon(first) && isEcon(second)) { [first.objects, second.objects] = splitObjects(sb, s, cut); second.transition = sb.meta.transition === "auto" ? undefined : "auto"; }
+  if (isEcon(s) && isEcon(first) && isEcon(second)) { [first.dates, second.dates] = splitDates(s.dates, cut); [first.objects, second.objects] = splitObjects(sb, s, cut); second.transition = sb.meta.transition === "auto" ? undefined : "auto"; }
   if (second.type === "framedClip") second.startFromSeconds += cut * second.speed;
   let rest = second;
   if (s.type === "dive") {

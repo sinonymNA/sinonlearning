@@ -5,7 +5,7 @@ import { Player } from "@remotion/player";
 import { blankScene, type Meta, type Scene, type Storyboard } from "../../schema";
 import { starter } from "../../econ/edit";
 import { artIds, artNames } from "../../econ/art";
-import { breakdownPresets, cashPresets, causePresets, chartPresets, choicePresets, graphPresets, growPresets, loanPresets, peoplePresets, planPresets, xrayPresets, type Preset } from "../../econ/presets";
+import { breakdownPresets, cashPresets, causePresets, chartPresets, choicePresets, datePresets, flowPresets, graphPresets, growPresets, loanPresets, peoplePresets, planPresets, worldPresets, xrayPresets, type Preset } from "../../econ/presets";
 import type { Econ, ObjKind } from "../../econ/schema";
 import { SceneContent } from "../../VideoComposition";
 import { StyleProvider } from "../../scenes/shared";
@@ -29,14 +29,14 @@ export const library: Item[] = [
   { id: "slip", name: "Paper slip", about: "What just changed", words: "note sticky label", kind: "note", more: { look: "slip", text: "What changed" } },
   { id: "basket", name: "Basket of goods", about: "How many of each, times its price", words: "groceries shopping cpi inflation cost", kind: "breakdown", more: { view: "basket" } },
   ...presetItems("graph", graphPresets), ...presetItems("people", peoplePresets), ...presetItems("causes", causePresets), ...presetItems("chart", chartPresets),
-  ...presetItems("cash", cashPresets), ...presetItems("loan", loanPresets), ...presetItems("grow", growPresets), ...presetItems("plan", planPresets), ...presetItems("xray", xrayPresets), ...presetItems("choice", choicePresets), ...presetItems("breakdown", breakdownPresets),
+  ...presetItems("flow", flowPresets), ...presetItems("world", worldPresets), ...presetItems("date", datePresets), ...presetItems("cash", cashPresets), ...presetItems("loan", loanPresets), ...presetItems("grow", growPresets), ...presetItems("plan", planPresets), ...presetItems("xray", xrayPresets), ...presetItems("choice", choicePresets), ...presetItems("breakdown", breakdownPresets),
   ...artIds.map((a): Item => ({ id: `prop-${a}`, name: artNames[a], about: "Prop", words: "picture drawing object prop", kind: "prop", more: { art: a, x: 0.5, y: 0.55, w: 0.4, h: 0.6 } })),
 ];
 
 const stage = (kind: ObjKind, more: Record<string, unknown> | undefined, sb: Storyboard): { scene: Scene; econ?: Econ; meta: Meta } => {
   const bare: Storyboard = { ...sb, econ: undefined, scenes: [], meta: { ...sb.meta, width: 1920, height: 1080, aspectRatio: "16:9", captions: "off", grain: false } };
   const [next, o] = starter(bare, kind, more), big = { tag: { w: 0.5, h: 0.62 }, figure: { w: 0.7, h: 0.5, size: 230 }, note: { w: 0.8, h: 0.4, size: 150 } }[kind as string] ?? {};
-  return { econ: next.econ, meta: bare.meta, scene: blankScene("econ", { durationInSeconds: 4, basis: "off", objects: [{ ...o, x: 0.5, y: 0.5, ...big, at: 0.2 }] }) };
+  return { econ: next.econ, meta: bare.meta, scene: blankScene("econ", { durationInSeconds: 4, basis: "off", dates: [{ id: "a", to: "2000", name: "", at: 0, over: 1 }, { id: "b", to: "2010", name: "", at: 1, over: 2 }], objects: [{ ...o, x: 0.5, y: 0.5, ...big, at: 0.2 }] }) };
 };
 function Moving({ scene, econ, meta }: { scene: Scene; econ?: Econ; meta: Meta }) {
   return <EconContext.Provider value={econ}><StyleProvider meta={meta} length={120}><SceneContent scene={scene} previous={null} /></StyleProvider></EconContext.Provider>;
@@ -60,7 +60,7 @@ function Card({ item }: { item: Item }) {
 
 export function EconLibrary() {
   const [seek, setSeek] = useState(""), asked = seek.toLowerCase().split(/\s+/).filter(Boolean), hit = (i: Item) => { const all = `${i.name} ${i.about} ${i.words}`.toLowerCase(); return asked.every((w) => all.includes(w)); };
-  const list = library.filter(hit), groups = [["Money on this scene", ["tag", "breakdown", "figure", "bars", "note"]], ["Your own money", ["cash", "loan", "grow", "plan", "xray", "choice"]], ["Graphs that work themselves out", ["graph"]], ["People and shares", ["people"]], ["Causes", ["causes"]], ["Charts of data", ["chart"]], ["Props", ["prop"]]] as const;
+  const list = library.filter(hit), groups = [["Money on this scene", ["tag", "breakdown", "figure", "bars", "note"]], ["Your own money", ["cash", "loan", "grow", "plan", "xray", "choice"]], ["A town, the world, and time", ["flow", "world", "date"]], ["Graphs that work themselves out", ["graph"]], ["People and shares", ["people"]], ["Causes", ["causes"]], ["Charts of data", ["chart"]], ["Props", ["prop"]]] as const;
   return (
     <>
       <TextField label="Find something to add" value={seek} placeholder="Receipt, demand, burger…" onChange={setSeek} />

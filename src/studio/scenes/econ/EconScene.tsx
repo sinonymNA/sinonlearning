@@ -3,48 +3,57 @@
 import { useContext, useMemo, type CSSProperties } from "react";
 import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneOf } from "../../schema";
-import { evidenceIds, type Econ, type Evidence, type Obj } from "../../econ/schema";
+import { evidenceIds, type Bind, type Econ, type Evidence, type Obj } from "../../econ/schema";
 import { isDiagram } from "../../econ/diagram";
-import { booksOf, eachBind, namesIn, plainIn } from "../../econ/model";
+import { nowAt } from "../../econ/dates";
+import { booksOf, dataIn, eachBind, namesIn, plainIn, speaksOfNow } from "../../econ/model";
 import { onStage, scenariosOf, type State } from "../../econ/stage";
 import { mixed } from "../../econ/look";
+import { usedBy } from "../../econ/report";
 import { useStyle } from "../shared";
 import { BreakdownObject } from "./Breakdown";
 import { CausesObject } from "./Causes";
 import { ChartObject } from "./Chart";
 import { EconContext } from "./context";
 import { DiagramObject } from "./Diagram";
+import { FlowObject } from "./Flow";
 import { GraphObject } from "./Graph";
 import { PeopleObject } from "./People";
-import { BarsObject, FigureObject, NoteObject, PropObject, TagObject } from "./things";
+import { BarsObject, DateObject, FigureObject, NoteObject, PropObject, TagObject } from "./things";
+import { WorldObject } from "./WorldMap";
 import { useEcon, WorldContext, type World } from "./bits";
 
 type Scene = SceneOf<"econ">;
 const draw: { [K in Obj["kind"]]: (p: { st: State; W: number; H: number; enter: number }) => React.ReactNode } = {
   prop: PropObject, tag: TagObject, figure: FigureObject, note: NoteObject, breakdown: BreakdownObject, bars: BarsObject, graph: GraphObject, people: PeopleObject, causes: CausesObject, chart: ChartObject,
+  flow: FlowObject, world: WorldObject, date: DateObject,
   cash: DiagramObject, loan: DiagramObject, grow: DiagramObject, plan: DiagramObject, xray: DiagramObject, choice: DiagramObject,
 };
-const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw", graph: "draw", people: "draw", causes: "draw", chart: "draw", cash: "draw", loan: "draw", grow: "draw", plan: "draw", xray: "draw", choice: "draw" };
+const usual: Record<Obj["kind"], Obj["enter"]> = { prop: "rise", tag: "flip", figure: "rise", note: "fade", breakdown: "draw", bars: "draw", graph: "draw", people: "draw", causes: "draw", chart: "draw", cash: "draw", loan: "draw", grow: "draw", plan: "draw", xray: "draw", choice: "draw", flow: "draw", world: "fade", date: "rise" };
 
 // What the audience is told about these numbers, unless the author says it better.
 const basisWords: Record<Evidence, string> = { observed: "", estimate: "Estimate", projection: "Projection", illustrative: "Illustrative example", unknown: "Source not checked" };
 // A return for each year typed by hand, or any amount written on the stage.
 const typedIn = (o: Obj) => { let found = o.kind === "grow"; eachBind(o, (text, _, words) => { if (!words && plainIn(text)) found = true; }); return found; };
+const mine = (b: Bind | undefined) => (plainIn(b)?.n ?? 0) !== 0;
 export function basisOf(econ: Econ | undefined, scene: Scene): Evidence | null {
   const books = booksOf(econ), used = [...namesIn(scene.objects)].filter((id) => scene.objects.every((o) => o.kind !== "graph") || econ?.variables.some((v) => v.id === id)); // P and x belong to the curves
   const list = used.flatMap((id) => scenariosOf(scene).map((s) => books.get(id, s).evidence)), typed = scene.objects.some((o) => ("value" in o && plainIn(o.value)) || (o.kind === "breakdown" && (plainIn(o.total)?.n ?? 0) !== 0) || (o.kind === "bars" && o.items.some((i) => plainIn(i.value))));
   if (typed || scene.objects.some((o) => (o.kind === "graph" && !o.measured) || (o.kind === "people" && o.list.some((x) => plainIn(x.value))))) list.push("illustrative");
   if (scene.objects.some((o) => isDiagram(o) && typedIn(o))) list.push("illustrative");
   for (const o of scene.objects) if (o.kind === "chart") for (const s of o.series) list.push(s.data ? (econ?.datasets.find((d) => d.id === s.data)?.evidence ?? "unknown") : o.evidence);
+  for (const id of dataIn(scene.objects)) list.push(econ?.datasets.find((d) => d.id === id)?.evidence ?? "unknown");
+  // An amount typed on a place or a route is the author's own; so is a link nobody measured.
+  if (scene.objects.some((o) => (o.kind === "flow" ? o.moves.some((m) => mine(m.amount)) || o.places.some((p) => mine(p.cash) || p.gauge?.how === "supposed" || mine(p.gauge?.value)) : o.kind === "world" && (o.legs.some((l) => mine(l.amount) || mine(l.days)) || [...o.stops, ...o.lands].some((s) => mine(s.value)))))) list.push("illustrative");
   return list.length ? list.reduce((a, b) => (evidenceIds.indexOf(a) > evidenceIds.indexOf(b) ? a : b)) : null;
 }
 
 export function EconScene({ scene, previous }: { scene: Scene; previous: Scene | null }) {
   const econ = useContext(EconContext), frame = useCurrentFrame(), { fps, width: W, height: H } = useVideoConfig(), t = frame / fps, tall = H > W;
-  const world = useMemo((): Omit<World, "t"> => ({ W, H, u: Math.min(W, H) / 1080, tall, books: booksOf(econ), scene, previous }), [W, H, tall, econ, scene, previous]);
-  const list = onStage(scene, previous, t, tall);
+  const world = useMemo((): Omit<World, "t" | "now"> => ({ W, H, u: Math.min(W, H) / 1080, tall, books: booksOf(econ), scene, previous }), [W, H, tall, econ, scene, previous]);
+  const list = onStage(scene, previous, t, tall), now = nowAt(scene, previous, t), dated = useMemo(() => speaksOfNow([scene.objects, econ?.variables]), [scene.objects, econ]);
   return (
-    <WorldContext.Provider value={{ ...world, t }}>
+    <WorldContext.Provider value={{ ...world, ...(now && dated ? { books: booksOf(econ, now.v) } : {}), t, now }}>
       <AbsoluteFill style={{ overflow: "hidden" }}>
         <Ground kind={scene.ground} />
         {previous && previous.ground !== scene.ground && t < 0.7 && <AbsoluteFill style={{ opacity: 1 - t / 0.7 }}><Ground kind={previous.ground} /></AbsoluteFill>}
@@ -54,10 +63,15 @@ export function EconScene({ scene, previous }: { scene: Scene; previous: Scene |
   );
 }
 
+// Real numbers say whose they are.
+function sourcesOf(econ: Econ | undefined, scene: Scene): string {
+  const from = new Set(usedBy(econ, [scene]).sources.map((s) => s.publisher || s.title));
+  return from.size ? `Source: ${[...from].slice(0, 2).join("; ")}${from.size > 2 ? " and others" : ""}` : "";
+}
 // Stays put while the camera moves.
 export function Basis({ scene }: { scene: Scene }) {
   const econ = useContext(EconContext), { width: W, height: H } = useVideoConfig(), { t, f } = useStyle(), u = Math.min(W, H) / 1080, tall = H > W;
-  const basis = useMemo(() => (scene.basis === "off" ? null : basisOf(econ, scene)), [econ, scene]), label = scene.basis === "off" ? "" : scene.basisText || (basis && basisWords[basis]);
+  const basis = useMemo(() => (scene.basis === "off" ? null : basisOf(econ, scene)), [econ, scene]), label = scene.basis === "off" ? "" : scene.basisText || (basis === "observed" ? sourcesOf(econ, scene) : basis && basisWords[basis]);
   return label ? <div data-basis style={{ position: "absolute", left: 56 * u, top: (tall ? 104 : 34) * u, padding: `${5 * u}px ${14 * u}px`, backgroundColor: t.bg, color: t.ink, fontFamily: f.text, fontWeight: 600, fontSize: 30 * u, lineHeight: 1.2, whiteSpace: "nowrap" }}>{label}</div> : null;
 }
 

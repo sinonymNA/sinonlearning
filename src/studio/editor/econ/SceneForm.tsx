@@ -8,6 +8,7 @@ import { button, CheckField, ChoiceField, note, Section, TextField } from "../fi
 import { useStudio } from "../store";
 import { Actions } from "./Actions";
 import { ScenarioPicker } from "./NumbersPanel";
+import { Dates } from "./WorldForms";
 
 export function EconSceneForm({ scene }: { scene: EScene }) {
   const { sb, setScene: set, pickThings, go, say } = useStudio(), e = econOf(sb), prev = before(sb, scene.id);
@@ -22,6 +23,7 @@ export function EconSceneForm({ scene }: { scene: EScene }) {
           </ol>
         ) : <p className={note}>Nothing yet. Open Add and pick a price tag, a receipt or a prop.</p>}
       </Section>
+      <Section title="When it is" open={scene.dates.length > 0 || scene.objects.some((o) => o.kind === "chart" || o.kind === "world" || o.kind === "date")}><Dates /></Section>
       <Section title="The scene">
         <TextField label="What you call it" value={scene.headline} onChange={(headline) => set({ headline: headline.slice(0, 120) })} />
         <ChoiceField label="Set on" value={scene.ground} options={grounds.map((g) => [g, groundNames[g]] as const)} onChange={(ground) => set({ ground })} />

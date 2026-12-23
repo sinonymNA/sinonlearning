@@ -5,6 +5,7 @@ import { withScene } from "../actions.ts";
 import { noEcon, objectSchema, type Bind, type Econ, type Key, type Obj, type ObjKind } from "./schema.ts";
 import { addScenario, addVariable, BASE, booksOf, ownNumbers } from "./model.ts";
 import { withPartsMoved } from "./parts.ts";
+import { follow as trail } from "./ledger.ts";
 import { applyPreset, presetsFor } from "./presets.ts";
 import { arrivesAt, placeOf, stateAt, type EconScene, type Place } from "./stage.ts";
 
@@ -24,7 +25,7 @@ export const before = (sb: Storyboard, scene: string): EScene | null => { const 
 // ---- Adding -----------------------------------------------------------------
 const usual: { [K in ObjKind]: Partial<Obj> } = {
   prop: { w: 0.3, h: 0.45 }, tag: { w: 0.24, h: 0.26 }, figure: { w: 0.4, h: 0.26 }, note: { w: 0.36, h: 0.12 }, breakdown: { w: 0.7, h: 0.82 }, bars: { w: 0.5, h: 0.64 }, graph: { y: 0.54, w: 0.66, h: 0.84 }, people: { w: 0.8, h: 0.8 }, causes: { w: 0.88, h: 0.8 }, chart: { w: 0.76, h: 0.8 },
-  cash: { y: 0.53, w: 0.86, h: 0.86 }, loan: { y: 0.53, w: 0.86, h: 0.86 }, grow: { y: 0.53, w: 0.86, h: 0.86 }, plan: { y: 0.53, w: 0.8, h: 0.86 }, xray: { y: 0.53, w: 0.88, h: 0.86 }, choice: { y: 0.53, w: 0.76, h: 0.82 },
+  cash: { y: 0.53, w: 0.86, h: 0.86 }, loan: { y: 0.53, w: 0.86, h: 0.86 }, grow: { y: 0.53, w: 0.86, h: 0.86 }, plan: { y: 0.53, w: 0.8, h: 0.86 }, xray: { y: 0.53, w: 0.88, h: 0.86 }, choice: { y: 0.53, w: 0.76, h: 0.82 }, flow: { y: 0.52, w: 0.94, h: 0.92, tall: { x: 0.5, y: 0.51, w: 0.94, h: 0.74 } }, world: { y: 0.5, w: 1, h: 1, tall: { x: 0.5, y: 0.5, w: 1, h: 0.7 } }, date: { x: 0.24, y: 0.16, w: 0.4, h: 0.24 },
 } as { [K in ObjKind]: Partial<Obj> };
 export const make = (o: Record<string, unknown> & { kind: ObjKind; id: string }): Obj => objectSchema.parse({ ...usual[o.kind], ...o });
 
@@ -64,7 +65,7 @@ export function addObject(sb: Storyboard, scene: string, kind: ObjKind, more: Re
   const [next, o] = starter(sb, kind, more);
   // A graph over a shop counter cannot be read: with no props there, it brings plain paper.
   const drawn = !["prop", "tag", "note", "figure"].includes(kind) && !(o.kind === "breakdown" && o.view === "receipt");
-  return [withScene(next, scene, (s) => (isEcon(s) ? { ...s, objects: [...s.objects, o], ground: drawn && !s.objects.some((x) => x.kind === "prop") ? "paper" : s.ground } : s)), o.id];
+  return [withScene(next, scene, (s) => (isEcon(s) ? { ...s, objects: [...s.objects, o], ...(kind === "date" && !s.dates.length ? { dates: [{ id: "d1", to: "2000", name: "", at: 0, over: 1 }, { id: "d2", to: "2010", name: "Say what happened", at: 1.5, over: 2 }] } : {}), ground: drawn && !s.objects.some((x) => x.kind === "prop") ? "paper" : s.ground } : s)), o.id];
 }
 export function duplicateObjects(sb: Storyboard, scene: string, ids: string[]): [Storyboard, string[]] {
   const taken = new Set(idsIn(sb)), made: string[] = [], groups = new Map<string, string>();
@@ -136,7 +137,7 @@ export function addMove(sb: Storyboard, scene: string, id: string, at: number, m
 export function hold(s: EScene, t: number, by: number, previous: EScene | null): EScene {
   const later = (v: number) => (v >= t ? round(v + by, 100) : v), opt = (v: number | undefined) => (v === undefined ? undefined : later(v));
   return {
-    ...s, durationInSeconds: round(clamp(s.durationInSeconds + by, 1, 120), 100), shots: s.shots.map((c) => ({ ...c, at: later(c.at) })), layers: s.layers.map((l) => ({ ...l, start: later(l.start), end: opt(l.end) })),
+    ...s, durationInSeconds: round(clamp(s.durationInSeconds + by, 1, 120), 100), dates: s.dates.map((d) => ({ ...d, at: later(d.at) })), shots: s.shots.map((c) => ({ ...c, at: later(c.at) })), layers: s.layers.map((l) => ({ ...l, start: later(l.start), end: opt(l.end) })),
     objects: s.objects.map((o) => {
       const at = o.at ?? (arrivesAt(s, previous, o) >= t ? arrivesAt(s, previous, o) : undefined);
       return { ...withPartsMoved(o, later), at: opt(at), until: opt(o.until), keys: o.keys.map((k) => ({ ...k, at: later(k.at) })) } as Obj;
@@ -181,12 +182,32 @@ export function changeOne(sb: Storyboard, scene: string, variable: string, value
 export function follow(sb: Storyboard, scene: string, id: string, part: string): [Storyboard, string] {
   const s = sb.scenes.find((x) => x.id === scene), o = isEcon(s) && s.objects.find((x) => x.id === id);
   if (!isEcon(s) || !o || !("focus" in o)) return [sb, scene];
-  return nextScene(sb, s, { headline: "Follow one payment", durationInSeconds: 5 }, atEnd(sb, s).map((x) => (x.id === id ? ({ ...x, focus: [part] } as Obj) : x)));
+  return nextScene(sb, s, { headline: "Follow one payment", durationInSeconds: 5 }, atEnd(sb, s).map((x) => (x.id === id ? ({ ...x, focus: o.kind === "flow" ? trail(o.moves, part) : [part] } as Obj) : x)));
 }
 export function turnInto(sb: Storyboard, scene: string, id: string, view: string): [Storyboard, string] {
   const s = sb.scenes.find((x) => x.id === scene);
   if (!isEcon(s)) return [sb, scene];
   return nextScene(sb, s, { headline: "The same numbers, drawn another way" }, atEnd(sb, s).map((x) => (x.id === id && "view" in x ? ({ ...x, view } as Obj) : x)));
+}
+// Closer to one place in the town, or back out to all of it.
+export function comeCloser(sb: Storyboard, scene: string, id: string, near: string): [Storyboard, string] {
+  const s = sb.scenes.find((x) => x.id === scene);
+  if (!isEcon(s)) return [sb, scene];
+  return nextScene(sb, s, { headline: near ? "Closer to one place" : "The whole town" }, atEnd(sb, s).map((x) => (x.id === id && x.kind === "flow" ? { ...x, near } : x)));
+}
+// A chain of causes, one arrow at a time. Each arrow comes just before the scene that shows it, if there is one.
+export function stepThrough(sb: Storyboard, scene: string, id: string): [Storyboard, string] {
+  const s = sb.scenes.find((x) => x.id === scene), c = isEcon(s) && s.objects.find((x) => x.id === id);
+  if (!isEcon(s) || !c || c.kind !== "causes" || !c.links.length) return [sb, scene];
+  let next = sb, last = scene, first = "";
+  for (const l of c.links) {
+    const [made, at] = nextScene(next, s, { headline: l.how || "One step", durationInSeconds: 4 }, atEnd(sb, s).map((x) => (x.id === id ? ({ ...x, focus: [l.from, l.id, l.to] } as Obj) : x)));
+    const own = made.scenes.find((x) => x.id === at)!, rest = made.scenes.filter((x) => x.id !== at), shown = rest.findIndex((x) => x.id === l.scene), to = shown >= 0 && l.scene !== scene ? shown : rest.findIndex((x) => x.id === last) + 1;
+    next = { ...made, scenes: [...rest.slice(0, to), own, ...rest.slice(to)] };
+    if (!(shown >= 0 && l.scene !== scene)) last = at;
+    first ||= at;
+  }
+  return [next, first];
 }
 // A movement along the curves: the price changes, and neither curve does.
 export function moveAlong(sb: Storyboard, scene: string, id: string, price: number): [Storyboard, string] {

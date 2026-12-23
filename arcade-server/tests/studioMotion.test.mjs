@@ -20,7 +20,7 @@ test('every example runs as long as it says, has no open questions, and survives
   for (const f of films) {
     const sb = f.make()
     near(sb.scenes.reduce((s, x) => s + x.durationInSeconds, 0), f.seconds)
-    assert.deepEqual(sb.scenes.flatMap((s) => econNotes(sb, s).map((n) => `${f.id} ${s.id}: ${n.text}`)), [])
+    assert.deepEqual(sb.scenes.filter((s) => s.type === "econ").flatMap((s) => econNotes(sb, s).map((n) => `${f.id} ${s.id}: ${n.text}`)), [])
     const back = parseStoryboard(JSON.parse(JSON.stringify(sb)))
     assert.ok(back.ok); assert.deepEqual(JSON.stringify(back.storyboard), JSON.stringify(sb))
   }

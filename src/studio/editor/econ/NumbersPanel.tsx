@@ -10,6 +10,7 @@ import { currencies, perIds, perNames, unitIds, unitNames } from "../../econ/uni
 import { titleOf } from "../Timeline";
 import { button, iconButton, note, NumberField, primary, Section, SelectField, TextField, warn } from "../fields";
 import { useStudio } from "../store";
+import { DataSets } from "./DataPanel";
 import { Amount, Answered, Formula, scenesOf, small } from "./values";
 
 export function ScenarioPicker({ econ, value, onChange, label = "Numbers from" }: { econ: Econ; value: string; onChange: (id: string) => void; label?: string }) {
@@ -130,6 +131,7 @@ export function NumbersPanel() {
         <ul aria-label="Shared numbers" className="space-y-1.5">{list.map((v) => <Row key={v.id} v={v} econ={econ} scenario={scenario} />)}</ul>
         <button type="button" className={primary + " w-full"} onClick={() => setEcon((e) => addVariable(e, { name: `Number ${e.variables.length + 1}`, value: 0, start: 0 })[0])}><Plus size={14} /> Add a number</button>
       </div>
+      <DataSets econ={econ} />
       <Sources econ={econ} />
       <Section title="Currency" open={false}><SelectField label="Money is in" value={econ.code} options={(currencies.includes(econ.code) ? currencies : [econ.code, ...currencies]).map((c) => [c, c] as const)} onChange={(code) => setEcon((e) => ({ ...e, code }))} /><p className={note}>This changes the name of the money, not the amounts.</p></Section>
     </>

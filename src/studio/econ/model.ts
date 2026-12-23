@@ -2,9 +2,11 @@
 // that change some of them. Asking for a value always gives an answer or a
 // reason why there is none; never a NaN. Pure.
 import { of, round, sub, type Q } from "./exact.ts";
-import { read, refs, renamed, whyNot, work, NoValue, type Got } from "./formula.ts";
+import { read, refs, renamed, tablesIn, whyNot, work, NoValue, type Got } from "./formula.ts";
 import { fits, fromBase, named, show, toBase, unitOf, type Show, type Unit } from "./units.ts";
 import { num } from "./exact.ts";
+import { readingAt, yearOf } from "./chart.ts";
+import { rowAt } from "./data.ts";
 import { evidenceIds, noEcon, type Bind, type Econ, type Evidence, type Obj, type Scenario, type Variable } from "./schema.ts";
 
 export type Answer = { ok: true; v: Q; u: Unit; n: number; evidence: Evidence } | { ok: false; why: string; evidence: Evidence };
@@ -20,9 +22,13 @@ export type Books = {
   text: (template: string, scenario?: string) => string;
   say: (b: Bind | undefined, scenario?: string, o?: Show) => string;
 };
-const kept = new WeakMap<Econ, Books>();
-export function booksOf(econ: Econ = noEcon): Books {
-  const had = kept.get(econ);
+const kept = new WeakMap<Econ, Map<number | undefined, Books>>();
+// `now` is the date a scene is at, as a point along a year. "look(jobs, rate, now)"
+// is the latest reading by then; it is never a value worked out between two.
+export function booksOf(econ: Econ = noEcon, now?: number): Books {
+  let shelf = kept.get(econ);
+  if (!shelf) kept.set(econ, (shelf = new Map()));
+  const had = shelf.get(now);
   if (had) return had;
   const vars = new Map(econ.variables.map((v) => [v.id, v])), sets = new Map(econ.scenarios.map((s) => [s.id, s.set]));
   const done = new Map<string, Answer>(), busy: string[] = [], asked = new Map<string, Answer>();
@@ -50,7 +56,7 @@ export function booksOf(econ: Econ = noEcon): Books {
       else {
         const q = v.round === undefined ? a.v : toBase(round(fromBase(a.v, v.unit, v.per), v.round), v.unit, v.per);
         // Nothing but plain numbers in it: the word of whoever wrote it.
-        out = ready(q, unitFor(econ, v), refs(read(v.formula)).length ? a.evidence : v.evidence);
+        out = ready(q, unitFor(econ, v), refs(read(v.formula)).length || tablesIn(read(v.formula)).length ? a.evidence : v.evidence);
       }
     }
     busy.pop();
@@ -58,6 +64,7 @@ export function booksOf(econ: Econ = noEcon): Books {
     if (!busy.length || out.ok) done.set(key, out);
     return out;
   }
+  const data = (id: string) => { const d = econ.datasets.find((x) => x.id === id); if (!d) throw new NoValue(`There is no dataset called "${id}".`); return d; };
   const ready = (v: Q, u: Unit, evidence: Evidence): Answer => {
     const n = num(v);
     return Number.isFinite(n) ? { ok: true, v, u, n, evidence } : { ok: false, why: "This number is too large to work out.", evidence };
@@ -65,14 +72,38 @@ export function booksOf(econ: Econ = noEcon): Books {
   function formula(text: string, scenario: string): Answer {
     let evidence: Evidence = "observed";
     try {
-      if (!refs(read(text)).length) evidence = "illustrative"; // typed straight in: the author's own
+      if (!refs(read(text)).length && !tablesIn(read(text)).length) evidence = "illustrative"; // typed straight in: the author's own
       const got = work(read(text), (id, at): Got => {
         if (at && at !== BASE && !sets.has(at)) throw new NoValue(`There is no scenario called "${at}".`);
         const a = get(id, at ?? scenario);
         evidence = weaker(evidence, a.evidence);
         if (!a.ok) throw new NoValue(a.why);
         return { v: a.v, u: a.u };
-      }, econ.code);
+      }, econ.code, {
+        reading: (set, column, at) => {
+          const d = data(set), c = d.columns.findIndex((x) => x.id === column), k = d.columns[c];
+          evidence = weaker(evidence, d.evidence);
+          if (!k) throw new NoValue(`${d.name} has no column called "${column}".`);
+          if (at === "now") {
+            if (now === undefined) throw new NoValue("This scene has no date yet, so there is no “now”.");
+            const i = Math.max(0, d.columns.findIndex((x) => x.kind === "date")), got = readingAt(d.rows.map((r) => ({ x: yearOf(r[i] ?? null) ?? Infinity, y: typeof r[c] === "number" ? (r[c] as number) : null, name: "" })), now);
+            if (!got) throw new NoValue(`${d.name} has no reading by then.`);
+            return { v: toBase(of(got.y!), k.unit, ""), u: unitOf(k.unit, "", k.code ?? econ.code) };
+          }
+          const row = rowAt(d, at), v = row?.[c];
+          if (!row) throw new NoValue(`${d.name} has no reading for ${at}.`);
+          if (typeof v !== "number") throw new NoValue(`The reading of ${k.name} for ${at} is missing.`);
+          return { v: toBase(of(v), k.unit, ""), u: unitOf(k.unit, "", k.code ?? econ.code) };
+        },
+        brackets: (set) => {
+          const d = data(set), [a, b] = d.columns.flatMap((c, i) => (c.kind === "number" ? [i] : [])), list = d.rows.flatMap((r) => (typeof r[a] === "number" && typeof r[b] === "number" ? [{ from: of(r[a] as number), rate: toBase(of(r[b] as number), d.columns[b].unit, "") }] : []));
+          evidence = weaker(evidence, d.evidence);
+          if (list.length !== d.rows.length || !list.length) throw new NoValue(`${d.name} needs a number in both of its first columns: where each part begins, and its rate.`);
+          list.sort((x, y) => num(x.from) - num(y.from));
+          if (list[0].from.n !== 0n) throw new NoValue(`${d.name} has to begin at zero.`);
+          return list;
+        },
+      });
       return ready(got.v, got.u, evidence);
     } catch (e) {
       const why = whyNot(e);
@@ -101,16 +132,18 @@ export function booksOf(econ: Econ = noEcon): Books {
       return say(f, scenario, o);
     }),
   };
-  kept.set(econ, books);
+  if (shelf.size > 40) for (const k of shelf.keys()) if (k !== undefined) shelf.delete(k);
+  shelf.set(now, books);
   return books;
 }
 
 // ---- Who uses what ----------------------------------------------------------
 const holes = (text: string) => [...text.matchAll(/\{([^{}|]+)/g)].map((m) => m[1].trim());
+export const speaksOfNow = (o: unknown): boolean => { let found = false; eachBind(o, (t) => { found ||= /\bnow\b/.test(t); }); return found; };
 const names = (text: string) => { try { return refs(read(text)); } catch { return []; } };
 // Fields that hold a value rather than words. No other field may have these names.
 export const bindKeys = new Set(["value", "total", "qty", "each", "was", "repeat", "max", "formula", "shift", "price", "tax", "px", "py", "start", "stop", "cursor",
-  "amount", "day", "rate", "months", "extra", "fee", "payment", "part", "least", "wait", "month", "worth", "growth", "monthly", "first", "last", "draw", "drawFrom", "steps", "inflation", "cash", "pay", "spend", "rent", "rentRise", "down", "term", "upkeep", "selling", "returns", "shock", "shockMonth", "times"]);
+  "amount", "day", "days", "rate", "months", "extra", "fee", "payment", "part", "least", "wait", "month", "worth", "growth", "monthly", "first", "last", "draw", "drawFrom", "steps", "inflation", "cash", "pay", "spend", "rent", "rentRise", "down", "term", "upkeep", "selling", "returns", "shock", "shockMonth", "times"]);
 export function eachBind(o: unknown, see: (text: string, put: (next: string | number) => void, template: boolean, key: string) => void, key = "", put: (v: string | number) => void = () => {}) {
   if (typeof o === "string") {
     if (bindKeys.has(key)) see(o, put, false, key);
@@ -123,6 +156,8 @@ export function namesIn(o: unknown): Set<string> {
   eachBind(o, (text, _, template) => (template ? holes(text) : [text]).forEach((f) => names(f).forEach((r) => found.add(r.id))));
   return found;
 }
+// The datasets something reads, by its formulas or as a line of a chart.
+export const dataIn = (o: unknown): Set<string> => { const found = new Set<string>(); eachBind(o, (text, _, template) => (template ? holes(text) : [text]).forEach((f) => { try { tablesIn(read(f)).forEach((d) => found.add(d)); } catch { /* not a formula yet */ } })); return found; };
 export const dependsOn = (v: Variable) => [...new Set(v.formula ? names(v.formula).map((r) => r.id) : [])];
 // Everything that changes when this number does, through any chain of formulas.
 export function followers(econ: Econ, id: string): string[] {

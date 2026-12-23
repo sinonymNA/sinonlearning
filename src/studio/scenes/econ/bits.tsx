@@ -6,12 +6,13 @@ import { Img } from "remotion";
 import type { EconLook } from "../../themes";
 import { lookOf } from "../../econ/look";
 import { artOf, type Ink } from "../../econ/art";
+import type { Now } from "../../econ/dates";
 import type { Books } from "../../econ/model";
 import type { EconScene } from "../../econ/stage";
 import { smallWidth, widthOf } from "../../type";
 import { useStyle } from "../shared";
 
-export type World = { W: number; H: number; u: number; tall: boolean; t: number; books: Books; scene: EconScene; previous: EconScene | null };
+export type World = { W: number; H: number; u: number; tall: boolean; t: number; now: Now | null; books: Books; scene: EconScene; previous: EconScene | null };
 export const WorldContext = createContext<World | null>(null);
 export const useEcon = () => {
   const w = useContext(WorldContext), { t: theme, f } = useStyle();

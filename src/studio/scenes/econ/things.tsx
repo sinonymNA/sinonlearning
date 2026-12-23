@@ -6,6 +6,8 @@ import { partTimes, wasThere } from "../../econ/stage";
 import { BASE } from "../../econ/model";
 import type { ObjOf } from "../../econ/schema";
 import { seriesColor } from "../../econ/look";
+import { yearOf } from "../../econ/chart";
+import { datesIn, grainOf, sayDate } from "../../econ/dates";
 import { cmp, sub } from "../../econ/exact";
 import { show } from "../../econ/units";
 import { smallWidth, widthOf } from "../../type";
@@ -14,6 +16,20 @@ import { standOut } from "../shared";
 
 type Box = { st: State; W: number; H: number; enter: number };
 
+// The date the scene is at. It runs while time passes and stands still with it.
+export function DateObject({ st, W, H }: { st: State; W: number; H: number; enter: number }) {
+  const { now, scene, previous, u, f, theme, look } = useEcon(), o = st.to.o as ObjOf<"date">;
+  if (!now) return <Words x={W / 2} y={H / 2} size={40 * u} align="center" room={W} lines={2}>Give this scene a date</Words>;
+  const list = datesIn(scene.dates ?? []), before = datesIn(previous?.dates ?? []), grain = o.show === "auto" ? now.grain : o.show, words = sayDate(now.v, grain), every = [...before.slice(-1), ...list].map((d) => widthOf(sayDate(yearOf(d.to)!, o.show === "auto" ? grainOf(d.to) : o.show), f, 100)), want = o.size * u, size = Math.min(want, (W / Math.max(1, ...every, widthOf(grain === "year" ? "8888" : "September 8888", f, 100) * (grain === "day" ? 1.25 : 1))) * 100), x = o.align === "left" ? 0 : o.align === "right" ? W : W / 2, sw = lineOf(u), said = o.names && now.still ? now.name : "", bar = o.line && list.length > 1, y = Math.min(H * 0.5, size * 0.62);
+  const lo = Math.min(...list.map((d) => yearOf(d.to)!), ...before.slice(-1).map((d) => yearOf(d.to)!)), hi = Math.max(...list.map((d) => yearOf(d.to)!), lo + 1e-6), px = (v: number) => 12 * u + ((v - lo) / (hi - lo)) * (W - 24 * u), by = y + size * 0.62 + 30 * u;
+  return (
+    <>
+      <Words x={x} y={y} size={size} display align={o.align}>{words}</Words>
+      {bar && <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}><path d={`M${px(lo)} ${by}H${px(hi)}`} stroke={theme.ink} strokeWidth={sw} opacity={0.4} /><path d={`M${px(lo)} ${by}H${px(now.v)}`} stroke={theme.ink} strokeWidth={sw * 1.8} />{list.map((d) => <path key={d.id} d={`M${px(yearOf(d.to)!)} ${by - 11 * u}v${22 * u}`} stroke={theme.ink} strokeWidth={sw} />)}<circle cx={px(now.v)} cy={by} r={12 * u} fill={look.series[0]} stroke={theme.ink} strokeWidth={sw} /></svg>}
+      {said && <Words x={x} y={(bar ? by + 24 * u : y + size * 0.6) + 42 * u} size={44 * u} weight={700} align={o.align} room={W} lines={3} opacity={soft(span(now.since, 0, 0.35))}>{said}</Words>}
+    </>
+  );
+}
 export function PropObject({ st, W, H }: Box) {
   const { books, u } = useEcon(), o = st.to.o as ObjOf<"prop">, was = st.from.o as ObjOf<"prop">, apart = lerp(st.from.apart, st.to.apart, st.p);
   const n = Math.max(0, Math.min(60, Math.round(books.n(o.repeat ?? 1, st.to.scenario)))), label = books.text(o.label, st.to.scenario), foot = label ? 60 * u : 0, room = H - foot;

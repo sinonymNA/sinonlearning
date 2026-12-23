@@ -17,6 +17,7 @@ import { Actions } from "./Actions";
 import { CashForm, ChoiceForm, GrowForm, LoanForm, PlanForm, XrayForm } from "./MoneyForms";
 import { CausesForm, ChartForm, GraphForm, GraphMoves, PeopleForm } from "./MoreForms";
 import { ScenarioPicker } from "./NumbersPanel";
+import { DateForm, FlowForm, WorldForm } from "./WorldForms";
 import { Amount, BindField, small } from "./values";
 
 const enterNames: Record<(typeof enters)[number], string> = { auto: "Its usual way", none: "Already there", fade: "Fades in", rise: "Rises", drop: "Drops", pop: "Pops", flip: "Flips in", draw: "Is drawn", slide: "Slides" };
@@ -158,6 +159,9 @@ function Content({ o, scenario }: { o: Obj; scenario: string }) {
     case "loan": return <LoanForm o={o} scenario={scenario} />;
     case "grow": return <GrowForm o={o} scenario={scenario} />;
     case "plan": return <PlanForm o={o} />;
+    case "flow": return <FlowForm o={o} scenario={scenario} />;
+    case "world": return <WorldForm o={o} scenario={scenario} />;
+    case "date": return <DateForm o={o} />;
     case "xray": return <XrayForm o={o} scenario={scenario} />;
     case "choice": return <ChoiceForm o={o} scenario={scenario} />;
     case "breakdown": return <BreakdownForm o={o} scenario={scenario} />;

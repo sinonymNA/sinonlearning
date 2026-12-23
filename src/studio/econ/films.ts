@@ -1,6 +1,9 @@
 // The example films. Each one is an ordinary project, made of the same scenes,
 // objects and numbers as anything built by hand, so each is also a template.
 // The figures are invented unless a source is named, and the picture says so.
+import { build, guess } from "./data.ts";
+import { jobsFile, jobsSource } from "./jobs.ts";
+import { creditsOf } from "../credits.ts";
 import { parseStoryboard, type Storyboard } from "../schema.ts";
 
 type Loose = Record<string, unknown>;
@@ -8,7 +11,9 @@ const at = (x: number, y: number, w: number, h: number, tall?: [number, number, 
 const film = (title: string, econ: Loose, scenes: Loose[], meta: Loose = {}): Storyboard => {
   const res = parseStoryboard({ meta: { title, theme: "everyday", fonts: "modern", captions: "bar", grain: true, score: "none", soundEffects: true, ...meta }, econ, scenes: scenes.map((s, i) => ({ id: `s${i + 1}`, type: "econ", ...s })) });
   if (!res.ok) throw new Error(`${title}: ${res.errors.join("; ")}`);
-  return res.storyboard;
+  // A film that ends on its credits names what it used.
+  const sb = res.storyboard;
+  return { ...sb, scenes: sb.scenes.map((s) => (s.type === "credits" ? { ...s, sources: creditsOf(sb) } : s)) };
 };
 const money = (id: string, name: string, value: number, more: Loose = {}) => ({ id, name, value, start: value, unit: "money", ...more });
 
@@ -192,6 +197,75 @@ export function savingFilm(): Storyboard {
   ]);
 }
 
+// ---- One product, many places -----------------------------------------------
+export function productFilm(): Storyboard {
+  const lines = [{ id: "stuff", name: "Cotton and rubber", value: "stuff", prop: "other" }, { id: "making", name: "Making it", value: "making", prop: "factory" }, { id: "ship", name: "Shipping", value: "ship", prop: "container" }, { id: "store", name: "Running the store", value: "store", prop: "shop" }];
+  const shoe = (more: Loose) => ({ id: "shoe", kind: "prop", name: "Product", art: "sneaker", ...more });
+  const sale = (view: string, more: Loose) => ({ id: "sale", kind: "breakdown", name: "What the price covers", view, title: "Order 0207", item: "Shoes", totalName: "Total", total: "price", lines, restName: "Left over", lossName: "Short by", ...more });
+  const room = at(0.6, 0.52, 0.72, 0.84, [0.52, 0.55, 0.88, 0.6]);
+  return film("One product, many places", {
+    variables: [
+      money("price", "Price of one pair", 60, { min: 0 }), money("stuff", "Cotton and rubber for one pair", 11, { min: 0 }), money("making", "Making one pair", 14, { min: 0 }), money("ship", "Shipping one pair", 6, { min: 0 }), money("store", "Running the store, for one pair", 20, { min: 0 }),
+      { id: "left", name: "Left over from one pair", unit: "money", formula: "price - stuff - making - ship - store" },
+      { id: "days_in", name: "Days to the factory", value: 12, start: 12, unit: "days", min: 0 }, { id: "days_out", name: "Days to the port", value: 30, start: 30, unit: "days", min: 0 },
+    ],
+    scenarios: [{ id: "absorb", name: "The store takes it", set: { ship: 10 } }, { id: "pass", name: "The buyer pays it", set: { ship: 10, price: 64 } }],
+  }, [
+    { headline: "One pair of shoes", durationInSeconds: 4, ground: "counter", objects: [
+      shoe({ ...at(0.4, 0.57, 0.48, 0.5, [0.47, 0.55, 0.84, 0.32]), enter: "rise", at: 0.1 }), { id: "tag", kind: "tag", name: "Price tag", value: "price", ...at(0.78, 0.36, 0.28, 0.32, [0.68, 0.26, 0.48, 0.18]), rotation: 5, at: 0.9 },
+    ] },
+    { headline: "Where it has been", durationInSeconds: 10, objects: [{
+      id: "map", kind: "world", projection: "naturalEarth1", lon: 12, lat: 22, zoom: 1.12, tallZoom: 1.5, ...at(0.5, 0.5, 1, 1, [0.5, 0.5, 1, 0.56]), enter: "fade", at: 0,
+      stops: [{ id: "cotton", name: "Cotton", says: "Example farm", lon: 76, lat: 21, side: "left", at: 0.9 }, { id: "rubber", name: "Rubber", says: "Example farm", lon: 102, lat: 1, side: "below", at: 1.5 }, { id: "made", name: "Factory", says: "Example factory", lon: 113, lat: 32, at: 2.4 }, { id: "port", name: "Port", says: "Example town", lon: -81, lat: 32, side: "above", at: 5 }],
+      legs: [{ id: "in1", from: "cotton", to: "made", name: "Cloth", what: "goods", by: "sea", days: "days_in", bend: 0.35, at: 2.8, takes: 1.6 }, { id: "in2", from: "rubber", to: "made", name: "Soles", what: "goods", by: "sea", bend: -0.35, at: 3.1, takes: 1.4 }, { id: "out", from: "made", to: "port", name: "Shoes", what: "goods", by: "sea", prop: "ship", days: "days_out", bend: 0.24, at: 5, takes: 2.2 }, { id: "paid", from: "port", to: "made", name: "Payment", what: "pay", by: "wire", bend: 0.34, at: 7.5, takes: 1.3 }],
+    }] },
+    { headline: "Into the neighborhood", durationInSeconds: 8, objects: [{
+      id: "town", kind: "flow", view: "town", name: "The neighborhood", ...at(0.5, 0.52, 0.94, 0.94, [0.5, 0.51, 0.94, 0.74]), at: 0.1,
+      places: [{ id: "port", name: "Port", is: "port", px: 1, py: 0 }, { id: "depot", name: "Warehouse", is: "warehouse", px: 0.5, py: 0 }, { id: "shop", name: "Shoe store", is: "shop", px: 0.5, py: 1, cash: 2000 }, { id: "home", name: "Household", is: "home", px: 0, py: 1, cash: 500 }],
+      moves: [{ id: "a", name: "Shoes", from: "port", to: "depot", what: "goods", amount: 40, units: "pairs", day: 1, at: 1.4, takes: 1.4 }, { id: "b", name: "Shoes", from: "depot", to: "shop", what: "goods", amount: 40, units: "pairs", day: 2, at: 3, takes: 1.4 }, { id: "c", name: "Payment", from: "home", to: "shop", what: "pay", amount: "price", day: 5, at: 4.7, takes: 1.3 }, { id: "d", name: "Shoes", from: "shop", to: "home", what: "goods", amount: 1, units: "pair", day: 5, at: 6.1, takes: 1.2 }],
+    }] },
+    { headline: "Back on the receipt", durationInSeconds: 6, objects: [shoe({ ...at(0.13, 0.54, 0.2, 0.26, [0.26, 0.17, 0.36, 0.13]), at: 0.2 }), sale("split", { ...room, at: 0.3, over: 1.2, lines: lines.map((l, i) => ({ ...l, at: 1.1 + i * 0.6 })) })] },
+    { headline: "Shipping costs {ship - ship@base} more", durationInSeconds: 5, scenario: "absorb", objects: [shoe({ ...at(0.13, 0.54, 0.2, 0.26, [0.26, 0.17, 0.36, 0.13]) }), sale("split", { ...room, at: 1.2, over: 1.6, ghost: "base", focus: ["ship", "rest"] })] },
+    { headline: "What the store can do", durationInSeconds: 7, scenario: "absorb", objects: [
+      { id: "ways", kind: "causes", name: "Two ways to go", ...at(0.5, 0.48, 0.94, 0.8, [0.5, 0.46, 0.92, 0.66]), at: 0.2,
+        nodes: [{ id: "up", name: "Shipping costs more", says: "{ship@base} to {ship@absorb}", prop: "container", px: 0.06, py: 0.5, tallAt: [0.5, 0], at: 0.3 }, { id: "take", name: "The store takes it", says: "Price {price@absorb}, left over {left@absorb}", prop: "shop", px: 1, py: 0.06, tallAt: [0, 1], at: 2.4 }, { id: "ask", name: "The buyer pays it", says: "Price {price@pass}, left over {left@pass}", prop: "bill", px: 1, py: 0.94, tallAt: [1, 1], at: 4 }],
+        links: [{ id: "l1", from: "up", to: "take", only: "if the price stays", proof: "assumed", at: 1.7 }, { id: "l2", from: "up", to: "ask", only: "if buyers still come", proof: "assumed", at: 3.3 }] },
+      note("either", "Two possible answers. Neither one has to follow.", at(0.5, 0.93, 0.8, 0.09, [0.5, 0.86, 0.86, 0.06]), { at: 5.1 }),
+    ] },
+  ]);
+}
+
+// ---- Economic history --------------------------------------------------------
+export function historyFilm(): Storyboard {
+  const { grid, plan } = guess(jobsFile, "jobs.csv"), jobs = build(jobsFile, grid, plan, { id: "jobs", name: "Jobs by month", evidence: "observed", source: "bls" }).dataset;
+  const series = [{ id: "build", name: "Construction", data: "jobs", xs: "month", ys: "construction", color: "#CA4C2C" }, { id: "make", name: "Manufacturing", data: "jobs", xs: "month", ys: "manufacturing", color: "#244BDA" }];
+  const chart = (more: Loose) => ({ id: "lines", kind: "chart", name: "The chart", form: "line", evidence: "observed", follow: true, upTo: true, across: { name: "", lo: 2006, hi: 2016 }, up: { name: "Thousands of jobs", unit: "number", lo: 0, hi: 16000 }, series, ...more });
+  const clock = (place: Loose, more: Loose = {}) => ({ id: "clock", kind: "date", name: "Date", size: 84, names: true, ...place, ...more });
+  const states = { id: "us", kind: "world", name: "The map", projection: "mercator", lon: -96, lat: 39, zoom: 5.2, tallZoom: 4.4, valueName: "", lands: [{ id: "usa", country: "United States of America" }], stops: [{ id: "ny", name: "New York", says: "Lehman Brothers", lon: -74, lat: 40.7, side: "left", since: "2008-09-15", till: "2009" }] };
+  return film("Two kinds of work, month by month", {
+    datasets: [jobs], sources: [jobsSource],
+    variables: [
+      { id: "most", name: "Construction jobs in April 2006, in thousands", unit: "number", formula: 'look(jobs, construction, "2006-04")' }, { id: "fewest", name: "Construction jobs in January 2011, in thousands", unit: "number", formula: 'look(jobs, construction, "2011-01")' },
+      { id: "kept", name: "Share of construction jobs left", unit: "percent", formula: "fewest / most", round: 0 }, money("wage", "Pay each month, example household", 3200, { min: 0 }),
+    ],
+  }, [
+    { headline: "Two kinds of work", durationInSeconds: 5.5, dates: [{ id: "d0", to: "2006-01", name: "", at: 0, over: 0 }, { id: "d1", to: "2008-08", name: "", at: 1, over: 3.8 }], objects: [chart({ ...at(0.5, 0.57, 0.94, 0.74, [0.5, 0.55, 0.94, 0.6]), at: 0.2, enter: "fade" }), clock(at(0.25, 0.15, 0.4, 0.12, [0.45, 0.17, 0.8, 0.08]))] },
+    { headline: "September 15, 2008", durationInSeconds: 6.5, dates: [{ id: "d2", to: "2008-09-15", name: "Lehman Brothers files for bankruptcy", at: 1, over: 0.6 }], objects: [
+      { ...states, ...at(0.27, 0.6, 0.5, 0.68, [0.5, 0.36, 1, 0.3]), at: 0.2, enter: "fade" }, chart({ ...at(0.755, 0.6, 0.47, 0.7, [0.5, 0.72, 0.94, 0.36]) }), clock(at(0.4, 0.165, 0.7, 0.17, [0.48, 0.155, 0.88, 0.1])),
+    ] },
+    { headline: "The months after", durationInSeconds: 8, dates: [{ id: "d3", to: "2011-01", name: "Fewest construction jobs in these ten years", at: 0.8, over: 5 }], objects: [
+      { ...states, ...at(0.27, 0.6, 0.5, 0.68, [0.5, 0.36, 1, 0.3]) }, chart({ ...at(0.755, 0.6, 0.47, 0.7, [0.5, 0.72, 0.94, 0.36]) }), clock(at(0.4, 0.165, 0.7, 0.17, [0.48, 0.155, 0.88, 0.1])),
+    ] },
+    { headline: "Against April 2006", durationInSeconds: 8, dates: [{ id: "d4", to: "2011-01", name: "", at: 0, over: 0 }], objects: [chart({ ...at(0.5, 0.55, 0.94, 0.8, [0.5, 0.52, 0.94, 0.64]), since: "2006-04", sinceName: "April 2006", focus: ["build"], at: 0.8, over: 1.4 }), note("why", "Jobs counted by month. The chart does not say what caused the change.", at(0.5, 0.965, 0.86, 0.06, [0.5, 0.89, 0.88, 0.06]), { size: 34, at: 3.4 })] },
+    { headline: "Back to one household", durationInSeconds: 8, basisText: "The town is made up. The share is real: U.S. Bureau of Labor Statistics", dates: [{ id: "d5", to: "2011-01", name: "", at: 0, over: 0 }], objects: [
+      { id: "town", kind: "flow", view: "town", name: "The neighborhood", ...at(0.37, 0.53, 0.68, 0.9, [0.5, 0.4, 0.94, 0.5]), at: 0.2, places: [{ id: "builder", name: "Builder", is: "employer", px: 1, py: 0, cash: 20000 }, { id: "home", name: "Household", is: "home", px: 0, py: 1, cash: 500 }, { id: "shop", name: "Store", is: "shop", px: 1, py: 1 }],
+        moves: [{ id: "pay", name: "Pay", from: "builder", to: "home", what: "wage", amount: "wage", day: 1, at: 2, takes: 1.8 }] },
+      { id: "tenth", kind: "note", name: "The share", look: "slip", text: "{kept} of the construction jobs of April 2006 were still there in January 2011", size: 48, ...at(0.83, 0.5, 0.28, 0.4, [0.5, 0.75, 0.86, 0.12]), at: 4.2 },
+    ] },
+    { type: "credits", sourcesTitle: "Where the numbers and the map come from", durationInSeconds: 4 },
+  ]);
+}
+
 export const blankEcon = (): Storyboard => film("Untitled economics film", {}, [{ headline: "First scene", durationInSeconds: 6, ground: "counter" }]);
 
 export type Film = { id: string; name: string; about: string; seconds: number; make: () => Storyboard };
@@ -203,4 +277,6 @@ export const films: Film[] = [
   { id: "payday", name: "Same month, different payday", about: "One due date moves, and a shortfall is gone", seconds: 30, make: paydayFilm },
   { id: "car", name: "Two loans for one car", about: "Less each month, and more in all", seconds: 45, make: carFilm },
   { id: "saving", name: "Start now, start later", about: "What was put in, and what it earned", seconds: 30, make: savingFilm },
+  { id: "product", name: "One product, many places", about: "From farm to factory to store, and a cost that somebody pays", seconds: 40, make: productFilm },
+  { id: "history", name: "Two kinds of work, month by month", about: "Real jobs data, one date in September 2008, and one household", seconds: 40, make: historyFilm },
 ];

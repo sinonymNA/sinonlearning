@@ -167,8 +167,8 @@ test('every film says its numbers are invented, passes the Coach and survives be
     assert.equal(sb.scenes.reduce((n, s) => n + s.durationInSeconds, 0), f.seconds, f.id)
     assert.ok(sb.econ.variables.every((v) => v.evidence === 'illustrative' || v.source), f.id)
     for (const s of sb.scenes) assert.equal(s.narrationText, '', `${f.id} must not speak for the author`)
-    for (const s of sb.scenes) for (const o of s.objects) { assert.ok(arrivesAt(s, edit.before(sb, s.id), o) < s.durationInSeconds - 0.4, `${f.id}: ${o.id} has no time`) }
-    const bad = notesFor(sb)
+    for (const s of sb.scenes.filter(edit.isEcon)) for (const o of s.objects) { assert.ok(arrivesAt(s, edit.before(sb, s.id), o) < s.durationInSeconds - 0.4, `${f.id}: ${o.id} has no time`) }
+    const bad = notesFor(sb).filter((n) => n.text !== 'Put your name on it.') // only its author can
     assert.deepEqual(bad.map((n) => n.text), [], f.id)
     for (const v of sb.econ.variables) for (const sc of ['base', ...sb.econ.scenarios.map((x) => x.id)]) assert.ok(booksOf(sb.econ).get(v.id, sc).ok, `${f.id}: ${v.id}@${sc}`)
   }

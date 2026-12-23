@@ -4,9 +4,9 @@
 import { cuesOf, isDiagram } from "./diagram.ts";
 import type { CauseLink, CauseNode, Obj } from "./schema.ts";
 
-export type PartIn = { id: string; name: string; at?: number; takes?: number }; // takes: how long it goes on coming in
+export type PartIn = { id: string; name: string; at?: number; takes?: number; quick?: boolean }; // takes: how long it goes on coming in
 export const PRICE = "price!", MEAN = "mean!", MEDIAN = "median!";
-const listsOf = (o: Obj): string[] => (o.kind === "breakdown" ? ["lines"] : o.kind === "bars" ? ["items"] : o.kind === "graph" ? ["curves", "marks", "shades"] : o.kind === "people" ? ["list"] : o.kind === "causes" ? ["nodes", "links"] : o.kind === "chart" ? ["series", "events"] : o.kind === "loan" || o.kind === "grow" || o.kind === "plan" ? ["sides"] : o.kind === "xray" ? ["items"] : o.kind === "choice" ? ["options"] : []);
+const listsOf = (o: Obj): string[] => (o.kind === "breakdown" ? ["lines"] : o.kind === "bars" ? ["items"] : o.kind === "graph" ? ["curves", "marks", "shades"] : o.kind === "people" ? ["list"] : o.kind === "causes" ? ["nodes", "links"] : o.kind === "chart" ? ["series", "events"] : o.kind === "loan" || o.kind === "grow" || o.kind === "plan" ? ["sides"] : o.kind === "xray" ? ["items"] : o.kind === "choice" ? ["options"] : o.kind === "flow" ? ["places", "moves"] : o.kind === "world" ? ["lands", "stops", "legs"] : []);
 const rows = (o: Obj, k: string) => ((o as unknown as Record<string, PartIn[]>)[k] ?? []) as (PartIn & { kind?: string; how?: string })[];
 // A cause comes before its arrow, and the arrow before what it leads to.
 export function causeOrder(nodes: CauseNode[], links: CauseLink[]): (CauseNode | CauseLink)[] {
@@ -20,6 +20,14 @@ export function arriving(o: Obj, back: Obj | null | undefined): PartIn[] {
   if (o.kind === "breakdown") return o.view === "receipt" || (same && "view" in same && same.view === o.view) ? [] : o.lines;
   if (o.kind === "bars") return same ? [] : o.items;
   if (o.kind === "causes") return causeOrder(o.nodes, o.links).filter((x) => !had.has(x.id)).map((x) => ({ id: x.id, at: x.at, name: "how" in x ? x.how || "Leads to" : x.name }));
+  if (o.kind === "flow") return [...o.places.map((p): PartIn => ({ id: p.id, at: p.at, name: p.name || "Place", quick: true })), ...o.moves.map((m): PartIn => ({ id: m.id, at: m.at, name: m.name || "Move", takes: m.takes }))].filter((x) => !had.has(x.id));
+  if (o.kind === "world") { // a stop, the way from it, and where that leads
+    const order: PartIn[] = o.lands.map((l) => ({ id: l.id, at: l.at, name: l.name || l.country, quick: true })), put = (x: PartIn) => { if (!order.some((y) => y.id === x.id)) order.push(x); }, stop = (id: string) => { const s = o.stops.find((x) => x.id === id); if (s) put({ id: s.id, at: s.at, name: s.name || "Stop", quick: true }); };
+    if (!o.legs.length) o.stops.forEach((s) => stop(s.id));
+    for (const l of o.legs) { stop(l.from); put({ id: l.id, at: l.at, name: l.name || "Way", takes: l.takes }); stop(l.to); }
+    o.stops.forEach((s) => stop(s.id));
+    return order.filter((x) => !had.has(x.id));
+  }
   if (isDiagram(o)) { const old = new Set(same && isDiagram(same) ? cuesOf(same).map((x) => x.id) : []); return cuesOf(o).filter((x) => !old.has(x.id)); }
   const all = listsOf(o).flatMap((k) => rows(o, k).filter((x) => !had.has(x.id)).map((x) => ({ id: x.id, at: x.at, name: x.name || (k === "marks" ? "Point" : k === "shades" ? "Shaded area" : "") })));
   if (o.kind === "people" && o.view === "ranked") {

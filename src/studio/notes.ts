@@ -40,7 +40,7 @@ function pictures(s: Scene): { url: string; name: string; credit: string }[] {
   ];
   return all.filter((p) => p.url).map((p) => ({ url: p.url, name: (cutoutOf(p.url)?.name ?? p.name ?? "").replace(/\.\w{2,5}$/, ""), credit: p.credit || (creditOf(p.url) ?? "") }));
 }
-const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video"; // a clip supplies its own change
+const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" || s.type === "econ" && s.dates.some((d) => d.over >= 2); // a clip supplies its own change, and so do passing years
 
 export function notesFor(sb: Storyboard): Note[] {
   const { meta, scenes } = sb;

@@ -144,7 +144,7 @@ export const proofIds = ["shown", "argued", "disputed", "assumed"] as const;
 const causes = z.object({
   ...common, kind: z.literal("causes"),
   nodes: z.array(z.object({ id: words(60), name: words(80).default(""), says: words(120).default(""), prop: words(40).optional(), px: z.number().min(0).max(1).default(0.5), py: z.number().min(0).max(1).default(0.5), tallAt: z.tuple([real, real]).optional(), at: z.number().min(0).max(600).optional() })).max(20).default([]),
-  links: z.array(z.object({ id: words(60), from: words(60), to: words(60), how: words(120).default(""), only: words(120).default(""), later: words(60).default(""), proof: z.enum(proofIds).default("argued"), way: z.enum(["", "more", "less"]).default(""), at: z.number().min(0).max(600).optional() })).max(30).default([]),
+  links: z.array(z.object({ id: words(60), from: words(60), to: words(60), how: words(120).default(""), only: words(120).default(""), later: words(60).default(""), scene: words(80).default(""), proof: z.enum(proofIds).default("argued"), way: z.enum(["", "more", "less"]).default(""), at: z.number().min(0).max(600).optional() })).max(30).default([]),
   focus: z.array(words(60)).max(50).default([]),
 });
 export type CauseNode = z.infer<typeof causes>["nodes"][number];
@@ -164,6 +164,8 @@ const free = axis.extend({ lo: real.optional(), hi: real.optional() }); // a cha
 const chart = z.object({
   ...common, kind: z.literal("chart"), form: z.enum(chartForms).default("line"), title: words(100).default(""), across: free.prefault({}), up: free.prefault({}),
   series: z.array(seriesSchema).max(12).default([]), events: z.array(z.object({ id: words(60), px: z.number(), name: words(80).default(""), at: z.number().min(0).max(600).optional() })).max(20).default([]),
+  since: words(12).optional(), sinceName: words(60).default(""), // an earlier date to compare with
+  follow: z.boolean().default(false), // the marker goes where the scene's date goes
   cursor: bind.optional(), upTo: z.boolean().default(false), // a date marker, and whether the lines stop at it
   focus: z.array(words(60)).max(12).default([]), ends: z.boolean().default(true), zero: z.boolean().default(true), evidence: z.enum(evidenceIds).default("illustrative"),
 });
@@ -211,7 +213,52 @@ export const roles = ["cost", "kept", "back", "wear", "forgone"] as const;
 const xray = z.object({ ...common, ...drawnOut, kind: z.literal("xray"), view: z.enum(xrayViews).default("apart"), art: words(40).default("car"), items: z.array(z.object({ id: words(60), name: words(60).default(""), value: bind.default(0), times: bind.optional(), role: z.enum(roles).default("cost"), color: color.optional(), at: when })).max(16).default([]) });
 const choice = z.object({ ...common, ...drawnOut, kind: z.literal("choice"), options: z.array(z.object({ id: words(60), name: words(80).default(""), says: words(120).default(""), value: bind.optional(), prop: words(40).optional(), can: z.boolean().default(true), at: when })).max(8).default([]), chosen: words(60).default("") });
 
-export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars, graph, people, causes, chart, cash, loan, grow, plan, xray, choice]);
+// ---- A town, and the money and goods that move through it ------------------------
+export const placeKinds = ["home", "employer", "shop", "bank", "government", "factory", "port", "farm", "warehouse", "investor", "abroad"] as const;
+export type PlaceKind = (typeof placeKinds)[number];
+// What a move is decides how it is counted: a loan is never income, and paying
+// it back is never spending. `goods` and `work` carry no money of their own.
+export const moveKinds = ["pay", "wage", "tax", "transfer", "own", "loan", "repay", "interest", "dividend", "goods", "work"] as const;
+export type MoveKind = (typeof moveKinds)[number];
+const share = z.number().min(0).max(1);
+const townPlace = z.object({
+  id: words(60), name: words(60).default(""), is: z.enum(placeKinds).default("home"), px: share.default(0.5), py: share.default(0.5), tallAt: z.tuple([share, share]).optional(), at: when,
+  owner: words(60).default(""), cash: bind.default(0), // two places of one owner: money between them is nobody's income
+  shutAt: when, shutWords: words(60).default("Closed"), // only the author can close a building
+  // Something counted there. `measured` reads data; `supposed` is a link the author states, and the picture says so.
+  gauge: z.object({ name: words(60).default(""), value: bind.default(0), max: bind.default(100), how: z.enum(["measured", "supposed"]).default("supposed"), says: words(120).default("") }).optional(),
+});
+export type TownPlace = z.infer<typeof townPlace>;
+const move = z.object({ id: words(60), name: words(60).default(""), from: words(60), to: words(60), what: z.enum(moveKinds).default("pay"), amount: bind.default(0), units: words(30).default(""), day: bind.default(1), every: z.number().int().min(1).max(366).optional(), of: words(60).default(""), color: color.optional(), at: when, takes: z.number().min(0.2).max(20).default(1.5) });
+export type Move = z.infer<typeof move>;
+export const flowViews = ["town", "web", "accounts"] as const;
+const flow = z.object({
+  ...common, kind: z.literal("flow"), view: z.enum(flowViews).default("town"), title: words(100).default(""), days: z.number().int().min(1).max(366).default(30),
+  places: z.array(townPlace).max(16).default([]), moves: z.array(move).max(40).default([]), focus: z.array(words(60)).max(60).default([]), near: words(60).default(""), net: z.boolean().default(false), names: z.boolean().default(true),
+});
+
+// ---- The world, and what travels over it --------------------------------------------
+export const carriers = ["sea", "air", "land", "wire"] as const;
+export const cargoes = ["goods", "pay", "news", "people"] as const;
+const lon = z.number().min(-180).max(180), lat = z.number().min(-90).max(90), year = words(12).optional();
+const stop = z.object({ id: words(60), name: words(60).default(""), says: words(80).default(""), lon, lat, prop: words(40).optional(), value: bind.optional(), side: z.enum(["auto", "left", "right", "above", "below"]).default("auto"), color: color.optional(), since: year, till: year, at: when });
+export type WorldStop = z.infer<typeof stop>;
+const leg = z.object({
+  id: words(60), from: words(60), to: words(60), name: words(60).default(""), what: z.enum(cargoes).default("goods"), by: z.enum(carriers).default("sea"), amount: bind.optional(), units: words(30).default(""), days: bind.optional(),
+  known: z.boolean().default(false), via: z.array(z.tuple([lon, lat])).max(30).default([]), bend: z.number().min(-1).max(1).default(0.2), prop: words(40).optional(), // known: the way it really went. Otherwise it only joins two places.
+  since: year, till: year, at: when, takes: z.number().min(0.2).max(20).default(1.6), color: color.optional(),
+});
+export type WorldLeg = z.infer<typeof leg>;
+const world = z.object({
+  ...common, kind: z.literal("world"), projection: z.enum(["naturalEarth1", "mercator", "orthographic"]).default("naturalEarth1"), lon: lon.default(0), lat: lat.default(20), zoom: z.number().min(0.6).max(60).default(1), tallZoom: z.number().min(0.6).max(60).optional(), frame: z.boolean().default(false), title: words(100).default(""),
+  stops: z.array(stop).max(24).default([]), legs: z.array(leg).max(24).default([]), lands: z.array(z.object({ id: words(60), country: words(60), name: words(60).default(""), color: color.optional(), value: bind.optional(), since: year, till: year, at: when })).max(40).default([]),
+  valueName: words(80).default(""), max: bind.optional(), focus: z.array(words(60)).max(60).default([]), past: z.boolean().default(true), names: z.boolean().default(true), // past: what is over stays, faintly
+});
+
+// The date the scene is at, and what happened then.
+const date = z.object({ ...common, kind: z.literal("date"), size: z.number().min(16).max(300).default(120), show: z.enum(["auto", "year", "month", "day"]).default("auto"), names: z.boolean().default(true), line: z.boolean().default(false), align: z.enum(["left", "center", "right"]).default("left") });
+
+export const objectSchema = z.discriminatedUnion("kind", [prop, tag, figure, note, breakdown, bars, graph, people, causes, chart, cash, loan, grow, plan, xray, choice, flow, world, date]);
 export type Obj = z.infer<typeof objectSchema>;
 export type ObjKind = Obj["kind"];
 export type ObjOf<K extends ObjKind> = Extract<Obj, { kind: K }>;
@@ -224,4 +271,8 @@ export const econSceneFields = {
   ground: z.enum(grounds).default("paper"),
   basis: z.enum(["auto", "off"]).default("auto"), // the small line that says what kind of numbers these are
   basisText: words(120).default(""),
+  // The dates this scene is about. Each is held until the next one starts; film
+  // time and economic time are joined here and nowhere else.
+  dates: z.array(z.object({ id: words(60), to: words(12), name: words(80).default(""), at: z.number().min(0).max(600).default(0), over: z.number().min(0).max(60).default(1) })).max(20).default([]),
 };
+export type DateStop = { id: string; to: string; name: string; at: number; over: number };
