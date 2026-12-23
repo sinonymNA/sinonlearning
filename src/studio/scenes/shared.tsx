@@ -31,15 +31,20 @@ const light = (hex: string) => {
 export const standOut = (on: string, ...colors: string[]) => colors.find((c) => Math.max(light(c), light(on)) / Math.min(light(c), light(on)) >= 1.9) ?? colors[0];
 export const inkOn = (hex: string) => (isDark(hex) ? "#FFFFFF" : "#1D1712");
 
-type Style = { t: Theme; f: FontPair; length: number; story?: Story };
-const StyleContext = createContext<Style>({ t: themes.atlas, f: fontPairs.chunky, length: 1 });
+type Style = { t: Theme; f: FontPair; length: number; story?: Story; told: Pick<Meta, "theme" | "table"> };
+const StyleContext = createContext<Style>({ t: themes.atlas, f: fontPairs.chunky, length: 1, told: { theme: "atlas", table: "auto" } });
 // `length` is the scene's own length in frames; the sequence around it runs on
 // a little longer while the next scene arrives.
 export function StyleProvider({ meta, length, story, children }: { meta: Meta; length: number; story?: Story; children: ReactNode }) {
   const { year } = story ?? {}, [lon, lat] = story?.place ?? [];
   const value = useMemo(() => {
-    return { t: themeOf({ theme: meta.theme, own: meta.own, accent: meta.accent }), f: fontPairs[meta.fonts], length, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
-  }, [meta.theme, meta.own, meta.accent, meta.fonts, length, year, lon, lat]);
+    return { t: themeOf({ theme: meta.theme, own: meta.own, accent: meta.accent }), f: fontPairs[meta.fonts], length, told: { theme: meta.theme, table: meta.table }, story: { year, place: lon === undefined || lat === undefined ? undefined : ([lon, lat] as [number, number]) } };
+  }, [meta.theme, meta.table, meta.own, meta.accent, meta.fonts, length, year, lon, lat]);
+  return <StyleContext.Provider value={value}>{children}</StyleContext.Provider>;
+}
+// The same words in other colours, for a scene that has a look of its own.
+export function Dressed({ colors, children }: { colors: Partial<Theme>; children: ReactNode }) {
+  const own = useContext(StyleContext), value = useMemo(() => ({ ...own, t: { ...own.t, ...colors } }), [own, colors]);
   return <StyleContext.Provider value={value}>{children}</StyleContext.Provider>;
 }
 export const useStyle = () => useContext(StyleContext);
@@ -506,7 +511,7 @@ export function Lines({ text, w, h, max, style }: { text: string; w: number; h: 
 }
 
 // The ragged edge of a paper label, for a box of any size.
-const label = (() => {
+export const label = (() => {
   const roll = dice(5), pts: string[] = [];
   for (let i = 0; i <= 26; i++) pts.push(`${((i / 26) * 100).toFixed(1)}% ${(roll() * 5).toFixed(1)}%`);
   for (let i = 1; i <= 7; i++) pts.push(`${(100 - roll() * 1.3).toFixed(1)}% ${((i / 8) * 100).toFixed(1)}%`);

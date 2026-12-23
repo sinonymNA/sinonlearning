@@ -12,6 +12,9 @@ import { withLook } from "../actions";
 import { creditsOf } from "../credits";
 import { themeIds, type ThemeId } from "../themes";
 import { beats, storyFrom, type Answers } from "../story";
+import { tableFilm } from "../table/film";
+import { looks } from "../table/looks";
+import { lookIds } from "../table/schema";
 import { forgetProject } from "../versions";
 import { deleteProject, unpackProject, type Project } from "../media";
 import { parseStoryboard } from "../schema";
@@ -59,6 +62,25 @@ function Builder({ answers, onChange }: { answers: Answers; onChange: (a: Answer
         <button type="button" className={primary} disabled={at === beats.length - 1} onClick={() => setAt(at + 1)}>Next: the {(beats[at + 1] ?? beat).name.toLowerCase()}</button>
       </div>
     </div>
+  );
+}
+
+// One film about money, in each of the six ways it can be made.
+function TableFilms({ shape, onNew }: { shape: Meta["aspectRatio"]; onNew: (sb: Storyboard, word?: string) => void }) {
+  const wide = useWide(), boards = useMemo(() => lookIds.map((id) => ({ id, board: withAspect(tableFilm(id), shape) })), [shape]), w = wide ? (shape === "9:16" ? 150 : shape === "1:1" ? 230 : 340) : shape === "9:16" ? 96 : 150;
+  return (
+    <section aria-label="Money on the table" className="max-lg:order-3">
+      <h2 className="text-lg font-bold">Money on the table</h2>
+      <p className={note + " mb-3"}>One example film, made in six ways. Open it in the look you like, play it, then put your own story in it. You can change the look at any time.</p>
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3">
+        {boards.map(({ id, board }) => (
+          <button key={id} type="button" aria-label={`New film in ${looks[id].name}`} className={tile + " flex flex-col items-stretch p-3"} onClick={() => onNew(board)}>
+            <span className="flex justify-center overflow-hidden rounded-md bg-[#F1EBDF]" aria-hidden><SceneStill econ={board.econ} scene={board.scenes[2]} meta={board.meta} width={w} /></span>
+            <span className="mt-2 block font-bold">{looks[id].name}</span><span className={note}>{looks[id].about}.</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -111,7 +133,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
     const got = readScript(words);
     if (got.error) return setProblem(got.error);
     const board = got.board && !picked ? got.board : withAspect(got.board ?? boardFrom(got.title, got.scenes), shape);
-    onNew(/"theme"\s*:/.test(words) ? board : withLook(board, look), got.word);
+    onNew(/"theme"\s*:/.test(words) || board.meta.table !== "auto" ? board : withLook(board, look), got.word);
   }
   async function open(f: File) {
     try {
@@ -131,7 +153,6 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
           <FileButton label="Open a project file" accept=".story,.json,application/json,.txt" onFiles={(f) => void open(f[0])}><FolderOpen size={15} /> Open a file</FileButton>
         </header>
         {!saved && <p role="alert" className="rounded-xl border border-[#E8B4A0] bg-[#FFF6F2] p-3 text-sm text-[#A8401A]">This browser is not letting the page save, which usually means a private window. Export a project file before you close it.</p>}
-        {workspace === "economics" && <EconFilms first shape={shape} onNew={onNew} />}
         <section className="grid gap-5 rounded-3xl bg-[#2B2119] p-4 max-lg:order-2 text-white sm:p-8 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
           <div className="min-w-0">
             <h2 className="text-balance text-3xl leading-tight sm:text-[2.6rem]" style={{ fontFamily: '"Studio DM Serif", serif' }}>What story are you telling?</h2>
@@ -168,7 +189,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
             </div>
             <div className="rounded-2xl bg-white p-5 text-[#1F1A15]">
               <h3 className="mb-1 text-sm font-bold">Make it with a chatbot</h3>
-              <PartnerPrompt />
+              <PartnerPrompt subject={workspace === "economics" ? "money" : "history"} />
             </div>
           </div>
         </section>
@@ -202,7 +223,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
             </ul>
           </section>
         )}
-        {workspace === "story" && <EconFilms first={false} shape={shape} onNew={onNew} />}
+        <TableFilms shape={shape} onNew={onNew} />
         <section className="max-lg:order-3">
           <h2 className="mb-3 text-lg font-bold">Start from a shape</h2>
           <div className="grid grid-cols-2 gap-2.5 lg:gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -233,6 +254,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
             ))}
           </div>
         </section>
+        <EconFilms first={false} shape={shape} onNew={onNew} />
       </div>
     </main>
   );

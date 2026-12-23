@@ -1,5 +1,6 @@
 // Which sound effect plays when. Worked out from the storyboard, so effects
 // stay in time however a scene is edited. Pure, in seconds.
+import { tableSounds } from "./table/acts.ts";
 import { arriving } from "./econ/parts.ts";
 import { arrivesAt, partTimes } from "./econ/stage.ts";
 import { areaAt, figuresAt, frontAt, frontMoves, frontTimes, HIDDEN, highlightAt, land, mapArrival, pinAt, routeAt, stepSpan, stepTimes, yearAt } from "./clock.ts";
@@ -93,6 +94,7 @@ export function cuesFor(scene: Scene, transition: keyof typeof forTransition, pr
       o.keys.forEach((k) => add(k.x !== undefined || k.y !== undefined ? "whoosh" : null, k.at, 0.22));
     }
   }
+  if (scene.type === "tabletop") for (const c of tableSounds(scene)) add(c.sound, c.at, c.volume);
   if (scene.type === "question") {
     const q = questionTimes(scene);
     add("pop", 0.2, 0.4);

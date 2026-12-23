@@ -17,7 +17,7 @@ export function yearsIn(text: string): number[] {
 const middle = (list: number[]) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)] : undefined);
 
 function textOf(s: Scene): string {
-  const own = s.type === "title" ? [s.kicker, s.title, s.subtitle] : s.type === "map" ? [s.headline, s.subtitle] : s.type === "dataCallout" ? [s.headline, s.metric, s.sublabel]
+  const own = s.type === "title" ? [s.kicker, s.title, s.subtitle] : s.type === "map" ? [s.headline, s.subtitle] : s.type === "dataCallout" ? [s.headline, s.metric, s.sublabel] : s.type === "tabletop" ? [s.headline, ...s.parts.map((p) => p.label)]
     : s.type === "timeline" ? s.events.map((e) => e.date) : s.type === "versus" ? [s.headline, s.left.value, s.left.label, s.right.value, s.right.label] : s.type === "framedClip" || s.type === "dive" || s.type === "document" ? [s.caption] : s.type === "quote" ? [s.role] : s.type === "battle" ? [s.headline, s.opens, ...s.phases.map((p) => p.time)] : [];
   return [s.narrationText, ...own, ...s.layers.map((l) => (l.kind === "text" ? l.text : ""))].filter(Boolean).join(" \n ");
 }

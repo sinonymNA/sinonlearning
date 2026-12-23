@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
+import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, Boxes, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { sceneAt, withLayer, withScene } from "../actions";
 import { before as sceneBefore, isEcon, shifted, withObject } from "../econ/edit";
@@ -37,6 +37,7 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   canvas: { name: "Collage", icon: Shapes, about: "Empty stage" },
   document: { name: "Document", icon: FileText, about: "Read a letter line by line" },
   econ: { name: "Economics", icon: Receipt, about: "Money, graphs and props that share your numbers" },
+  tabletop: { name: "Tabletop", icon: Boxes, about: "3D things cut up, stacked and passed on" },
   question: { name: "Question", icon: CircleHelp, about: "Stop and think, for class" },
   credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };

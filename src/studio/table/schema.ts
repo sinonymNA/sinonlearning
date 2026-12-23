@@ -1,0 +1,39 @@
+// A tabletop scene: real things on a table that are cut up, stacked, handed on,
+// weighed and fought over. What it says is numbers and names; how it moves is
+// worked out in acts.ts, and how it looks is a coat of paint (looks.ts).
+import { z } from "zod";
+import { folkIds, thingIds } from "./things.ts";
+
+export const acts = ["show", "split", "stacks", "price", "pass", "crowd", "scale"] as const;
+export type Act = (typeof acts)[number];
+export const lookIds = ["toys", "clay", "studio", "banknote", "collage", "comic"] as const;
+export type LookId = (typeof lookIds)[number];
+
+const count = (max: number) => z.number().int().min(0).max(max);
+export const tablePartSchema = z.object({
+  label: z.string().default(""),
+  amount: z.number().min(0).max(1e13).default(0),
+  who: z.enum(folkIds).optional(), // who stands there; left out, it follows from the label
+  thing: z.enum(thingIds).optional(),
+  note: z.string().default(""), // a few words under the number
+  keep: z.boolean().default(false), // the share, stack or stop the story is about
+  at: z.number().min(0).optional(),
+});
+export const tabletopFields = {
+  act: z.enum(acts).default("show"),
+  look: z.enum(["auto", ...lookIds]).default("auto"), // auto: the look of the whole video
+  thing: z.enum(thingIds).default("coin"),
+  headline: z.string().default(""),
+  number: z.string().default(""), // set large, when a thing is shown
+  unit: z.string().default("$"),
+  after: z.string().default(""), // what follows a number: %, hours, million
+  parts: z.array(tablePartSchema).max(8).default([]),
+  from: z.number().min(0).max(1e13).optional(), // a price, before and after
+  to: z.number().min(0).max(1e13).optional(),
+  goods: count(12).default(4), goodsThen: count(12).optional(),
+  buyers: count(20).default(8), buyersThen: count(20).optional(),
+  tips: z.enum(["auto", "left", "right", "even"]).default("auto"),
+  turnAt: z.number().min(0).optional(), // when the price moves, the crowd grows or the scale tips
+  invented: z.boolean().default(false), // the numbers are an example and the picture says so
+  source: z.string().default(""),
+};

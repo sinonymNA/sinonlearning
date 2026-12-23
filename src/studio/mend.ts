@@ -7,6 +7,10 @@ import { linkIn } from "./links.ts";
 import { EARLY, landOnWords, namedAt, narrationTimes } from "./moments.ts";
 import { parseStoryboard, storyboardSchema, type Scene, type Storyboard } from "./schema.ts";
 import { readingTime } from "./script.ts";
+import { goesWith } from "./table/labels.ts";
+import { acts, lookIds, type Act } from "./table/schema.ts";
+import { folkFor, thingFor } from "./table/things.ts";
+import { themes, type Theme } from "./themes.ts";
 import { tidyBoard } from "./tidy.ts";
 
 type Raw = Record<string, unknown>;
@@ -64,6 +68,10 @@ function cuesIn(raw: Raw): Cue[] {
     if (typeof l.when === "string") cues.push({ words: l.when, put: (s, at) => ({ ...s, layers: s.layers.map((x) => (x.id === id ? { ...x, start: at } : x)) }) });
     if (typeof l.until === "string") cues.push({ words: l.until, put: (s, at) => ({ ...s, layers: s.layers.map((x) => (x.id === id && at > x.start + 0.6 ? { ...x, end: at } : x)) }) });
   }
+  if (raw.type === "tabletop") {
+    list("parts").forEach((p, i) => typeof p.when === "string" && cues.push({ words: p.when, put: (s, at) => (s.type === "tabletop" ? { ...s, parts: s.parts.map((x, k) => (k === i ? { ...x, at } : x)) } : s) }));
+    if (typeof raw.turnWhen === "string") cues.push({ words: raw.turnWhen, put: (s, at) => (s.type === "tabletop" ? { ...s, turnAt: at } : s) });
+  }
   list("shots").forEach((c, i) => typeof c.when === "string" && cues.push({ words: c.when, put: (s, at) => ({ ...s, shots: s.shots.map((x, k) => (k === i ? { ...x, at } : x)) }) }));
   if (typeof raw.hushWhen === "string") cues.push({ words: raw.hushWhen, put: (s, at) => ({ ...s, hushAt: at }) });
   return cues;
@@ -79,6 +87,23 @@ function pictureLinks(v: unknown): void {
     v.mediaUrl = url;
   }
   Object.values(v).forEach(pictureLinks);
+}
+
+// A chatbot says "$4.50", "hamburger" and "before/after". The table wants a
+// number, one of its own things and one of its acts.
+const said = (v: unknown) => { const n = typeof v === "string" ? parseFloat(v.replace(/[^0-9.\-]/g, "")) * (/\btrillion|\dt\b/i.test(v) ? 1e12 : /\bbillion|\db\b/i.test(v) ? 1e9 : /\bmillion|\dm\b/i.test(v) ? 1e6 : /\bthousand|\dk\b/i.test(v) ? 1e3 : 1) : v; return typeof n === "number" && Number.isFinite(n) ? Math.abs(n) : undefined; };
+const actWords: [Act, RegExp][] = [["split", /split|slice|cut|share|breakdown|pie|divide/], ["pass", /pass|chain|hand|journey|supply line/], ["crowd", /crowd|market|demand|shortage|queue|line up/], ["scale", /scale|balance|weigh|trade.?off|choice/], ["price", /price|change|rise|fall|before|inflat/], ["stacks", /stack|pile|compare|bar|tower|column/], ["show", /show|hero|intro|open|object/]];
+function setTable(s: Raw): void {
+  if (s.act !== undefined && !(acts as readonly unknown[]).includes(s.act)) s.act = actWords.find(([, w]) => w.test(String(s.act).toLowerCase()))?.[0] ?? "show";
+  for (const k of ["from", "to", "goods", "goodsThen", "buyers", "buyersThen"]) if (k in s) { const n = said(s[k]); if (n === undefined) delete s[k]; else s[k] = /goods|buyers/.test(k) ? Math.round(n) : n; }
+  const dress = (x: Raw) => { for (const [k, f] of [["thing", thingFor], ["who", folkFor]] as const) if (k in x) { const id = f(String(x[k] ?? "")); if (id) x[k] = id; else delete x[k]; } };
+  dress(s);
+  if (typeof s.number === "number") s.number = String(s.number);
+  if (Array.isArray(s.parts)) {
+    s.parts = s.parts.map((p) => (typeof p === "string" ? { label: p } : p)).filter(isRaw);
+    for (const p of s.parts as Raw[]) { p.label ??= p.name ?? ""; if (s.unit === undefined && typeof p.amount === "string") { if (/%/.test(p.amount)) { s.unit = ""; s.after ??= "%"; } } const n = said(p.amount ?? p.value); if (n === undefined) delete p.amount; else p.amount = n; dress(p); }
+    if (!s.thing && s.act !== "stacks") { const first = (s.parts as Raw[]).find((p) => p.thing); if (first) s.thing = first.thing; }
+  }
 }
 
 type Issue = { path: PropertyKey[]; code: string; minimum?: unknown; maximum?: unknown; origin?: string; expected?: string };
@@ -143,7 +168,13 @@ export function readAnswer(text: string): Answer {
     s.durationInSeconds = Math.max(Number.isFinite(asked) ? Math.min(120, Math.max(1, asked)) : 5, words.trim() ? readingTime(words) : 1);
     if (Array.isArray(s.layers)) s.layers.filter(isRaw).forEach((l, k) => (l.id = `layer-${k + 1}`));
   });
-  if (fresh) pictureLinks(scenes);
+  if (fresh) {
+    pictureLinks(scenes);
+    scenes.filter((s) => s.type === "tabletop").forEach(setTable);
+    // The rest of the film is dressed to go with the table, unless it says how.
+    const meta = root.meta as Raw, table = lookIds.find((id) => id === meta.table);
+    if (table && meta.theme === undefined) Object.assign(meta, { theme: goesWith[table] }, meta.fonts === undefined ? { fonts: (themes[goesWith[table]] as Theme).fonts ?? "chunky" } : {});
+  }
   const cues = scenes.map((s) => (fresh ? cuesIn(s) : []));
 
   let mended = 0;

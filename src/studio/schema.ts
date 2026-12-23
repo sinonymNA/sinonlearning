@@ -7,6 +7,7 @@ import { z } from "zod";
 import { fontPairIds, themeIds } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
 import { econSceneFields, econSchema } from "./econ/schema.ts";
+import { lookIds, tabletopFields } from "./table/schema.ts";
 
 const lonLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "Use a hex colour like #C4F54A");
@@ -424,6 +425,9 @@ export const creditsSceneSchema = z.object({
   sources: z.array(z.string()).max(24).default([]),
 });
 
+// Real things on a table: cut up, stacked, handed on, weighed, fought over.
+export const tabletopSceneSchema = z.object({ ...base, type: z.literal("tabletop"), ...tabletopFields });
+
 // Stop and think: a question, time to answer it, and (perhaps) the answer.
 export const questionSceneSchema = z.object({
   ...base,
@@ -438,7 +442,7 @@ export const questionSceneSchema = z.object({
 const econSceneSchema = z.object({ ...base, type: z.literal("econ"), ...econSceneFields });
 
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema, econSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema, econSceneSchema, tabletopSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -459,6 +463,7 @@ export const metaSchema = z.object({
   aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
   theme: z.enum(themeIds).default("atlas"),
   own: ownLookSchema.optional(),
+  table: z.enum(["auto", ...lookIds]).default("auto"), // how the tabletop scenes are made; auto suits the theme
   accent: themed, // the owner's own accent colour
   fonts: z.enum(fontPairIds).default("chunky"),
   grain: z.boolean().default(true),
@@ -594,6 +599,7 @@ const starters: Record<SceneType, object> = {
   document: { durationInSeconds: 8 },
   battle: { durationInSeconds: 12, headline: "The battle", sides: [{ name: "Attackers" }, { name: "Defenders" }] },
   econ: { durationInSeconds: 6 },
+  tabletop: { durationInSeconds: 8, act: "split", thing: "burger", headline: "Where does the money *go?*", invented: true, parts: [{ label: "Ingredients", amount: 4.5 }, { label: "Labor", amount: 4.5 }, { label: "Rent", amount: 2.1 }, { label: "Other costs", amount: 2.4 }, { label: "Profit", amount: 1.5, keep: true }] },
   question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };

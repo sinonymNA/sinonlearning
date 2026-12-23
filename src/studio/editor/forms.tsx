@@ -29,6 +29,7 @@ import { Words } from "./Words";
 import { LineMarker } from "./LineMarker";
 import { oldMap, storyAt } from "../era";
 import { routeSpan } from "../clock";
+import { TableForm } from "./TableForm";
 import { keepMakers, useStudio } from "./store";
 
 const opt = (v: string) => v || undefined;
@@ -655,7 +656,7 @@ export function SceneInspector() {
   const { scene } = useStudio();
   return (
     <>
-      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "battle" ? <BattleForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : scene.type === "econ" ? <EconSceneForm scene={scene} /> : <StoryForm scene={scene} />}
+      {scene.type === "map" ? <MapForm scene={scene} /> : scene.type === "battle" ? <BattleForm scene={scene} /> : scene.type === "framedClip" ? <ClipForm scene={scene} /> : scene.type === "dive" ? <DiveForm scene={scene} /> : scene.type === "photos" ? <PhotosForm scene={scene} /> : scene.type === "question" ? <QuestionForm scene={scene} /> : scene.type === "document" ? <DocumentForm scene={scene} /> : scene.type === "dataCallout" ? <CalloutForm scene={scene} /> : scene.type === "credits" ? <CreditsForm scene={scene} /> : scene.type === "econ" ? <EconSceneForm scene={scene} /> : scene.type === "tabletop" ? <TableForm scene={scene} /> : <StoryForm scene={scene} />}
       <VoiceForm scene={scene} />
       {scene.narrationText.trim() && <Section title="Cut it by the words" open={false}><Words key={scene.id} scene={scene} /></Section>}
       <TimingForm key={scene.id} scene={scene} />

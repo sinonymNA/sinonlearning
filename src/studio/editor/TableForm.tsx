@@ -1,0 +1,94 @@
+// Everything about a tabletop scene, in plain words.
+import { Plus, Trash2 } from "lucide-react";
+import type { SceneOf } from "../schema";
+import { figure, partsLand, sharesOf, turns } from "../table/acts";
+import { lookOfTable } from "../table/labels";
+import { looks } from "../table/looks";
+import { acts, lookIds, tablePartSchema, type Act, type LookId } from "../table/schema";
+import { folkIds, thingIds, things, type FolkId, type ThingId } from "../table/things";
+import { CheckField, ChoiceField, NumberField, Section, SelectField, TextField } from "./fields";
+import { useStudio } from "./store";
+
+export const actNames: Record<Act, [string, string]> = {
+  show: ["Show it", "One thing, with a big number or people around it"], split: ["Cut it up", "A whole cut into its true shares: who gets what"], stacks: ["Stack it", "Piles side by side, each as high as its number"],
+  price: ["Change the price", "One thing and a pile that grows or shrinks"], pass: ["Pass it on", "From hand to hand, with what each one adds"], crowd: ["Crowd and shelf", "Many people want it and there is only so much"], scale: ["Weigh it", "Two things on a scale, and it tips"],
+};
+const note = "text-[12px] leading-snug text-[#6B5F50]", small = "flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#CFC3AF] bg-white px-2.5 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-[#B4472E]";
+const allThings = thingIds.map((id) => [id, things[id].name] as const).sort((a, b) => a[1].localeCompare(b[1])), people = folkIds.map((id) => [id, id[0].toUpperCase() + id.slice(1)] as const);
+
+export function LookSwatches({ value, onPick, auto }: { value: LookId | "auto"; onPick: (v: LookId | "auto") => void; auto: string }) {
+  return (
+    <div role="group" aria-label="How it is made" className="grid grid-cols-2 gap-1.5">
+      {(["auto", ...lookIds] as const).map((id) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)} title={id === "auto" ? auto : looks[id].about} className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border-2 bg-white px-2 text-left text-[12px] font-bold leading-tight focus-visible:outline-2 focus-visible:outline-[#B4472E] ${value === id ? "border-[#B4472E]" : "border-[#E4DACA]"}`}>
+          <span aria-hidden className="size-5 shrink-0 rounded-full border border-black/15" style={{ background: id === "auto" ? "conic-gradient(#8FC2BA,#E9C6B6,#16365F,#17483A,#C8322A,#FFD23C)" : `linear-gradient(135deg, ${looks[id].back[0]} 50%, ${looks[id].accent} 50%)` }} />
+          {id === "auto" ? auto : looks[id].name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
+  const { sb, setScene: set, setMeta, peek } = useStudio(), { act } = scene, parts = scene.parts, whole = sharesOf(scene).sum;
+  const part = (i: number, p: object, key: string) => set({ parts: parts.map((x, k) => (k === i ? { ...x, ...p } : p && "keep" in p && p.keep ? { ...x, keep: false } : x)) }, `part${i}${key}`);
+  const change = (next: Act) => { set({ act: next, ...(next === "price" && scene.from === undefined ? { from: 2, to: 4 } : {}), ...(next === "crowd" && scene.buyersThen === undefined ? { buyersThen: Math.min(20, scene.buyers * 2) } : {}) }); peek(0, Math.min(6, scene.durationInSeconds - 0.2)); };
+  const many = act === "scale" ? 2 : 8, inUse = act === "price" ? [] : act === "crowd" ? parts.slice(0, 2) : parts;
+  return (
+    <>
+      <Section title="What happens">
+        <div role="group" aria-label="What happens" className="grid grid-cols-2 gap-1.5">
+          {acts.map((a) => (
+            <button key={a} type="button" aria-pressed={act === a} onClick={() => change(a)} className={`cursor-pointer rounded-lg border-2 px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#B4472E] ${act === a ? "border-[#B4472E] bg-[#FAF6EE]" : "border-[#E4DACA] bg-white"}`}>
+              <span className="block text-[13px] font-bold leading-tight">{actNames[a][0]}</span><span className="mt-0.5 block text-[11px] leading-snug text-[#6B5F50]">{actNames[a][1]}</span>
+            </button>
+          ))}
+        </div>
+        {act !== "stacks" && <SelectField label={act === "scale" ? "On the left, if not chosen below" : "The thing"} value={scene.thing} options={allThings} onChange={(thing) => set({ thing: thing as ThingId })} />}
+        <TextField label="Headline" value={scene.headline} placeholder="*Star* words to highlight them" onChange={(headline) => set({ headline })} />
+        {act === "show" && <TextField label="Big number" value={scene.number} placeholder="$15" onChange={(number) => set({ number })} />}
+      </Section>
+      <Section title="Look">
+        <LookSwatches value={sb.meta.table} auto="Suits the theme" onPick={(table) => setMeta({ table })} />
+        <p className={note}>This is for every tabletop scene in the film. This scene alone:</p>
+        <SelectField label="Only this scene" value={scene.look} options={[["auto", `Like the film (${looks[lookOfTable({ look: "auto" }, sb.meta)].name})`], ...lookIds.map((l) => [l, looks[l].name] as const)]} onChange={(look) => set({ look: look as LookId | "auto" })} />
+      </Section>
+      {(act === "price" || act === "crowd") && (
+        <Section title={act === "price" ? "The price" : "The market"}>
+          {act === "crowd" && <><div className="flex gap-2"><NumberField label="For sale" value={scene.goods} min={0} max={12} onChange={(goods) => set({ goods })} /><NumberField label="Later" value={scene.goodsThen ?? scene.goods} min={0} max={12} onChange={(goodsThen) => set({ goodsThen })} /></div>
+            <div className="flex gap-2"><NumberField label="Buyers" value={scene.buyers} min={0} max={20} onChange={(buyers) => set({ buyers })} /><NumberField label="Later" value={scene.buyersThen ?? scene.buyers} min={0} max={20} onChange={(buyersThen) => set({ buyersThen })} /></div></>}
+          <div className="flex gap-2"><NumberField label="Price before" value={scene.from ?? 0} min={0} max={1e12} step={0.5} onChange={(from) => set({ from })} /><NumberField label="Price after" value={scene.to ?? scene.from ?? 0} min={0} max={1e12} step={0.5} onChange={(to) => set({ to })} /></div>
+        </Section>
+      )}
+      {act !== "price" && (
+        <Section title={act === "split" ? "Who gets what" : act === "pass" ? "Who holds it" : act === "crowd" ? "Words" : act === "show" ? "People around it" : "What is compared"}>
+          {inUse.map((p, i) => (
+            <div key={i} className="space-y-1.5 rounded-xl border border-[#E4DACA] bg-white p-2.5">
+              <div className="flex items-end gap-2">
+                <TextField label={act === "crowd" ? (i ? "Under the number of buyers" : "Under the number for sale") : `Name ${i + 1}`} value={p.label} onChange={(label) => part(i, { label }, "l")} />
+                <button type="button" aria-label={`Remove ${p.label || `part ${i + 1}`}`} className={small} onClick={() => set({ parts: parts.filter((_, k) => k !== i) })}><Trash2 aria-hidden size={14} /></button>
+              </div>
+              {act !== "crowd" && <>
+                <div className="flex gap-2">
+                  <NumberField label={act === "pass" ? "Price at this point" : "Amount"} value={p.amount} min={0} max={1e12} step={0.5} onChange={(amount) => part(i, { amount }, "a")} />
+                  {act === "scale" || act === "stacks" ? <SelectField label="Thing" value={p.thing ?? ""} options={[["", act === "scale" ? "The same" : "A person"], ...allThings]} onChange={(v) => part(i, { thing: v || undefined }, "t")} /> : null}
+                  {act !== "scale" && !p.thing && <SelectField label="Person" value={p.who ?? ""} options={[["", "From the name"], ...people]} onChange={(v) => part(i, { who: (v || undefined) as FolkId | undefined }, "w")} />}
+                </div>
+                {act === "split" && whole > 0 && p.amount > 0 && <p className={note}>{Math.round((p.amount / whole) * 1000) / 10}% of {figure(whole, scene)}. The slice is cut to this size.</p>}
+                <CheckField label="This is the one that matters" checked={p.keep} onChange={(keep) => part(i, { keep }, "k")} />
+              </>}
+            </div>
+          ))}
+          {parts.length < (act === "crowd" ? 2 : many) && <button type="button" className={`${small} w-full`} onClick={() => set({ parts: [...parts, tablePartSchema.parse({ label: "", amount: act === "crowd" ? 0 : 1 })] })}><Plus aria-hidden size={15} />{act === "crowd" ? "Add words" : "Add another"}</button>}
+          {act === "scale" && <SelectField label="It tips" value={scene.tips} options={[["auto", "Towards the larger number"], ["left", "To the left"], ["right", "To the right"], ["even", "Not at all"]]} onChange={(tips) => set({ tips })} />}
+          {(partsLand(scene) || turns(scene)) && <p className={note}>Set when each one lands under “When things land”, or tap along with your voice.</p>}
+        </Section>
+      )}
+      <Section title="Numbers">
+        <div className="flex gap-2"><TextField label="Before a number" value={scene.unit} placeholder="$" onChange={(unit) => set({ unit: unit.slice(0, 4) })} /><TextField label="After it" value={scene.after} placeholder="%, hours, tons" onChange={(after) => set({ after: after.slice(0, 16) })} /></div>
+        <ChoiceField label="Where they come from" value={scene.invented ? "made" : "real"} options={[["real", "A source"], ["made", "My own example"]]} onChange={(v) => set({ invented: v === "made" })} />
+        {scene.invented ? <p className={note}>The picture says “Illustrative example”.</p> : <TextField label="Source" value={scene.source} placeholder="Bureau of Labor Statistics, 2024" onChange={(source) => set({ source })} />}
+      </Section>
+    </>
+  );
+}

@@ -13,7 +13,7 @@ import { notesFor } from "../notes";
 import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
-import { layoutPrompt, partnerPrompt, picturesFor, planFor } from "../prompt";
+import { layoutPrompt, partnerPrompt, picturesFor, planFor, type Subject } from "../prompt";
 import { linkIn, linksOf } from "../links";
 import { readAnswer } from "../mend";
 import { withLook, withOwnLook } from "../actions";
@@ -152,10 +152,10 @@ function Copy({ label, text }: { label: string; text: string }) {
 }
 // The way from what somebody knows to an episode, with a chatbot for the legwork.
 const way = ["You say what you already know", "It writes a reading that fills your gaps", "You tell the story out loud, like in class", "It asks what you want, and you send picture links", "You get your script as a file to paste here"];
-export function PartnerPrompt() {
+export function PartnerPrompt({ subject: start = "history" }: { subject?: Subject }) {
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState(4);
-  const plan = planFor(minutes);
+  const [subject, setSubject] = useState<Subject>(start), plan = planFor(minutes), money = subject === "money";
   return (
     <div className="space-y-2.5">
       <ol className="space-y-1">
@@ -163,9 +163,10 @@ export function PartnerPrompt() {
           <li key={w} className="flex items-start gap-2 text-[13px] leading-snug"><span aria-hidden className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#F0E8DA] text-[11px] font-bold">{i + 1}</span>{w}</li>
         ))}
       </ol>
-      <TextField label="Topic" value={topic} placeholder="Why the Mongols loved paper money" onChange={setTopic} />
+      <ChoiceField label="What kind of video" value={subject} options={[["history", "History"], ["money", "Economics and money"]]} onChange={setSubject} />
+      <TextField label="Topic" value={topic} placeholder={money ? "Why eggs got so expensive" : "Why the Mongols loved paper money"} onChange={setTopic} />
       <NumberField label="Length of the video, in minutes" value={minutes} min={0.5} max={20} step={0.5} onChange={setMinutes} />
-      <Copy label="Copy the chatbot prompt" text={partnerPrompt(topic, minutes)} />
+      <Copy label="Copy the chatbot prompt" text={partnerPrompt(topic, minutes, subject)} />
       <p className={note}>Paste it into any chatbot. For {plan.length} you tell about {plan.words.toLocaleString("en-US")} words of story and pick about {picturesFor(minutes)} pictures. The words stay yours: it only tidies them.</p>
     </div>
   );

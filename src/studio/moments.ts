@@ -9,6 +9,7 @@ import { arrivesAt, has, partTimes } from "./econ/stage.ts";
 import { endsAt, phaseTimes } from "./battle.ts";
 import { figuresAt, frontAt, frontTimes } from "./clock.ts";
 import { areaAt, bulletTime, diveTimes, eventTimes, HIDDEN, highlightAt, metricTime, photoTimes, pinAt, routeAt, spotTimes, stepTimes, versusTimes, yearName } from "./sound.ts";
+import { partsLand, tableTimes, turns } from "./table/acts.ts";
 import { unstar, wordTimes } from "./text.ts";
 import { spoken } from "./type.ts";
 
@@ -88,6 +89,10 @@ export function momentsOf(scene: Scene, previous: Scene | null = null): Moment[]
       parts.forEach((l, i) => list.push({ key: `part:${o.id}:${l.id}`, name: short(l.name.replace(/\{[^}]*\}/g, "").trim() || `Part ${i + 1}`), words: l.name.replace(/\{[^}]*\}/g, ""), at: t[i], own: l.at !== undefined, put: (s, at) => put((x) => withPartAt(x, l.id, at))(s) }));
       o.keys.forEach((k, i) => list.push({ key: `move:${o.id}:${i}`, name: short(`${thingName(o)} moves`), words: "", at: k.at, own: true, put: (s, at) => (at === undefined ? s : put((x) => ({ ...x, keys: x.keys.map((y, n) => (n === i ? { ...y, at } : y)) }))(s)) }));
     }
+  } else if (scene.type === "tabletop") {
+    const t = tableTimes(scene);
+    if (partsLand(scene)) scene.parts.forEach((p, i) => entry("parts", i, p.label || `Part ${i + 1}`, `${p.label} ${p.note}`, t.parts[i], p.at !== undefined, scene.act === "pass" && i === 0));
+    if (turns(scene)) field("turnAt", scene.act === "price" ? "The price moves" : scene.act === "scale" ? "The scale tips" : "The crowd changes", "", t.turn, scene.turnAt !== undefined);
   } else if (scene.type === "dive") field("diveAt", "Into the screen", "", diveTimes(scene).go, true);
 
   for (const l of scene.layers)

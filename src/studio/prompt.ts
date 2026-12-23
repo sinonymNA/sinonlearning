@@ -4,6 +4,9 @@
 // already written. mend.ts reads what comes back; the example is checked by
 // arcade-server/tests/studio.test.mjs.
 import { WORDS_PER_SECOND } from "./script.ts";
+import { looks } from "./table/looks.ts";
+import { lookIds } from "./table/schema.ts";
+import { folkIds, thingIds, things } from "./table/things.ts";
 import { tracks } from "./tracks.ts";
 
 export const promptExample = {
@@ -15,8 +18,26 @@ export const promptExample = {
     { type: "dive", durationInSeconds: 9, screen: "tv", label: "CH 3", caption: "Find: newsreel of coins being minted", narrationText: "Picture the mint, working day and night." },
     { type: "dataCallout", durationInSeconds: 6, headline: "Silver in a coin", metric: "5%", sublabel: "by the year 270", chartType: "bar", chartPoints: [98, 50, 5], chartNames: ["64", "215", "270"], chartLabel: "Percent silver. Where the figures are from", score: "tense", narrationText: "In the end there was almost no silver left." },
     { type: "quote", durationInSeconds: 6, quote: "A real quotation, with *key words* starred", speaker: "Who said it", narrationText: "" },
+    { type: "tabletop", durationInSeconds: 7, act: "stacks", unit: "", after: "coins", headline: "What a soldier cost", parts: [{ label: "Before", amount: 225 }, { label: "After", amount: 600, keep: true }], source: "Where the figures are from", narrationText: "A soldier who cost 225 coins before now cost 600 after." },
     { type: "timeline", durationInSeconds: 7, headline: "The slide", events: [{ date: "64", label: "Nero cuts the silver" }, { date: "274", label: "Aurelian tries a reform" }], narrationText: "" },
     { type: "versus", durationInSeconds: 6, headline: "Same coin?", left: { label: "Before", value: "98%" }, right: { label: "After", value: "5%" }, narrationText: "" },
+    { type: "credits", durationInSeconds: 6, people: [{ role: "Researched, written and told by", name: "" }], sources: ["A source we used"], narrationText: "" },
+  ],
+};
+
+// The same for a video about money: things on a table that move with the words.
+export const moneyExample = {
+  meta: { title: "Who Gets Your Fifteen Dollars", aspectRatio: "16:9", score: "curious", table: "toys" },
+  scenes: [
+    { type: "tabletop", durationInSeconds: 5, act: "show", thing: "burger", headline: "The restaurant keeps", number: "$1.50", invented: true, narrationText: "You pay fifteen dollars for this burger, and the restaurant keeps a dollar fifty." },
+    { type: "title", durationInSeconds: 4, kicker: "One burger", title: "Who gets *your money?*", narrationText: "So who gets the rest of your money?" },
+    { type: "tabletop", durationInSeconds: 11, act: "split", thing: "burger", headline: "Where $15 *goes*", parts: [{ label: "Ingredients", amount: 4.5 }, { label: "Labor", amount: 4.5 }, { label: "Rent", amount: 2.1, note: "Rent and power", when: "the rent" }, { label: "Everything else", amount: 2.4 }, { label: "Profit", amount: 1.5, keep: true }], invented: true, narrationText: "The ingredients take a slice, the labor takes one just as big, then the rent, then everything else, and what is left is profit." },
+    { type: "tabletop", durationInSeconds: 8, act: "pass", thing: "sack", headline: "From field to fryer", parts: [{ label: "Farmer", amount: 1 }, { label: "Factory", amount: 2 }, { label: "Truck", amount: 2.5 }, { label: "Restaurant", amount: 6, keep: true }], invented: true, narrationText: "A farmer sells the potatoes to a factory, a truck drives them here, and the restaurant turns them into fries." },
+    { type: "tabletop", durationInSeconds: 8, act: "price", thing: "eggs", headline: "Then eggs *jumped*", from: 2, to: 4, turnWhen: "price doubled", source: "Where the figures are from", score: "tense", narrationText: "Then came a bad winter for chickens, and the price doubled." },
+    { type: "tabletop", durationInSeconds: 9, act: "crowd", thing: "burger", headline: "Same grill, bigger crowd", goods: 5, buyers: 5, buyersThen: 14, from: 15, to: 18, turnWhen: "whole office", parts: [{ label: "burgers" }, { label: "hungry people" }], invented: true, narrationText: "The grill makes five at a time, so what happens when the whole office walks in?" },
+    { type: "tabletop", durationInSeconds: 7, act: "scale", headline: "Every yes is a *no*", parts: [{ label: "Lunch out", amount: 15, thing: "burger" }, { label: "Lunch from home", amount: 5, thing: "bread" }], turnWhen: "ten dollars more", invented: true, narrationText: "Lunch out costs ten dollars more than lunch from home." },
+    { type: "tabletop", durationInSeconds: 7, act: "stacks", headline: "Pay for one hour", parts: [{ label: "2004", amount: 9, thing: "clock" }, { label: "2024", amount: 15, thing: "clock", keep: true }], source: "Where the figures are from", narrationText: "In 2004 this hour paid nine dollars, and in 2024 it paid fifteen.", layers: [{ kind: "text", font: "hand", text: "is it more?", x: 0.2, y: 0.4, w: 0.24, size: 0.07, rotation: -4, fill: "tape", enter: "stamp", when: "it paid fifteen" }] },
+    { type: "framedClip", durationInSeconds: 5, frameStyle: "fullBleed", mediaUrl: "THE LINK I GAVE YOU", mediaName: "Kitchen at night", caption: "Find: my own clip of the kitchen", narrationText: "Somebody still has to stand at that grill." },
     { type: "credits", durationInSeconds: 6, people: [{ role: "Researched, written and told by", name: "" }], sources: ["A source we used"], narrationText: "" },
   ],
 };
@@ -35,19 +56,36 @@ export function planFor(minutes: number) {
   };
 }
 
+// Things on a table, for a chatbot that has never seen them.
+const tableRules = `- A tabletop scene shows real things on a table, in 3D, and they move. Each one does a single act:
+  show: one "thing", with "number" set large beside it. Good for an opening.
+  split: a whole "thing" is cut into "parts" [{"label","amount"}] and each part is carried off by a little person. The app cuts every slice to its true share, so the amounts must add up to the whole. Use 2 to 6 parts.
+  stacks: a pile for each part, as high as its amount. Use it for before and after, or for countries, years or jobs side by side. A part can have its own "thing".
+  price: one "thing" and a pile of money that goes "from" one price "to" another.
+  pass: a "thing" goes from person to person. Each part is a person, and amount is the price when it reaches them. Use 2 to 6.
+  crowd: "goods" things on a shelf (up to 12) and "buyers" in front of it (up to 20). Say what changes with "goodsThen", "buyersThen", or "from" and "to" for the price. parts holds the two labels, first for the things and then for the people.
+  scale: two parts, each with a "thing", on a scale that tips towards the larger amount. For a choice that is not about numbers leave amount out and set "tips" to left, right or even.
+  thing is one of: ${thingIds.map((id) => (things[id].name.toLowerCase() === id ? id : `${id} (${things[id].name.toLowerCase()})`)).join(", ")}. Choose the nearest one. "who" can be set on a part: ${folkIds.join(", ")}. Left out, it follows from the label.
+  "keep":true marks the one part the story is about. "note" is a few words shown under its number. "unit" goes before a number and is $ unless you change it. "after" goes behind it, such as %, hours or million.
+  A part appears when its label is said, so use words from that scene's narrationText as labels, or give the part a "when". "turnWhen" is the words at which the price moves, the crowd grows or the scale tips.
+  Every number needs "source" with where it is from, or "invented":true when I made it up as an example. The app then writes that on the picture. Never make up a number yourself.
+- The look of all tabletop scenes is "table" in meta: ${lookIds.map((id) => `${id} (${looks[id].about.toLowerCase()})`).join(", ")}.`;
+
 // How a storyboard is written, for either brief. One scene to a line.
-const format = `{"meta":${JSON.stringify(promptExample.meta)},
+type Example = { meta: object; scenes: object[] };
+const formatOf = (example: Example) => `{"meta":${JSON.stringify(example.meta)},
 "scenes":[
-${promptExample.scenes.map((s) => JSON.stringify(s)).join(",\n")}
+${example.scenes.map((s) => JSON.stringify(s)).join(",\n")}
 ]}
 
 Rules for the file:
 - Titles, headlines and labels must be short phrases taken from my script. Use only facts, figures and quotations that are in it.
 - Anything on screen that is a sentence (a battle's intro, phase titles and outcomeNote, a subtitle) is one sentence that flows. Never write a sentence followed by a short punchy one: write "They attack the walls twice and are pushed back both times", not "They attack the walls. Twice they are pushed back."
-- Open on a title scene with one line of at most 12 words. After that use one scene for each thought, usually one or two sentences. Never use the same scene type three times in a row.
+- Open on a title scene with one line of at most 12 words. After that use one scene for each thought, usually one or two sentences. Never use the same scene type three times in a row, except tabletop, where the act has to change each time.
 - durationInSeconds is the number of words divided by 2.6, plus a second. The app corrects it when a voice is recorded.
 - Coordinates are [longitude, latitude]. highlights use modern country names.
 - transition can be left out, or be auto, cut, fade, page, walk, wipe, push, zoom, paper, iris, static, film, burn, ink, flash, clock, blinds, curtain or glitch.
+${tableRules}
 - A dive shows a screen, zooms into it and plays a clip from inside. screen is tv, computer, cinema or painting. Use one at most twice, and make it 8 seconds or longer.
 - A versus takes a layout: split, pair (two exhibits), scale (a balance that tips to the winner), bars (two numbers of the same thing, drawn in proportion), tape (a face-off with up to 5 rows, for example "rows":[{"label":"Soldiers","left":"2,100,000","right":"880,000"}]), myth (left is what people say, right is what is true), reveal (then and now, two pictures) or accounts (two witnesses: label is who, value is where they stood, note is their real words from my script, and "verdict" is what my script says is certain).
 - A document scene ({"type":"document","caption":"Find: the treaty of 1763","spots":[]}) shows a letter, treaty or front page that my script quotes. Leave spots empty: I mark the lines myself.
@@ -67,14 +105,17 @@ Rules for the file:
 - Music: "score" in meta is the mood it opens with, and "score" on a scene changes it from there on. The moods are ${Object.entries(tracks).map(([id, t]) => `${id} (${t.about.toLowerCase()})`).join(", ")}, or none. Change it two or three times. "hushWhen":"words from this scene" stops the music just before the one biggest line.
 - A photos scene shows several pictures of one thing: {"type":"photos","layout":"pile","items":[{"mediaUrl":"","caption":""}]}. layout is pile, board or reel.
 - End on a credits scene that lists the sources. Leave the name empty: I fill it in.`;
+const format = formatOf(promptExample), moneyFormat = formatOf(moneyExample);
 
 // How many moments are worth a real picture.
 export const picturesFor = (minutes: number) => Math.min(10, Math.max(2, Math.round((minutes * 60) / 35)));
 
 // The whole way from what the author knows to a file to paste.
-export function partnerPrompt(topic: string, minutes = 3): string {
+export type Subject = "history" | "money";
+export function partnerPrompt(topic: string, minutes = 3, subject: Subject = "history"): string {
+  const money = subject === "money";
   const { length, words, ideas, chapter } = planFor(minutes), many = ideas === 1 ? "one main idea" : `${["two", "three", "four", "five", "six"][ideas - 2]} main ideas`, pictures = picturesFor(minutes);
-  return `Work with me on a pop history video about: ${topic.trim() || "[write your topic here]"}
+  return `Work with me on ${money ? "a video that explains money and the economy through everyday things. It is about" : "a pop history video about"}: ${topic.trim() || "[write your topic here]"}
 It will be ${length} long, which is about ${words} words when they are read aloud. That is room for ${many} and no more.
 
 HOW WE WORK
@@ -83,12 +124,14 @@ There are five steps. Do one, then stop and wait for me. Start each one with its
 I will mostly talk with speech to text, the way I talk in my classroom. Expect no punctuation, run-on sentences, and names that were heard wrong. Work out what I meant, and ask only when it changes a fact.
 
 STEP 1. WHAT I KNOW
-Ask me to tell you everything I know or think I know about this, in any order, and what made me curious about it. Ask nothing else.
+Ask me to tell you everything I know or think I know about this, in any order, and what made me curious about it.${money ? " Ask where I have run into it in my own life or with my students." : ""} Ask nothing else.
 
 STEP 2. FILL MY GAPS
 Tell me in a few lines what I have right, what I have wrong and what I am missing. Then write one reading that closes those gaps. Do not teach me again what I already told you. Write up to ${chapter} words, and a lot fewer when my gaps are small.${chapter > 1500 ? " If it is longer than 1,200 words, send it in parts and wait for me to say go on." : ""}
-- Write it as a chapter in a great popular history book: a story in which each thing causes the next, for a smart friend who knows nothing about it. Explain every name and special word the first time.
-- Tell me what people at the time wanted, feared and believed. Give me the details people remember: what things cost, what they looked and smelled like, who got rich and who paid for it. Include the people who are usually left out.
+${money ? `- Write it as a chapter in a great popular book about economics: follow one everyday thing and the people who touch it, so that each step causes the next. It is for a smart friend who has never taken a class in it. Explain every special word the first time, with an example from a kitchen, a shop or a paycheck.
+- Show me who decides, what they are afraid of, what they give up, who gains and who pays. Tell me what most people get wrong about this and why the mistake is so easy to make. Say where economists disagree.
+- Use real numbers with their year and place, and tell me what each one leaves out. Work every sum out in front of me, one step at a time, so that I can check it.` : `- Write it as a chapter in a great popular history book: a story in which each thing causes the next, for a smart friend who knows nothing about it. Explain every name and special word the first time.
+- Tell me what people at the time wanted, feared and believed. Give me the details people remember: what things cost, what they looked and smelled like, who got rich and who paid for it. Include the people who are usually left out.`}
 - Write in paragraphs that flow. Do not follow a sentence with a short punchy one for effect ("They attack the walls. Twice they are pushed back."), and do not write "it was not X, it was Y".
 - Everything must be true. Never invent a scene, a thought, a quotation, a figure or a source. When a good story is probably a legend, say so.
 - Put a number like [1] after every figure, quotation and surprising claim, and list those sources at the end. Check them on the web if you can. If you cannot, say that this is from memory and mark what I must look up.
@@ -106,7 +149,12 @@ Now ask me about the video. Ask one question at a time. For each one give me two
 4. The feeling, and where it changes. For example: starts funny, turns dark.
 5. The jokes and notes. Which three or four things should be written by hand on the screen, stamped on it, or circled?
 6. The last line. What should people still be thinking about afterwards?
-Then the pictures. Pick about ${pictures} moments in my telling where a real picture would do the most, and send me one numbered list. For each one: the words it goes with, what to look for (a real object, painting, photograph, document or map from the time), and a search link I can tap, in exactly this form with the search words filled in: https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=opium+clipper+painting
+${money ? `7. The thing. Which everyday thing should carry the story from beginning to end? It stands on a table in 3D and gets cut, stacked, weighed and passed around. Offer me things from my telling that are on the list under THE FILE.
+8. The look. Ask me to choose: ${lookIds.map((id, i) => `${"ABCDEF"[i]}. ${looks[id].name} (${looks[id].about.toLowerCase()})`).join(", ")}.
+9. How each idea moves. Take the main ideas of my telling one at a time. For each, offer me two ways to show it with the acts under THE FILE, described as what I would see: "the burger is cut and five people walk off with a slice" or "coins pile up while the crowd grows". Let me change it.
+10. The numbers. List every number in my telling in one short table: the number, whether it is real or my own example, and the source if it is real. Check that shares add up to the whole. Ask me about any that are missing or do not add up.
+Then the pictures and clips. The table does most of the showing, so pick only about ${Math.max(2, Math.round(pictures * 0.6))} moments where something real would hit harder, and send me one numbered list. Say for each whether I could film it myself on my phone. For each one: the words it goes with, what to look for (a real object, place, headline or photograph), and a search link` : `7. The things on the table. If my telling has a price, a share, a trade or a shortage in it, offer to show one or two of them with real things on a table (the tabletop acts under THE FILE), described as what I would see.
+Then the pictures. Pick about ${pictures} moments in my telling where a real picture would do the most, and send me one numbered list. For each one: the words it goes with, what to look for (a real object, painting, photograph, document or map from the time), and a search link`} I can tap, in exactly this form with the search words filled in: https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=${money ? "supermarket+checkout+1970s" : "opium+clipper+painting"}
 Tell me to open the picture I like and send you the link of its page, with its number. Tell me I can skip any of them. Never give me a link to a picture yourself unless you have opened it, because links that are made up look just like real ones. I choose every picture.
 
 STEP 5. MY SCRIPT AND THE FILE
@@ -115,19 +163,21 @@ Ask me what to change. When I say it is good, send the file: one JSON object in 
 
 THE FILE
 It looks like this:
-${format}
+${money ? moneyFormat : format}
 - narrationText holds the script we agreed on, word for word and in order, divided among the scenes, without the square brackets.
 - mediaUrl is a link that I sent you, copied exactly, in the scene for its moment. Never use any other link. Where I sent none, use "" and write "Find: " and what to look for in caption. The app fetches the pictures and credits them, and it keeps the notes out of the video.
 - Most pictures belong in a framedClip scene, whose frameStyle is evidenceCard, fullBleed, torn, polaroid or newspaper. The two sides of a versus and a quote can also take a mediaUrl.
 
+${money ? `- At least half of the scenes are tabletop scenes, each with a different act from the one before. Put the rest between them: a title, my pictures and clips, a dataCallout, a quote or a question.
+` : ""}
 Start with step 1.`;
 }
 
 // Lays out a finished script. The words stay the author's.
-export const layoutPrompt = (script: string) => `Turn my finished script into a storyboard for a video app. The script is mine: use my words exactly as they are.
+export const layoutPrompt = (script: string, subject: Subject = "history") => `Turn my finished script into a storyboard for a video app. The script is mine: use my words exactly as they are.
 
 Reply with one JSON object only, in this format:
-${format}
+${subject === "money" ? moneyFormat : format}
 - narrationText must hold my script word for word, in order, divided among the scenes. Do not add, cut, correct or improve anything.
 - mediaUrl is only ever a link that stands in my script. Everywhere else use "" and write "Find: " and the picture or clip to look for in caption. The app keeps these notes out of the video.
 
