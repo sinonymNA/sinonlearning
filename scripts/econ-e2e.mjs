@@ -743,6 +743,37 @@ const tests = {
     await close()
     return 'a scene’s things kept with their numbers, put in another film, copied and pasted too'
   },
+  async refuse() {
+    const { page, close } = await open()
+    // A browser that can only make small films, as some laptops are.
+    await page.addInitScript(() => { const real = VideoEncoder.isConfigSupported.bind(VideoEncoder); VideoEncoder.isConfigSupported = (c) => (c.width > 1300 ? Promise.resolve({ supported: false, config: c }) : real(c)) })
+    await page.reload()
+    await film(page, 'Where a $15 burger goes')
+    const before = await board(page)
+    await button(page, 'Export').click()
+    await page.getByText('This browser cannot make a film this large.').waitFor()
+    assert.ok(await page.getByRole('button', { name: /^Render/ }).isDisabled())
+    await page.getByRole('button', { name: 'Use 720p instead' }).click()
+    // Stopped part of the way, and nothing is saved.
+    let saves = 0
+    page.on('download', () => saves++)
+    const go = page.getByRole('button', { name: 'Render MP4' })
+    await go.click()
+    await page.waitForFunction(() => Number(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')) >= 3, null, { timeout: 60000 })
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await go.waitFor(); await page.waitForTimeout(800)
+    assert.equal(saves, 0); assert.ok(await go.isEnabled())
+    // An encoder that breaks says so, and offers a smaller size.
+    await page.evaluate(() => { const real = VideoEncoder.prototype.encode; let n = 0; VideoEncoder.prototype.encode = function (...a) { if (++n > 20) throw new Error('The encoder ran out of memory'); return real.apply(this, a) } })
+    await go.click()
+    await page.getByText(/^The render stopped: /).waitFor({ timeout: 60000 })
+    const said = await page.getByText(/^The render stopped: /).innerText()
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close' }).click()
+    assert.deepEqual(await board(page), before)
+    assert.equal(saves, 0)
+    await close()
+    return `too large is told apart from not at all; cancelled at once; and a broken encoder says: ${said}`
+  },
   async offline() {
     const { page, context, close } = await open()
     await page.locator('html[data-offline=ready]').waitFor({ timeout: 60000 })

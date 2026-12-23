@@ -1218,7 +1218,7 @@ const tests = {
     assert.equal(rest.length, 0) // no sound was wanted, so there is no silent track
     const png = readFileSync(await save(page, /^Thumbnail/, 'thumb'))
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1920])
-    const subs = readFileSync(await save(page, /^Subtitles/, 'subs'), 'utf8')
+    const subs = readFileSync(await save(page, /^Subtitles SRT/, 'subs'), 'utf8')
     assert.match(subs, /00:00:01,500 --> /)
     await page.waitForTimeout(800)
     // Only the documented usage ping may leave, and it carries no episode content.

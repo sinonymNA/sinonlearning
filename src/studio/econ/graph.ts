@@ -55,13 +55,19 @@ export function runOf(c: Curve, g: Pick<Graph, "across" | "up">, books: Books, s
 // ---- Crossings ----------------------------------------------------------------
 export type Crossing = { kind: "one"; at: Pt } | { kind: "many"; all: Pt[] } | { kind: "none" } | { kind: "same" } | { kind: "off"; at: Pt };
 const near = (a: number, b: number, k = 1e-9) => Math.abs(a - b) <= k * Math.max(1, Math.abs(a), Math.abs(b));
+const stretches = (l: readonly Pt[], n = 16) => Array.from({ length: Math.ceil((l.length - 1) / n) }, (_, k) => {
+  const from = k * n + 1, to = Math.min(l.length - 1, from + n - 1), pts = l.slice(from - 1, to + 1), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { from, to, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+});
 type Hit = { p: Pt; i: number; j: number };
 function hits(a: readonly Pt[], b: readonly Pt[]): { list: Hit[]; along: number } {
   const list: Hit[] = [];
   let along = 0;
+  // Most of two lines are nowhere near each other, so whole stretches are passed over at once.
+  const boxes = stretches(b);
   for (let i = 1; i < a.length; i++) {
     const [ax, ay] = a[i - 1], [bx, by] = a[i], lox = Math.min(ax, bx), hix = Math.max(ax, bx), loy = Math.min(ay, by), hiy = Math.max(ay, by);
-    for (let j = 1; j < b.length; j++) {
+    for (const s of boxes) if (s.x1 >= lox - 1e-9 && s.x0 <= hix + 1e-9 && s.y1 >= loy - 1e-9 && s.y0 <= hiy + 1e-9) for (let j = s.from; j <= s.to; j++) {
       const [cx, cy] = b[j - 1], [dx, dy] = b[j];
       if (Math.max(cx, dx) < lox - 1e-9 || Math.min(cx, dx) > hix + 1e-9 || Math.max(cy, dy) < loy - 1e-9 || Math.min(cy, dy) > hiy + 1e-9) continue;
       const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy, den = rx * sy - ry * sx, size = Math.hypot(rx, ry) * Math.hypot(sx, sy);

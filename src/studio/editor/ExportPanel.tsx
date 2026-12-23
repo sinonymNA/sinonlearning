@@ -29,6 +29,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
   const muted = silent || !hasSound(sb);
   const [scale, setScale] = useState(innerWidth < 1024 ? 2 / 3 : 1); // a phone renders the smaller size in half the time
   const [support, setSupport] = useState<Support | null>(null);
+  const [smaller, setSmaller] = useState(false);
   const [job, setJob] = useState<Job>({ state: "idle" });
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -44,7 +45,11 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
     let live = true;
     checkSupport(width, height, scale, muted)
       .catch((e): Support => ({ format: null, problems: [String(e?.message ?? e)] }))
-      .then((s) => live && setSupport(s));
+      .then(async (s) => {
+        // Too large for this browser is not the same as not at all.
+        const less = s.format || scale <= 2 / 3 ? null : await checkSupport(width, height, 2 / 3, muted).catch(() => null);
+        if (live) { setSupport(s); setSmaller(!!less?.format); }
+      });
     return () => {
       live = false;
     };
@@ -150,7 +155,14 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
             )}
             {job.state === "failed" && <><p className="text-[#FFB4AE]">The render stopped: {job.note}</p>{scale > 0.5 && <button type="button" className={button + " mt-2"} onClick={() => { setScale(scale > 1 ? 1 : 2 / 3); setJob({ state: "idle" }); }}>Set it to {Math.round(short * (scale > 1 ? 1 : 2 / 3))}p, then render again</button>}</>}
           </div>
-          {support && !support.format && (
+          {support?.format?.container === "webm" && <p className="text-[13px]">This browser makes WebM files, not MP4. YouTube takes them; Chrome or Edge on a computer can make an MP4.</p>}
+          {support && !support.format && smaller && (
+            <div role="alert" className="text-[13px]">
+              <p className="font-bold">This browser cannot make a film this large.</p>
+              <button type="button" className={button + " mt-2"} onClick={() => setScale(2 / 3)}>Use {Math.round((short * 2) / 3)}p instead</button>
+            </div>
+          )}
+          {support && !support.format && !smaller && (
             <div role="alert" className="text-[13px]">
               <p className="font-bold">This browser cannot export video.</p>
               <p className="mt-1">Save the project file below and open it in an up-to-date Chrome or Edge on a computer. {support.problems[0]}</p>

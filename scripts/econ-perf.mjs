@@ -23,12 +23,20 @@ for (const f of films) {
   const stage = await page.getByTestId('stage').boundingBox()
   const got = await page.evaluate(async () => {
     const drawn = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(() => go())))
-    const press = async (key, more = {}) => { const t = performance.now(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more })); await drawn(); return performance.now() - t }
-    const seconds = [], frames = []
+    // Timed until the picture has stopped changing, and it must have changed.
+    let last = 0, changes = 0
+    const watch = new MutationObserver(() => { last = performance.now(); changes++ })
+    watch.observe(document.querySelector('[data-testid=stage]').parentElement.querySelector('.__remotion-player'), { subtree: true, childList: true, attributes: true, characterData: true })
+    const press = async (key, more = {}) => { const t = performance.now(), had = changes; document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more })); await drawn(); let end = performance.now(); while (performance.now() - last < 60 && performance.now() - t < 2000) await drawn(); if (last > end) { end = last; await drawn(); end = Math.max(end, last) } same += changes === had ? 1 : 0; return end - t }
+    let same = 0
+    const seconds = [], frames = [], clock = () => document.querySelector('[data-strip]').parentElement.querySelector('span.tabular-nums').innerText
     await press('Home')
+    const start = clock()
     for (let i = 0; i < 25; i++) seconds.push(await press('ArrowRight', { shiftKey: true }))
     for (let i = 0; i < 20; i++) frames.push(await press('ArrowRight'))
+    const after = clock()
     await press('Home')
+    const drawnBefore = changes
     // Played from the start for twelve seconds: how often the screen could be drawn, second by second.
     const rate = []; let n = 0, live = true
     const count = () => { n++; if (live) requestAnimationFrame(count) }
@@ -36,10 +44,10 @@ for (const f of films) {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
     for (let i = 0; i < 12; i++) { const a = n, t = performance.now(); await new Promise((r) => setTimeout(r, 1000)); rate.push((n - a) / ((performance.now() - t) / 1000)) }
     live = false
-    return { seconds, frames, rate }
+    return { seconds, frames, rate, same, clocks: [start, after, clock()], changes: changes - drawnBefore }
   })
   const jump = middle(got.seconds); slow = Math.max(slow, jump)
-  console.log(`${f.id.padEnd(9)} shown at ${Math.round(stage.width)}x${Math.round(stage.height)}  jump ${jump.toFixed(0)} ms (slowest tenth ${middle(got.seconds, 0.9).toFixed(0)})  one frame ${middle(got.frames).toFixed(0)} ms  playing ${middle(got.rate).toFixed(0)} a second (worst second ${Math.min(...got.rate).toFixed(0)})`)
+  console.log(`${f.id.padEnd(9)} shown at ${Math.round(stage.width)}x${Math.round(stage.height)}  jump ${jump.toFixed(0)} ms (slowest tenth ${middle(got.seconds, 0.9).toFixed(0)})  one frame ${middle(got.frames).toFixed(0)} ms  playing ${middle(got.rate).toFixed(0)} a second (worst second ${Math.min(...got.rate).toFixed(0)})  [clock ${got.clocks.join(', ')}; ${got.changes} changes drawn while playing; ${got.same} of 47 presses left the picture as it was]`)
   await page.context().close()
 }
 await browser.close()
