@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DAYS, PAIRS, VOICES, WORDS, lineVoices, voicesOf, wordOf } from "../../lib/salin/course.mjs";
-import { answer, choices, dice, dueNow, flow, mix, pivot, pour, poured, saysIt, share, tiles } from "../../lib/salin/engine.mjs";
+import { answer, choices, dice, dueNow, find, flow, mix, pivot, pour, poured, saysIt, share, tiles, wordsAt } from "../../lib/salin/engine.mjs";
+import { ahead, legOf } from "../../lib/salin/road.mjs";
 import Mouth from "./Mouth";
 import { today, type Go, type Store } from "./Salin";
 import { hush, play, ready, wake } from "./sound";
@@ -15,28 +16,28 @@ const HOW: Record<string, string> = { meet: "Meet them", flash: "Faster now", ga
 /** One day, one thing at a time. Every step can be left and none of them is timed against you, except the pour, which is the point. */
 export default function Day({ n, store, save, done, go }: { n: number; store: Store; save: Save; done: () => void; go: Go }) {
   const day = DAYS[n - 1], words = useMemo(() => WORDS.filter((w) => w.day === n).map((w) => w.id), [n]);
-  const [begin] = useState(() => ({ due: dueNow(store, today()).filter((id) => !words.includes(id)).slice(0, 14), share: share(store) })), [step, setStep] = useState(-1);
+  const [begin] = useState(() => ({ due: dueNow(store, today()).filter((id) => !words.includes(id)).slice(0, 14), share: day.leg === 1 ? share(store) : ahead(store, day.leg) })), [step, setStep] = useState(-1);
   const next = useCallback(() => { hush(); scrollTo(0, 0); setStep((s) => { const t = s + 1; return t === 0 && !begin.due.length ? 1 : t; }); }, [begin]);
   const mark = useCallback((id: string, right: boolean, way?: string) => save((s) => answer(s, id, right, today(), way) as Store), [save]);
   useEffect(() => { void ready([...words.map((id): [string, string] => [`w-${id}`, voicesOf(id)[0]]), ...day.lines.map((l, i): [string, string] => [l.id, lineVoices(n, i)[0]])]); }, [words, day, n]);
   const finished = useRef(false); useEffect(() => { if (step === STEPS.length && !finished.current) { finished.current = true; done(); } }, [step, done]);
 
   if (step < 0) return (
-    <div className="ask"><p className="lead">Day {n}</p><h1>{day.title}</h1><p className="lead">{day.goal}. Eight new words, about twelve minutes, with the sound on.</p>
+    <div className="ask"><p className="lead">Day {n}, {legOf(day.leg).place}</p><h1>{day.title}</h1><p className="lead">{day.goal}. Eight new words, about twelve minutes, with the sound on.</p>
       <div className="doors"><button type="button" onClick={() => { wake(); next(); }}>{begin.due.length ? `Start with ${begin.due.length} you know` : "Start"}</button></div>
       <p className="lead small tip">{day.know}</p></div>
   );
   return (
     <>
       {step < STEPS.length && <nav className="rail7" aria-label="Today">{STEPS.map((s, i) => (i || begin.due.length ? <button key={s} type="button" aria-current={i === step ? "step" : undefined} className={i < step ? "past" : ""} onClick={() => { hush(); setStep(i); }}>{s}</button> : null))}</nav>}
-      {step === 0 ? <Back ids={begin.due} mark={mark} next={next} />
+      {step === 0 ? <Back ids={begin.due} store={store} mark={mark} next={next} />
         : step === 1 ? <Pour ids={words} trial={store.trial} mark={mark} next={next} />
         : step === 2 ? <Blackout n={n} lines={day.lines} next={next} />
-        : step === 3 ? <Ear n={n} next={next} />
+        : step === 3 ? (n > 10 && n % 5 ? <Gap n={n} next={next} /> : <Ear n={n} next={next} />)
         : step === 4 ? <Mouth lines={day.lines.slice(0, 3).map((l, i) => ({ ...l, voice: lineVoices(n, i)[0] }))} next={next} />
         : step === 5 ? <Build n={n} lines={day.lines} next={next} />
         : step === 6 ? <Rush n={n} next={next} />
-        : <End n={n} from={begin.share} to={share(store)} go={go} />}
+        : <End n={n} leg={day.leg} from={begin.share} to={day.leg === 1 ? share(store) : ahead(store, day.leg)} go={go} />}
     </>
   );
 }
@@ -44,14 +45,14 @@ export default function Day({ n, store, save, done, go }: { n: number; store: St
 const Say = ({ say }: { say: string }) => <span className="say">{say.split(/([A-Z']+)/).map((t, i) => (/[A-Z]/.test(t) ? <b key={i}>{t}</b> : t))}</span>;
 
 /** Words from other days: say it out loud first, then look. */
-function Back({ ids, mark, next }: { ids: string[]; mark: (id: string, right: boolean) => void; next: () => void }) {
-  const [i, setI] = useState(0), [shown, setShown] = useState(false), w = wordOf(ids[i]);
-  if (!w) return <div className="ask"><h1>All looked over</h1><p className="lead">Pulling a word out of your own head is what makes it stay.</p><button type="button" onClick={next}>On to today</button></div>;
+export function Back({ ids, store, mark, next, end }: { ids: string[]; store: Store; mark: (id: string, right: boolean) => void; next: () => void; end?: string }) {
+  const [i, setI] = useState(0), [shown, setShown] = useState(false), w = find(store, ids[i]) as { id: string; tl: string; en: string; say?: string } | undefined, mineOnly = w?.id.startsWith("my:");
+  if (!w) return <div className="ask"><h1>All looked over</h1><p className="lead">Pulling a word out of your own head is what makes it stay.</p><button type="button" onClick={next}>{end ?? "On to today"}</button></div>;
   const mine = (right: boolean) => { mark(w.id, right); setShown(false); setI(i + 1); };
   return (
     <div className="ask" key={w.id}><p className="lead">{i + 1} of {ids.length}</p><h1>{w.en}</h1>
-      {shown ? <><p className="word mid" lang="tl">{w.tl}</p><Say say={w.say} /><div className="doors"><button type="button" onClick={() => mine(true)}>I had it</button><button type="button" className="second" onClick={() => mine(false)}>Not yet</button></div><button type="button" className="plain" onClick={() => play(`w-${w.id}`)}>Hear it again</button></>
-        : <><p className="lead">Say it in Tagalog, out loud</p><div className="doors"><button type="button" onClick={() => { setShown(true); void play(`w-${w.id}`, voicesOf(w.id)[w.id.length % 2]); }}>Show me</button></div></>}
+      {shown ? <><p className="word mid" lang="tl">{w.tl}</p>{w.say && <Say say={w.say} />}<div className="doors"><button type="button" onClick={() => mine(true)}>I had it</button><button type="button" className="second" onClick={() => mine(false)}>Not yet</button></div>{!mineOnly && <button type="button" className="plain" onClick={() => play(`w-${w.id}`)}>Hear it again</button>}</>
+        : <><p className="lead">Say it in Tagalog, out loud</p><div className="doors"><button type="button" onClick={() => { setShown(true); if (!mineOnly) void play(`w-${w.id}`, voicesOf(w.id)[w.id.length % 2]); }}>Show me</button></div></>}
     </div>
   );
 }
@@ -87,6 +88,7 @@ function Pour({ ids, trial, mark, next }: { ids: string[]; trial: boolean; mark:
         {x.kind === "meet" && <Say say={w.say} />}
         {x.kind !== "rush" && <span className="mean">{w.en}</span>}
         {x.kind === "meet" && w.hook && <span className="hook">{w.hook}</span>}
+        {x.kind === "meet" && w.forms && <span className="forms" lang="tl">{(["did", "doing", "will"] as const).map((k, j) => <span key={k}><b>{w.forms![j + 1]}</b><small lang="en">{k}</small></span>)}</span>}
       </span>
     </button>
   );
@@ -160,28 +162,44 @@ function Build({ n, lines, next }: { n: number; lines: Line[]; next: () => void 
 
 /** The day's story: heard once with its words, then read at a speed you could never translate at. */
 function Rush({ n, next }: { n: number; next: () => void }) {
-  const day = DAYS[n - 1], [part, setPart] = useState<"in" | "hear" | "speed" | "run" | "ask">("in"), [i, setI] = useState(0), [wpm, setWpm] = useState(220), [pick, setPick] = useState<string | null>(null), words = useMemo(() => flow(day.story, wpm) as { text: string; line: number; ms: number }[], [day, wpm]);
-  const [opts] = useState(() => mix(day.ask.options, dice(seed())) as string[]);
+  const day = DAYS[n - 1], ask = day.ask!, [part, setPart] = useState<"in" | "hear" | "speed" | "run" | "ask">("in"), [i, setI] = useState(0), [wpm, setWpm] = useState(220), [pick, setPick] = useState<string | null>(null), words = useMemo(() => flow(day.story, wpm) as { text: string; line: number; ms: number }[], [day, wpm]);
+  const [opts] = useState(() => mix(ask.options, dice(seed())) as string[]);
   useEffect(() => { let on = true; if (part === "hear") { const l = day.story[i]; if (!l) setPart("speed"); /* eslint-disable-line react-hooks/set-state-in-effect -- the story is over */ else void play(l.id, l.who).then((ok) => { if (on && ok) setTimeout(() => { if (on) setI((x) => x + 1); }, 260); }); } return () => { on = false; }; }, [part, i, day]);
   useEffect(() => { if (part !== "run") return; const w = words[i]; if (!w) { setPart("ask"); return; } /* eslint-disable-line react-hooks/set-state-in-effect -- the words have run out */ const t = setTimeout(() => setI((x) => x + 1), w.ms); return () => clearTimeout(t); }, [part, i, words]);
   if (part === "in") return <div className="ask"><h1>A story in words you have</h1><p className="lead">Hear it once. Then the words will rush past, one at a time, and you only have to let them in.</p><button type="button" onClick={() => { setI(0); setPart("hear"); }}>Hear it</button></div>;
   if (part === "hear") return <div className="ask"><div className="tale" lang="tl">{day.story.map((l, k) => <p key={l.id} className={k === i ? "now" : k < i ? "gone" : ""}>{l.tl}</p>)}</div><button type="button" className="plain" onClick={() => { hush(); setPart("speed"); }}>Skip ahead</button></div>;
   if (part === "speed") return <div className="ask"><h1>How fast?</h1><fieldset className="picks"><legend>Words a minute</legend>{[150, 220, 300, 400].map((v) => <label key={v}><input type="radio" name="wpm" checked={wpm === v} onChange={() => setWpm(v)} />{v}</label>)}</fieldset><button type="button" onClick={() => { setI(0); setPart("run"); }}>Rush</button></div>;
   if (part === "run") { const w = words[i]?.text ?? "", p = pivot(w); return <div className="pour rush" data-kind="rush" role="img" aria-label="The story, one word at a time"><i className="juice" aria-hidden="true" style={{ transform: `translateY(${100 - (i / words.length) * 100}%)` }} /><span className="drop"><span className="word orp" lang="tl"><span>{w.slice(0, p)}</span><em>{w[p]}</em><span>{w.slice(p + 1)}</span></span></span></div>; }
-  const right = pick === day.ask.options[0];
+  const right = pick === ask.options[0];
   return (
-    <div className="ask"><h1 className="less">{day.ask.q}</h1><div className="opts one">{opts.map((o) => <button key={o} type="button" className={pick ? (o === day.ask.options[0] ? "yes" : o === pick ? "no" : "dim") : ""} onClick={() => { if (!pick) setPick(o); }}>{o}</button>)}</div>
+    <div className="ask"><h1 className="less">{ask.q}</h1><div className="opts one">{opts.map((o) => <button key={o} type="button" className={pick ? (o === ask.options[0] ? "yes" : o === pick ? "no" : "dim") : ""} onClick={() => { if (!pick) setPick(o); }}>{o}</button>)}</div>
       {pick && <div className="both-lines">{day.story.map((l) => <button key={l.id} type="button" onClick={() => play(l.id, l.who)}><b lang="tl">{l.tl}</b>{l.en}</button>)}</div>}
       <div className="slotted">{pick && <><button type="button" onClick={next}>{right ? "Finish the day" : "Finish anyway"}</button><button type="button" className="second" onClick={() => { setPick(null); setPart("speed"); }}>Rush it again</button></>}</div></div>
   );
 }
 
-function End({ n, from, to, go }: { n: number; from: number; to: number; go: Go }) {
+/** From the second leg on: a whole line goes by, and one word of it is missing on the page. */
+function Gap({ n, next }: { n: number; next: () => void }) {
+  const [set] = useState(() => { const roll = dice(seed()), from = DAYS.slice(Math.max(0, n - 6), n).flatMap((d) => d.lines.map((l, i) => ({ ...l, v: lineVoices(d.n, i)[0] }))); return (mix(from, roll) as (Line & { v: string })[]).map((l) => { const at = (mix(wordsAt(l.tl), roll) as { i: number; id: string }[]).find((x) => wordOf(x.id)!.tl.length > 3); if (!at) return null; const w = wordOf(at.id)!, all = l.tl.split(" "), said = all[at.i].replace(/[.,!?]/g, ""); return { ...l, all, at: at.i, said, opts: mix([said.toLowerCase(), ...(mix(WORDS.filter((x) => x.id !== w.id && x.day <= n && Math.abs(x.tl.length - said.length) < 3 && !l.tl.toLowerCase().includes(x.tl.toLowerCase())), roll) as typeof WORDS).slice(0, 2).map((x) => x.tl.toLowerCase())], roll) as string[] }; }).filter((x) => x !== null).slice(0, 6); });
+  const [i, setI] = useState(-1), [pick, setPick] = useState<string | null>(null), [right, setRight] = useState(0), q = set[i];
+  useEffect(() => { if (q) void play(q.id, q.v); }, [q]);
+  if (i < 0) return <div className="ask"><h1>Which word went by?</h1><p className="lead">Six lines from this week, with a word missing from each. Your ear fills it in.</p><button type="button" onClick={() => setI(0)}>Test my ear</button></div>;
+  if (!q) return <div className="ask"><h1>{right} of {set.length}</h1><p className="lead">{right === set.length ? "You heard every one of them." : "The ones you miss are usually the small words. They get louder."}</p><button type="button" onClick={next}>Next</button></div>;
+  const goal = q.said.toLowerCase();
+  return (
+    <div className="ask" key={i}><p className="lead">{i + 1} of {set.length}</p><button type="button" className="ear" aria-label="Hear it again" onClick={() => play(q.id, q.v)}><Wave /></button><button type="button" className="plain" onClick={() => play(q.id, q.v, 0.7)}>Slower</button>
+      <p className="line" lang="tl" aria-live="polite">{q.all.map((t, k) => <span key={k}>{k === q.at ? pick ? <b>{t}</b> : <i className="hole" aria-label="missing word" /> : t} </span>)}</p><p className="lead">{pick ? q.en : "\u00a0"}</p>
+      <div className="opts three">{q.opts.map((o) => <button key={o} type="button" lang="tl" className={pick ? (o === goal ? "yes" : o === pick ? "no" : "dim") : ""} onClick={() => { if (pick) return; setPick(o); if (o === goal) setRight(right + 1); }}>{o}</button>)}</div>
+      <div className="slotted">{pick && <button type="button" onClick={() => { setPick(null); setI(i + 1); }}>Next</button>}</div></div>
+  );
+}
+
+function End({ n, leg, from, to, go }: { n: number; leg: number; from: number; to: number; go: Go }) {
   const [v, setV] = useState(from);
   useEffect(() => { if (matchMedia("(prefers-reduced-motion:reduce)").matches) { setV(to); return; } /* eslint-disable-line react-hooks/set-state-in-effect -- no counting for people who asked for less movement */ let f = 0; const t0 = performance.now(), tick = (t: number) => { const k = Math.min(1, (t - t0) / 1100); setV(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1) f = requestAnimationFrame(tick); }; f = requestAnimationFrame(tick); return () => cancelAnimationFrame(f); }, [from, to]);
   return (
-    <div className="ask fin"><i className="juice" aria-hidden="true" style={{ transform: `translateY(${100 - v}%)` }} /><p className="lead">You now know</p><div className="clock">{v}%</div><p className="lead">of the words in a real evening with a Filipino family{to > from ? `, up from ${from}% when you sat down` : ""}.</p>
-      <div className="doors"><button type="button" onClick={() => go("clip")}>Hear it now</button><button type="button" className="second" onClick={() => go("home")}>Done for today</button></div>
-      <p className="lead small">{n < 10 ? "Sleep on it. Tomorrow starts with these eight, and that is when they begin to stay." : "That was the last new day. Come back when words are due, and they will last."}</p></div>
+    <div className="ask fin"><i className="juice" aria-hidden="true" style={{ transform: `translateY(${100 - v}%)` }} /><p className="lead">You now know</p><div className="clock">{v}%</div><p className="lead">of the words in {leg === 1 ? "a real evening with a Filipino family" : `the conversation at the gate in ${legOf(leg).place}`}{to > from ? `, up from ${from}% when you sat down` : ""}.</p>
+      <div className="doors"><button type="button" onClick={() => go("road")}>Back on the road</button>{leg === 1 && <button type="button" className="second" onClick={() => go("clip")}>Hear it now</button>}</div>
+      <p className="lead small">{n % 10 ? "Sleep on it. Tomorrow starts with these eight, and that is when they begin to stay." : "That was the last day of this leg. The gate is next, and somebody is waiting there to talk to you."}</p></div>
   );
 }

@@ -1,29 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { CLIP, DAYS, PAIRS, VOICES, WORDS, lineVoices, voicesOf, wordOf, wordsIn } from "../../lib/salin/course.mjs";
+import { CLIP, DAYS, GATES, PAIRS, VOICES, WORDS, lineVoices, voicesOf, wordOf, wordsIn } from "../../lib/salin/course.mjs";
 import { ROOTS, TIMES, form, sentence, verbKey } from "../../lib/salin/verbs.mjs";
 import { answer, choices, dayOf, dice, dueNow, finish, flow, fresh, knows, nextDay, pour, poured, saysIt, share, shareAfter, tidy, tiles, verdict } from "../../lib/salin/engine.mjs";
 import { notice, shape, trace } from "../../lib/salin/contour.mjs";
 import { CLIPS } from "../../lib/salin/clips.mjs";
 import { WILD } from "../../lib/salin/wild.mjs";
 
-test("eighty words, eight a day, and no line uses a word before it is taught", () => {
-  assert.equal(WORDS.length, 80); assert.equal(new Set(WORDS.map((w) => w.id)).size, 80);
+// Where English letters would mislead, the guide spells the sound and not the word.
+const SOUND = ["siyam", "kuwarto", "puwede", "tiyan", "eskuwela", "biyahe", "kuwento", "diyos", "pasensiya", "porsiyento"];
+test("480 words, eight a day, and no line uses a word before it is taught", () => {
+  assert.equal(DAYS.length, 60); assert.equal(WORDS.length, 480); assert.equal(new Set(WORDS.map((w) => w.id)).size, 480);
   for (const d of DAYS) {
     assert.equal(WORDS.filter((w) => w.day === d.n).length, 8);
     for (const l of [...d.lines, ...d.story]) for (const id of wordsIn(l.tl)) { assert.ok(!id.startsWith("?"), `day ${d.n}: ${l.tl} has ${id}`); assert.ok(wordOf(id).day <= d.n, `day ${d.n}: ${l.tl} uses ${id} too early`); }
     assert.equal(new Set(d.ask.options).size, 3);
   }
-  const said = new Set(DAYS.flatMap((d) => [...d.lines, ...d.story]).concat(CLIP).flatMap((l) => wordsIn(l.tl)));
-  const never = WORDS.filter((w) => !said.has(w.id)).map((w) => w.id); assert.ok(never.length <= 6, `never used in a sentence: ${never}`);
+  const said = new Set(DAYS.flatMap((d) => [...d.lines, ...d.story]).concat(CLIP, GATES.flat(), GATES.flat().map((g) => g.reply)).flatMap((l) => wordsIn(l.tl)));
+  const never = WORDS.filter((w) => w.day <= 10 && !said.has(w.id)).map((w) => w.id); assert.ok(never.length <= 6, `never used in a sentence: ${never}`); const later = WORDS.filter((w) => !said.has(w.id)).length; assert.ok(later <= 48, `${later} words without a sentence`);
 });
 test("the whole conversation is made of words the course teaches", () => {
   for (const l of CLIP) for (const id of wordsIn(l.tl)) assert.ok(wordOf(id), `${l.tl}: ${id}`);
   assert.equal(shareAfter(10), 100); for (let n = 2; n <= 10; n++) assert.ok(shareAfter(n) > shareAfter(n - 1));
 });
 test("the sound guide spells the word and leans somewhere", () => {
-  for (const w of WORDS) { assert.match(w.say, /[A-Z]/, w.id); if (!["siya", "ng"].includes(w.id)) assert.equal(w.say.toLowerCase().replace(/[^a-z]/g, ""), w.tl.toLowerCase().replace(/[^a-z]/g, ""), w.id); }
+  for (const w of WORDS) { assert.match(w.say, /[A-Z]/, w.id); if (!["siya", "ng", "mga", ...SOUND].includes(w.id)) assert.equal(w.say.toLowerCase().replace(/[^a-z]/g, ""), w.tl.toLowerCase().replace(/[^a-z]/g, ""), w.id); }
 });
 test("the Verb Machine makes the forms people say", () => {
   const right = { kain: "kumain kumakain kakain", inom: "uminom umiinom iinom", luto: "nagluto nagluluto magluluto", punta: "pumunta pumupunta pupunta", alis: "umalis umaalis aalis", laro: "naglaro naglalaro maglalaro", aral: "nag-aral nag-aaral mag-aaral", trabaho: "nagtrabaho nagtatrabaho magtatrabaho" };
@@ -64,7 +66,7 @@ test("the shape of a voice: length, height, and silence", () => {
   assert.match(notice(b, a), /as long/); assert.match(notice(a, a), /close/); const beeps = new Float32Array(rate * 1.2); beeps.set(say(300, 0.2, 0), 0); beeps.set(say(300, 0.2, 0), Math.round(rate * 0.8)); assert.match(notice(shape(beeps, rate), a), /gap/, "two beeps are not praised"); assert.equal(shape(new Float32Array(rate), rate), null); assert.equal(shape(new Float32Array(10), rate), null); assert.equal(trace([0, null, 1], 10, 10, 0, 1), "M0.0 10.0M10.0 0.0");
 });
 test("every sound the course asks for is in the box", () => {
-  const need = [...WORDS.flatMap((w) => voicesOf(w.id).map((v) => `w-${w.id}.${v}`)), ...DAYS.flatMap((d) => [...d.lines.flatMap((l, i) => lineVoices(d.n, i).map((v) => `${l.id}.${v}`)), ...d.story.map((l) => `${l.id}.${l.who}`)]), ...CLIP.map((l) => `${l.id}.${l.who}`), ...PAIRS.flatMap((p) => Object.keys(VOICES).flatMap((v) => [`p-${p.id}-a.${v}`, `p-${p.id}-b.${v}`]))];
+  const need = [...WORDS.filter((w) => w.day <= 10).flatMap((w) => voicesOf(w.id).map((v) => `w-${w.id}.${v}`)), ...DAYS.filter((d) => d.leg === 1).flatMap((d) => [...d.lines.flatMap((l, i) => lineVoices(d.n, i).map((v) => `${l.id}.${v}`)), ...d.story.map((l) => `${l.id}.${l.who}`)]), ...CLIP.map((l) => `${l.id}.${l.who}`), ...PAIRS.flatMap((p) => Object.keys(VOICES).flatMap((v) => [`p-${p.id}-a.${v}`, `p-${p.id}-b.${v}`]))];
   for (const r of ROOTS) for (const t of TIMES) for (const about of r.to ? ["doer", "thing"] : ["doer"]) assert.ok(Object.keys(CLIPS).some((k) => k.startsWith(`${verbKey(r, t, about)}.`)), verbKey(r, t, about));
   for (const k of need) assert.ok(CLIPS[k] > 0.15, `${k} is missing`);
   for (const k of Object.keys(CLIPS)) assert.ok(existsSync(new URL(`../../public/salin/voice/${k}.mp3`, import.meta.url)), k);

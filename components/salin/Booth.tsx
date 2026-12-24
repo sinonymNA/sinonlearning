@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CLIP, DAYS, PAIRS, WORDS } from "../../lib/salin/course.mjs";
+import { CLIP, DAYS, GATES, PAIRS, WORDS } from "../../lib/salin/course.mjs";
 import { allTakes, dropTake, hasTake, hush, keepTake, listen, loadTakes, play, type Rec } from "./sound";
 
+const EARLY = new Set([...WORDS.slice(0, 80).map((w) => `w-${w.id}`), ...DAYS.slice(0, 10).flatMap((d) => d.lines.map((l) => l.id)), ...CLIP.map((c) => c.id)]), first = (id: string) => (id.startsWith("p-") ? 0 : EARLY.has(id) ? 1 : 2);
 type Ask = { id: string; tl: string; en: string; say?: string };
-const ASKS: Ask[] = [...PAIRS.flatMap((p) => [{ id: `p-${p.id}-a`, tl: p.id, en: p.a.en, say: p.a.say }, { id: `p-${p.id}-b`, tl: p.id, en: p.b.en, say: p.b.say }]), ...WORDS.map((w) => ({ id: `w-${w.id}`, tl: w.id === "ng" ? "ng (nang)" : w.tl, en: w.en, say: w.say })), ...DAYS.flatMap((d) => d.lines), ...CLIP];
+const ASKS: Ask[] = [...PAIRS.flatMap((p) => [{ id: `p-${p.id}-a`, tl: p.id, en: p.a.en, say: p.a.say }, { id: `p-${p.id}-b`, tl: p.id, en: p.b.en, say: p.b.say }]), ...WORDS.map((w) => ({ id: `w-${w.id}`, tl: w.id === "ng" ? "ng (nang)" : w.tl, en: w.en, say: w.say })), ...DAYS.flatMap((d) => d.lines), ...CLIP, ...(GATES.slice(1).flat() as { id: string; tl: string; en: string; reply: Ask }[]).flatMap((g) => [{ id: g.id, tl: g.tl, en: g.en }, g.reply]), ...DAYS.flatMap((d) => d.story)];
+// The first evening comes first, so that ten minutes in the booth already changes what a beginner hears.
+ASKS.sort((a, b) => first(a.id) - first(b.id));
 const to64 = (b: ArrayBuffer) => { let s = ""; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, from64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 
 /** For somebody who grew up with Tagalog. They read, the phone listens, and one file carries it all back. */

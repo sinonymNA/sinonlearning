@@ -12,12 +12,12 @@ import numpy as np, soundfile as sf, torch, librosa
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(sys.argv[1]); PACK = "--pack" in sys.argv
 if not hasattr(torch.jit, "script"): torch.jit.script = lambda f=None, *a, **k: f  # newer torch dropped it and VoxCPM still asks for it
 JOBS = r"""
-import {WORDS,DAYS,CLIP,PAIRS,voicesOf,lineVoices,VOICES} from "@@/lib/salin/course.mjs"; import {ROOTS,TIMES,sentence,verbKey} from "@@/lib/salin/verbs.mjs";
+import {WORDS,DAYS,CLIP,GATES,PAIRS,voicesOf,lineVoices,VOICES} from "@@/lib/salin/course.mjs"; import {ROOTS,TIMES,sentence,verbKey} from "@@/lib/salin/verbs.mjs";
 const J=[],a=(id,voice,text,kind,say)=>J.push({id,voice,text,kind,say}),cap=(t)=>t[0].toUpperCase()+t.slice(1)+".",all=Object.keys(VOICES);
-for(const l of CLIP)a(l.id,l.who,l.tl,"clip"); for(const w of WORDS)for(const v of voicesOf(w.id))a("w-"+w.id,v,w.id==="ng"?"Nang.":cap(w.tl),"word",w.say);
-for(const d of DAYS){d.lines.forEach((l,i)=>{for(const v of lineVoices(d.n,i))a(l.id,v,l.tl,"line")});for(const l of d.story)a(l.id,l.who,l.tl,"story")}
-for(const p of PAIRS)for(const v of all)a("p-"+p.id,v,cap(p.id),"pair");
-ROOTS.forEach((r,k)=>TIMES.forEach((t,i)=>{for(const about of r.to?["doer","thing"]:["doer"])a(verbKey(r,t,about),all[(k+i)%4],sentence(r,t,about).tl,"verb")})); console.log(JSON.stringify(J));
+for(const l of CLIP)a(l.id,l.who,l.tl,"clip"); for(const w of WORDS)for(const v of new Set(voicesOf(w.id)))a("w-"+w.id,v,w.id==="ng"?"Nang.":cap(w.tl),"word",w.say);
+for(const d of DAYS){d.lines.forEach((l,i)=>{for(const v of new Set(lineVoices(d.n,i)))a(l.id,v,l.tl,"line")});for(const l of d.story)a(l.id,l.who,l.tl,"story")}
+GATES.slice(1).flat().forEach(g=>{a(g.id,g.who,g.tl,"gate");a(g.reply.id,"jun",g.reply.tl,"gate")}); for(const p of PAIRS)for(const v of all)a("p-"+p.id,v,cap(p.id),"pair");
+ROOTS.forEach((r,k)=>TIMES.forEach((t,i)=>{for(const about of r.to?["doer","thing"]:["doer"])a(verbKey(r,t,about),all[(k+i)%4],sentence(r,t,about).tl,"verb")})); console.log(JSON.stringify(J.map((j)=>({...j,leg:(()=>{const w=j.id.startsWith("w-")&&WORDS.find((x)=>`w-${x.id}`===j.id),d=/^[ds](\d+)-/.exec(j.id),g=/^g(\d)-/.exec(j.id);return w?Math.ceil(w.day/10):d?Math.ceil(d[1]/10):g?+g[1]:1})()}))));
 """.replace("@@", ROOT)
 jobs = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", JOBS])); done = {}
 if os.path.exists("log.jsonl"):
@@ -36,7 +36,7 @@ def off(a, b):  # how far what was heard is from what was asked for: letters wro
         for j, y in enumerate(b, 1): q.append(min(p[j] + 1, q[-1] + 1, p[j - 1] + (x != y)))
         p = q
     return p[-1] / max(1, len(a))
-todo = [j for j in jobs if (j["id"], j["voice"], j["text"]) not in done]
+todo = [j for j in jobs if (j["id"], j["voice"], j["text"]) not in done]; todo.sort(key=lambda j: j["leg"])  # a leg opens in the app when all of its sounds are there
 if todo and not PACK:
     from voxcpm import VoxCPM
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
@@ -52,7 +52,7 @@ if todo and not PACK:
             torch.manual_seed(11 + s * 17); w = trim(m.generate(text=j["text"], reference_wav_path=f"ref/{j['voice']}.wav", cfg_value=2.0, inference_timesteps=10, max_len=90), sr); h = hear(w); d = len(w) / sr
             c = off(j["text"], h) + (.5 if d > 1.4 and d / len(re.sub(r"\W", "", j["text"])) > .3 else 0) + (.5 if d < .2 else 0)
             if best is None or c < best[0]: best = (c, w, h, d, s)
-            if c <= .05: break
+            if c <= .13: break
         sf.write(f"raw/{j['id']}.{j['voice']}.wav", best[1], sr); d = {**j, "cer": round(best[0], 3), "heard": best[2], "dur": round(best[3], 2), "seed": best[4]}; done[(j["id"], j["voice"], j["text"])] = d; open("log.jsonl", "a", encoding="utf8").write(json.dumps(d, ensure_ascii=False) + "\n")
 
 # ---- stress. VoxCPM2 says bukas (tomorrow) and bukas (open) alike, so the vowels are held longer or shorter to match the dictionary
