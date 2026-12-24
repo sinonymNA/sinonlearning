@@ -1,0 +1,59 @@
+"use client";
+import { useMemo, useState } from "react";
+import { DISCS, FLIGHTS, FT, MPH, fly, speedFor } from "../../lib/throwlab/flight.mjs";
+import { gains, goal as asks, readFeet, sayFeet } from "../../lib/throwlab/plan.mjs";
+
+export type DiscId = "women" | "boys" | "junior" | "men";
+export type Reading = { speed: number; angle: number; give: number; angleGive: number; disc: DiscId; feet: number | null; time?: number; how: "clock" | "film" };
+type Gain = { id: "speed" | "angle" | "tilt" | "height"; feet: number; lose?: number; way?: number; unsure?: boolean };
+
+const ft = (n: number) => (n < 0.95 ? "under 1 ft" : `${n < 10 ? Math.round(n * 2) / 2 : Math.round(n)} ft`);
+function words(g: Gain): [string, string] {
+  if (g.id === "speed") return ["Every mile an hour of speed", "This is where the distance is. It comes from the legs, the long pull and the finish."];
+  if (g.id === "height") return ["Letting go four inches higher", "Finish tall, with a long arm."];
+  if (g.id === "tilt") return ["A flatter, cleaner disc", `A nose-up or wobbling disc loses about ${ft(g.lose ?? 0)}. Watch it from behind the cage.`];
+  if (g.unsure || g.feet < 0.5) return ["The angle", "It looks fine from here. A few degrees either way is within what this can see."];
+  return [g.way! > 0 ? "Letting it go a little higher up" : "Keeping it lower", g.way! > 0 ? "It left flat. Let the hips and chest lift it, with the arm staying long." : "It left steep, which spends speed on height."];
+}
+
+/** What the throw was, and what would send it further. Still: this is read between throws. */
+export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }: { r: Reading; goal: number; setGoal: (n: number) => void; keep: () => void; kept: boolean; again: () => void; setFeet: (n: number) => void }) {
+  const [tape, setTape] = useState(""), typed = readFeet(tape);
+  const mph = r.speed * MPH, give = Math.max(1, Math.round(r.give * MPH));
+  const view = useMemo(() => {
+    const line = (speed: number, angle: number) => { const f = fly({ speed, angle, disc: r.disc, tilt: FLIGHTS.usual, path: true }); return { ...f, d: "M" + (f.path as number[][]).filter((_, i) => i % 4 === 0).concat([[f.time, f.far, 0]]).map(([, x, y]) => `${(x / FT).toFixed(1)} ${(-y / FT).toFixed(1)}`).join("L") }; };
+    const mine = line(r.speed, r.angle), aim = line(speedFor(goal * FT, { disc: r.disc, tilt: FLIGHTS.usual }), 36);
+    return { mine, aim, tip: Math.max(mine.top, aim.top) / FT, wide: Math.max(goal, mine.far / FT, r.feet ?? 0) };
+  }, [r, goal]);
+  const need = asks({ feet: goal, now: r.speed, disc: r.disc }), list = gains(r) as Gain[], far = r.feet ?? view.mine.far / FT;
+  const W = view.wide + 14, H = view.tip + 9, big = W / 1000;
+  return (
+    <div className="out">
+      <div className="say">
+        <h1>{Math.round(mph)} miles an hour</h1>
+        <dl className="facts">
+          <div><dt>{r.feet ? "taped" : "should go"}</dt><dd>{r.feet ? sayFeet(r.feet) : `${Math.round(far)} ft`}</dd></div>
+          <div><dt>angle, &plusmn; {Math.round(r.angleGive)}&deg;</dt><dd>{Math.round(r.angle)}&deg;</dd></div>
+          <div><dt>{"in the air"}</dt><dd>{(r.time ?? view.mine.time).toFixed(1)} s</dd></div>
+        </dl>
+      </div>
+      <svg className="sky" viewBox={`-4 ${-H} ${W} ${H}`} role="img" aria-label={`The flight of this throw, ${Math.round(far)} feet, beside a throw of ${goal} feet.`}>
+        <path d={view.aim.d} fill="none" stroke="#7c8086" strokeWidth={2.5 * big} strokeDasharray={`${1 * big} ${9 * big}`} strokeLinecap="round" />
+        <path d={view.mine.d} fill="none" stroke="#ff5229" strokeWidth={6 * big} strokeLinecap="round" />
+        <g stroke="#c8330f" strokeWidth={2 * big}><line x1={goal} x2={goal} y1={0} y2={-6} /></g>
+        <text x={goal} y={-7.2} textAnchor="middle" fill="#c8330f">Goal</text>
+      </svg>
+      <div className="grass">
+        <div>
+          <h2>{need.more > 0.75 ? `${goal} feet needs about ${Math.round(need.need)}, which is ${Math.round(need.need) - Math.round(mph) || 1} more` : `That is fast enough for ${goal} feet`}</h2>
+          <p>The speed is good to about {give} {give === 1 ? "mile" : "miles"} an hour. {r.how === "clock" ? "It comes from the tape and the time in the air." : "It comes from the circle and the disc in your film."} {DISCS[r.disc].label} disc.</p>
+          {r.how === "film" && (r.feet ? <p>An ordinary flight at that speed and angle goes about {Math.round(view.mine.far / FT)} feet, and the tape says {sayFeet(r.feet)}.</p>
+            : <form className="taped" onSubmit={(e) => { e.preventDefault(); if (typed) setFeet(typed); }}><label>Taped it? <input inputMode="text" placeholder="118 6" aria-label="Taped distance in feet and inches" value={tape} onChange={(e) => setTape(e.target.value)} /></label><button type="submit" disabled={!typed}>Add</button></form>)}
+          <div className="goalset"><button type="button" aria-label="Goal five feet shorter" onClick={() => setGoal(Math.max(40, goal - 5))}>&minus;</button><output aria-live="polite">Goal {goal} ft</output><button type="button" aria-label="Goal five feet longer" onClick={() => setGoal(Math.min(250, goal + 5))}>+</button></div>
+          <div className="do"><button type="button" onClick={keep} disabled={kept}>{kept ? "Kept" : "Keep this throw"}</button><button type="button" className="plain" onClick={again}>Another throw</button></div>
+        </div>
+        <ul>{list.map((g) => { const [t, p] = words(g); return <li key={g.id}><b>{t}</b><span>{g.id === "angle" && (g.unsure || g.feet < 0.5) ? "" : g.feet < 0.95 ? "under 1 ft" : `+${ft(g.feet)}`}</span><p>{p}</p></li>; })}</ul>
+      </div>
+    </div>
+  );
+}
