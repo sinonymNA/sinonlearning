@@ -1,5 +1,6 @@
 # Arcade development notes
 
+- **House look (the author's choice for everything): read `docs/ui-style/README.md` before making or restyling any page.** One idea per screen, lots of white, a few real 3D objects from the subject that float and move with springs, big plain type. Front doors get the show; screens used every day keep still. New pages start from it; existing pages move over when they are next worked on and keep their own rules below.
 - Preserve the existing Next.js App Router, PostgreSQL helpers, Margins auth, and node-runtime room pattern used by `app/api/suspect/route.ts`.
 - Prefer server-authoritative room state and polling when deployment does not provide durable WebSockets; never make local browser state the source of truth.
 - Keep private game data out of public room state.
