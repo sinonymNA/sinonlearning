@@ -64,3 +64,6 @@ public/data/historical/cshapes-raw.geojson
 public/pacer-hd/
 public/studio-voice/
 .cache/
+
+# AP World question bank in plain text: this repository is public, so only the locked copy is committed
+/.apworld/
