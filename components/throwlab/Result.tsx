@@ -17,11 +17,11 @@ function words(g: Gain): [string, string] {
 }
 
 /** What the throw was, and what would send it further. Still: this is read between throws. */
-export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }: { r: Reading; goal: number; setGoal: (n: number) => void; keep: () => void; kept: boolean; again: () => void; setFeet: (n: number) => void }) {
+export default function Result({ r, toPath, goal, setGoal, keep, kept, again, setFeet }: { r: Reading; toPath: () => void; goal: number; setGoal: (n: number) => void; keep: () => void; kept: boolean; again: () => void; setFeet: (n: number) => void }) {
   const [tape, setTape] = useState(""), typed = readFeet(tape);
   const film = r.how === "film", mph = r.speed * MPH, give = Math.max(1, Math.round(r.give * MPH));
   const view = useMemo(() => {
-    const line = (speed: number, angle: number, tilt: number = FLIGHTS.usual, wind = 0, height = 1.6) => { const f = fly({ speed, angle, disc: r.disc, tilt, wind, height, path: true }); return { ...f, d: "M" + (f.path as number[][]).filter((_, i) => i % 4 === 0).concat([[f.time, f.far, 0]]).map(([, x, y]) => `${(x / FT).toFixed(1)} ${(-y / FT).toFixed(1)}`).join("L") }; };
+    const line = (speed: number, angle: number, tilt: number = FLIGHTS.usual, wind = 0, height = 1.6) => { const f = fly({ speed, angle, disc: r.disc, tilt, wind, height, path: true }); return { ...f, d: "M" + (f.path as number[][]).filter((_, i) => i % 4 === 0).concat([[f.time, f.far, 0]]).map(([, x, y]) => `${(x / FT).toFixed(2)} ${(-y / FT).toFixed(2)}`).join("L") }; };
     const mine = line(r.speed, r.angle, r.tilt, r.wind, r.height), aim = line(speedFor(goal * FT, { disc: r.disc, tilt: FLIGHTS.usual }), 36);
     return { mine, aim, tip: Math.max(mine.top, aim.top) / FT, wide: Math.max(goal, mine.far / FT, r.feet ?? 0) };
   }, [r, goal]);
@@ -37,6 +37,7 @@ export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }:
           <div><dt>high</dt><dd>{Math.round(view.mine.top / FT)} ft</dd></div>
           <div><dt>in the air</dt><dd>{(r.time ?? view.mine.time).toFixed(1)} s</dd></div>
         </dl>
+        {goal - far > 2 && <button type="button" className="onward" onClick={toPath}>The path to {goal} feet</button>}
       </div>
       <div className={`show${r.shot ? " two" : ""}`}>
       <svg className="sky" viewBox={`-4 ${-H} ${W} ${H}`} role="img" aria-label={`The flight of this throw, ${Math.round(far)} feet, beside a throw of ${goal} feet.`}>
@@ -61,7 +62,7 @@ export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }:
           {r.sharpen && <div className="finer"><p>The angle could be {Math.round(r.angleGive)} degrees out. Four taps on the circle make it surer.</p><button type="button" className="white" onClick={r.sharpen}>Tap the circle</button></div>}
           {film && !r.feet && r.taped && <form className="taped" onSubmit={(e) => { e.preventDefault(); if (typed) setFeet(typed); }}><label>Taped it? <input inputMode="text" placeholder="118 6" aria-label="Taped distance in feet and inches" value={tape} onChange={(e) => setTape(e.target.value)} /></label><button type="submit" disabled={!typed}>Add</button></form>}
           <div className="goalset"><button type="button" aria-label="Goal five feet shorter" onClick={() => setGoal(Math.max(40, goal - 5))}>&minus;</button><output aria-live="polite">Goal {goal} ft</output><button type="button" aria-label="Goal five feet longer" onClick={() => setGoal(Math.min(250, goal + 5))}>+</button></div>
-          <div className="do"><button type="button" onClick={keep} disabled={kept}>{kept ? "Kept" : "Keep this throw"}</button><button type="button" className="plain" onClick={again}>Another throw</button></div>
+          <div className="do"><button type="button" className="white" onClick={keep} disabled={kept}>{kept ? "Kept" : "Keep this throw"}</button><button type="button" className="plain" onClick={again}>Another throw</button></div>
         </div>
         <ul>{list.map((g) => { const [t, p] = words(g); return <li key={g.id}><b>{t}</b><span>{g.id === "angle" && (g.unsure || g.feet < 0.5) ? "" : g.feet < 0.95 ? "under 1 ft" : `+${ft(g.feet)}`}</span><p>{p}</p></li>; })}</ul>
       </div>

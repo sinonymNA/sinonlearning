@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FT, MPH, fly } from "../../lib/throwlab/flight.mjs";
-import { Finder, judge, toHand } from "../../lib/throwlab/find.mjs";
+import { Finder, judge, onward, toHand } from "../../lib/throwlab/find.mjs";
 import { apart, doubled, follow, greys, inside, move, undo } from "../../lib/throwlab/follow.mjs";
 import { readFeet, sayFeet } from "../../lib/throwlab/plan.mjs";
 import { lensIn } from "../../lib/throwlab/lens.mjs";
@@ -172,22 +172,23 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
         const r = (await judge(close, { ...facts, slow: best.slow }, rest)) as Found | null, same = r?.marks.some((m) => best!.marks.some((q) => Math.abs(q.t - m.t) < step * 0.6 && Math.hypot(q.own[0] - m.own[0], q.own[1] - m.own[1]) < SMALL * 0.012)); if (r && same && r.marks[0].t < best.marks[0].t + step * 0.6) best = { ...r, slow: best.slow };
       }
     }
-    return { saw: how === "no" ? 1 : used.length / (v.duration * Math.min(60, fps / (twice ? 2 : 1)) * 0.98 || 1), rate, found: best && { slow: best.slow, taps: best.marks.slice(0, 3).map((m) => ({ t: m.t, x: m.own[0] / k, y: m.own[1] / k })) } };
+    return { saw: how === "no" ? 1 : used.length / (v.duration * Math.min(60, fps / (twice ? 2 : 1)) * 0.98 || 1), rate, found: best && { slow: best.slow, taps: best.marks.map((m) => ({ t: m.t, x: m.own[0] / k, y: m.own[1] / k })) } };
   };
   /* 2. follow: the same few moments again, at full size, one picture at a time. Places it `found` itself all sit on the first picture of a pair, so it can step over the copies */
-  const chase = async (from: Mark[], likely: number, found = false) => {
-    const v = vid.current!, k = Math.min(1, MOST / Math.max(v.videoWidth, v.videoHeight)), start = from[0].t; setOops(""); setLive([]); setDoing("follow"); setFollowing(true); ++turn.current;
+  const chase = async (all: Mark[], likely: number, found = false) => {
+    const v = vid.current!, k = Math.min(1, MOST / Math.max(v.videoWidth, v.videoHeight)), from = found ? all.slice(0, 3) : all, start = from[0].t, big = (m: Mark) => ({ t: m.t / likely, x: m.x * k, y: m.y * k }); setOops(""); setLive([]); setDoing("follow"); setFollowing(true); ++turn.current;
     const film = { size: size.current.map((q) => q * k), tape: feet ? feet * FT : 45, disc, ...optics }; // with no tape, any throw will do for following it
-    const pic = grab(((await seek(start + one * 0.5)), start / likely)), pairs = twice && !found, every = Math.max(1, Math.round((fps * likely) / 60)) * (twice && found ? 2 : 1), times = Array.from({ length: Math.ceil((1.6 * likely) / one / every) }, (_, i) => start + i * every * one).concat(from.map((m) => m.t)).sort((a, b) => a - b).filter((t, i, l) => t < v.duration && (!i || t - l[i - 1] > one * 0.5)); let i = 1, last = start + one * 0.5, first = true;
+    const pic = grab(((await seek(start + one * 0.5)), start / likely)), pairs = twice && !found, every = Math.max(1, Math.round((fps * likely) / 60)) * (twice && found ? 2 : 1), times = Array.from({ length: Math.ceil((1.6 * likely) / one / every) }, (_, i) => start + i * every * one).concat(all.map((m) => m.t)).sort((a, b) => a - b).filter((t, i, l) => t < v.duration && (!i || t - l[i - 1] > one * 0.5)); let i = 1, last = start + one * 0.5, first = true;
     // The first picture is already open. Asked for the same one again, a browser may not say which it is showing.
     const next = async () => { if (first) { first = false; setAt(start); return pic; } while (i < times.length && !gone.current) { const t = await seek(times[i++] + one * 0.5); if (t > last + 1e-4) { last = t; setAt(t); return grab(t / likely); } } return null; };
     const guess = (list: Mark[]) => { const f = solve({ ...film, quick: true, marks: list }); return "error" in f ? null : (t: number) => f.draw([t])[0]; };
-    const r = (await follow({ home: pic, next, marks: from.map((m) => ({ t: m.t / likely, x: m.x * k, y: m.y * k })), twice: pairs, said: (_: number, p: Mark) => setLive((l) => [...l, { t: p.t, x: p.x / k, y: p.y / k }]), guess })) as { error?: string; marks: Mark[]; moves: Move[] }; if (gone.current) return null;
+    const r = (await follow({ home: pic, next, marks: from.map(big), hints: found ? all.map(big) : [], twice: pairs, said: (_: number, p: Mark) => setLive((l) => [...l, { t: p.t, x: p.x / k, y: p.y / k }]), guess })) as { error?: string; marks: Mark[]; moves: Move[] }; if (gone.current) return null;
+    if (found && !r.error) r.marks = onward({ film: { ...film, quick: true }, marks: r.marks, till: all[all.length - 1].t / likely }) as Mark[];
     // Then backwards. In small grey pictures a disc can be lost against the trees as it leaves the hand, and those first moments say the most about the angle.
     if (found && !r.error && r.marks.length > 6) {
       const step = every * one, t0 = r.marks[0].t; let n = 3; const prev = async () => { while (n > -10 && !gone.current) { const t = t0 * likely + n-- * step; if (t < 0) return null; if (t >= v.duration - one * 0.6) continue; const s = await seek(t + one * 0.5); setAt(s); return grab(-s / likely); } return null; };
       const b = (await follow({ home: pic, next: prev, known: r.marks.slice(0, 6).map((m) => ({ ...m, t: -m.t })).reverse() })) as { marks?: Mark[]; moves?: Move[] }, early = (b.marks ?? []).filter((m) => -m.t < t0 - (0.5 * step) / likely).map((m) => ({ ...m, t: -m.t })).reverse();
-      if (gone.current) return null; const all = toHand({ film: { ...film, quick: true }, marks: r.marks, early }) as Mark[]; if (all.length > r.marks.length) { r.marks = all; r.moves = [...(b.moves ?? []).map((m) => ({ ...m, t: -m.t })).filter((m) => m.t < t0 - (0.5 * step) / likely && m.t > all[0].t - (0.5 * step) / likely).reverse(), ...r.moves]; }
+      if (gone.current) return null; const whole = toHand({ film: { ...film, quick: true }, marks: r.marks, early }) as Mark[]; if (whole.length > r.marks.length) { r.marks = whole; r.moves = [...(b.moves ?? []).map((m) => ({ ...m, t: -m.t })).filter((m) => m.t < t0 - (0.5 * step) / likely && m.t > whole[0].t - (0.5 * step) / likely).reverse(), ...r.moves]; }
     }
     setFollowing(false); setLive([]);
     if (r.error) return "The camera moved too much to follow it. Rest the phone on something and film the next one.";

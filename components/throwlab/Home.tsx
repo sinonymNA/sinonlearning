@@ -1,7 +1,7 @@
 "use client";
 import { memo, useEffect, useRef } from "react";
 
-export type Go = (page: "home" | "time" | "film" | "walk" | "throws") => void;
+export type Go = (page: "home" | "time" | "film" | "walk" | "throws" | "path") => void;
 
 /** The front door. Drawn once: stage.js moves the numbers and the objects, so React must leave it alone after that. */
 function Home({ go }: { go: Go }) {
@@ -17,8 +17,8 @@ function Home({ go }: { go: Go }) {
       <section className="hero">
         <div className="up">
           <h1>Find your next fifty feet</h1>
-          <p className="lead" style={{ marginInline: "auto" }}>Time a throw and tape it. See how fast it left the hand and what would send it further.</p>
-          <div className="doors"><button type="button" onClick={() => go("time")}>Time a throw</button><button type="button" className="second" onClick={() => go("film")}>Measure a film</button></div>
+          <p className="lead" style={{ marginInline: "auto" }}>Give it a film of a throw and the distance. It finds the disc and lays out the steps to your goal.</p>
+          <div className="doors"><button type="button" onClick={() => go("film")}>Measure a film</button><button type="button" className="second" onClick={() => go("time")}>Time a throw</button></div>
         </div>
         <div className="slot disc" data-o="disc" data-r="62,0,-16" role="img" aria-label="A coral discus with a steel rim. Swipe it sideways to spin it." />
         <div className="slot watch" data-o="watch" data-r="8,26,-12" />

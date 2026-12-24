@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"; import test from "node:test";
 import { FLIGHTS, FT, MPH, best, fly, fromAir, fromTime, noAir, speedFor } from "../../lib/throwlab/flight.mjs";
-import { Finder, curve, judge, toHand } from "../../lib/throwlab/find.mjs"; import { apart, doubled, follow, greys, inside, move, undo } from "../../lib/throwlab/follow.mjs"; import { lensIn } from "../../lib/throwlab/lens.mjs";
+import { Finder, curve, judge, onward, toHand, together } from "../../lib/throwlab/find.mjs"; import { apart, doubled, follow, greys, inside, move, undo } from "../../lib/throwlab/follow.mjs"; import { lensIn } from "../../lib/throwlab/lens.mjs";
 import { gains, goal, readFeet, sayFeet, tidy, timed, usualTime } from "../../lib/throwlab/plan.mjs";
 import { LENS, RING, lensOf, oval, pace, read } from "../../lib/throwlab/space.mjs"; import { STRIDE, Steps, learn, measure } from "../../lib/throwlab/walk.mjs";
 const near = (a, b, by, say) => assert.ok(Math.abs(a - b) <= by, `${say ?? ""} ${a} should be within ${by} of ${b}`);
@@ -191,6 +191,32 @@ test("a quick throw across the picture, seen eight times and once half behind a 
   const W = 960, s = shoot({ speed: 20, angle: 36, way: 0, W, H: 540, secs: 0.27 }), f = new Finder(); for (let i = -12; i < 14; i++) { const m = s.marks[i], half = i === 4; f.notes.push({ t: 1 + i / 30, to: [1, 0, 0, 0], spots: [{ x: 300 + 60 * Math.cos(i), y: 330 + 18 * Math.sin(i), n: 300, top: 120 }, ...(m ? [{ x: m.x + (half ? 4 : 0), y: m.y, n: half ? 140 : 210, top: 150 }] : [])] }); }
   const g = await judge(f, { wide: W, size: s.size, tape: fly({ speed: 20, angle: 36, tilt: 32 }).far }); assert.ok(s.marks.length <= 8 && g?.marks.length >= 6 && g.worth > 10, `worth ${g?.worth} from ${g?.marks.length}`);
 });
+// A dark disc in front of dark trees: seen leaving the hand, gone for seven pictures, back again flying level, then gone for good. The arm goes on moving all the while.
+const trees = (disc = true) => {
+  const W = 1080, H = 1920, o = { speed: 16, angle: 36, tilt: 34 }, s = shoot({ ...o, way: -58, W, H, lens: (lensOf(13) * H) / W, away: 6, tall: 1.4, secs: 1 }), f = new Finder(), k = 0.5;
+  for (let i = -14; i < 40; i++) {
+    const m = disc && s.marks[i], gone = i > 7 && i < 15, crowd = Array.from({ length: 14 }, (_, j) => ({ x: 250 + 45 * Math.cos(i * 0.31 + j * 1.7) + 9 * wob(), y: 480 + 60 * Math.sin(i * 0.27 + j * 2.3) + 9 * wob(), n: 20 + 6 * (j % 5), top: 90 }));
+    f.notes.push({ t: 1 + i / 30, to: [1, 0, 0, 0], spots: [...crowd, ...(m && !gone && i < 27 ? [{ x: m.x * k + 0.3 * wob(), y: m.y * k + 0.3 * wob(), n: 34 - i, top: 80 }] : [])] });
+  }
+  return { f, s, film: { wide: 960, size: [0, 0, 540, 960], tape: fly(o).far, disc: "boys", lens: lensOf(13) } };
+};
+
+test("a disc that crosses dark trees and comes back level is one throw, and the arm by itself is none", async () => {
+  const { f, s, film } = trees(), g = await judge(f, film), n = (m) => Math.round((m.t - 1) * 30); assert.ok(g?.worth > 8, `worth ${g?.worth}`);
+  assert.ok(g.marks.some((m) => n(m) < 8) && g.marks.some((m) => n(m) > 14), "both halves are in it"); const off = g.marks.filter((m) => !s.marks[n(m)] || Math.hypot(s.marks[n(m)].x / 2 - m.x, s.marks[n(m)].y / 2 - m.y) > 5).length; assert.ok(off <= 1, `${off} places are something else`);
+  const none = trees(false), no = await judge(none.f, none.film); assert.ok(!(no?.worth > 5), `an arm is worth ${no?.worth}`);
+});
+
+test("one place by itself before a gap is as likely the hand, and does not start the throw", () => {
+  // Pictures in which a real film had the disc. The first was still in the hand, and with it the throw read nine degrees too steep.
+  const at = (l) => l.map((i) => ({ t: i / 30 })), first = (l) => Math.round(together(at(l), 1 / 30)[0].t * 30), rest = [136, 137, 139, 140, 141, 142, 149, 150, 151, 152, 153, 154]; assert.equal(first([133, ...rest]), 136); assert.equal(first([128, 133, ...rest]), 136);
+  assert.equal(first(rest), 136); assert.equal(first([134, ...rest]), 134); assert.equal(first([132, 133, ...rest]), 132); assert.equal(together(at([1, 9, 17, 18, 19, 20]), 1 / 30).length, 6); // two together before a post are a throw, and a short one is left alone
+});
+test("after the finder's last place, a later one counts only where the flight goes", () => {
+  const o = { speed: 18, angle: 36, tilt: 32 }, s = shoot({ ...o, way: -55, W: 1080, H: 1920, lens: (lensOf(13) * 1920) / 1080, away: 5, secs: 1.4 }), marks = s.marks.map((m, i) => (i < 24 ? m : i < 30 ? m : { ...m, x: m.x + 6 * (i - 29) + 40, y: m.y + 30 })), film = { size: s.size, tape: fly(o).far, lens: lensOf(13), quick: true };
+  const kept = onward({ film, marks, till: marks[20].t }); assert.ok(kept.length >= 28 && kept.length <= 31, `${kept.length} kept`); assert.equal(onward({ film, marks: marks.slice(0, 20), till: marks[19].t }).length, 20);
+});
+
 test("a film with no throw in it is not given one", async () => { const { r } = await movie({ throwIt: false }); assert.ok(!r || r.worth < 8, `worth ${r?.worth}`); });
 test("a curve through places says where they go next", () => { const f = curve([0, 1, 2, 3, 4].map((t) => ({ t, x: 5 * t, y: 100 - 20 * t + 2 * t * t }))); near(f.at(6)[0], 30, 1e-6); near(f.at(6)[1], 52, 1e-6); near(f.off, 0, 1e-6); });
 

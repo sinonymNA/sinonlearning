@@ -1,6 +1,6 @@
 # Throw Lab (`/throwlab`)
 
-How fast did a discus leave the hand, and what would send it further? Everything runs in the browser. Films are never uploaded, throws are kept in `localStorage` (`throwlab:v1`) and no name is ever asked for or stored.
+Give it a film of a discus throw and the distance, and it lays out the path to a goal such as 170 feet: how much faster the disc has to leave the hand, what to work on first, and whether strength is what is missing. Everything runs in the browser. Films are never uploaded, throws are kept in `localStorage` (`throwlab:v1`) and no name is ever asked for or stored.
 
 ## Layers that stay apart
 
@@ -13,7 +13,31 @@ How fast did a discus leave the hand, and what would send it further? Everything
 | `lib/throwlab/lens.mjs` | Which lens a film was shot with, read from the film's own notes. Pure: it is handed a way to fetch bytes. |
 | `lib/throwlab/walk.mjs` | Measuring by walking: steps, GPS, and what is known of this person's step. Pure: it is handed readings. |
 | `lib/throwlab/plan.mjs` | What a reading means: how sure it is, what would add feet, what a goal asks for. Also reads typed distances and tidies the store. |
+| `lib/throwlab/path.mjs` | The way from one throw to a goal: the steps, which comes first, and what the lifts say. Pure. |
 | `components/throwlab/` | The pages. `stage.js` is the front door's 3D objects (from `docs/ui-style/sample.html`); the tools behind the door hold still. |
+
+## The path to a goal (`path.mjs`, `Path.tsx`)
+
+After a throw is read, two short questions that can both be skipped: how far a standing throw goes, and what the thrower lifts. Then up to four steps about 20 ft apart, each with its speed, one thing to work on, a drill, and a number that says when it is done.
+
+**What decides the order.** The film shows a disc and never a body, so the page must not say what anybody's feet did. The order comes from numbers alone:
+
+- **Standing throw against full throw.** Over 92% of the full throw means the turn adds almost nothing, so the turn comes first. Under 72% means the turn works and the finish is behind. In between, the finish comes first, because every full throw ends in it. We found no study with a standard figure. Throwers and coaches say four fifths to nine tenths, so only a throw well outside that decides anything (`STAND`).
+- **The angle**, only when it is further off than the reading could be wrong.
+- The last step is always about speed. Bartlett (1990, as cited by Tidow 1995) puts 62 to 73% of the release speed in the last part of the throw, which is where "about two thirds" comes from.
+
+**Strength (`LIFTS`, `strong`).** No published standard ties lifts to 170 ft, and the page says so when it has nothing to compare with. What it goes by:
+
+| | |
+|---|---|
+| One real throw, given by the author | 180 ft with a 185 lb bench and a 225 lb squat. Anybody with that is told they are strong enough for any goal up to 180. The page says "somebody" and never who. |
+| [Throws University's chart](https://www.throwsuniversity.com/post/benchmark-lifts-to-throw-150-feet-high-school-discus) for 150 ft, boys | bench 275, squat 300, clean 235. Shown beside the real throw, which went 30 ft further with far less. |
+| [The same for girls at 120 ft](https://www.throwsuniversity.com/post/benchmark-lifts-to-throw-120-feet-high-school-girls-discus) | bench 135, squat 165. Used for the 1 kg disc up to 120 ft. |
+| Energy | A 1.6 kg disc at the speed for 170 ft carries about what it takes to stand up with 145 lb on the bar (the bar rises 0.6 m, and the body under it is left out). |
+
+A lift within 3% counts as there. A set such as `155 x 5` is turned into one lift with Epley's sum, so nobody has to test a heaviest lift for a web page. One thrower is one example: it proves that 170 can be done with those lifts and does not prove that everybody will do it, so the wording stays "strong enough" and never promises a distance or a date.
+
+Answers are kept with the throws in this browser (`told`), checked by `tidyTold`, and a new throw asks again, because the next throw may be somebody else's. "Same answers as last time" fills them in. "Send the path" makes plain text with no names and hands it to the phone's own share sheet.
 
 ## Ways to measure
 
@@ -44,7 +68,7 @@ A film that breaks partway goes back to picking with a reason (`giveUp`). Listen
 
 It looks for blobs that are in this picture and not in the ones a tenth of a second before and after. Every pair of blobs that could be the first two of a throw starts a path. Paths are first ranked by how unlikely it is that stray specks would line up that well (`rate`): behind a net there are specks everywhere, so a near miss means little once and a great deal twenty times running. Each good path is then solved as a real flight, and the one that is flown best, over the most pictures and across the most of the frame, is the throw. That is what tells a disc from an arm, a foot or a bird: only a disc obeys the flight sums.
 
-`worth` is how sure it is, and the page believes nothing under 8 (`SURE`). The two real throws score 26 and 12 to 20. With the throw cut out of those films, the best of everything else scored 4, whatever distance was typed, and 6 with a third of the pictures missing. When nothing reaches 8 it looks again slower, then one picture at a time, and only then says so and asks for two taps on the disc.
+`worth` is how sure it is, and the page believes nothing under 8 (`SURE`). The three real throws score 14 to 25 whatever distance is typed, and sixteen made-up ones filmed by hand through a net score 9 to 36. With the throw cut out of the real films, the best of everything else scored 4. When nothing reaches 8 it looks again slower, then one picture at a time, and only then says so and asks for two taps on the disc.
 
 Things that went wrong and are now handled, each with a test:
 
@@ -53,6 +77,9 @@ Things that went wrong and are now handled, each with a test:
 - Half behind a post, the middle of what shows is not the middle of the disc. A blob that is suddenly smaller than its neighbours counts as a rougher place (`hid`).
 - A busy device leaves pictures out, or hands one over late with the wrong time on it. It goes back over the first half second one picture at a time, or watches the whole film again.
 - Slow motion saved as an ordinary film: the flight only fits at the right speed (`pace`).
+- **A dark disc in front of dark trees** disappears for six pictures and comes back flying level, so its second half never looked like the start of a throw. Paths of every direction are now followed, and each clean piece is tried as the second half of any path that stops just before it and points at it. The follower is told every place that the finder saw (`hints`), so it cannot wander onto the net in between, and `onward` stops the path once the disc has gone for good and only the net is moving.
+- **One place by itself before a gap** is as likely the hand as the disc, and it once turned the angle by nine degrees. It no longer starts a throw (`together`).
+- Arms, hands and shirts are always in a crowd of specks and a disc soon has the air to itself, so a path through a crowd is worth less (`clear`). Without this, the arm in that film scored 9 with the throw cut out.
 - **A film in the hand, through a cage net, on the 0.5× lens.** Four specks of net once outscored twenty pictures of flight, the swaying net read as "the camera moved too much", and the lens was taken for the ordinary one. See the next part.
 
 ### How a film is read (`space.mjs`, `follow.mjs`)
@@ -96,7 +123,8 @@ Only the length of the step is kept, never where anyone was. iPhones ask for mot
 | An old clip with 69.40 m printed on it, 320 dots wide, two pictures | about 24 to 25 m/s for that distance | 24.4 m/s, give or take 1.9 |
 | Films made from a known throw, handed to the page in a browser with the distance and nothing else: from behind, from the side by hand, a screen recording on a phone, slow motion | 44.7 mph, 36 degrees | 45 mph in all four, 34 to 37 degrees, slow motion noticed |
 | **A real throw, filmed on a phone from about 27 ft behind the thrower** | **169 ft on the tape** | **145 ft, give or take 19, said before the distance was known. With the circle alone the page now says 150, give or take 32. Given the film and the 169, with no taps: 49 mph at 35 degrees, give or take 1 and 8. With the circle too: 48 mph at 35 degrees, give or take 1 and 3** |
-| **A second real throw, through a cage net, in the hand, on the 0.5× lens** | **the tape is not known to us yet** | **Said beforehand, with the circle alone: 121 ft, give or take 18, at 41 mph and 39 degrees, the phone 13 ft from the circle and 4 ft up. The answer hardly changes with the first 0.8, 1.2 or 2 seconds of the flight.** |
+| **A second real throw, through a cage net, in the hand, on the 0.5× lens** | **about 121 ft, told to us afterwards** | **Said beforehand, with the circle alone: 121 ft, give or take 18, at 41 mph and 39 degrees, the phone 13 ft from the circle and 4 ft up. The answer hardly changes with the first 0.8, 1.2 or 2 seconds of the flight.** |
+| A third real throw, the same way, with the disc lost against dark trees for a third of its flight | about 90 ft | With the circle alone, 90 ft give or take 27, at 35 mph and 37 degrees. This was worked out after the distance was known, so it is a weaker check. Given the film and the 90, with no taps: 35 mph at 40 degrees, give or take 2 and 9 |
 
 **The old clip is one throw and a rough one.** Its reading depends on the pictures being 1/30 s apart. The file says 25 a second, but every fifth gap is about 1.7 times as long, both in how much the picture changes and in how far the camera's view moves, which is what dropping one picture in six from a 30-a-second film does. Taken as 25 a second it would read 20.4 m/s. The clip was used for private checking and is not in the repository.
 
@@ -104,7 +132,7 @@ Only the length of the step is kept, never where anyone was. iPhones ask for mot
 
 **In Safari's engine** (WebKitGTK, driven from here): the made-up films from behind and in slow motion with playing blocked until a button is pressed, and the screen recording, all read 45 mph and 34 to 36 degrees. The real film opens there after `repack`, but that Linux build cannot jump about in large local files, so it was not read to the end.
 
-**Not yet checked:** the second throw against its tape, a real film from the side, a real walk, and the page on a real phone.
+**Not yet checked:** whether throwers who follow the path get there, a real film from the side, a real walk, and the page on a real phone.
 
 ## What the numbers say about 120 ft to 170 ft
 
@@ -125,4 +153,4 @@ With a 1.6 kg disc: 41 mph to 49 mph. One mile an hour is worth about 6 ft. A cl
 
 ## Checks
 
-`node --test arcade-server/tests/throwlab.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,cage,open,taps,walk,throws,fit,desk,lights,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throws must still be believed, and a film with no throw must still get none. Run the parts two at a time at most: the front door's 3D page times out on a crowded machine. A type check is only worth something with the dev server stopped (its generated files can stop the checker early); `npm run build` always is.
+`node --test arcade-server/tests/throwlab*.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,cage,open,taps,walk,throws,path,fit,desk,lights,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throws must still be believed, and a film with no throw must still get none. Run the parts two at a time at most: the front door's 3D page times out on a crowded machine. A type check is only worth something with the dev server stopped (its generated files can stop the checker early); `npm run build` always is.

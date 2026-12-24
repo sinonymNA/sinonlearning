@@ -144,6 +144,29 @@ html:has(.tl){background:#fff;color-scheme:light dark}
 .tl .do{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .tl .grass .plain{color:#fff}.tl .grass :focus-visible{outline-color:#fff}
 
+/* the path: the steps on the turf, strength on a field of its own */
+.tl .way{flex:1;display:flex;flex-direction:column;animation:tl-in .5s var(--spring)}
+.tl .way .say{padding:8px var(--pad) 0}.tl .way h1{font-size:clamp(40px,7vw,92px)}.tl .way .say .lead{margin-top:12px}
+.tl .arcs{display:block;width:calc(100% - 2*var(--pad));margin:clamp(10px,2vh,22px) var(--pad) 0;height:auto;max-height:44vh}
+.tl .arcs .to{stroke:var(--faint)}.tl .arcs .mine{stroke:var(--coral)}.tl .arcs .on{stroke:var(--ink)}.tl .arcs text{font:600 4.2px "Throw Hanken",system-ui,sans-serif;fill:var(--ink);stroke:none}.tl .arcs text.mine{fill:var(--deep);stroke:none}
+.tl .arcs .rim{fill:#c9ced4;stroke:#7c8086;stroke-width:.25}.tl .arcs .face{fill:var(--coral)}
+.tl .grass.one{flex:none;grid-template-columns:1fr 1fr;padding-bottom:44px}
+.tl .rungs{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.tl .rungs button{height:64px;padding:0 6px;border-radius:18px;background:#0000002e;color:#fff;display:grid;place-content:center;justify-items:center;gap:5px}
+.tl .rungs button b{font-weight:600;font-size:20px;letter-spacing:-.02em}.tl .rungs button span{font-size:14px;font-weight:500}
+.tl .rungs button[aria-selected=true]{background:var(--tape);color:var(--on)}
+.tl .grass .quick{background:#0000002e;border-radius:18px;padding:14px 18px;margin-top:16px}
+.tl .white{background:#fff}.tl .grass section .white{height:48px;padding:0 20px;font-size:17px;margin-top:18px}
+.tl .grass dl{margin:0}.tl .grass dl div{padding:14px 0;border-top:2px solid #ffffff40}.tl .grass dl div:first-child{border-top:0;padding-top:0}
+.tl .grass dt{font-weight:600;font-size:20px;letter-spacing:-.015em}.tl .grass dd{margin:4px 0 0;font-size:17px;max-width:34em}
+.tl .strong{background:var(--field);padding:clamp(40px,7vh,76px) var(--pad);display:grid;grid-template-columns:1fr 1fr;gap:18px clamp(28px,6vw,96px);align-items:start}
+.tl .strong h2{font-size:clamp(34px,4.4vw,60px)}.tl .strong p{max-width:34em;font-size:18px}.tl .strong p+p{margin-top:12px}.tl .strong a,.tl .way .end a{color:inherit;text-underline-offset:4px}.tl .strong button{margin-top:22px;height:48px;padding:0 22px;font-size:17px}
+.tl .end{padding:12px var(--pad) 48px}.tl .end .goalset button{background:var(--chip);color:var(--ink)}.tl .end [role=status]{margin-top:12px;color:var(--soft)}.tl .end .note{color:var(--soft)}
+.tl .ask .goalset{margin-top:0}.tl .ask .goalset button{background:var(--chip);color:var(--ink)}
+.tl .lifts{display:flex;gap:14px;width:min(100%,560px)}.tl .lifts label{flex:1;display:grid;gap:8px;font-weight:600;font-size:18px}.tl .lifts input{width:100%;height:72px;border:0;border-radius:20px;background:var(--chip);color:var(--ink);text-align:center;font:600 clamp(22px,5vw,30px) "Throw Hanken",system-ui,sans-serif;letter-spacing:-.02em}.tl .lifts small{color:var(--soft);font-size:15px;font-weight:500;min-height:1.5em}
+.tl .kept .onward{margin-top:22px}.tl .out .say:has(.onward)::after{content:"";order:1;flex:1 0 100%}.tl .out .say .onward{order:2;margin:10px 0 6px}
+@media(max-width:820px){.tl .grass.one,.tl .strong{grid-template-columns:1fr}.tl .arcs text{font-size:7px}.tl .rungs{gap:6px}.tl .rungs button{height:60px;border-radius:16px}.tl .rungs button b{font-size:18px}.tl .rungs button span{font-size:13px}}
+
 /* the film */
 .tl .film-tool:has(.screen){height:100dvh;min-height:340px}
 .tl .film-tool .steps{min-height:112px;padding:0 var(--pad) 12px;display:flex;gap:6px 28px;align-items:end;justify-content:space-between;flex-wrap:wrap}
