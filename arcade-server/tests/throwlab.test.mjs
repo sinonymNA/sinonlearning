@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"; import test from "node:test";
 import { FLIGHTS, FT, MPH, best, fly, fromAir, fromTime, noAir, speedFor } from "../../lib/throwlab/flight.mjs";
-import { apart, doubled, follow, greys, inside } from "../../lib/throwlab/follow.mjs";
+import { Finder, curve, judge } from "../../lib/throwlab/find.mjs"; import { apart, doubled, follow, greys, inside } from "../../lib/throwlab/follow.mjs";
 import { gains, goal, readFeet, sayFeet, tidy, timed, usualTime } from "../../lib/throwlab/plan.mjs";
-import { LENS, RING, oval, read } from "../../lib/throwlab/space.mjs";
+import { LENS, RING, oval, pace, read } from "../../lib/throwlab/space.mjs"; import { STRIDE, Steps, learn, measure } from "../../lib/throwlab/walk.mjs";
 const near = (a, b, by, say) => assert.ok(Math.abs(a - b) <= by, `${say ?? ""} ${a} should be within ${by} of ${b}`);
 
 test("the best still-air throw at 25 m/s goes as far as the published one", () => near(best({ speed: 25, disc: "men", height: 1.8 }).far, 69.39, 0.4));
@@ -38,7 +38,7 @@ const shoot = ({ speed, angle, away = 8, tall = 1.4, fps = 30, secs = 0.8, way =
   const cam = ([x, y, z]) => { const d = away - y, h = z - tall, deep = d * Math.cos(e) - h * Math.sin(e), up = h * Math.cos(e) + d * Math.sin(e), u = (f * x) / deep, v = (-f * up) / deep; return [W / 2 + u * Math.cos(R(roll)) - v * Math.sin(R(roll)) + wob() * rough, H / 2 + u * Math.sin(R(roll)) + v * Math.cos(R(roll)) + wob() * rough]; };
   const r = RING / 2, path = fly({ speed, angle, tilt, wind, path: true, dt: 0.0005 }).path, at = (a, b, z) => cam([a * c - b * s, a * s + b * c, z]);
   const marks = Array.from({ length: Math.round(secs * fps) }, (_, i) => { const t = 0.004 + i / fps, [, x, z] = path[Math.round(t / 0.0005)], [px, py] = at(1.15 + x, 0.5, z); return { t, x: px, y: py }; }).filter((m) => m.x > 0 && m.x < W && m.y > 0 && m.y < H);
-  return { ring: [[-r, 0, 0], [r, 0, 0], [0, -r, 0], [0, r, 0]].map(cam), front: at(r, 0, 0), marks, size: [0, 0, W, H] };
+  return { ring: [[-r, 0, 0], [r, 0, 0], [0, -r, 0], [0, r, 0]].map(cam), marks, size: [0, 0, W, H] };
 };
 
 test("a film gives the speed and angle back from any side", () => {
@@ -61,17 +61,25 @@ test("a film that cannot be read says why", () => {
 test("a world-class throw read off an old clip: 69.40 m, two pictures, 1/30 s apart", () => {
   // Points read by hand from a 320 x 240 clip. A throw that long leaves at about 24 to 25 m/s. The camera's distance is a guess, and two pictures cannot say more than this.
   const a = (-2.8 * Math.PI) / 180, at = (x, y) => [115 + x * Math.cos(a) - y * Math.sin(a), 220 + x * Math.sin(a) + y * Math.cos(a)];
-  const m = read({ ring: [at(-76.5, 0), at(76.5, 0), at(0, -19.5), at(0, 19.5)], front: at(76, 3), size: [0, 0, 320, 240], away: 40, tap: 1, disc: "men", marks: [{ t: 0, x: 205.2, y: 107.5 }, { t: 1.001 / 30, x: 248.2, y: 80.2 }] });
+  const m = read({ ring: [at(-76.5, 0), at(76.5, 0), at(0, -19.5), at(0, 19.5)], size: [0, 0, 320, 240], away: 40, tap: 1, disc: "men", marks: [{ t: 0, x: 205.2, y: 107.5 }, { t: 1.001 / 30, x: 248.2, y: 80.2 }] });
   near(m.speed, 24.4, m.give); assert.ok(m.give > 1.2);
 });
 test("a real throw, taped at 169 feet and filmed on a phone from behind the thrower", () => {
   // The places of the disc and the circle in the picture, and nothing else from the film. Before the distance was known this read 145 feet, give or take 19.
   const dots = [[0, 1071.2, 403.9], [2, 1096.3, 359.7], [4, 1117.5, 320.7], [6, 1136.6, 286.8], [8, 1154.1, 257.2], [10, 1171.6, 230.3], [12, 1183.5, 209.5], [18, 1227.7, 159.5], [20, 1234.6, 144.9], [22, 1241.8, 132.7], [24, 1254.7, 124.7], [26, 1263.0, 115.5], [28, 1269.4, 108.8], [30, 1279.7, 104.2], [32, 1286.1, 98.3], [34, 1290.2, 93.8], [36, 1297.4, 91.5], [38, 1306.3, 88.8], [40, 1310.2, 87.2], [42, 1318.0, 86.9], [44, 1320.6, 86.0], [46, 1327.3, 86.1], [48, 1330.3, 86.9], [50, 1335.1, 88.9], [52, 1340.9, 90.0], [54, 1344.1, 91.7], [56, 1346.0, 94.3]];
-  const film = { ring: [[723, 619.5], [1122.5, 637], [890, 606.7], [930, 645]], front: [1050, 618], size: [172, 0, 1576, 886], marks: dots.map(([n, x, y]) => ({ t: n / 60, x, y })) };
+  const film = { ring: [[723, 619.5], [1122.5, 637], [890, 606.7], [930, 645]], size: [172, 0, 1576, 886], marks: dots.map(([n, x, y]) => ({ t: n / 60, x, y })) };
   const m = read(film); assert.ok(m.miss < 1.6, `the flight sits on the disc: ${m.miss}`); near(m.far / FT, 169, m.farGive / FT); near(m.angle, 36, 3);
   const t = read({ ...film, tape: 169 * FT }); near(t.speed * MPH, 48, 1.2); assert.ok(t.give * MPH < 1.5);
   const lost = read({ ...film, marks: [...film.marks, { t: 66 / 60, x: 1360.3, y: 131.1 }, { t: 70 / 60, x: 1364.4, y: 141.9 }, { t: 72 / 60, x: 1361.4, y: 149.4 }] }); near(lost.speed, m.speed, 0.4); // specks of sky, seen after the disc went behind a post
 });
+
+test("with the distance known and nothing tapped, nine throws in ten are read inside the stated give, and the angle is better than a guess", () => {
+  let speed = 0, angle = 0, n = 0; const off = [], guess = []; for (const way of [0, -45, -75]) for (let i = 0; i < 10; i++) { const o = { speed: 16 + 7 * rnd(), angle: 36 + 4 * wob(), tilt: 32 + 7 * wob(), wind: 1.5 * wob() }, m = read({ ...shoot({ ...o, way: way + 6 * wob(), lens: LENS * (1 + 0.06 * wob()), roll: 2 * wob(), rough: 1.2 }), ring: null, tape: fly(o).far }); speed += Math.abs(m.speed - o.speed) <= m.give; angle += Math.abs(m.angle - o.angle) <= m.angleGive; off.push(Math.abs(m.angle - o.angle)); guess.push(Math.abs(36 - o.angle)); n++; assert.ok(Math.abs(m.speed - o.speed) * MPH < 2.5); }
+  assert.ok(speed >= n * 0.9, `speed ${speed} of ${n}`); assert.ok(angle >= n * 0.9, `angle ${angle} of ${n}`); const sum = (l) => l.reduce((a, b) => a + b, 0); assert.ok(sum(off) < 0.8 * sum(guess), `${sum(off)} against ${sum(guess)}`);
+});
+test("the circle makes the angle surer, and a film with neither a circle nor a distance is refused", () => { const s = shoot({ speed: 20, angle: 39, way: -20, roll: 2 }), tape = fly({ speed: 20, angle: 39, tilt: 32 }).far, bare = read({ ...s, ring: null, tape }), full = read({ ...s, tape }); assert.ok(full.angleGive < bare.angleGive / 2); near(full.angle, 39, 1.2); assert.equal(read({ ...s, ring: null }).error, "scale"); });
+test("a film that was zoomed in is read when somebody says so", () => { for (const way of [0, -70]) { const o = { speed: 21, angle: 36 }, m = read({ ...shoot({ ...o, way, away: 16, lens: LENS * 2.2 }), ring: null, zoom: true, tape: fly({ ...o, tilt: 32 }).far }); near(m.speed, 21, m.give); near(m.angle, 36, Math.min(8, m.angleGive)); } });
+test("slow motion saved as an ordinary film gives itself away", () => { const s = shoot({ speed: 20, angle: 36, way: -50, fps: 60, rough: 0.6 }), tape = fly({ speed: 20, angle: 36, tilt: 32 }).far; for (const k of [1, 4, 8]) assert.equal(pace({ ...s, ring: null, tape, marks: s.marks.map((m) => ({ ...m, t: m.t * k })) }, 1, [2, 4, 8]).slow, k); });
 
 // Small made-up pictures: a speckled wood that stays put, a post, and a pale disc crossing them.
 const W = 640, H = 360, wood = (() => { const a = new Float32Array(900 * 600); for (let i = 0; i < a.length; i++) a[i] = rnd() * 255; const b = new Float32Array(a.length); for (let y = 2; y < 598; y++) for (let x = 2; x < 898; x++) { let s = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) s += a[(y + v) * 900 + x + u]; b[y * 900 + x] = 60 + (s / 25 - 127) * 2.4; } return b; })();
@@ -104,3 +112,53 @@ test("speed is worth more feet than anything else, and a rough angle is never ca
 });
 test("distances are read the way people write them", () => { for (const [t, f] of [["120", 120], ["118 6", 118.5], ["118' 6\"", 118.5], ["118-06", 118.5], ["118.5", 118.5], ["99ft 3in", 99.25]]) near(readFeet(t), f, 1e-9, t); for (const t of ["", "abc", "12", "118 13", "900"]) assert.equal(readFeet(t), null, t); assert.equal(sayFeet(118.5), "118 ft 6 in"); assert.equal(sayFeet(119.99), "120 ft"); });
 test("a spoiled store is made safe and keeps no names", () => { const t = tidy({ disc: "x", goal: "far", throws: [null, { when: 1, speed: 18, name: "Somebody", feet: "no" }, { speed: 3 }] }); assert.deepEqual([t.disc, t.goal, t.throws.length, "name" in t.throws[0], t.throws[0].feet], ["boys", 170, 1, false, null]); assert.equal(tidy(null).throws.length, 0); });
+
+// A whole made-up film, small: the thrower's arm swings round, a bird goes over, a post stands in the way, and then the disc comes out.
+const movie = async ({ throwIt = true, lose = 0, slow = 1, shake = 2, away = 8 } = {}) => {
+  const W = 640, H = 360, o = { speed: 21, angle: 36 }, s = shoot({ ...o, way: -55, W, H, secs: 0.9, fps: 30, away }), f = new Finder({ lag: 0.1 * slow }), first = 14, all = s.marks, dot = (d, x, y, a, b, v) => { for (let j = Math.floor(y - b); j <= y + b; j++) for (let i = Math.floor(x - a); i <= x + a; i++) if (i >= 0 && j >= 0 && i < W && j < H && ((i - x) / a) ** 2 + ((j - y) / b) ** 2 < 1) { const p = (j * W + i) * 4; d[p] = d[p + 1] = d[p + 2] = v; } };
+  for (let n = 0; n < first + 30; n++) {
+    if (lose && n % lose === 1) continue; const t = n / 30, hx = shake * Math.sin(n * 0.5), hy = shake * Math.cos(n * 0.4), p = paint(t, null, { dx: hx, dy: hy, post: 372 }), m = throwIt ? all[n - first] : null, q = n * 0.42; // the hand goes round once and a half before it lets go
+    dot(p.data, 230 + 55 * Math.cos(q) - hx, 195 + 16 * Math.sin(q) - hy, 7, 5, 225); dot(p.data, 40 + n * 13 - hx, 60 - n * 0.6 - hy, 4, 2, 20); if (m && Math.abs(m.x - 372) > 9) dot(p.data, m.x - hx, m.y - hy, 6, 3, 235); f.add(t * slow, greys(p));
+  }
+  const r = await judge(f, { wide: W, size: s.size, tape: fly({ ...o, tilt: 32 }).far, slow }); return { r, all, first };
+};
+test("the throw is found in a whole film with nobody pointing at it, among a swinging arm and a bird", async () => {
+  for (const o of [{}, { lose: 6 }, { slow: 4 }]) { const { r, all, first } = await movie(o), say = JSON.stringify(o); assert.ok(r?.worth > 8, `${say} worth ${r?.worth}`); assert.ok(Math.round((r.marks[0].t / (o.slow ?? 1)) * 30) - first <= 1, `${say} starts at ${r.marks[0].t}`); const off = r.marks.map((m) => { const q = all[Math.round((m.t / (o.slow ?? 1)) * 30) - first]; return q ? Math.hypot(m.x - q.x - 2 * Math.sin(0), m.y - q.y) : 99; }); assert.ok(off.filter((d) => d < 6).length >= 0.9 * off.length, `${say} ${off.map((d) => d.toFixed(0))}`); }
+});
+test("the swing of the arm is never glued onto the front of the flight", async () => {
+  // Places in a real film that once fooled it: picture, across, down, how big, how bright. Four from the swing, then the disc.
+  const all = [[250,441.2,301.3,23,92],[252,446.4,286.6,46,72],[256,456.7,264.6,7,42],[260,462.1,243.5,20,65],[262,535.4,201.9,79,141],[264,547.6,179.6,93,162],[266,558.6,160.2,86,128],[268,567.8,143,45,109],[270,576.5,128.2,49,104],[272,585.6,114.7,33,78],[274,591.6,104.5,12,46],[280,613.8,79.2,9,76],[282,617.4,72.1,5,53],[284,620.7,65.9,26,104],[286,628,62.3,3,36],[290,634.5,53.9,13,55],[292,639.1,51.4,17,77],[294,642.9,48.6,15,81],[296,644.6,46.5,15,99],[298,648,45.2,18,111],[300,653.1,43.8,10,86],[302,654.2,43.1,7,44],[304,658,42.8,11,70],[306,659.9,42.6,10,54],[308,663,42.6,6,41],[310,664.8,42.9,9,78],[312,666.9,44,10,102],[318,672.2,46.7,6,62]];
+  const f = new Finder(), at = new Map(all.map(([i, x, y, n, top]) => [i, { x, y, n, top }])); for (let i = 244; i <= 330; i += 2) f.notes.push({ t: i / 60, to: [1, 0, 0, 0], spots: at.has(i) ? [at.get(i)] : [] });
+  const film = { size: [86, 0, 788, 443], tape: 169 * FT }, g = await judge(f, { wide: 960, ...film }); assert.ok(g.worth > 8, `worth ${g.worth}`); assert.equal(Math.round(g.marks[0].t * 60), 262); near(read({ marks: g.marks, ...film }).speed * MPH, 48.5, 1.5);
+});
+test("a disc that a post hides for a moment is still traced back to the hand, with pictures missing as well", async () => {
+  let k = 77; const r = () => ((k = (k * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), W = 960, s = shoot({ speed: 20, angle: 36, way: -50, W, H: 540, secs: 0.8 }), tape = fly({ speed: 20, angle: 36, tilt: 32 }).far, spot = (x, y, n = 40) => ({ x, y, n, top: 120 });
+  for (let go = 0; go < 6; go++) {
+    const f = new Finder(); let lost = 0; for (let i = -12; i < s.marks.length; i++) { const m = s.marks[i], a = 1.1 * i, arm = spot(420 + 60 * Math.cos(a), 300 + 18 * Math.sin(a), 90); if (i > 1 && (i > 7 || !lost) && r() < 0.15) { lost++; continue; } f.notes.push({ t: 1 + i / 30, to: [1, 0, 0, 0], spots: [arm, spot(900 * r(), 500 * r(), 15), ...(m && i !== 5 && i !== 6 ? [spot(m.x + (i === 7 ? 3 : 0.6 * (r() - 0.5)), m.y + (i === 7 ? 3 : 0.6 * (r() - 0.5)))] : [])] }); }
+    const g = await judge(f, { wide: W, size: s.size, tape }); assert.ok(g?.worth > 8, `worth ${g?.worth}`); assert.ok(Math.round((g.marks[0].t - 1) * 30) <= 1, `try ${go} starts at ${Math.round((g.marks[0].t - 1) * 30)}`);
+  }
+});
+test("a film with no throw in it is not given one", async () => { const { r } = await movie({ throwIt: false }); assert.ok(!r || r.worth < 8, `worth ${r?.worth}`); });
+test("a curve through places says where they go next", () => { const f = curve([0, 1, 2, 3, 4].map((t) => ({ t, x: 5 * t, y: 100 - 20 * t + 2 * t * t }))); near(f.at(6)[0], 30, 1e-6); near(f.at(6)[1], 52, 1e-6); near(f.off, 0, 1e-6); });
+
+// A walk: standing three seconds, `far` metres to the circle, standing three seconds. The GPS drifts slowly and lags a second behind. The hand sways.
+const stroll = (far, own, { drift = 2.4, gps = true, legs = true } = {}) => {
+  const step = own * (1 + 0.02 * wob()), rate = 1.8 * (1 + 0.06 * wob()), T = far / step / rate, head = 6.28 * rnd(), fixes = [], S = new Steps(); let ax = drift * wob(), ay = drift * wob(), beat = 0;
+  for (let t = -3; gps && t < T + 3; t++) { const k = Math.exp(-1 / 60), q = drift * Math.sqrt(1 - k * k); ax = ax * k + q * wob(); ay = ay * k + q * wob(); const p = far * Math.min(1, Math.max(0, (t - 1) / T)); fixes.push({ t, lat: 40 + (p * Math.cos(head) + ay) / 110574, lon: -75 + (p * Math.sin(head) + ax) / (111320 * Math.cos((40 * Math.PI) / 180)), acc: 4 + 3 * rnd() }); }
+  for (let t = -3; t < T + 3; t += 1 / 60) { const on = legs && t > 0 && t < T; if (on) beat += (rate / 60) * (1 + 0.08 * wob()); const v = 9.81 + (on ? 2.2 * Math.sin(6.283 * beat) + 0.7 * Math.sin(12.566 * beat + 1) : 0) + 0.3 * wob(); S.push(t, 0.2 * v, 0.55 * v, 0.81 * v); }
+  return { from: 0, to: T, fixes, steps: S.between(0, T), count: far / step };
+};
+test("a walked throw lands inside its stated give nine times in ten, and learning a step makes it surer", () => {
+  let first = 0, later = 0, a = 0, b = 0; const n = 60; for (let i = 0; i < n; i++) { const own = 0.75 + 0.06 * wob(), far = (100 + 80 * rnd()) * FT, w = stroll(far, own), m = measure(w); near(w.steps.length, w.count, 2.5); first += Math.abs(m.metres - far) <= m.give; a += m.give; let s = STRIDE; for (let k = 0; k < 2; k++) { const l = (100 + 80 * rnd()) * FT, t = stroll(l, own); s = learn(s, t.steps.length, l); } const v = measure({ ...w, stride: s }); later += Math.abs(v.metres - far) <= v.give; b += v.give; }
+  assert.ok(first >= n * 0.87 && later >= n * 0.87, `${first} and ${later} of ${n}`); assert.ok(b < a * 0.75, `${b} against ${a}`); assert.ok(b / n / FT < 8.5, `give or take ${b / n / FT} feet`);
+});
+test("a walk works with only GPS or only steps, says so with a wider give, and with neither says nothing", () => {
+  const w = stroll(50, 0.75), both = measure(w), gps = measure({ ...w, steps: [] }), legs = measure({ ...w, fixes: [] }); assert.deepEqual([both.by, gps.by, legs.by], ["both", "gps", "steps"]); assert.ok(gps.give > both.give && legs.give > both.give); near(gps.metres, 50, gps.give * 1.3); assert.equal(measure({ from: 0, to: 30 }), null); assert.equal(stroll(50, 0.75, { legs: false }).steps.length, 0, "a phone held still takes no steps");
+});
+test("strolling up to the mark and off again afterwards is not part of the walk", () => {
+  const S = new Steps(), fixes = [], at = (t) => (t < -4 ? 30 : t < 0 ? 0 : t < 25 ? (50 * t) / 25 : t < 28 ? 50 : 50 - 1.5 * (t - 28)), moving = (t) => t < -4 || (t > 0 && t < 25) || t > 28; let beat = 0;
+  for (let t = -12; t < 34; t += 1 / 60) { if (moving(t)) beat += 1.9 / 60; S.push(t, 0, 0, 9.81 + (moving(t) ? 2.3 * Math.sin(6.283 * beat) : 0)); } for (let t = -12; t < 34; t++) fixes.push({ t, lat: 40 + at(t) / 110574, lon: -75, acc: 5 });
+  const w = { from: 0, to: 25, steps: S.between(0, 25) }, all = measure({ ...w, steps: [], fixes }), mine = measure({ ...w, steps: [], fixes: S.mine(fixes, 0, 25) }); near(mine.metres, 50, 2.5); assert.ok(Math.abs(all.metres - 50) > 2 * Math.abs(mine.metres - 50));
+});
+test("a walk teaches it the step slowly, and nonsense teaches it nothing", () => { const s = learn(STRIDE, 60, 60 * 0.82); near(s.m, 0.82, 0.02); assert.ok(s.sd < 0.03); assert.deepEqual(learn(STRIDE, 60, 500), STRIDE); assert.deepEqual(learn(STRIDE, 3, 2), STRIDE); const kept = tidy({ stride: s }); near(kept.stride.m, s.m, 1e-9); assert.equal(tidy({ stride: { m: "x" } }).stride.m, STRIDE.m); assert.equal(tidy(null).stride.n, 0); });
+test("a walked distance makes a timed throw's speed less sure", () => { const a = timed({ feet: 120, time: 2.74 }), b = timed({ feet: 120, time: 2.74, feetGive: 8 }); near(a.speed, b.speed, 1e-9); assert.ok(b.give > a.give); });

@@ -1,7 +1,7 @@
 "use client";
 import { memo, useEffect, useRef } from "react";
 
-export type Go = (page: "home" | "time" | "film" | "throws") => void;
+export type Go = (page: "home" | "time" | "film" | "walk" | "throws") => void;
 
 /** The front door. Drawn once: stage.js moves the numbers and the objects, so React must leave it alone after that. */
 function Home({ go }: { go: Go }) {
@@ -52,18 +52,18 @@ function Home({ go }: { go: Go }) {
       </section>
 
       <section className="look">
-        <h2 className="up">A stopwatch and a tape measure are enough</h2>
+        <h2 className="up">A phone and a tape measure are enough</h2>
         <div className="four three">
           <article><div className="slot" data-o="watch" data-r="6,-22,8" /><h3 className="up">Time it</h3><p className="up">Hold the button while the disc is in the air. Letting go a tenth of a second late hardly changes the answer.</p></article>
-          <article><div className="slot" data-o="tape" data-r="8,28,-8" /><h3 className="up">Tape it</h3><p className="up">Type in the distance, and the time works back to how fast it left the hand.</p></article>
-          <article><div className="slot" data-o="phone" data-r="6,-24,3" /><h3 className="up">Film it</h3><p className="up">Tap the circle and the disc for a second opinion. The film stays on your device.</p></article>
+          <article><div className="slot" data-o="tape" data-r="8,28,-8" /><h3 className="up">Tape it</h3><p className="up">Type in the distance. No tape? Walk it off with the phone in your hand.</p><button type="button" className="plain up" onClick={() => go("walk")}>Walk it off</button></article>
+          <article><div className="slot" data-o="phone" data-r="6,-24,3" /><h3 className="up">Film it</h3><p className="up">Give it the film and the distance. It finds the disc and works out the rest, and the film stays on your device.</p></article>
         </div>
       </section>
 
       <section className="film">
         <div className="up">
           <h2>How to film a throw worth measuring</h2>
-          <ul><li>Film from the side or from behind. The side reads best</li><li>Get the whole circle in, and a second of flight with it</li><li>Rest the phone on something that never moves</li><li>Leave the zoom alone</li><li>Tape the throw as well. Film and tape together beat either one</li></ul>
+          <ul><li>Film from behind or from the back corner, so the disc stays in the picture longer</li><li>Get the thrower, the whole circle and a second of flight in</li><li>Rest the phone on something that never moves</li><li>Leave the zoom alone</li><li>Tape the throw. The distance settles the speed, and the film gives the angle</li></ul>
           <p className="note">Distances come from a flight model for a 1.6 kg disc released at 36 degrees, checked against published throws. The discs are drawn larger than life.</p>
         </div>
         <div className="slot disc" data-o="disc" data-r="58,0,24" />

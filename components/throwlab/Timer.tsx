@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { DISCS } from "../../lib/throwlab/flight.mjs";
 import { readFeet, sayFeet, timed, usualTime } from "../../lib/throwlab/plan.mjs";
 import type { DiscId, Reading } from "./Result";
+import Walk, { type Stride, type Walked } from "./Walk";
 
 /** A discus from above. */
 export const Plate = () => (
@@ -15,8 +16,8 @@ export function DiscPick({ disc, set }: { disc: DiscId; set: (d: DiscId) => void
   return <fieldset className="picks"><legend>Which disc?</legend>{(Object.keys(DISCS) as DiscId[]).map((d) => <label key={d} title={DISCS[d].who}><input type="radio" name="disc" checked={disc === d} onChange={() => set(d)} />{DISCS[d].label}</label>)}</fieldset>;
 }
 
-export default function Timer({ disc, setDisc, done }: { disc: DiscId; setDisc: (d: DiscId) => void; done: (r: Reading) => void }) {
-  const [time, setTime] = useState<number | null>(null), [on, setOn] = useState(false), [oops, setOops] = useState(""), [text, setText] = useState(""), [typed, setTyped] = useState(false), [secs, setSecs] = useState("");
+export default function Timer({ disc, setDisc, done, walk, stride, setStride }: { walk: Walked | null; stride: Stride; setStride: (s: Stride) => void; disc: DiscId; setDisc: (d: DiscId) => void; done: (r: Reading) => void }) {
+  const [time, setTime] = useState<number | null>(null), [on, setOn] = useState(false), [oops, setOops] = useState(""), [text, setText] = useState(walk ? (walk.give ? String(walk.feet) : sayFeet(walk.feet)) : ""), [walked, setWalked] = useState(walk), [pacing, setPacing] = useState(false), [typed, setTyped] = useState(false), [secs, setSecs] = useState("");
   const from = useRef(0), dial = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (!on) return; let raf = 0; const tick = () => { if (dial.current) dial.current.textContent = ((performance.now() - from.current) / 1000).toFixed(1); raf = requestAnimationFrame(tick); }; tick(); return () => cancelAnimationFrame(raf); }, [on]);
   const down = (at: number) => { if (on) return; from.current = at; setOops(""); setOn(true); };
@@ -52,14 +53,16 @@ export default function Timer({ disc, setDisc, done }: { disc: DiscId; setDisc: 
 
   const show = (e: React.FormEvent) => {
     e.preventDefault(); const feet = readFeet(text); if (!feet) { setOops("Type the distance in feet and inches, like 118 6."); return; }
-    const r = timed({ feet, time, disc }); if (!r) { setOops(`${sayFeet(feet)} is usually in the air for about ${usualTime(feet, disc).toFixed(1)} seconds, and this one was ${time.toFixed(1)}. Check the tape, or time it again.`); return; }
-    done({ ...r, feet, time, disc, how: "clock" });
+    const give = walked && walked.feet === feet ? walked.give : 0, r = timed({ feet, time, disc, feetGive: give }); if (!r) { setOops(`${sayFeet(feet)} is usually in the air for about ${usualTime(feet, disc).toFixed(1)} seconds, and this one was ${time.toFixed(1)}. Check the tape, or time it again.`); return; }
+    done({ ...r, feet, time, disc, how: "clock", walked: give || undefined });
   };
+  if (pacing) return <Walk stride={stride} setStride={setStride} back={() => setPacing(false)} done={(w) => { setWalked(w); setText(w.give ? String(w.feet) : sayFeet(w.feet)); setOops(""); setPacing(false); }} />;
   return (
     <form className="ask" onSubmit={show}>
       <h1>How far did it go?</h1>
       <input className="big" autoFocus inputMode="text" autoComplete="off" aria-label="Distance in feet and inches" placeholder="118 6" value={text} onChange={(e) => { setText(e.target.value); setOops(""); }} />
       <p className="lead">Feet, then inches. It was in the air for {time.toFixed(1)} seconds.</p>
+      <button type="button" className="plain" onClick={() => setPacing(true)}>Walk it off instead</button>
       <DiscPick disc={disc} set={setDisc} />
       {oops && <p className="oops" role="alert">{oops}</p>}
       <div className="doors" style={{ marginTop: 0 }}><button type="submit" disabled={!text.trim()}>Show me</button><button type="button" className="plain" onClick={() => { setTime(null); setTyped(false); setOops(""); }}>Time it again</button></div>
