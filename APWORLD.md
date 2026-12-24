@@ -26,4 +26,4 @@ The code of this site is public. A bank in plain text would put every answer one
 - Hard history (slavery, conquest, famine, genocide) is asked plainly and never as a game.
 
 ## Checks
-`node --test arcade-server/tests/apworld.test.mjs` (a made-up bank; with the teacher words also the real one) and `node scripts/apworld-e2e.mjs <url> <outDir> [pages,print,room,small]`. Not checked: a real printer and a real photocopier.
+`node --test arcade-server/tests/apworld.test.mjs` (a made-up bank; with the teacher words also the real one) and `node scripts/apworld-e2e.mjs <url> <outDir> [pages,print,room,small]`. All 1,000 questions were also answered once with the key hidden and the answers mixed: every key held, and about 600 wrong answers that were too easy to rule out were replaced. The writer and the checker were the same, so a teacher's own look at a set before it is used still matters. Not checked: a real printer and a real photocopier.
