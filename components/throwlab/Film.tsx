@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FT, MPH, fly } from "../../lib/throwlab/flight.mjs";
-import { Finder, judge } from "../../lib/throwlab/find.mjs";
+import { Finder, judge, toHand } from "../../lib/throwlab/find.mjs";
 import { apart, doubled, follow, greys, inside, move, undo } from "../../lib/throwlab/follow.mjs";
 import { readFeet, sayFeet } from "../../lib/throwlab/plan.mjs";
-import { pace, read as solve } from "../../lib/throwlab/space.mjs";
+import { lensIn } from "../../lib/throwlab/lens.mjs";
+import { lensOf, pace, read as solve } from "../../lib/throwlab/space.mjs";
 import { DiscPick } from "./Timer";
 import Scan from "./Scan";
 import Walk, { type Stride, type Walked } from "./Walk";
@@ -12,7 +13,7 @@ import type { DiscId, Reading } from "./Result";
 import { repack } from "./repack";
 
 type P = [number, number];
-type Mark = { t: number; x: number; y: number };
+type Mark = { t: number; x: number; y: number; give?: number };
 type Four = [number, number, number, number];
 type Move = { t: number; to: number[] };
 type Pic = { t: number; w: number; h: number; data: Uint8ClampedArray };
@@ -23,6 +24,7 @@ type Found = { worth: number; marks: (Mark & { own: P })[] };
 type Oval = { x: number; y: number; a: number; b: number; turn: number };
 type Small = { t: number; w: number; h: number; data: Uint8Array };
 const CIRCLE = ["the left end of the circle", "the right end of the circle", "the far edge of the circle", "the near edge of the circle"];
+type Glass = "wide" | "usual" | "zoomed"; const glassOf = (mm: number): Glass => (mm < 18 ? "wide" : mm < 34 ? "usual" : "zoomed"), GLASS: [Glass, string][] = [["wide", "0.5\u00d7"], ["usual", "1\u00d7"], ["zoomed", "Zoomed in"]];
 const LENS = 150, ZOOM = 5, MOST = 1920, SMALL = 960, SURE = 8; // SURE: what a path has to be worth before it is believed. A real throw scores ten or more, and arms and feet have never passed seven (see `judge`)
 const pause = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
 const LONG = 30000; // how long a film may take to open, once somebody is waiting for it
@@ -40,10 +42,12 @@ class Shut extends Error { constructor(public why: keyof typeof WHY) { super(why
  */
 export default function Film({ disc, setDisc, away, setAway, done, reopen, hidden, walk, stride, setStride }: { walk: Walked | null; stride: Stride; setStride: (s: Stride) => void; disc: DiscId; setDisc: (d: DiscId) => void; away: number; setAway: (n: number) => void; done: (r: Reading) => void; reopen: () => void; hidden: boolean }) {
   const [step, setStep] = useState<"pick" | "ask" | "watch" | "mark">("pick"), [oops, setOops] = useState(""), [text, setText] = useState(walk ? (walk.give ? String(walk.feet) : sayFeet(walk.feet)) : ""), [walked, setWalked] = useState(walk), [pacing, setPacing] = useState(false), [feet, setFeet] = useState<number | null>(null);
-  const [fps, setFps] = useState(0), [ready, setReady] = useState(false), [twice, setTwice] = useState(false), [dur, setDur] = useState(1), [zoomed, setZoomed] = useState(false), [doing, setDoing] = useState<"open" | "watch" | "again" | "find" | "follow">("watch"), [part, setPart] = useState(0), [over, setOver] = useState(false);
+  const [fps, setFps] = useState(0), [ready, setReady] = useState(false), [twice, setTwice] = useState(false), [dur, setDur] = useState(1), [glass, setGlass] = useState<Glass | null>(null), [named, setNamed] = useState<number | null>(null), [doing, setDoing] = useState<"open" | "watch" | "again" | "find" | "follow">("watch"), [part, setPart] = useState(0), [over, setOver] = useState(false);
   const [ring, setRing] = useState<P[]>([]), [taps, setTaps] = useState<Mark[]>([]), [live, setLive] = useState<Mark[]>([]), [path, setPath] = useState<Path | null>(null), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [following, setFollowing] = useState(false);
   const vid = useRef<HTMLVideoElement>(null), view = useRef<HTMLCanvasElement>(null), lens = useRef<HTMLCanvasElement>(null), aim = useRef<{ x: number; y: number; px: number; py: number } | null>(null), turn = useRef(0), pad = useRef<HTMLCanvasElement | null>(null), size = useRef<number[]>([0, 0, 1, 1]), gone = useRef(false), same = useRef(0), link = useRef(""), job = useRef(0), asked = useRef(0), held = useRef(false);
   const one = 1 / (fps || 30), typed = readFeet(text);
+  // The lens: as the film says, or as somebody picked. With neither it stays open, and the answer allows for it.
+  const optics: { lens?: number; zoom?: boolean } = named && glass === glassOf(named) ? { lens: lensOf(named) as number } : glass === "zoomed" ? { zoom: true } : glass ? { lens: lensOf(glass === "wide" ? 13 : 26) as number } : {}, zoomed = !!optics.zoom;
   useEffect(() => { gone.current = false; return () => { gone.current = true; if (link.current) URL.revokeObjectURL(link.current); link.current = ""; }; }, []);
 
   /* one picture at a time */
@@ -73,7 +77,8 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
   }, [seek, grab, twice, one, giveUp]);
   const pick = (f?: File) => {
     const v = vid.current; if (!f || !v) return; setOops(""); if (f.type && !f.type.startsWith("video/")) { setOops("That file is not a film."); return; }
-    setRing([]); setTaps([]); setLive([]); setPath(null); setFps(0); setReady(false); setTwice(false); setStep("ask"); clock.current = { one: 1 / 30, echo: false, known: [] }; if (link.current) URL.revokeObjectURL(link.current); link.current = URL.createObjectURL(f); asked.current = 0; v.src = link.current; nudge(); learn(f, ++job.current);
+    setRing([]); setTaps([]); setLive([]); setPath(null); setFps(0); setReady(false); setTwice(false); setNamed(null); setGlass(null); setStep("ask"); clock.current = { one: 1 / 30, echo: false, known: [] }; if (link.current) URL.revokeObjectURL(link.current); link.current = URL.createObjectURL(f); asked.current = 0; v.src = link.current; nudge(); const mine = ++job.current; learn(f, mine);
+    lensIn(f.size, (a: number, b: number) => f.slice(a, b).arrayBuffer()).then((mm: number | null) => { if (mm && mine === job.current && !gone.current) { setNamed(mm); setGlass(glassOf(mm)); } });
   };
   /** Ask it to play. An iPhone loads no picture until then, and in Low Power Mode it will only listen while somebody is pressing a button. */
   const nudge = () => { const v = vid.current!; v.muted = v.defaultMuted = true; v.playsInline = true; v.play().catch(() => {}); };
@@ -154,10 +159,10 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
       const see = (_: number, m: Seen) => { if (shut) return; last = performance.now(); if (gone.current) return stop("end"); if (first < 0) first = m.mediaTime; n++; clock.current.known.push(m.mediaTime); keep(m.mediaTime); setAt(m.mediaTime); setPart((0.6 * m.mediaTime) / v.duration); const ran = m.mediaTime - first; if (rate > 0.25 && ran > 0.8 && ran < 2 && n / ran < 0.7 * Math.min(30, fps)) return stop("slow"); if (pics.length > 220) return stop("full"); if (v.ended) return stop("end"); v.requestVideoFrameCallback!(see); };
       v.muted = true; v.playbackRate = rate; v.addEventListener("ended", ended); v.requestVideoFrameCallback!(see); if (from >= 0) v.currentTime = from; v.play().catch(() => stop("no"));
     });
-    let how: string = v.requestVideoFrameCallback ? "" : "no", from = 0; while (how !== "no" && how !== "end" && !gone.current) { how = await play(rate, from); if (how === "slow") { rate /= 2; pics = []; from = 0; } else if (how === "full") { from = -1; await look(asked, (asked = (0.6 * v.currentTime) / v.duration)); } }
+    let how: string = v.requestVideoFrameCallback && rate ? "" : "no", from = 0; while (how !== "no" && how !== "end" && !gone.current) { how = await play(rate, from); if (how === "slow") { rate /= 2; pics = []; from = 0; } else if (how === "full") { from = -1; await look(asked, (asked = (0.6 * v.currentTime) / v.duration)); } }
     v.playbackRate = 1; if (how === "no") { pics = []; const began = performance.now(); let steps = 0; for (let t = 0; t < v.duration && !gone.current; t += Math.max(one, 1 / 30)) { const s = await seek(t + one * 0.4); if (++steps === 8 && performance.now() - began > 9000) throw new Shut("broke"); keep(s); setAt(s); setPart((0.6 * t) / v.duration); if (pics.length > 220) await look(0, 0); } }
     if (gone.current) return { saw: 1, found: null }; setDoing("find"); await look(0.6, 0.85);
-    const facts = { wide: SMALL * Math.min(1, Math.max(v.videoWidth, v.videoHeight) * k / SMALL), size: size.current.map((q) => q * k), tape: feet ? feet * FT : null, zoom: zoomed, disc }; let best = null as (Found & { slow: number }) | null, n = 0; const rest = async () => { setPart(0.85 + 0.15 * (1 - 1 / (1 + n++ / 6))); await pause(); return gone.current; };
+    const facts = { wide: SMALL * Math.min(1, Math.max(v.videoWidth, v.videoHeight) * k / SMALL), size: size.current.map((q) => q * k), tape: feet ? feet * FT : null, disc, ...optics }; let best = null as (Found & { slow: number }) | null, n = 0; const rest = async () => { setPart(0.85 + 0.15 * (1 - 1 / (1 + n++ / 6))); await pause(); return gone.current; };
     for (const { slow, f } of finders) { const r = (await judge(f, { ...facts, slow }, rest)) as Found | null; if (r && r.worth >= SURE && (!best || r.worth > best.worth * 1.3)) best = { ...r, slow }; if (best) break; }
     // The first moments out of the hand say the most about the angle. If any of those pictures were skipped, go back and look at them one at a time.
     if (best && how !== "no") {
@@ -172,27 +177,34 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
   /* 2. follow: the same few moments again, at full size, one picture at a time. Places it `found` itself all sit on the first picture of a pair, so it can step over the copies */
   const chase = async (from: Mark[], likely: number, found = false) => {
     const v = vid.current!, k = Math.min(1, MOST / Math.max(v.videoWidth, v.videoHeight)), start = from[0].t; setOops(""); setLive([]); setDoing("follow"); setFollowing(true); ++turn.current;
-    const film = { size: size.current.map((q) => q * k), tape: feet ? feet * FT : 45, zoom: zoomed, disc }; // with no tape, any throw will do for following it
+    const film = { size: size.current.map((q) => q * k), tape: feet ? feet * FT : 45, disc, ...optics }; // with no tape, any throw will do for following it
     const pic = grab(((await seek(start + one * 0.5)), start / likely)), pairs = twice && !found, every = Math.max(1, Math.round((fps * likely) / 60)) * (twice && found ? 2 : 1), times = Array.from({ length: Math.ceil((1.6 * likely) / one / every) }, (_, i) => start + i * every * one).concat(from.map((m) => m.t)).sort((a, b) => a - b).filter((t, i, l) => t < v.duration && (!i || t - l[i - 1] > one * 0.5)); let i = 1, last = start + one * 0.5, first = true;
     // The first picture is already open. Asked for the same one again, a browser may not say which it is showing.
     const next = async () => { if (first) { first = false; setAt(start); return pic; } while (i < times.length && !gone.current) { const t = await seek(times[i++] + one * 0.5); if (t > last + 1e-4) { last = t; setAt(t); return grab(t / likely); } } return null; };
-    const guess = (list: Mark[]) => { const f = solve({ ...film, marks: list }); return "error" in f ? null : (t: number) => f.draw([t])[0]; };
-    const r = (await follow({ home: pic, next, marks: from.map((m) => ({ t: m.t / likely, x: m.x * k, y: m.y * k })), twice: pairs, said: (_: number, p: Mark) => setLive((l) => [...l, { t: p.t, x: p.x / k, y: p.y / k }]), guess })) as { error?: string; marks: Mark[]; moves: Move[] }; if (gone.current) return null; setFollowing(false); setLive([]);
+    const guess = (list: Mark[]) => { const f = solve({ ...film, quick: true, marks: list }); return "error" in f ? null : (t: number) => f.draw([t])[0]; };
+    const r = (await follow({ home: pic, next, marks: from.map((m) => ({ t: m.t / likely, x: m.x * k, y: m.y * k })), twice: pairs, said: (_: number, p: Mark) => setLive((l) => [...l, { t: p.t, x: p.x / k, y: p.y / k }]), guess })) as { error?: string; marks: Mark[]; moves: Move[] }; if (gone.current) return null;
+    // Then backwards. In small grey pictures a disc can be lost against the trees as it leaves the hand, and those first moments say the most about the angle.
+    if (found && !r.error && r.marks.length > 6) {
+      const step = every * one, t0 = r.marks[0].t; let n = 3; const prev = async () => { while (n > -10 && !gone.current) { const t = t0 * likely + n-- * step; if (t < 0) return null; if (t >= v.duration - one * 0.6) continue; const s = await seek(t + one * 0.5); setAt(s); return grab(-s / likely); } return null; };
+      const b = (await follow({ home: pic, next: prev, known: r.marks.slice(0, 6).map((m) => ({ ...m, t: -m.t })).reverse() })) as { marks?: Mark[]; moves?: Move[] }, early = (b.marks ?? []).filter((m) => -m.t < t0 - (0.5 * step) / likely).map((m) => ({ ...m, t: -m.t })).reverse();
+      if (gone.current) return null; const all = toHand({ film: { ...film, quick: true }, marks: r.marks, early }) as Mark[]; if (all.length > r.marks.length) { r.marks = all; r.moves = [...(b.moves ?? []).map((m) => ({ ...m, t: -m.t })).filter((m) => m.t < t0 - (0.5 * step) / likely && m.t > all[0].t - (0.5 * step) / likely).reverse(), ...r.moves]; }
+    }
+    setFollowing(false); setLive([]);
     if (r.error) return "The camera moved too much to follow it. Rest the phone on something and film the next one.";
     if (r.marks.length < 5) return `It only found the disc in ${r.marks.length} pictures, which is too few. Tap it in more of them, and follow again.`;
     // Slow motion saved as an ordinary film gives itself away here: the flight only fits at the right speed.
     const { slow: more, r: flown } = pace({ ...film, marks: r.marks }, 1, fps < 100 && !twice ? (likely > 1 ? [0.5, 2] : [2, 4, 8]) : []), good = "error" in flown ? r.marks : (flown.marks as Mark[]).map((m) => ({ ...m, t: m.t * more }));
-    return { home: start, slow: likely * more, marks: good.map((m) => ({ t: m.t / more, x: m.x / k, y: m.y / k })), moves: r.moves.map((m) => ({ t: m.t / more, to: [m.to[0], m.to[1], m.to[2] / k, m.to[3] / k] })) } as Path;
+    return { home: start, slow: likely * more, marks: good.map((m) => ({ t: m.t / more, x: m.x / k, y: m.y / k, give: (m.give ?? 0) / k })), moves: r.moves.map((m) => ({ t: m.t / more, to: [m.to[0], m.to[1], m.to[2] / k, m.to[3] / k] })) } as Path;
   };
   /* 3. read: what the throw was */
   const read = async (from: Path, circle: P[] | null): Promise<string> => {
-    const v = vid.current!, film = { size: size.current, zoom: zoomed, away: !feet && zoomed ? away * FT : null, disc, marks: from.marks, ring: circle }, tape = feet ? feet * FT : null, give = walked && feet === walked.feet ? walked.give : 0, m = solve({ ...film, tape, tapeGive: Math.max(0.4, (give * FT) / 1.65) });
+    const v = vid.current!, film = { size: size.current, ...optics, away: !feet && zoomed ? away * FT : null, disc, marks: from.marks, ring: circle }, tape = feet ? feet * FT : null, give = walked && feet === walked.feet ? walked.give : 0, m = solve({ ...film, tape, tapeGive: Math.max(0.4, (give * FT) / 1.65) });
     if ("error" in m) return m.error === "ring" ? "Those taps do not make a circle. Undo, and tap its left and right ends first." : m.error === "above" ? "This was filmed from too high up. Film it from the ground or a few steps up." : "There is too little of the flight to read. Tap the disc in a few more pictures.";
     if (m.speed < 10 || m.speed > 33) return `That reads as ${Math.round(m.speed * MPH)} miles an hour, which is ${m.speed < 10 ? "slower" : "faster"} than any real throw. Check that the dots sit on the disc.`;
     if (feet && m.cost > 9 * m.marks.length) return `That does not look like a throw of ${sayFeet(feet)}. Check that the dots sit on the disc, and check the tape.`;
     // What it saw, drawn on the film: the circle, the disc where it was found, and the flight it worked out.
     await seek(from.home + one * 0.5); const [sx, sy, sw, sh] = size.current, z = Math.min(1, 1280 / sw), c = document.createElement("canvas"); c.width = Math.round(sw * z); c.height = Math.round(sh * z); const g = c.getContext("2d")!, to = ([x, y]: number[]): P => [(x - sx) * z, (y - sy) * z]; g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    const t0 = from.marks[0].t, air = fly({ speed: m.speed, angle: m.angle, tilt: m.tilt, wind: m.wind, height: m.height, disc }).time, line = (m.draw(Array.from({ length: 80 }, (_, i) => t0 + (air * i) / 79)) as number[][]).map(to), u = c.width / 1280; g.lineCap = g.lineJoin = "round";
+    const t0 = from.marks[0].t, air = fly({ speed: m.speed, angle: m.angle, tilt: m.tilt, wind: m.wind, height: m.height, disc }).time, line = (m.draw(Array.from({ length: 80 }, (_, i) => t0 + (air * i) / 79)) as number[][]).map(to), u = c.height > c.width ? c.height / 850 : c.width / 1280; g.lineCap = g.lineJoin = "round";
     for (const [w, col] of [[9, "#0008"], [5, "#ffc930"]] as [number, string][]) { g.lineWidth = w * u; g.strokeStyle = col; g.beginPath(); line.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); const o = m.oval as Oval | null; if (!o) continue; g.lineWidth = (w * u) / 2; g.beginPath(); g.ellipse(...to([o.x, o.y]), o.a * z, o.b * z, o.turn, 0, 7); g.stroke(); }
     for (const p of from.marks.map((q) => to([q.x, q.y]))) { g.beginPath(); g.arc(p[0], p[1], 5 * u, 0, 7); g.fillStyle = "#ff5229"; g.fill(); g.lineWidth = 1.5 * u; g.strokeStyle = "#fff"; g.stroke(); }
     const say = (q: typeof m): Partial<Reading> => ("error" in q ? {} : { speed: q.speed, angle: q.angle, give: q.give, angleGive: q.angleGive, tilt: q.tilt, wind: q.wind, height: q.height });
@@ -211,8 +223,9 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
   const begun = useRef(false); useEffect(() => {
     if (step !== "watch") { begun.current = false; return; } if (!ready || begun.current) return; begun.current = true; setDoing("watch");
     (async () => {
-      let r = await watch(1), found = r.found; for (let slower = 0; !found && r.saw < 0.93 && slower < 2 && !gone.current; slower++) { setDoing("again"); r = await watch((r.rate ?? 1) / 2); found = r.found; }
-      if (gone.current) return; if (!found) { setStep("mark"); setTaps([]); setOops("I could not pick the disc out by myself. Show me where it is and I will do the rest."); show(0); return; } setPart(1); await settle(await chase(found.taps, found.slow, true)); })().catch((e) => { if (gone.current) return; if (e instanceof Shut) { giveUp(e); return; } setFollowing(false); byHand("Something went wrong while looking. Show me where the disc is and I will do the rest."); });
+      let r = await watch(1), found = r.found; const again = async (rate: number) => { if (found || gone.current) return; setDoing("again"); r = await watch(rate); found = r.found; };
+      // A busy device leaves pictures out, or hands one over a moment late with the wrong time on it. Slower helps with the first. One picture at a time cannot go wrong, so that always gets its turn.
+      if (r.saw < 1) await again((r.rate ?? 1) / 2); await again(0); if (gone.current) return; if (!found) { setStep("mark"); setTaps([]); setOops("I could not pick the disc out by myself. Show me where it is and I will do the rest."); show(0); return; } setPart(1); await settle(await chase(found.taps, found.slow, true)); })().catch((e) => { if (gone.current) return; if (e instanceof Shut) { giveUp(e); return; } setFollowing(false); byHand("Something went wrong while looking. Show me where the disc is and I will do the rest."); });
   }, [step, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once each time the film is handed over
   // On a computer a film can be dropped anywhere on the page.
   const open = useRef(pick); useEffect(() => { open.current = pick; });
@@ -244,7 +257,7 @@ export default function Film({ disc, setDisc, away, setAway, done, reopen, hidde
           <input className="big" autoFocus inputMode="text" autoComplete="off" aria-label="Distance in feet and inches" placeholder="118 6" value={text} onChange={(e) => { setText(e.target.value); setOops(""); }} />
           <button type="button" className="plain" onClick={() => setPacing(true)}>Walk it off instead</button>
           <div className="both"><DiscPick disc={disc} set={setDisc} />
-          <fieldset className="picks"><legend>Was the phone zoomed in?</legend>{[[false, "No"], [true, "Yes"]].map(([v, t]) => <label key={String(v)}><input type="radio" name="zoomed" checked={zoomed === v} onChange={() => setZoomed(v as boolean)} />{t}</label>)}</fieldset></div>
+          <fieldset className="picks"><legend>{named ? "The lens, as your film says" : "Which lens, if you know?"}</legend>{GLASS.map(([v, t]) => <label key={v}><input type="radio" name="lens" checked={glass === v} onChange={() => setGlass(v)} />{t}</label>)}</fieldset></div>
           {oops && <p className="oops" role="alert">{oops}</p>}
           <div className="doors" style={{ marginTop: 0 }}><button type="submit" disabled={!text.trim()}>Work it out</button><button type="button" className="plain" onClick={() => start(null)}>I didn&rsquo;t tape it</button></div>
         </form>

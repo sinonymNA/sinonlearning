@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"; import test from "node:test";
 import { FLIGHTS, FT, MPH, best, fly, fromAir, fromTime, noAir, speedFor } from "../../lib/throwlab/flight.mjs";
-import { Finder, curve, judge } from "../../lib/throwlab/find.mjs"; import { apart, doubled, follow, greys, inside } from "../../lib/throwlab/follow.mjs";
+import { Finder, curve, judge, toHand } from "../../lib/throwlab/find.mjs"; import { apart, doubled, follow, greys, inside, move, undo } from "../../lib/throwlab/follow.mjs"; import { lensIn } from "../../lib/throwlab/lens.mjs";
 import { gains, goal, readFeet, sayFeet, tidy, timed, usualTime } from "../../lib/throwlab/plan.mjs";
-import { LENS, RING, oval, pace, read } from "../../lib/throwlab/space.mjs"; import { STRIDE, Steps, learn, measure } from "../../lib/throwlab/walk.mjs";
+import { LENS, RING, lensOf, oval, pace, read } from "../../lib/throwlab/space.mjs"; import { STRIDE, Steps, learn, measure } from "../../lib/throwlab/walk.mjs";
 const near = (a, b, by, say) => assert.ok(Math.abs(a - b) <= by, `${say ?? ""} ${a} should be within ${by} of ${b}`);
 
 test("the best still-air throw at 25 m/s goes as far as the published one", () => near(best({ speed: 25, disc: "men", height: 1.8 }).far, 69.39, 0.4));
@@ -33,11 +33,11 @@ test("a time and a distance that cannot belong together are refused", () => { as
 // A pinhole camera written out separately from the solver's own, so the reading is never checked against its own shortcuts.
 // `way` is which way the throw goes: 0 to the right across the picture, -90 straight away from the camera, 90 straight at it.
 let seed = 5; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }, wob = () => (rnd() + rnd() + rnd() - 1.5) * 2; // about one, either way
-const shoot = ({ speed, angle, away = 8, tall = 1.4, fps = 30, secs = 0.8, way = 0, roll = 0, W = 1920, H = 1080, lens = LENS, rough = 0, tilt = 32, wind = 0 }) => {
+const shoot = ({ speed, angle, away = 8, tall = 1.4, fps = 30, secs = 0.8, way = 0, roll = 0, W = 1920, H = 1080, lens = LENS, rough = 0, tilt = 32, wind = 0, side = 0 }) => {
   const R = (d) => (d * Math.PI) / 180, f = W * lens, e = Math.atan2(tall - 1.6, away), c = Math.cos(R(way)), s = Math.sin(R(way));
   const cam = ([x, y, z]) => { const d = away - y, h = z - tall, deep = d * Math.cos(e) - h * Math.sin(e), up = h * Math.cos(e) + d * Math.sin(e), u = (f * x) / deep, v = (-f * up) / deep; return [W / 2 + u * Math.cos(R(roll)) - v * Math.sin(R(roll)) + wob() * rough, H / 2 + u * Math.sin(R(roll)) + v * Math.cos(R(roll)) + wob() * rough]; };
   const r = RING / 2, path = fly({ speed, angle, tilt, wind, path: true, dt: 0.0005 }).path, at = (a, b, z) => cam([a * c - b * s, a * s + b * c, z]);
-  const marks = Array.from({ length: Math.round(secs * fps) }, (_, i) => { const t = 0.004 + i / fps, [, x, z] = path[Math.round(t / 0.0005)], [px, py] = at(1.15 + x, 0.5, z); return { t, x: px, y: py }; }).filter((m) => m.x > 0 && m.x < W && m.y > 0 && m.y < H);
+  const marks = Array.from({ length: Math.round(secs * fps) }, (_, i) => { const t = 0.004 + i / fps, [, x, z] = path[Math.round(t / 0.0005)], [px, py] = at(1.15 + x, 0.5 + 0.5 * side * t * t, z); return { t, x: px, y: py }; }).filter((m) => m.x > 0 && m.x < W && m.y > 0 && m.y < H);
   return { ring: [[-r, 0, 0], [r, 0, 0], [0, -r, 0], [0, r, 0]].map(cam), marks, size: [0, 0, W, H] };
 };
 
@@ -54,6 +54,32 @@ test("a known distance to the circle gives the phone's lens away, and a taped th
   const taped = read({ ...s, tape: fly({ speed: 20, angle: 36, tilt: 32 }).far }); assert.ok(taped.give < blind.give / 2); near(taped.speed, 20, 0.8);
 });
 test("one mark on a passing bird does not move the answer", () => { const s = shoot({ speed: 20, angle: 36, way: -60 }), marks = s.marks.map((m, i) => (i === 9 ? { ...m, x: m.x - 60, y: m.y + 40 } : m)), m = read({ ...s, marks }); near(m.speed, read(s).speed, 0.3); assert.equal(m.marks.length, marks.length - 1); });
+test("a banked disc that drifts sideways, on the wide lens, still lands inside the stated give nine times in ten, with the circle or with the tape", () => {
+  const n = 24, got = { circle: 0, taped: 0, angle: 0 }; for (let i = 0; i < n; i++) {
+    const o = { speed: 16 + 6 * rnd(), angle: 36 + 4 * wob(), tilt: 32 + 7 * wob(), wind: 1.5 * wob() }, way = [-90, -70, -45][i % 3] + 6 * wob(), s = shoot({ ...o, way, side: 1.2 * wob(), away: 4 + 3 * rnd(), secs: 1.4, W: 1080, H: 1920, lens: (lensOf(13) * 1920 * (1 + 0.05 * wob())) / 1080, rough: 1.2 });
+    const a = read({ ...s, lens: lensOf(13) }), b = read({ ...s, lens: lensOf(13), ring: null, tape: fly(o).far }); got.circle += Math.abs(a.speed - o.speed) <= a.give; got.taped += Math.abs(b.speed - o.speed) <= b.give; got.angle += Math.abs(b.angle - o.angle) <= b.angleGive;
+  }
+  for (const k of Object.keys(got)) assert.ok(got[k] >= n * 0.87, `${k} ${got[k]} of ${n}`);
+});
+test("when nobody says which lens it was, the answer is wide enough for both, nine times in ten", () => {
+  const n = 24, got = { speed: 0, angle: 0, told: 0, untold: 0 }; for (let i = 0; i < n; i++) {
+    const mm = i % 2 ? 13 : 26, o = { speed: 16 + 6 * rnd(), angle: 36 + 4 * wob(), tilt: 32 + 7 * wob(), wind: 1.5 * wob() }, way = [-80, -60, -35][i % 3] + 6 * wob(), s = { ...shoot({ ...o, way, side: 0.9 * wob(), away: mm === 13 ? 4 + 3 * rnd() : 6 + 5 * rnd(), secs: 1.3, W: 1080, H: 1920, lens: (lensOf(mm) * 1920 * (1 + 0.05 * wob())) / 1080, rough: 1 }), ring: null, tape: fly(o).far };
+    const r = read(s), t = read({ ...s, lens: lensOf(mm) }); got.speed += Math.abs(r.speed - o.speed) <= r.give; got.angle += Math.abs(r.angle - o.angle) <= r.angleGive; got.told += t.angleGive; got.untold += r.angleGive;
+  }
+  for (const k of ["speed", "angle"]) assert.ok(got[k] >= n * 0.87, `${k} ${got[k]} of ${n}`); assert.ok(got.told < got.untold, "knowing the lens makes the angle surer"); assert.equal(lensOf(26), LENS); assert.equal(lensOf(0), null); assert.equal(lensOf(NaN), null);
+});
+
+// A film's list of contents, made by hand the way an iPhone writes it: boxes in boxes, with the lens in one list and the place it was filmed in another.
+const bytes = (...l) => l.flatMap((v) => (typeof v === "string" ? [...v].map((c) => c.charCodeAt(0)) : Array.isArray(v) ? v : [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255])), box = (name, ...inside) => { const b = bytes(...inside); return bytes(b.length + 8, name, b); };
+const facts = (pairs, old = true) => box("meta", ...(old ? [] : [0]), box("hdlr", 0, 0, "mdta", 0, 0, 0), box("keys", 0, pairs.length, ...pairs.map(([k]) => box("mdta", k))), box("ilst", ...pairs.map(([, kind, v], i) => { const d = box("data", kind, 0, v); return bytes(d.length + 8, i + 1, d); })));
+const LENSKEY = "com.apple.quicktime.camera.focal_length.35mm_equivalent", PLACE = ["com.apple.quicktime.location.ISO6709", 1, "+12.3456-065.4321/"];
+test("the lens is read from the film itself, quickly, and nothing else is", async () => {
+  const ask = async (film) => { const b = Uint8Array.from(film), seen = []; const mm = await lensIn(b.length, async (from, to) => { seen.push(to - from); return b.slice(from, to).buffer; }); return [mm, seen.reduce((x, y) => x + y, 0), b.length]; }, start = box("ftyp", "qt  ", 0), body = box("mdat", new Array(60000).fill(7));
+  const film = (lens, old) => [...start, ...body, ...box("moov", box("mvhd", 0, 0), box("trak", box("tkhd", 0), facts([["com.apple.quicktime.camera.lens_model", 1, "some lens"], [LENSKEY, ...lens]], old)), facts([PLACE], old))];
+  for (const [lens, mm] of [[[21, 13], 13], [[21, [26]], 26], [[1, "77"], 77], [[23, [0x41, 0x50, 0, 0]], 13], [[21, 0], null], [[21, 9999], null]]) for (const old of [true, false]) { const [got, read, all] = await ask(film(lens, old)); assert.equal(got, mm, JSON.stringify(lens)); assert.ok(read < all / 50, `${read} of ${all}`); }
+  assert.equal((await ask([...start, ...box("moov", facts([PLACE])), ...body]))[0], null, "a film that says where it was made, and not its lens, says nothing"); assert.equal((await ask(film([21, 13]).slice(0, -40)))[0] ?? 13, 13);
+  for (const odd of [[], [1, 2, 3], new Array(400).fill(0), new Array(400).fill(255), bytes(0x1a45dfa3, new Array(100).fill(9)), film([21, 13]).slice(0, 60300)]) assert.equal((await ask(odd))[0], null); assert.equal(await lensIn(100, () => Promise.reject(new Error("no"))), null);
+});
 test("a film that cannot be read says why", () => {
   const s = shoot({ speed: 19, angle: 36 }); assert.equal(read({ ...s, ring: [[1, 1], [2, 1], [1, 0], [1, 2]] }).error, "ring"); assert.equal(read({ ...s, marks: s.marks.slice(0, 1) }).error, "marks");
   assert.equal(read({ ...s, ring: [[0, 100], [200, 100], [100, 0], [100, 200]] }).error, "above"); near(oval([[0, 0], [30, 40], [15, 10], [15, 30]]).a, 25, 1e-9);
@@ -100,6 +126,29 @@ const chase = async ({ post, shake = 0, twice = false, zoom = 0, n = 26 }) => {
 test("two taps, and the disc is followed: past a post, with a shaking hand, and with every picture shown twice", async () => {
   for (const o of [{}, { post: 300 }, { shake: 9 }, { twice: true, n: 20 }]) { const r = await chase(o), say = JSON.stringify(o); assert.ok(!r.error, say); assert.ok(r.marks.length >= (o.n ?? 26) - 4, `${say} found ${r.marks.length}`); assert.ok(Math.max(...r.off) < 1.2, `${say} off by ${Math.max(...r.off)}`); }
 });
+// Filmed through a cage, in the hand: the net hangs a step away and sways, the ground slides twice as far as the trees, and the disc comes out of the net and is gone against the sky.
+const cage = ({ n = 44, first = 8 } = {}) => {
+  const W = 480, H = 640, o = { speed: 20, angle: 40 }, s = shoot({ ...o, way: -55, W, H, lens: (lensOf(13) * H) / W, away: 5, secs: 1.3 }), hand = (i) => [0.22 * i + 1.2 * Math.sin(i * 0.3), 0.8 * Math.sin(i * 0.23)]; // about as far as a real one drifted
+  const own = (i) => { const m = s.marks[i - first], [x, y] = hand(i); return m && { x: m.x - x, y: m.y - y }; };
+  const draw = (i) => {
+    const d = new Uint8ClampedArray(W * H * 4), [hx, hy] = hand(i), m = own(i), far = 1 + 2 * ((i - first) / 30), q = i * 0.42; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const deep = y > 345 ? 1 + (y - 345) / 150 : 1, X = Math.max(0, Math.min(898, x + 90 + hx * deep)), Y = Math.max(0, Math.min(598, y * 0.8 + 20 + hy * deep)), a = X | 0, b = Y | 0, k = b * 900 + a, u = X - a, v = Y - b, w = (wood[k] * (1 - u) + wood[k + 1] * u) * (1 - v) + (wood[k + 900] * (1 - u) + wood[k + 901] * u) * v; let c = y + hy < 285 ? 205 + w * 0.1 : w;
+      if (m && ((x - m.x) / 8) ** 2 + ((y - m.y) / 5) ** 2 < 1 / far ** 2) c = 235 - (y + hy < 285 ? 140 : 0); if (i < first + 1 && ((x - 210 - 45 * Math.cos(q) + hx) / 6) ** 2 + ((y - 330 - 14 * Math.sin(q) + hy) / 5) ** 2 < 1) c = 225;
+      const sx = x + 2.1 * hx + 1.2 * Math.sin(i * 0.11 + y * 0.011), sy = y + 2.1 * hy + Math.cos(i * 0.09 + x * 0.013), line = Math.min(Math.abs((((sx + 0.3 * sy) % 34) + 34) % 34 - 17), Math.abs((((sy - 0.35 * sx) % 38) + 38) % 38 - 19)); if (line < 1) c = 40 + c * 0.25 * line;
+      const p = (y * W + x) * 4; d[p] = d[p + 1] = d[p + 2] = c + 3 * (((x * 7919 + y * 104729 + i * 1299709) % 97) / 97 - 0.5); d[p + 3] = 255;
+    } return { t: i / 30, w: W, h: H, data: d };
+  };
+  return { draw, n, first, size: s.size, tape: fly({ ...o, tilt: 32 }).far, lens: lensOf(13), truth: (i, home) => { const m = s.marks[i - first], [x, y] = hand(home); return m && [m.x - x, m.y - y]; } };
+};
+test("filmed through a cage net that sways, with the phone drifting in the hand, the disc is found, followed and traced back to the hand", async () => {
+  const c = cage(), pics = Array.from({ length: c.n }, (_, i) => c.draw(i)), f = new Finder(), film = { size: c.size, tape: c.tape, lens: c.lens }; for (const p of pics) f.add(p.t, greys(p));
+  const g = await judge(f, { wide: 640, ...film }); assert.ok(g?.worth > 8, `worth ${g?.worth}`); const at = Math.round(g.marks[0].t * 30), home = Math.max(at, c.first + 3); assert.ok(at - c.first <= 4, `found from picture ${at}`);
+  let i = home; const start = [home, home + 1].map((k) => { const [x, y] = c.truth(k, k); return { t: k / 30, x, y }; }), r = await follow({ home: pics[home], next: async () => pics[i++] ?? null, marks: start }); assert.ok(!r.error, r.error); assert.ok(r.marks.length > 16, `followed for ${r.marks.length}`);
+  let j = home + 3; const back = await follow({ home: pics[home], known: r.marks.slice(0, 6).map((m) => ({ ...m, t: -m.t })).reverse(), next: async () => { const p = j >= 0 ? pics[j--] : null; return p && { ...p, t: -p.t }; } }), early = back.marks.filter((m) => -m.t < home / 30 - 0.01).map((m) => ({ ...m, t: -m.t })).reverse(), all = toHand({ film, marks: r.marks, early });
+  assert.ok(Math.abs(Math.round(all[0].t * 30) - c.first) <= 1, `traced back to ${Math.round(all[0].t * 30)}, let go at ${c.first}`); const moves = [...back.moves.map((m) => ({ ...m, t: -m.t })), ...r.moves];
+  const off = all.map((m) => { const k = Math.round(m.t * 30), q = c.truth(k, k), [x, y] = move(undo(moves.find((v) => Math.abs(v.t - m.t) < 0.01).to), [m.x, m.y]); return q ? Math.hypot(x - q[0], y - q[1]) : 99; }); assert.ok(off.filter((d) => d < 3).length >= 0.85 * off.length, off.map((d) => d.toFixed(1)).join(" "));
+  const m = read({ ...film, marks: all }); near(m.speed, 20, 0.8); near(m.angle, 40, m.angleGive);
+});
 test("a camera that zooms is refused, never guessed at", async () => assert.equal((await chase({ zoom: 0.25 })).error, "moved"));
 test("black bars and doubled pictures are noticed, and a dark corner is not a bar", () => {
   const p = paint(0, null); assert.deepEqual(inside(p), [0, 0, W, H]); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 60 || x >= W - 60) p.data.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 3); assert.deepEqual(inside(p), [60, 0, W - 120, H]);
@@ -137,6 +186,10 @@ test("a disc that a post hides for a moment is still traced back to the hand, wi
     const f = new Finder(); let lost = 0; for (let i = -12; i < s.marks.length; i++) { const m = s.marks[i], a = 1.1 * i, arm = spot(420 + 60 * Math.cos(a), 300 + 18 * Math.sin(a), 90); if (i > 1 && (i > 7 || !lost) && r() < 0.15) { lost++; continue; } f.notes.push({ t: 1 + i / 30, to: [1, 0, 0, 0], spots: [arm, spot(900 * r(), 500 * r(), 15), ...(m && i !== 5 && i !== 6 ? [spot(m.x + (i === 7 ? 3 : 0.6 * (r() - 0.5)), m.y + (i === 7 ? 3 : 0.6 * (r() - 0.5)))] : [])] }); }
     const g = await judge(f, { wide: W, size: s.size, tape }); assert.ok(g?.worth > 8, `worth ${g?.worth}`); assert.ok(Math.round((g.marks[0].t - 1) * 30) <= 1, `try ${go} starts at ${Math.round((g.marks[0].t - 1) * 30)}`);
   }
+});
+test("a quick throw across the picture, seen eight times and once half behind a post, is still believed", async () => {
+  const W = 960, s = shoot({ speed: 20, angle: 36, way: 0, W, H: 540, secs: 0.27 }), f = new Finder(); for (let i = -12; i < 14; i++) { const m = s.marks[i], half = i === 4; f.notes.push({ t: 1 + i / 30, to: [1, 0, 0, 0], spots: [{ x: 300 + 60 * Math.cos(i), y: 330 + 18 * Math.sin(i), n: 300, top: 120 }, ...(m ? [{ x: m.x + (half ? 4 : 0), y: m.y, n: half ? 140 : 210, top: 150 }] : [])] }); }
+  const g = await judge(f, { wide: W, size: s.size, tape: fly({ speed: 20, angle: 36, tilt: 32 }).far }); assert.ok(s.marks.length <= 8 && g?.marks.length >= 6 && g.worth > 10, `worth ${g?.worth} from ${g?.marks.length}`);
 });
 test("a film with no throw in it is not given one", async () => { const { r } = await movie({ throwIt: false }); assert.ok(!r || r.worth < 8, `worth ${r?.worth}`); });
 test("a curve through places says where they go next", () => { const f = curve([0, 1, 2, 3, 4].map((t) => ({ t, x: 5 * t, y: 100 - 20 * t + 2 * t * t }))); near(f.at(6)[0], 30, 1e-6); near(f.at(6)[1], 52, 1e-6); near(f.off, 0, 1e-6); });

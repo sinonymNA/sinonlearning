@@ -10,6 +10,7 @@ How fast did a discus leave the hand, and what would send it further? Everything
 | `lib/throwlab/space.mjs` | Reading a release off a film taken from any side. Pure: it is given points and never sees a picture. |
 | `lib/throwlab/follow.mjs` | Following the disc from picture to picture, and steadying a hand-held camera. Pure: plain arrays of dots in, places out. |
 | `lib/throwlab/find.mjs` | Finding the throw in a whole film with nobody pointing at it. Pure. |
+| `lib/throwlab/lens.mjs` | Which lens a film was shot with, read from the film's own notes. Pure: it is handed a way to fetch bytes. |
 | `lib/throwlab/walk.mjs` | Measuring by walking: steps, GPS, and what is known of this person's step. Pure: it is handed readings. |
 | `lib/throwlab/plan.mjs` | What a reading means: how sure it is, what would add feet, what a goal asks for. Also reads typed distances and tidies the store. |
 | `components/throwlab/` | The pages. `stage.js` is the front door's 3D objects (from `docs/ui-style/sample.html`); the tools behind the door hold still. |
@@ -41,11 +42,18 @@ A film that breaks partway goes back to picking with a reason (`giveUp`). Listen
 
 ### How the throw is found (`find.mjs`)
 
-It looks for blobs that are in this picture and not in the ones a tenth of a second before and after. Every pair of blobs that could be the first two of a throw starts a path. Each path is then solved as a real flight, and the one that is flown best, over the most pictures and across the most of the frame, is the throw. That is what tells a disc from an arm, a foot or a bird: only a disc obeys the flight sums.
+It looks for blobs that are in this picture and not in the ones a tenth of a second before and after. Every pair of blobs that could be the first two of a throw starts a path. Paths are first ranked by how unlikely it is that stray specks would line up that well (`rate`): behind a net there are specks everywhere, so a near miss means little once and a great deal twenty times running. Each good path is then solved as a real flight, and the one that is flown best, over the most pictures and across the most of the frame, is the throw. That is what tells a disc from an arm, a foot or a bird: only a disc obeys the flight sums.
 
-`worth` is how sure it is, and the page believes nothing under 8 (`SURE`). In the real film the throw scores 23, and 12 or more with one picture in ten missing. With the throw cut out of that film, the best of everything else scored 3 with a distance and 6.5 without one. When nothing reaches 8, it says so and asks for two taps on the disc.
+`worth` is how sure it is, and the page believes nothing under 8 (`SURE`). The two real throws score 26 and 12 to 20. With the throw cut out of those films, the best of everything else scored 4, whatever distance was typed, and 6 with a third of the pictures missing. When nothing reaches 8 it looks again slower, then one picture at a time, and only then says so and asks for two taps on the disc.
 
-Things that went wrong and are now handled, each with a test: the arm's swing runs straight into the flight (so no path may swallow another); a cage post hides the disc for a moment (it looks past the post, back to the hand, and joins two pieces only when both are flown as one throw with no more than one place left unexplained); a busy device skips pictures while playing (it goes back over the first half second one picture at a time, or plays the film again slower); slow motion saved as an ordinary film (the flight only fits at the right speed, `pace`).
+Things that went wrong and are now handled, each with a test:
+
+- The arm's swing runs straight into the flight, so no path may swallow another.
+- A cage post hides the disc for a moment. It looks past the post, back to the hand, and joins two pieces only when both are flown as one throw with no more than one place left unexplained.
+- Half behind a post, the middle of what shows is not the middle of the disc. A blob that is suddenly smaller than its neighbours counts as a rougher place (`hid`).
+- A busy device leaves pictures out, or hands one over late with the wrong time on it. It goes back over the first half second one picture at a time, or watches the whole film again.
+- Slow motion saved as an ordinary film: the flight only fits at the right speed (`pace`).
+- **A film in the hand, through a cage net, on the 0.5× lens.** Four specks of net once outscored twenty pictures of flight, the swaying net read as "the camera moved too much", and the lens was taken for the ordinary one. See the next part.
 
 ### How a film is read (`space.mjs`, `follow.mjs`)
 
@@ -53,9 +61,15 @@ Things that went wrong and are now handled, each with a test: the arm's swing ru
 
 It assumes the disc leaves on the right hand side, loosely, because nine throwers in ten use the right hand. With a distance this makes no difference. With only the circle, from the side, a left hander's speed can lean by up to about 2 m/s, which is inside the stated give.
 
-`follow` compares each picture with the one three before and three after; while the disc is hidden it asks the solver where it should come out; what it finds after a gap must fit the same flight or is thrown away. A screen recording shows every picture twice and has black bars, and both are noticed (`doubled`, `inside`), because either one would spoil the answer.
+**The lens** matters more than anything else about the camera. A throw filmed on the 0.5× lens and read as if it were 1× comes out up to twenty degrees too flat, with the speed nearly right. An iPhone writes the lens into the film, so `lensIn` reads it from there: it steps from box to box, fetches only the list of contents, and picks out that one number. The same list can hold where the film was made, which is never read. When the film does not say (a screen recording, some phones), the page asks, with nothing chosen beforehand. When nobody answers either, a taped throw is read with each lens it could have been, the likeliest gives the answer, and the give is wide enough for the others (`once`).
 
-The one question left about the film is whether the phone was zoomed in. Undeclared zoom from behind gives a wrong angle that sounds sure of itself, so it stays.
+**The disc can drift sideways.** It leaves the hand banked a little, so part of the lift pushes it across. From behind, over two seconds, a flight that was not allowed to drift read as 57 degrees and sure of it. `SIDE` allows about one metre a second, every second.
+
+**The start matters.** Beginning three pictures late moves the angle by about five degrees, so after following forwards the page follows backwards from the first place it was sure of (`known`), and `toHand` keeps the earlier places for as long as the same flight explains them.
+
+**A phone in the hand** slides, and then near things (the net, the ground) slide further than far ones. `follow` keeps two holds on the view (`Hold`): one on everything, for seeing the disc, and one on the band where the trees and the horizon are, for saying where it is. Each hold stays with whichever corners it has been going by (`trust`), and takes a fresh grip when fewer than half still agree. What is left over counts against the later places: each one carries a `give` of a quarter of how far the view has slid. Without that, made-up cage films read 4 or 5 degrees low, and outside the stated range one time in four. With it, sixteen out of sixteen were inside, and 2 degrees off as a rule. Resting the phone on something still gives a surer angle.
+
+`follow` compares each picture with the one three before and three after; while the disc is hidden it asks the solver where it should come out; what it finds after a gap must fit the same flight or is thrown away. A screen recording shows every picture twice and has black bars, and both are noticed (`doubled`, `inside`), because either one would spoil the answer.
 
 ### Walking it (`walk.mjs`)
 
@@ -82,6 +96,7 @@ Only the length of the step is kept, never where anyone was. iPhones ask for mot
 | An old clip with 69.40 m printed on it, 320 dots wide, two pictures | about 24 to 25 m/s for that distance | 24.4 m/s, give or take 1.9 |
 | Films made from a known throw, handed to the page in a browser with the distance and nothing else: from behind, from the side by hand, a screen recording on a phone, slow motion | 44.7 mph, 36 degrees | 45 mph in all four, 34 to 37 degrees, slow motion noticed |
 | **A real throw, filmed on a phone from about 27 ft behind the thrower** | **169 ft on the tape** | **145 ft, give or take 19, said before the distance was known. With the circle alone the page now says 150, give or take 32. Given the film and the 169, with no taps: 49 mph at 35 degrees, give or take 1 and 8. With the circle too: 48 mph at 35 degrees, give or take 1 and 3** |
+| **A second real throw, through a cage net, in the hand, on the 0.5× lens** | **the tape is not known to us yet** | **Said beforehand, with the circle alone: 121 ft, give or take 18, at 41 mph and 39 degrees, the phone 13 ft from the circle and 4 ft up. The answer hardly changes with the first 0.8, 1.2 or 2 seconds of the flight.** |
 
 **The old clip is one throw and a rough one.** Its reading depends on the pictures being 1/30 s apart. The file says 25 a second, but every fifth gap is about 1.7 times as long, both in how much the picture changes and in how far the camera's view moves, which is what dropping one picture in six from a 30-a-second film does. Taken as 25 a second it would read 20.4 m/s. The clip was used for private checking and is not in the repository.
 
@@ -89,7 +104,7 @@ Only the length of the step is kept, never where anyone was. iPhones ask for mot
 
 **In Safari's engine** (WebKitGTK, driven from here): the made-up films from behind and in slow motion with playing blocked until a button is pressed, and the screen recording, all read 45 mph and 34 to 36 degrees. The real film opens there after `repack`, but that Linux build cannot jump about in large local files, so it was not read to the end.
 
-**Not yet checked:** a second real throw, a real film from the side, a real walk, and the page on a real phone.
+**Not yet checked:** the second throw against its tape, a real film from the side, a real walk, and the page on a real phone.
 
 ## What the numbers say about 120 ft to 170 ft
 
@@ -110,4 +125,4 @@ With a 1.6 kg disc: 41 mph to 49 mph. One mile an hour is worth about 6 ft. A cl
 
 ## Checks
 
-`node --test arcade-server/tests/throwlab.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,open,taps,walk,throws,fit,desk,lights,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throw must still be believed, and a film with no throw must still get none.
+`node --test arcade-server/tests/throwlab.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,cage,open,taps,walk,throws,fit,desk,lights,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throws must still be believed, and a film with no throw must still get none. Run the parts two at a time at most: the front door's 3D page times out on a crowded machine. A type check is only worth something with the dev server stopped (its generated files can stop the checker early); `npm run build` always is.
