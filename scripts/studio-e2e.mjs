@@ -230,7 +230,7 @@ const tests = {
     await tool(page, 'Add')
     await button(page, 'Add Map scene').click()
     await page.getByLabel('Go to').fill('Osaka')
-    await page.getByRole('button', { name: /^Osaka/ }).click()
+    await page.getByRole('button', { name: /^Osaka City/ }).click()
     let map = (await board(page)).scenes[1]
     assert.deepEqual(map.pins.map((p) => p.label), ['Osaka'])
     await page.waitForTimeout(400)

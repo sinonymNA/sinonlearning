@@ -11,6 +11,7 @@ import { acts, lookIds, tablePartSchema, type Act, type LookId, type TableGround
 import { folkIds, things, type FolkId } from "../table/things";
 import { CheckField, ChoiceField, NumberField, Section, SelectField, TextField } from "./fields";
 import { countryList, PlaceFinder } from "./forms";
+import { placeNamed } from "../places";
 import { savedHost } from "../host";
 import { OwnThing, ThingField } from "./Maker";
 import { useStudio } from "./store";
@@ -86,7 +87,7 @@ export function TableForm({ scene }: { scene: SceneOf<"tabletop"> }) {
             return (
               <div key={i} className="space-y-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5">
                 <div className="flex items-end gap-2">
-                  <TextField label={i ? `Stop ${i + 1}` : "Sets out from"} value={p.label} onChange={(label) => part(i, { label }, "l")} />
+                  <TextField label={i ? `Stop ${i + 1}` : "Sets out from"} value={p.label} onChange={(label) => { const known = placeNamed(label, countryList())?.coords; part(i, known ? { label, coords: known } : { label }, "l"); }} />
                   <button type="button" aria-label={`Remove ${p.label || `stop ${i + 1}`}`} className={small} onClick={() => set({ parts: parts.filter((_, k) => k !== i) })}><Trash2 aria-hidden size={14} /></button>
                 </div>
                 {!at && p.label.trim() && <p className="text-[12px] font-bold leading-snug text-[var(--act-ink)]">“{p.label}” is not on my list of places, so it is left out until you say where it is.</p>}

@@ -46,7 +46,7 @@ const realms: [names: string, snaps: Snap[]][] = [
   ["prussia,kingdom of prussia", [[1800, "Brandenburg, Germany|Berlin, Germany"]]],
   ["napoleonic empire,napoleon's empire,french empire,napoleonic france", [[1812, "France|Belgium|Netherlands|Italy|Spain|Switzerland"]]],
   ["british india,british raj,the raj", [[1850, "India|Pakistan|Bangladesh"]]],
-  ["japanese empire,empire of japan,imperial japan", [[1910, "Japan|South Korea|North Korea|Taiwan"], [1942, "Japan|South Korea|North Korea|Taiwan|Philippines|Malaysia|Indonesia|Myanmar|Vietnam|Laos|Cambodia|Singapore"]]],
+  ["japanese empire,empire of japan,imperial japan", [[1868, "Japan"], [1895, "Japan|Taiwan"], [1910, "Japan|Taiwan|South Korea|North Korea"], [1932, "Japan|Taiwan|South Korea|North Korea|Heilongjiang, China|Jilin, China|Liaoning, China"], [1942, "Japan|Taiwan|South Korea|North Korea|Heilongjiang, China|Jilin, China|Liaoning, China|Hebei, China|Shandong, China|Jiangsu, China|Philippines|Malaysia|Indonesia|Myanmar|Vietnam|Laos|Cambodia|Singapore"]]],
   ["thirteen colonies,13 colonies,the thirteen colonies", [[1770, ["Massachusetts", "New Hampshire", "Rhode Island", "Connecticut", "New York", "New Jersey", "Pennsylvania", "Delaware", "Maryland", "Virginia", "North Carolina", "South Carolina", "Georgia"].map((x) => `${x}, United States of America`).join("|")]]],
   ["confederacy,confederate states,confederate states of america,the confederacy", [[1861, ["Virginia", "North Carolina", "South Carolina", "Georgia", "Florida", "Alabama", "Mississippi", "Louisiana", "Texas", "Arkansas", "Tennessee"].map((x) => `${x}, United States of America`).join("|")]]],
   // Parts of the world that go by one name.
@@ -59,7 +59,7 @@ const index = new Map(realms.flatMap(([names, snaps]) => names.split(",").map((n
 export function realm(name: string, year?: number): string[] | null {
   const snaps = index.get(key(name));
   if (!snaps) return null;
-  const at = year === undefined ? (snaps.length > 1 ? snaps.reduce((a, b) => (b[1].length > a[1].length ? b : a)) : snaps[0]) : (snaps.findLast((s) => s[0] <= year + 5) ?? snaps[0]);
+  const at = year === undefined ? (snaps.length > 1 ? snaps.reduce((a, b) => (b[1].length > a[1].length ? b : a)) : snaps[0]) : (snaps.findLast((s) => s[0] <= year + (year < 1800 ? 5 : 0)) ?? snaps[0]);
   return at[1].split("|");
 }
 // The years at which its land changed, between two others.

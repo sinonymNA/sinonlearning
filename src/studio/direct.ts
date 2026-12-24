@@ -5,9 +5,9 @@
 // battles that can be followed. `inNames` runs on the raw answer, `staged` on
 // the finished storyboard once the world's coastlines are there. What somebody
 // placed by hand is left alone. Pure; tested in studioDirect.test.mjs.
-import { landIds, landNames, plain, unknown, type Lands, type LonLat } from "./lands.ts";
+import { landAt, landIds, landNames, plain, unknown, type Lands, type LonLat } from "./lands.ts";
 import { muster } from "./muster.ts";
-import { countryAliases, placeNamed, placesIn, type CountryInfo } from "./places.ts";
+import { countryAliases, onlyPlace, placeNamed, placesIn, type CountryInfo } from "./places.ts";
 import { realm, turnsOf } from "./realms.ts";
 import { HIDDEN, mapArrival } from "./clock.ts";
 import type { Area, Scene, SceneOf, Storyboard } from "./schema.ts";
@@ -16,7 +16,7 @@ import { seaWays } from "./table/chart.ts";
 import { isNote, todoIn } from "./type.ts";
 
 type Raw = Record<string, unknown>;
-export type World = { countries: CountryInfo[]; land?: number[][][][]; lands?: Lands };
+export type World = { countries: CountryInfo[]; land?: number[][][][]; lands?: Lands; places?: Record<string, LonLat> }; // places: looked up on the way, by name
 const isRaw = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 const some = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
@@ -42,21 +42,34 @@ function pictures(v: unknown, deep = false): void {
 }
 
 // --- Names ------------------------------------------------------------------
-type Gazette = (v: unknown) => LonLat | null;
-function gazette(places: Map<string, LonLat>, countries: CountryInfo[]): Gazette {
-  const known = (name: string): LonLat | null => {
-    const near = name.replace(/\s*[,(].*$/, "").trim(), there = (n: string) => places.get(plain(n)) ?? placeNamed(n, countries)?.coords ?? null;
-    return there(name) ?? (near && near !== name ? there(near) : null) ?? there(name.replace(/^the /i, ""));
+type Gazette = ((v: unknown) => LonLat | null) & { lost: Set<string> };
+function gazette(places: Map<string, LonLat>, { countries, lands }: World, around: LonLat[]): Gazette {
+  const lost = new Set<string>(), had = new Map<string, LonLat | null>();
+  // A region is where its land is: Manchuria has no dot, and Bavaria is no city.
+  const region = (n: string): LonLat | null => { const ids = lands ? landIds(lands, tidyNames(lands, [n])) : []; return ids.length && ids.length < 60 ? reach(lands!.shapeOf(ids).points as LonLat[]).mid : null; };
+  const find = (name: string): LonLat | null => {
+    const near = name.replace(/\s*[,(].*$/, "").trim(), core = near.replace(/^(the|port of|city of|harbou?r of|near|outside) /i, "").replace(/ (harbou?r|port|city|area|region|perimeter|coast|front)$/i, "");
+    const there = (n: string) => places.get(plain(n)) ?? placeNamed(n, countries, around)?.coords ?? region(n);
+    for (const n of new Set([name, near, core])) { const at = n ? there(n) : null; if (at) return at; }
+    return null;
   };
-  return (v) => {
+  const known = (name: string): LonLat | null => {
+    if (!name.trim()) return null;
+    if (!had.has(name)) had.set(name, find(name));
+    const at = had.get(name)!; if (!at) lost.add(name.trim());
+    return at;
+  };
+  return Object.assign((v: unknown): LonLat | null => {
     if (typeof v === "string") return known(v);
     if (isSpot(v)) return v;
     // Latitude first is the usual slip; it shows when the first number is not a latitude's partner.
     if (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number") && Math.abs(v[1]) > 90 && Math.abs(v[0]) <= 90) return [v[1], v[0]];
     if (isRaw(v)) { const c = v.coords ?? v.coordinates; return (isSpot(c) ? c : null) ?? known(text(v.label ?? v.name ?? v.place)); }
     return null;
-  };
+  }, { lost });
 }
+// Every name of a place in the answer, to tell where on Earth the story is.
+const placeNames = (s: Raw): string[] => (s.type === "map" ? [...some(s.pins ?? s.places), ...some(s.routes).filter(isRaw).flatMap((r) => [r.from, r.to, ...some(r.via), ...some(r.stops)]), ...some(s.highlights)] : s.type === "tabletop" && /voyage|journey|sail|travel|route/i.test(text(s.act)) ? some(s.parts ?? s.stops) : []).map((v) => (isRaw(v) ? text(v.country) || nameOf(v) : nameOf(v))).filter(Boolean);
 const nameOf = (v: unknown) => (typeof v === "string" ? v : isRaw(v) ? text(v.label ?? v.name ?? v.place) : "");
 const byWay: [string, RegExp][] = [["ship", /ship|boat|sea|sail|fleet|caravel|junk|galley|navy|dhow/], ["train", /train|rail/], ["plane", /plane|air|flight/], ["truck", /truck|road|car\b/], ["swords", /sword|army|soldier/], ["coins", /coin|money|gold|silver/], ["wheat", /wheat|grain|food/], ["scroll", /scroll|letter|idea|news/]];
 
@@ -116,13 +129,17 @@ function sidesAsRows(s: Raw): void {
   s.rows = some(s.rows).filter(isRaw).map((r) => (words(r.label).some((w) => sides.has(w)) ? { ...r, label: "" } : r));
 }
 
-export function inNames(root: Raw, scenes: Raw[], countries: CountryInfo[]): void {
-  const meta = isRaw(root.meta) ? root.meta : {}, places = new Map<string, LonLat>();
+// Gives back the names of places that nobody knows.
+export function inNames(root: Raw, scenes: Raw[], world: World): string[] {
+  const { countries } = world, meta = isRaw(root.meta) ? root.meta : {}, places = new Map<string, LonLat>();
   for (const [name, c] of Object.entries(isRaw(meta.places) ? meta.places : {})) if (isSpot(c)) places.set(plain(name), c);
   delete meta.places;
   // A place somebody gave coordinates for once is known in every other scene.
   for (const s of scenes) for (const p of some(s.pins)) if (isRaw(p) && isSpot(p.coords) && nameOf(p) && !placeNamed(nameOf(p), countries)) places.set(plain(nameOf(p)), p.coords);
-  const at = gazette(places, countries);
+  for (const [name, c] of Object.entries(world.places ?? {})) if (!places.has(plain(name))) places.set(plain(name), c);
+  // Names that mean one place only say which of several Cambridges is meant.
+  const around = [...new Set(scenes.flatMap(placeNames))].flatMap((n): LonLat[] => { const p = places.get(plain(n)) ?? onlyPlace(n, countries)?.coords; return p ? [p] : []; });
+  const at = gazette(places, world, around);
   let shown = 0;
   for (const s of scenes) {
     // One picture scene with several things to look for is several pictures.
@@ -142,7 +159,13 @@ export function inNames(root: Raw, scenes: Raw[], countries: CountryInfo[]): voi
       const c = at(s.coords ?? (text(s.place) || undefined)); if (c) s.coords = c; else delete s.coords;
       muster(s);
     }
+    // Where a stop is goes into the film, so that the table never has to ask.
+    if (s.type === "tabletop" && placeNames(s).length) {
+      const key = s.parts === undefined && s.stops !== undefined ? "stops" : "parts";
+      s[key] = some(s[key]).map((p) => { const part: Raw = isRaw(p) ? p : { label: text(p) }, c = isSpot(part.coords) ? part.coords : at(nameOf(part)); return c ? { ...part, coords: c } : part; });
+    }
   }
+  return [...at.lost];
 }
 
 // --- With the coastlines ----------------------------------------------------
@@ -179,8 +202,10 @@ function reach(points: LonLat[]): { mid: LonLat; across: number; down: number } 
   return { mid: [((((x + 180) % 360) + 360) % 360) - 180, (s + n) / 2], across: e - w, down: n - s };
 }
 
-export function stagedMap(s: MapScene, world: World): MapScene {
-  const lands = world.lands, year = yearSaid(`${s.headline ?? ""} ${s.subtitle ?? ""} ${s.narrationText}`);
+// How far a country reaches, without its far islands.
+const spanOf = (lands: Lands, name: string): number => { const ids = landIds(lands, [name]); if (!ids.length) return Infinity; const { across, down } = reach(lands.shapeOf(ids).points as LonLat[]); return Math.max(across, down); };
+export function stagedMap(s: MapScene, world: World, about?: number): MapScene {
+  const lands = world.lands, year = yearSaid(`${s.headline ?? ""} ${s.subtitle ?? ""} ${s.narrationText}`) ?? about;
   let { areas, highlights, pins } = s;
   if (lands) {
     areas = areas.flatMap((a) => withLand(a, lands) ?? []);
@@ -196,11 +221,26 @@ export function stagedMap(s: MapScene, world: World): MapScene {
     // Nothing to look at: whatever the words name is on the map.
     const named = placesIn(`${s.narrationText} ${s.headline ?? ""}`, world.countries).slice(0, 5);
     pins = named.filter((p) => !p.country).map((p) => ({ label: p.name, coords: p.coords, style: "dot" }));
-    highlights = named.filter((p) => p.country).map((p) => ({ country: p.country!, label: p.name }));
+    highlights = named.filter((p) => p.country).map((p) => ({ country: p.country!, label: p.name, quiet: false }));
+  }
+  if (lands && highlights.length) {
+    // Countries of about the size of the story are part of it: each gets a
+    // colour of its own and the camera takes them in. A far larger one is
+    // only tinted, or China would hide a march through Korea.
+    const places = [...pins.map((p) => p.coords), ...s.routes.flatMap((r) => [r.from, r.to]), ...s.fronts.flatMap((f) => f.points)] as LonLat[], r = places.length > 1 ? reach(places) : null, size = r ? Math.max(12, 3.5 * Math.max(r.across, r.down)) : Infinity, few = highlights.length <= 8;
+    const part = highlights.filter((h) => !h.quiet && few && (r || highlights.length > 1) && spanOf(lands, h.country) <= size), alone1 = highlights.length === 1 && !areas.length;
+    areas = [...areas, ...part.map((h): Area => ({ label: h.label || (alone1 && pins.length ? "" : h.country), lands: [h.country], points: [], steps: [], style: "held", overSea: false, source: "", at: h.at, ...(h.color ? { color: h.color } : {}) }))].slice(0, 24);
+    highlights = highlights.filter((h) => !part.includes(h)).map((h) => (r && spanOf(lands, h.country) > size ? { ...h, quiet: true, label: h.label || h.country } : h));
+  }
+  if (lands && !areas.length && year !== undefined && year >= 1950) {
+    // The ground it happens on: who has not seen this coast before learns where they are.
+    // Only for a time whose borders were today's.
+    const spots = [...pins.map((p) => p.coords), ...s.routes.flatMap((r) => [r.from, r.to])] as LonLat[], homes = [...new Set(spots.flatMap((p) => landAt(lands, p)?.country ?? []))], far = spots.length ? reach(spots) : null;
+    if (far && homes.length <= 3) highlights = [...highlights, ...homes.filter((c) => !highlights.some((h) => h.country === c) && world.countries.some((x) => x.name === c) && spanOf(lands, c) <= Math.max(14, 5 * Math.max(far.across, far.down))).map((c) => ({ country: c, label: c, quiet: true, at: 0 }))];
   }
   // The last place of several, where the story is going, stands out.
   pins = pins.map((p) => (p.style === "dot" && pins.length > 1 && p === pins.at(-1) ? { ...p, style: "burst" } : p));
-  const alone = highlights.length === 1 && !areas.length; // one country, named unless a city in it is
+  const alone = highlights.length === 1 && !highlights[0].quiet && !areas.length; // one country, named unless a city in it is
   highlights = highlights.map((h) => (h.label || (alone && pins.length) ? h : { ...h, label: h.country }));
 
   const routes = s.routes.map((r) => {
@@ -211,12 +251,12 @@ export function stagedMap(s: MapScene, world: World): MapScene {
     return { ...r, via, smooth: true, bend: 0.02, takes: r.takes ?? Math.min(5, Math.max(1.6, s.durationInSeconds * 0.42)) };
   });
   const seen = [...pins.map((p) => p.coords), ...routes.flatMap((r) => [r.from, ...r.via, r.to]), ...s.fronts.flatMap((f) => f.points)] as LonLat[];
-  const countries = highlights.flatMap((h) => world.countries.find((c) => c.name === h.country) ?? []), big = [...seen, ...countries.map((c) => c.center), ...(lands ? areas.flatMap((a) => [a.lands, ...a.steps.map((k) => k.add)].flatMap((n) => { const ids = landIds(lands, n); return ids.length ? lands.shapeOf(ids).points : []; })) : [])];
+  const countries = highlights.filter((h) => !h.quiet).flatMap((h) => world.countries.find((c) => c.name === h.country) ?? []), big = [...seen, ...countries.map((c) => c.center), ...(lands ? areas.flatMap((a) => [a.lands, ...a.steps.map((k) => k.add)].flatMap((n) => { const ids = landIds(lands, n); return ids.length ? lands.shapeOf(ids).points : []; })) : [])];
   if (!big.length) return { ...s, areas, highlights, pins, routes, zoom: Math.min(s.zoom, 1.6) };
   const { mid, across, down } = reach(big), wide = Math.max(across, down * 1.7);
   // One place by itself is shown in its part of the world, not in its own street.
   const single = seen.length <= 1 && !areas.length, projection = wide > 105 ? "naturalEarth1" : s.projection === "orthographic" && wide < 70 ? "orthographic" : "mercator";
-  const near = single ? { camera: "fly" as const, focusCoords: (seen[0] ?? mid) as LonLat, zoom: projection === "orthographic" ? 2.6 : countries.length ? Math.min(6, Math.max(2.2, countries[0].zoom * 0.75)) : 5 } : { camera: "follow" as const, focusCoords: mid, zoom: Math.min(8, Math.max(1.1, 250 / Math.max(20, wide))) };
+  const near = single && !(pins.length === 1 && !countries.length && projection !== "orthographic") ? { camera: "fly" as const, focusCoords: (seen[0] ?? mid) as LonLat, zoom: projection === "orthographic" ? 2.6 : countries.length ? Math.min(6, Math.max(2.2, countries[0].zoom * 0.75)) : 5 } : single ? { camera: "follow" as const, focusCoords: seen[0] ?? mid, zoom: 5 } : { camera: "follow" as const, focusCoords: mid, zoom: Math.min(8, Math.max(1.1, 250 / Math.max(20, wide))) };
   return clearNote({ ...s, ...near, projection, areas, highlights, pins, routes, water: wide < 105, relief: wide < 75, oneHolder: s.oneHolder || areas.length > 1 }, big);
 }
 
@@ -270,5 +310,8 @@ export function paced(given: Scene): Scene {
 }
 
 export function staged(sb: Storyboard, world: World): Storyboard {
-  return { ...sb, scenes: sb.scenes.map((s): Scene => (s.type === "map" ? stagedMap(s, world) : s)) };
+  // The year of the story carries on from scene to scene until another is said.
+  const words = (s: Scene) => `${"kicker" in s ? s.kicker : ""} ${"headline" in s ? s.headline : ""} ${s.narrationText}`, modern = (s: string) => { const m = /\b(1[0-9]{3}|20[0-2][0-9])\b/.exec(s); return m ? Number(m[1]) : undefined; };
+  let year = sb.scenes.map((s) => modern(words(s))).find((y) => y !== undefined);
+  return { ...sb, scenes: sb.scenes.map((s): Scene => { year = modern(words(s)) ?? year; return s.type === "map" ? stagedMap(s, world, year) : s; }) };
 }

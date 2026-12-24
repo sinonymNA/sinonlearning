@@ -111,6 +111,15 @@ function Ship({ w, vessel, color, dark, line, frame, f, going }: { w: number; ve
           <polygon points={pts([[-0.5, -0.15], [-0.4, -0.09], [0.4, -0.09], [0.6, -0.17], [0.42, 0.1], [-0.42, 0.1]])} fill={mix(WOOD, dark, 0.35)} {...s} />
           <polygon points={pts([[-0.44, -0.045], [0.45, -0.045], [0.44, 0.005], [-0.43, 0.005]])} fill={color} {...s} strokeWidth={3} />
         </>
+      ) : vessel === "destroyer" ? (
+        <>
+          <path d={`M${n1(w * 0.06)} ${n1(-w * 0.2)}V${n1(-w * 0.42)}M${n1(w * 0.02)} ${n1(-w * 0.36)}H${n1(w * 0.1)}`} stroke={line} strokeWidth={4.5} strokeLinecap="round" />
+          <polygon points={pts([[0.06, -0.42], [-0.07 + wave, -0.405], [0.06, -0.35]])} fill={color} {...s} strokeWidth={3} />
+          {[-0.1, -0.22].map((x) => <polygon key={x} points={pts([[x - 0.035, -0.12], [x - 0.045, -0.29], [x + 0.025, -0.29], [x + 0.035, -0.12]])} fill={mix(color, dark, 0.45)} {...s} />)}
+          <polygon points={pts([[-0.02, -0.08], [0, -0.24], [0.13, -0.24], [0.17, -0.08]])} fill={mix(color, "#FFFFFF", 0.55)} {...s} />
+          {[[0.28, 1], [-0.36, -1]].map(([x, way]) => <g key={x}><path d={`M${n1(x * w)} ${n1(-w * 0.13)}l${n1(way * w * 0.13)} ${n1(-w * 0.045)}`} stroke={line} strokeWidth={8} strokeLinecap="round" /><polygon points={pts([[x - 0.055, -0.08], [x - 0.04, -0.165], [x + 0.04, -0.165], [x + 0.055, -0.08]])} fill={mix(color, "#FFFFFF", 0.35)} {...s} /></g>)}
+          <polygon points={pts([[-0.52, -0.09], [0.4, -0.09], [0.6, -0.15], [0.46, 0.1], [-0.46, 0.1]])} fill={mix(color, "#8A939A", 0.4)} {...s} />
+        </>
       ) : vessel === "carrier" ? (
         <>
           <path d={`M${n1(w * 0.19)} ${n1(-w * 0.18)}V${n1(-w * 0.34)}`} stroke={line} strokeWidth={4.5} strokeLinecap="round" />

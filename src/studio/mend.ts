@@ -15,7 +15,7 @@ import { themes, type Theme } from "./themes.ts";
 import { tidyBoard } from "./tidy.ts";
 
 type Raw = Record<string, unknown>;
-export type Answer = { ok: true; storyboard: Storyboard; mended: number } | { ok: false; error: string };
+export type Answer = { ok: true; storyboard: Storyboard; mended: number; lost: string[] } | { ok: false; error: string };
 export const CUT_OFF = "The chatbot's answer stops before the end. Ask it to send the file again in two parts, and paste both parts here together.";
 
 // Every whole {…} in a text, however much talk there is around them. `open`
@@ -170,6 +170,7 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   if (!parts.length) return { ok: false, error: "There is no storyboard in that. Copy the chatbot's whole last answer." };
   const scenes = parts.flatMap((p) => p.scenes as unknown[]).filter(isRaw), root: Raw = { ...parts[0], meta: parts.map((p) => p.meta).find(isRaw) ?? {}, scenes };
   // An episode that was made here has names for its scenes, and its own timing.
+  let lost: string[] = [];
   const fresh = !scenes.some((s) => typeof s.id === "string" && s.id);
   scenes.forEach((s, i) => {
     if (s.narrationText === undefined) s.narrationText = s.narration ?? s.voiceover ?? "";
@@ -182,7 +183,7 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   });
   if (fresh) {
     if (!isRaw(root.meta)) root.meta = {};
-    inNames(root, scenes, world.countries);
+    lost = inNames(root, scenes, world);
     // The director adds notes: whatever stands on a scene needs a name before its words can place it.
     scenes.forEach((s) => Array.isArray(s.layers) && s.layers.filter(isRaw).forEach((l, k) => (l.id = `layer-${k + 1}`)));
     pictureLinks(scenes);
@@ -202,10 +203,10 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   }
   const res = parseStoryboard(root);
   if (!res.ok) return { ok: false, error: res.errors[0] };
-  if (!fresh) return { ok: true, storyboard: res.storyboard, mended };
+  if (!fresh) return { ok: true, storyboard: res.storyboard, mended, lost };
   // What the director made has to be a film that opens again.
   const directed = JSON.parse(JSON.stringify(settled(staged(res.storyboard, world), cues))) as Storyboard, sound = storyboardSchema.safeParse(directed);
-  return { ok: true, storyboard: sound.success ? directed : settled(res.storyboard, cues), mended };
+  return { ok: true, storyboard: sound.success ? directed : settled(res.storyboard, cues), mended, lost };
 }
 
 // A close-up would push a note off the edge: the note leaves first, or the

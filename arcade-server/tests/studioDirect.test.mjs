@@ -13,6 +13,7 @@ import { bestOf, pickBest, picturesFor, SURE } from '../../src/studio/commons.ts
 import { readLands, unknown } from '../../src/studio/lands.ts'
 import { dropSearches, linksOf, picturesIn, swapPicture } from '../../src/studio/links.ts'
 import { readAnswer } from '../../src/studio/mend.ts'
+import { cityNamed, learnPlaces, placeNamed } from '../../src/studio/places.ts'
 import { muster } from '../../src/studio/muster.ts'
 import { filmPrompt, promptExample } from '../../src/studio/prompt.ts'
 import { allRealms, realm } from '../../src/studio/realms.ts'
@@ -23,6 +24,7 @@ const topo = createRequire(import.meta.url)('world-atlas/countries-110m.json')
 const lands = readLands(JSON.parse(readFileSync(new URL('../../public/studio/map/lands.json', import.meta.url), 'utf8')))
 const shore = feature(topo, topo.objects.land).features[0]
 const countries = feature(topo, topo.objects.countries).features.map((f) => ({ name: f.properties.name, center: geoCentroid(f), zoom: 5 }))
+learnPlaces(readFileSync(new URL('../../public/studio/map/places.txt', import.meta.url), 'utf8'))
 const world = { countries, land: shore.geometry.coordinates, lands }
 const read = (scenes, meta = {}) => { const r = readAnswer(JSON.stringify({ meta: { title: 'T', ...meta }, scenes }), world); assert.ok(r.ok, r.error); assert.ok(parseStoryboard(structuredClone(r.storyboard)).ok); return r.storyboard }
 
@@ -39,6 +41,42 @@ test('places given by name are found, and everything is in the frame', () => {
   assert.ok(Math.abs(at.Venice[0] - 12.3) < 1 && Math.abs(at.Venice[1] - 45.4) < 1)
   assert.ok(Math.abs(at.Constantinople[0] - 29) < 1 && Math.abs(at.Constantinople[1] - 41) < 1)
   assert.equal(m.camera, 'follow')
+})
+
+test('every city on Earth is known, in any spelling, and what is not known is said', () => {
+  const near = (name, at, around) => { const p = placeNamed(name, countries, around); assert.ok(p && Math.hypot(p.coords[0] - at[0], p.coords[1] - at[1]) < 0.4, `${name} ${p?.coords}`) }
+  // The film about Korea that lost its cities, its routes and its ship.
+  for (const [n, at] of [['Busan', [129.04, 35.1]], ['Pusan', [129.04, 35.1]], ['Incheon', [126.7, 37.46]], ['Inchon', [126.7, 37.46]], ['Daejeon', [127.38, 36.35]], ['Daegu', [128.6, 35.87]], ['Kaesong', [126.55, 37.97]], ['Osan', [127.07, 37.15]], ['Sinuiju', [124.4, 40.1]], ['Yokohama', [139.6, 35.45]], ['Panmunjom', [126.68, 37.96]], ['Chosin Reservoir', [127.25, 40.48]]]) near(n, at)
+  near('Cambridge', [0.12, 52.2]); near('Cambridge', [-71.1, 42.37], [[-71.06, 42.36]])
+  assert.equal(cityNamed('Nowhereville upon Nothing'), null)
+  const r = readAnswer(JSON.stringify({ meta: { title: 'T' }, scenes: [
+    { type: 'map', pins: ['Seoul', 'Busan', 'Grumbleton Pass'], routes: [{ from: 'Seoul', to: 'Busan', by: 'army' }], narrationText: 'In 1950 they had to go south.' },
+    { type: 'tabletop', act: 'voyage', ride: 'ship', parts: [{ label: 'Yokohama' }, { label: 'Busan' }], narrationText: 'Ships brought supplies.' },
+  ] }), world)
+  assert.deepEqual(r.lost, ['Grumbleton Pass'])
+  const [m, t] = r.storyboard.scenes
+  assert.deepEqual(m.pins.map((p) => p.label), ['Seoul', 'Busan']); assert.equal(m.routes.length, 1)
+  assert.ok(m.highlights.some((h) => h.country === 'South Korea' && h.quiet), 'the ground it happens on')
+  assert.ok(t.parts.every((p) => p.coords), 'the table never has to look a place up')
+  const again = readAnswer(JSON.stringify({ meta: { title: 'T' }, scenes: [{ type: 'map', pins: ['Seoul', 'Grumbleton Pass'], narrationText: 'x' }] }), { ...world, places: { 'Grumbleton Pass': [127, 38] } })
+  assert.deepEqual(again.lost, []); assert.equal(again.storyboard.scenes[0].pins.length, 2)
+})
+
+test('two countries are two colours, a giant next door is only tinted, and a year is never early', () => {
+  const [a, b, c] = read([
+    { type: 'map', highlights: ['North Korea', 'South Korea'], pins: ['Seoul'], narrationText: 'Two halves.' },
+    { type: 'map', highlights: ['China'], pins: ['Seoul', 'Pyongyang'], narrationText: 'Up to the border.' },
+    { type: 'map', empires: [{ name: 'Japanese Empire', years: [1895, 1910, 1937] }], narrationText: 'It grew.' },
+  ]).scenes
+  assert.deepEqual(a.areas.map((x) => x.label), ['North Korea', 'South Korea']); assert.equal(a.highlights.length, 0)
+  assert.ok(b.highlights.find((h) => h.country === 'China').quiet)
+  assert.ok(!c.areas[0].lands.some((l) => /Korea/.test(l)), 'Korea was not Japanese in 1895')
+})
+
+test('a badge is not a photograph', () => {
+  const p = (id, title, credit = 'US Army, Public domain') => ({ id, title, thumb: '', full: '', page: '', credit, licence: 'Public domain', aspect: 1.4, width: 1600 })
+  assert.equal(pickBest('Korean DMZ blue buildings', [p('1', 'JSA Korean DMZ buildings shoulder patch'), p('2', 'Blue buildings in the Korean DMZ')]).id, '2')
+  assert.equal(pickBest('Joint Security Area patch', [p('1', 'Joint Security Area patch')]).id, '1')
 })
 
 test('a ship goes round the land and not over it', () => {

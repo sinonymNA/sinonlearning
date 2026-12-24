@@ -42,11 +42,24 @@ async function fromArticles(how: Record<string, string>, signal?: AbortSignal): 
   return pages.flatMap((p) => { const f = free(files.filter((x) => name(x.title) === `File:${name(p.pageimage!)}`))[0]; return f ? [{ ...f, article: p.title }] : []; });
 }
 
+// Where a place is, for a name that is on none of our own lists: an island, a
+// pass, a battlefield. Wikipedia keeps the coordinates of nearly all of them.
+export async function whereIs(names: string[], signal?: AbortSignal): Promise<Record<string, [number, number]>> {
+  const one = async (name: string): Promise<[string, [number, number]][]> => {
+    const pages = (await ask("en.wikipedia", { titles: name, redirects: "1", prop: "coordinates" }, signal).catch(() => [])) as (Page & { coordinates?: { lat: number; lon: number; globe?: string }[] })[];
+    const c = pages.find((p) => p.coordinates?.length)?.coordinates![0];
+    return c && (c.globe ?? "earth") === "earth" ? [[name, [Math.round(c.lon * 100) / 100, Math.round(c.lat * 100) / 100]]] : [];
+  };
+  return Object.fromEntries((await Promise.all(names.slice(0, 16).map(one))).flat());
+}
+
 // A sliver of a long scroll, a page of a book or a tiny scan makes a poor picture.
-const flaw = (p: FreePicture) => (p.aspect && (p.aspect > 5 || p.aspect < 0.25) ? 0.7 : p.aspect && (p.aspect > 2.8 || p.aspect < 0.45) ? 0.15 : 0) + ((p.width ?? 999) < 500 ? 0.2 : 0) + (/\b(logo|icon|book|page|pdf|cover|stamp|sign|plaque|screenshot|map|diagram|flag|seal|grave|statue of liberty|cosplay|gift shop|museum exterior)\b/i.test(p.title) ? 0.25 : 0);
+// An article about a place, a force or an office often opens with its badge.
+const EMBLEM = /\b(patch|insignia|emblem|badge|coat of arms|heraldry|ssi|csib|dui|crest|logo|wordmark|locator map|location map|seal of|flag of|service ribbon)\b/i, SIGN = /\b(flag|seal|arms|map|patch|insignia|emblem|badge|logo|crest)s?\b/i;
+const flaw = (p: FreePicture, asked: string) => (p.aspect && (p.aspect > 5 || p.aspect < 0.25) ? 0.7 : p.aspect && (p.aspect > 2.8 || p.aspect < 0.45) ? 0.15 : 0) + ((p.width ?? 999) < 500 ? 0.2 : 0) + (!SIGN.test(asked) && EMBLEM.test(`${p.title} ${p.credit}`) ? 0.9 : 0) + (/\b(logo|icon|book|page|pdf|cover|stamp|sign|plaque|screenshot|map|diagram|flag|seal|grave|statue of liberty|cosplay|gift shop|museum exterior)\b/i.test(p.title) ? 0.25 : 0);
 export function ranked(words: string, found: FreePicture[]): FreePicture[] {
   // What it is called says more than what is written about it.
-  return found.map((p, i) => ({ ...p, fit: Math.max(fits(words, p.title), fits(words, `${p.title} ${p.about ?? ""}`) * 0.85) - flaw(p) - i * 0.004 })).sort((a, b) => b.fit - a.fit);
+  return found.map((p, i) => ({ ...p, fit: Math.max(fits(words, p.title), fits(words, `${p.title} ${p.about ?? ""}`) * 0.85) - flaw(p, words) - i * 0.004 })).sort((a, b) => b.fit - a.fit);
 }
 // Below this a picture is only something to choose from, and never put in by itself.
 export const SURE = 0.4;
@@ -59,9 +72,9 @@ export async function picturesFor(what: Ask, signal?: AbortSignal, enough = 24):
   let wrong: unknown = null, answered = false;
   const tried = async (f: () => Promise<void>) => { try { await f(); answered = true; } catch (e) { if (signal?.aborted) throw e; wrong = e; } };
   const good = () => [...out.values()].filter((p) => (p.fit ?? 0) >= SURE).length;
-  if (what.article) await tried(async () => add((await fromArticles({ titles: what.article!, redirects: "1" }, signal)).map((p) => ({ ...p, fit: 1.2 - flaw(p) }))));
+  if (what.article) await tried(async () => add((await fromArticles({ titles: what.article!, redirects: "1" }, signal)).map((p) => ({ ...p, fit: 1.2 - flaw(p, what.words) }))));
   for (const way of waysToAsk(what)) {
-    await tried(async () => add((await fromArticles({ generator: "search", gsrsearch: way, gsrlimit: "6" }, signal)).map((p) => ({ ...p, fit: Math.min(1, Math.max(fits(way, p.article), fits(way, `${p.title} ${p.about ?? ""}`) * 0.9)) - flaw(p) }))));
+    await tried(async () => add((await fromArticles({ generator: "search", gsrsearch: way, gsrlimit: "6" }, signal)).map((p) => ({ ...p, fit: Math.min(1, Math.max(fits(way, p.article), fits(way, `${p.title} ${p.about ?? ""}`) * 0.9)) - flaw(p, way) }))));
     const all = way.split(/\s+/).filter(Boolean);
     for (const n of [...new Set([all.length, Math.ceil(all.length * 0.7), 3, 2])].filter((n) => n > 0 && n <= all.length)) {
       const had = out.size;

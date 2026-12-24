@@ -6,7 +6,7 @@ import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, as
 import { fontPairIds, fontPairs, themes, type Theme, type ThemeId } from "../themes";
 import { icons } from "../icons";
 import { addMedia, isMissing, itemOf, playable, refOf, removeMedia, useLibrary } from "../media";
-import { fetchPicture, searchCommons, type FreePicture } from "../commons";
+import { fetchPicture, searchCommons, whereIs, type FreePicture } from "../commons";
 import { searchMuseums } from "../museum";
 import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
@@ -16,7 +16,7 @@ import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt, picturesFor, planFor, type Subject } from "../prompt";
 import { linkIn, linksOf, picturesIn } from "../links";
 import { searchIn } from "../search";
-import { loadLands, loadWorld } from "../geo";
+import { loadLands, loadPlaces, loadWorld } from "../geo";
 import { readAnswer } from "../mend";
 import { withLook, withOwnLook } from "../actions";
 import { lookFrom, themeOf } from "../look";
@@ -135,11 +135,17 @@ export function AddPanel() {
 // can be found, ships can sail round the land and empires get their borders.
 export async function readScript(text: string): Promise<{ board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string; word?: string }> {
   if (/[“”"]\s*scenes\s*[“”"]\s*:/.test(text) || /^\s*(```|\{)/.test(text)) {
-    const [world, lands] = await Promise.all([loadWorld("110m").catch(() => null), loadLands().catch(() => undefined)]);
-    const res = readAnswer(text, { countries: countryList(), land: world?.land, lands });
+    const [map, lands] = await Promise.all([loadWorld("50m").catch(() => null), loadLands().catch(() => undefined), loadPlaces().catch(() => undefined)]), world = { countries: countryList(), land: map?.land, lands };
+    let res = readAnswer(text, world);
+    // Islands, passes and battlefields that are on no list of cities.
+    if (res.ok && res.lost.length) {
+      const signal = AbortSignal.timeout(6000), places = await whereIs(res.lost, signal).catch(() => ({}));
+      if (Object.keys(places).length) res = readAnswer(text, { ...world, places });
+    }
     if (!res.ok) return { title: "", scenes: [], error: res.error };
+    const { lost } = res;
     const { storyboard: board, mended } = res, links = linksOf(board), looks = links.filter((l) => searchIn(l)).length;
-    const word = [links.length > 0 && `${looks ? "Looking for" : "Fetching"} ${links.length} picture${links.length > 1 ? "s" : ""}…`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`].filter(Boolean).join(" ");
+    const word = [links.length > 0 && `${looks ? "Looking for" : "Fetching"} ${links.length} picture${links.length > 1 ? "s" : ""}…`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`, lost.length > 0 && `Movy does not know where ${lost.slice(0, 4).join(", ")}${lost.length > 4 ? ` and ${lost.length - 4} more` : ""} ${lost.length > 1 ? "are, so they are" : "is, so it is"} not on the map. Open that scene to put ${lost.length > 1 ? "them" : "it"} there.`].filter(Boolean).join(" ");
     return { board, title: board.meta.title, scenes: board.scenes, word: word || undefined };
   }
   const { title, scenes } = scriptToScenes(text, countryList());
@@ -336,7 +342,7 @@ export function MediaPanel() {
           <button type="submit" aria-label="Search" className={button + " !px-2.5 !py-2"} disabled={busy === "search" || fetching > 0}><Search size={15} /></button>
         </form>
         {fetching > 0 && <p role="status" className={note}>Fetching {fetching} picture{fetching > 1 ? "s" : ""}…</p>}
-        <p className={note}>{where === "museums" ? "43,000 portraits, prints, coins, stamps and objects, all free to use. The search happens on this page; the pictures come from the Smithsonian." : "Only reusable pictures are shown. Your search words go to Wikimedia."} The credit is filled in for you.</p>
+        <p className={note}>{where === "museums" ? "43,000 portraits, prints, coins, stamps and objects, all free to use. The search happens on this page; the pictures come from the Smithsonian." : "Only reusable pictures are shown. Your search words go to Wikimedia, and so do the picture searches in a chatbot's file and any place name Movy does not know."} The credit is filled in for you.</p>
         {found && !found.length && <p className={note}>Nothing free was found. Try fewer words, or the object&apos;s museum name.</p>}
         <div ref={results} className="grid scroll-mt-2 grid-cols-2 gap-2">
           {found?.map((p) => (

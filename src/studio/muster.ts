@@ -14,7 +14,7 @@ const raws = (v: unknown): Raw[] => (Array.isArray(v) ? v : v === undefined ? []
 const kinds: [string, RegExp][] = [["ships", /ship|fleet|navy|galley|boat|junk|frigate|carrier|submarine/], ["planes", /plane|bomber|aircraft|air ?force|fighter/], ["tanks", /tank|armou?red (car|div)|panzer/], ["guns", /gun|cannon|artiller|catapult|trebuchet|siege|mortar|howitzer/], ["horse", /horse|caval|rider|knight|chariot|mounted|elephant|camel|lancer|hussar/], ["command", /command|general|king|emperor|sultan|leader|khan\b|headquarters/], ["foot", /./]];
 const grounds: [string, RegExp][] = [["wall", /wall|fort|castle|trench|barricade/], ["town", /town|city|village/], ["sea", /sea\b|ocean|harbou?r|coast|beach|bay|lake|water|shore/], ["river", /river|stream|creek|canal/], ["hill", /hill|ridge|high ground|slope|mountain|pass/], ["wood", /wood|forest|tree|jungle/], ["road", /road/], ["marsh", /marsh|swamp|bog/], ["chain", /^chain$/], ["island", /^island$/]];
 const soilsBy: [string, RegExp][] = [["desert", /desert|sand/], ["snow", /snow|ice|frozen/], ["mud", /mud|trench/], ["dry", /dry|dust|plain of/]];
-const vessels: [string, RegExp][] = [["carrier", /carrier/], ["steamer", /steam|iron/], ["junk", /junk/], ["galley", /galley|trireme/], ["warship", /warship|line|frigate|galleon/]];
+const vessels: [string, RegExp][] = [["destroyer", /destroyer|cruiser|battleship|gunboat|missile/], ["carrier", /carrier/], ["steamer", /steam|iron/], ["junk", /junk/], ["galley", /galley|trireme/], ["warship", /warship|line|frigate|galleon/]];
 const kindOf = (list: [string, RegExp][], said: string) => list.find(([, w]) => w.test(said))?.[0];
 
 type Does = "attack" | "break in" | "flank" | "surround" | "fire" | "advance" | "retreat" | "break" | "gone" | "arrive" | "hold";
@@ -159,7 +159,7 @@ export function muster(s: Raw): void {
   function phasesBefore(id: string, k: number) { return phasesIn.slice(0, k).some((p) => raws(p.moves ?? p.actions).some((v) => find(v.unit ?? v.who ?? v.kind)?.id === id)); }
 
   s.units = men.map((m) => {
-    const u = list[men.indexOf(m)], a = start.get(m.id)!, v = kindOf(vessels, m.said), size = typeof u.men === "number" ? { men: u.men } : {};
+    const u = list[men.indexOf(m)], a = start.get(m.id)!, told = kindOf(vessels, m.said), v = s.dress === "modern" && told === "warship" ? "destroyer" : told, /* a warship of 1950 has no sails */ size = typeof u.men === "number" ? { men: u.men } : {};
     return { id: m.id, side: m.side, kind: m.kind, name: m.name, commander: text(u.commander), ...size, x: round(a.at[0]), y: round(a.at[1]), angle: a.angle, w: round(m.w), ...(m.kind === "ships" && v ? { vessel: v } : {}), sure: true, enters: enters.get(m.id) ?? 0 };
   });
   s.phases = phases;

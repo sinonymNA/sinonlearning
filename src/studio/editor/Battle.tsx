@@ -9,7 +9,7 @@ import { button, CheckField, ChoiceField, ColorField, iconButton, note, NumberFi
 import { MainMedia, PlaceFinder } from "./forms";
 import { useFrame, useStudio } from "./store";
 
-const vesselNames = { galley: "Galley, with oars", warship: "Sailing warship", steamer: "Paddle steamer", junk: "Chinese junk", carrier: "Aircraft carrier" } as const;
+const vesselNames = { galley: "Galley, with oars", warship: "Sailing warship", steamer: "Paddle steamer", junk: "Chinese junk", carrier: "Aircraft carrier", destroyer: "Modern warship, with guns" } as const;
 const kindNames = { foot: "Foot", horse: "Horse", guns: "Guns", tanks: "Tanks", ships: "Ships", planes: "Planes", command: "Command" } as const;
 const groundNames = { river: "River", road: "Road", wall: "Wall", hill: "Hill", wood: "Wood", town: "Town", marsh: "Marsh", sea: "Sea or lake", island: "Island", chain: "Chain" } as const;
 const lightNames = { day: "Day", dawn: "Early morning", dusk: "Evening", night: "Night", storm: "Storm clouds" } as const, soilNames = { grass: "Green grass", dry: "Dry grass", desert: "Sand", snow: "Snow", mud: "Mud" } as const;

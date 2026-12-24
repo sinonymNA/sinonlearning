@@ -1,10 +1,10 @@
 // The inspector: every setting of the selected scene or layer.
 import { EconSceneForm } from "./econ/SceneForm";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
-import { worldNow } from "../geo";
-import { searchPlaces, type CountryInfo } from "../places";
+import { loadPlaces, worldNow } from "../geo";
+import { placesLearned, searchPlaces, type CountryInfo } from "../places";
 import { readingTime } from "../script";
 import { addMedia, isLink, isMissing, itemOf, playable, refOf } from "../media";
 import { cutOut } from "../cutout";
@@ -50,8 +50,9 @@ export const countryList = (): CountryInfo[] => [...(worldNow("50m") ?? worldNow
 
 // Type a city or country, pick it, and it goes on the map.
 export function PlaceFinder({ label, onPick, lost = "Not in the list. Drop a pin on the map by hand instead." }: { label: string; lost?: string; onPick: (p: ReturnType<typeof searchPlaces>[number]) => void }) {
-  const [text, setText] = useState("");
-  const found = useMemo(() => (text.length > 1 ? searchPlaces(text, countryList()) : []), [text]);
+  const [text, setText] = useState(""), [ready, setReady] = useState(placesLearned);
+  useEffect(() => { let live = true; if (!ready) void loadPlaces().then(() => live && setReady(true), () => {}); return () => { live = false; }; }, [ready]);
+  const found = useMemo(() => (text.length > 1 && (ready || text) ? searchPlaces(text, countryList()) : []), [text, ready]);
   return (
     <div>
       <TextField label={label} value={text} placeholder="Osaka, Venice, Mali…" onChange={setText} />
@@ -60,7 +61,7 @@ export function PlaceFinder({ label, onPick, lost = "Not in the list. Drop a pin
           {found.map((p) => (
             <li key={p.name + p.coords}>
               <button type="button" className="flex w-full cursor-pointer items-center justify-between px-3 min-h-11 py-1.5 lg:min-h-0 text-left text-[13px] hover:bg-[var(--sunk)]" onClick={() => { onPick(p); setText(""); }}>
-                {p.name} <span className="text-xs text-[var(--ink-2)]">{p.country ? "Country" : "City"}</span>
+                {p.name} <span className="text-xs text-[var(--ink-2)]">{p.country ? "Country" : found.some((o) => o !== p && !o.country && o.name === p.name) ? `City, ${Math.abs(Math.round(p.coords[1]))}°${p.coords[1] < 0 ? "S" : "N"} ${Math.abs(Math.round(p.coords[0]))}°${p.coords[0] < 0 ? "W" : "E"}` : "City"}</span>
               </button>
             </li>
           ))}

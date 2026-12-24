@@ -1,5 +1,7 @@
-// A small offline gazetteer, so typing or pasting a place name puts it on the
-// map with no geocoding service. Cities are [longitude, latitude]. Several have
+// Two lists of places, so typing or pasting a name puts it on the map with no
+// geocoding service. The short one here holds what history talks about and wins;
+// every other city on Earth with 15,000 people comes from map/places.txt
+// (`learnPlaces`, fed by geo.ts). Cities are [longitude, latitude]. Several have
 // their historical names too, because that is what a history script will say.
 export type Place = { name: string; coords: [number, number]; zoom: number; country?: string };
 
@@ -372,7 +374,41 @@ Tikal|-89.62|17.22
 Cahokia|-90.06|38.65
 Chichen Itza,Chichén Itzá|-88.57|20.68
 Palenque|-92.05|17.48
-Cholula|-98.3|19.06`;
+Cholula|-98.3|19.06
+Panmunjom,Panmunjeom|126.68|37.96
+Chosin Reservoir,Chosin,Jangjin|127.25|40.48
+Wolmi Island,Wolmido,Wolmi-do|126.6|37.47
+Iwo Jima|141.32|24.78
+Okinawa|127.8|26.4
+Guadalcanal|160.15|-9.6
+Omaha Beach|-0.88|49.37
+Utah Beach|-1.18|49.42
+Somme|2.7|50
+Passchendaele|3.02|50.9
+Ypres|2.89|50.85
+Agincourt|2.14|50.46
+Crécy|1.88|50.25
+Austerlitz|16.76|49.13
+Borodino|35.82|55.52
+Khe Sanh|106.73|16.65
+Plassey|88.25|23.8
+Isandlwana|30.65|-28.35
+Thermopylae|22.54|38.8
+Actium|20.77|38.95
+Cannae|16.15|41.3
+Gaugamela|43.25|36.36
+Masada|35.35|31.32
+Mohenjo-daro,Mohenjo Daro|68.14|27.33
+Harappa|72.86|30.63
+Little Bighorn|-107.43|45.57
+Wounded Knee|-102.36|43.14
+Appomattox|-78.8|37.38
+Fort Sumter|-79.87|32.75
+Antietam|-77.74|39.47
+Valley Forge|-75.45|40.1
+Bunker Hill|-71.06|42.38
+Bay of Pigs|-81.15|22.2
+Marathon|23.97|38.15`;
 
 // Words a script uses for a country, to the name in the map data. Former
 // states (the USSR, the Ottoman Empire) are left out: their borders were not
@@ -394,6 +430,30 @@ for (const row of cities.split("\n")) {
 }
 export const cityNames = [...cityIndex.values()].map((p) => p.name);
 
+// --- Every other city -------------------------------------------------------
+// Spelled as anybody might: Inch'on, Inchon; Sin-uiju, Sinuiju.
+const bare = (s: string) => plain(s).replace(/[^\p{L}\p{N}]/gu, "");
+type City = { name: string; coords: [number, number]; people: number };
+const world = new Map<string, City[]>();
+export function learnPlaces(text: string): void {
+  if (world.size) return;
+  for (const row of text.split("\n")) {
+    const [names, lon, lat, people] = row.split("|");
+    if (!lat) continue;
+    const all = names.split(";"), coords: [number, number] = [Number(lon), Number(lat)];
+    for (const name of all) { const k = bare(name), had = world.get(k); const c = { name, coords, people: Number(people) }; if (!had) world.set(k, [c]); else if (!had.some((x) => x.coords === coords)) had.push(c); }
+  }
+}
+export const placesLearned = () => world.size > 0;
+const apart = (a: readonly number[], b: readonly number[]) => Math.hypot((((a[0] - b[0] + 540) % 360) - 180) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]);
+// Which Cambridge: the large one, unless the story is happening near the other.
+export function cityNamed(text: string, near: readonly (readonly [number, number])[] = []): Place | null {
+  const list = world.get(bare(text)) ?? [];
+  const score = (c: City) => Math.log10(c.people + 1) + (near.length ? 5 * Math.exp(-Math.min(...near.map((n) => apart(n, c.coords))) / 8) : 0);
+  const best = list.reduce<City | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
+  return best && { name: text.trim(), coords: best.coords, zoom: 9 };
+}
+
 export type CountryInfo = { name: string; center: [number, number]; zoom: number };
 
 // Exact name first, then names that start with the text.
@@ -403,13 +463,29 @@ export function searchPlaces(text: string, countries: CountryInfo[], limit = 6):
   const alias = countryAliases[q];
   const pool: Place[] = [...countries.map((c) => ({ name: c.name, coords: c.center, zoom: c.zoom, country: c.name })), ...cityIndex.values()];
   const rank = (p: Place) => (p.name === alias ? -1 : plain(p.name) === q ? 0 : plain(p.name).startsWith(q) ? 1 : plain(p.name).includes(q) ? 2 : 9);
-  return pool.map((p) => ({ p, r: rank(p) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.p.name.length - b.p.name.length).slice(0, limit).map((x) => x.p);
+  const best = pool.map((p) => ({ p, r: rank(p) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.p.name.length - b.p.name.length).slice(0, limit).map((x) => x.p);
+  if (best.length >= limit || !world.size) return best;
+  // Then the rest of the world, the largest first.
+  const k = bare(text), more = new Map<City["coords"], City>();
+  for (const [name, list] of world) if (name.startsWith(k)) for (const c of list) if (!more.has(c.coords)) more.set(c.coords, c);
+  const extra = [...more.values()].sort((a, b) => Number(bare(b.name) === k) - Number(bare(a.name) === k) || b.people - a.people).map((c): Place => ({ name: c.name, coords: c.coords, zoom: 9 }));
+  return [...best, ...extra.filter((c) => !best.some((b) => !b.country && apart(b.coords, c.coords) < 0.4))].slice(0, limit);
 }
 
 // The one place a name stands for, or nothing: a name that could be several is not guessed at.
-export function placeNamed(text: string, countries: CountryInfo[]): Place | null {
-  const q = plain(text), [first, second] = searchPlaces(text, countries, 2);
-  return first && (plain(first.name) === q || first.name === countryAliases[q] || !second) ? first : null;
+export function placeNamed(text: string, countries: CountryInfo[], near: readonly (readonly [number, number])[] = []): Place | null {
+  const q = plain(text), called = countryAliases[q], country = countries.find((c) => plain(c.name) === q || c.name === called);
+  const sure = country ? { name: country.name, coords: country.center, zoom: country.zoom, country: country.name } : (cityIndex.get(q) ?? cityNamed(text, near));
+  if (sure || q.length < 2) return sure ?? null;
+  // A piece of a name, when only one place has it.
+  const some = searchPlaces(text, countries, 2);
+  return some.length === 1 ? some[0] : null;
+}
+
+// A name that can only mean one place on Earth.
+export function onlyPlace(text: string, countries: CountryInfo[]): Place | null {
+  const p = placeNamed(text, countries);
+  return p && (p.country || cityIndex.has(plain(text)) || (world.get(bare(text))?.length ?? 0) === 1) ? p : null;
 }
 
 // Common English words that are also places in the lists.
@@ -436,6 +512,12 @@ export function placesIn(text: string, countries: CountryInfo[]): Place[] {
       break;
     }
   }
+  // The other cities are too many to look for in prose, and some are common
+  // words, so only a large one is found, where a sentence goes to a place.
+  if (same) for (const m of text.matchAll(/\b(?:in|at|to|from|near|toward|towards|into|through|around|outside|reached|captured|took)\s+(\p{Lu}[\p{L}'-]+(?:\s\p{Lu}[\p{L}'-]+)?)/gu)) {
+    const at = m.index + m[0].length - m[1].length, first = m[1].split(" ")[0];
+    for (const name of new Set([m[1], first])) { const c = world.get(bare(name))?.[0]; if (c && c.people >= 100 && !found.some((f) => f.at === at)) { found.push({ at, len: name.length, place: { name, coords: c.coords, zoom: 9 } }); break; } }
+  }
   found.sort((a, b) => a.at - b.at || b.len - a.len);
   const out: Place[] = [];
   let end = -1;
@@ -454,5 +536,9 @@ export function cityNear([lon, lat]: [number, number], degrees: number): Place |
     const d = Math.hypot((p.coords[0] - lon) * Math.cos((lat * Math.PI) / 180), p.coords[1] - lat);
     if (d < least) [best, least] = [p, d];
   }
+  if (best) return best;
+  // Nothing history talks about is there: the largest city that is.
+  let most = 0;
+  for (const list of world.values()) for (const c of list) if (c.people > most && apart(c.coords, [lon, lat]) < degrees) { most = c.people; best = { name: c.name, coords: c.coords, zoom: 9 }; }
   return best;
 }

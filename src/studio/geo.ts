@@ -11,7 +11,7 @@ import { geoDistance, geoMercator, geoNaturalEarth1, geoOrthographic } from "d3-
 import { cutWeb, topoOf, webOf, type Cut } from "./cut";
 import { readLands, type Lands } from "./lands";
 import { prepare, prepareLand, prepareLines, type Prepared, type Strand, type View } from "./lod";
-import type { CountryInfo } from "./places";
+import { learnPlaces, type CountryInfo } from "./places";
 import type { MapScene } from "./schema";
 
 export type Country = CountryInfo & { strands: Strand[][] };
@@ -97,6 +97,9 @@ function useLoaded<T>(have: T | null, load: () => Promise<unknown>, what: string
 export type Water = { lakes: Strand[][]; rivers: { rank: number; lines: Strand[] }[] };
 const got: { web: ReturnType<typeof webOf> | null; lands: Lands | null; water: Water | null } = { web: null, lands: null, water: null }, asked: { lands?: Promise<Lands>; water?: Promise<Water> } = {};
 const json = (file: string) => fetch(`/studio/map/${file}.json`).then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json() as Promise<Topology>; });
+// Every city on Earth, for finding places by name. Asked for by the editor, never by a picture.
+let cities: Promise<void> | undefined;
+export const loadPlaces = (): Promise<void> => (cities ??= fetch("/studio/map/places.txt").then((r) => { if (!r.ok) throw new Error(`places: ${r.status}`); return r.text(); }).then(learnPlaces).catch((e) => { cities = undefined; throw e; }));
 // The land as one map has it: whole, or cut along that map's own lines.
 const cutUp = new Map<string, Lands>();
 export function landsNow(cuts: Cut[] = []): Lands | null {

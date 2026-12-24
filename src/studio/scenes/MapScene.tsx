@@ -18,7 +18,7 @@ import type { FontPair } from "../themes";
 import { fitSize, linesOf, widthOf } from "../type";
 import { FLOOR } from "../upright";
 import { contrast } from "../tidy";
-import { cutTimes, followed } from "./follow";
+import { cutTimes, followed, stand } from "./follow";
 import { besideLine, drawnLine, keepIn, lerp, lineOf, lineThrough, marchOf, nameBox, nowAt, routeTag, shotsOf, tagWide, travelled, along, type P, type Shot } from "./labels";
 import { FrontLines, frontNow, useFronts, type FrontNow } from "./Fronts";
 import { Relief } from "./Relief";
@@ -31,7 +31,7 @@ const graticule = geoGraticule10();
 // Where the camera's target sits on screen, clear of the title block.
 export const focusSpot = (scene: MapSceneData, portrait: boolean): LonLat => {
   // Following, it has framed the land itself: only room for the title is left.
-  if (scene.camera === "follow" && scene.areas.length + scene.pins.length + scene.routes.length + scene.fronts.length) return [0.5, scene.headline || scene.subtitle ? 0.56 : 0.5];
+  if (scene.camera === "follow" && scene.areas.length + scene.pins.length + scene.routes.length + scene.fronts.length) return [0.5, stand(scene, portrait)[0]];
   const wide = scene.projection !== "orthographic" && scene.zoom < 2;
   if (!(scene.headline || scene.subtitle) || wide) return [0.5, 0.47];
   return portrait ? [0.5, 0.52] : [0.58, 0.47];
@@ -158,6 +158,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
 
   const coast = "coast" + useId().replace(/\W/g, "");
   const colors = useMemo(() => mapColors(t), [t]);
+  // Neighbours in the background each have a tint of their own.
+  const washOf = (i: number) => { const n = scene.highlights.slice(0, i).filter((h) => h.quiet).length; return mix(t.land, scene.highlights[i].color ?? colors[(n + 1) % colors.length], isDark(t.land) ? 0.24 : 0.3); };
   const domains = useDomains(scene, lands, colors), territories = domains.map((x) => territoryAt(x, seconds));
   const lines = useFronts(scene, colors), fronts = lines.map((x) => frontNow(x, scene, seconds)).filter((x): x is FrontNow => !!x);
   const numbers = useNumbers(scene, lands, seconds, colors[0]), key = keyBox(scene, mount, portrait, height);
@@ -167,11 +169,12 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
   const clockBox = useMemo((): Box | null => {
     if (!dated) return null;
     const wide = Math.max(...[...scene.areas.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.fronts.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.pins.map((p) => p.year), ...scene.routes.map((r) => r.year)].filter((y) => y !== undefined).map((y) => clockSize(y, f, clockType)));
-    const x = portrait ? width / 2 - wide / 2 : mount.x + mount.w - (t.world ? 40 : 70) - wide, y = portrait ? Math.min(mount.y + mount.h * 0.86, FLOOR - clockType * 1.5) : mount.y + (t.world ? 40 : 76);
+    const beside = portrait ? scene.layers.map((l) => noteBox(l, f, width, height)).find((b) => b && b.b > height * 0.68 && b.t < height * 0.82) : null;
+    const x = beside ? ((beside.l + beside.r) / 2 > width / 2 ? mount.x + 40 : mount.x + mount.w - 40 - wide) : portrait ? width / 2 - wide / 2 : mount.x + mount.w - (t.world ? 40 : 70) - wide, y = portrait ? Math.min(mount.y + mount.h * 0.86, FLOOR - clockType * 1.5) : mount.y + (t.world ? 40 : 76);
     // On a narrower picture the headline reaches as far as the date, which then stands under it.
     const title = portrait ? null : titleBox(scene, f, titleX, titleY, titleW, portrait), under = title && title.r + 30 > x;
     return under ? { l: titleX, t: title.b + 30, r: titleX + wide, b: title.b + 30 + clockType * 1.5 } : { l: x, t: y, r: x + wide, b: y + clockType * 1.5 };
-  }, [dated, scene, f, clockType, portrait, width, mount.x, mount.y, mount.w, mount.h, t.world, titleX, titleY, titleW]);
+  }, [dated, scene, f, clockType, portrait, width, height, mount.x, mount.y, mount.w, mount.h, t.world, titleX, titleY, titleW]);
   const shots = useMemo((): Shot[] => {
     const title = titleBox(scene, f, titleX, titleY, titleW, portrait), centres = scene.highlights.map((h) => world?.countries.get(h.country)?.center ?? null);
     const fixed = [title, clockBox, keyBox(scene, { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, portrait, height), { l: width * 0.12, r: width * 0.88, t: height * (portrait ? 0.825 : 0.87), b: height }, ...scene.layers.map((l) => noteBox(l, f, width, height))].filter((b): b is Box => !!b);
@@ -225,7 +228,7 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
           const country = world?.countries.get(h.country);
           const on = progress(frame, fillStart(i), fillStart(i) + 16);
           if (!country || on <= 0) return null;
-          return <path key={i} d={outline(thinLand(country.strands, view)) ?? ""} fill={h.color ?? t.highlight} fillOpacity={on} />;
+          return <path key={i} d={outline(thinLand(country.strands, view)) ?? ""} fill={h.quiet ? washOf(i) : (h.color ?? t.highlight)} fillOpacity={on} />;
         })}
         {numbers && scene.figures?.as === "tint" && <Tints n={numbers} d={draw} />}
         {shown && scene.borders !== "none" && <path d={outline(shown.borders) ?? ""} fill="none" stroke={t.border} strokeWidth={2.5} strokeLinejoin="round" />}
@@ -290,6 +293,13 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
         const on = progress(frame, fillStart(i) + 8, fillStart(i) + 22);
         // A country with a pin on it is already named by the pin.
         if (!h.label || !p || on <= 0) return null;
+        if (h.quiet) {
+          // As an atlas letters a country: wide, pale and under everything else.
+          const wash = washOf(i), size = portrait ? 38 : 32, half = h.label.length * size * 0.5 + 40, y = titleBox(scene, f, titleX, titleY, titleW, portrait)?.b ?? mount.y;
+          if (p[0] < mount.x || p[0] > mount.x + mount.w || p[1] < y + size || p[1] > mount.y + mount.h - 50) return null;
+          const x = Math.max(mount.x + half, Math.min(mount.x + mount.w - half, p[0]));
+          return <div key={i} style={{ position: "absolute", left: x - 400, width: 800, top: p[1] - size * 0.6 + (nowAt(shots, seconds, (s) => s.countries.get(i), (a, b, u) => a + (b - a) * u) ?? 0), textAlign: "center", opacity: on * 0.85, color: isDark(wash) ? mix(wash, "#FFFFFF", 0.72) : mix(wash, dark, 0.78), fontFamily: f.text, fontWeight: 700, fontSize: size, lineHeight: 1.2, letterSpacing: size * 0.22, textTransform: "uppercase" }}>{h.label}</div>;
+        }
         const ink = inkOn(h.color ?? t.highlight);
         return (
           <div key={i} style={{ position: "absolute", left: p[0] - 400, top: p[1] - 34 + (nowAt(shots, seconds, (s) => s.countries.get(i), (a, b, u) => a + (b - a) * u) ?? 0), width: 800, textAlign: "center", opacity: on, color: ink, ...displayType(f, 52), letterSpacing: 2 }}>
@@ -325,6 +335,8 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
       {pins.map(({ pin, i, tag }) => {
         const s = pop(pinStart(i) + 4);
         if (!tag || s <= 0.01) return null;
+        // Off the paper while the camera is on its way: its name waits with it.
+        if (tag.x - tag.w / 2 < mount.x - 30 || tag.x + tag.w / 2 > mount.x + mount.w + 30 || tag.y < mount.y || tag.y > mount.y + mount.h) return null;
         return (
           <div
             key={i}

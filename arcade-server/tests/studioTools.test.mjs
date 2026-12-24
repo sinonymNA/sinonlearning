@@ -224,7 +224,7 @@ test('every world has backdrops, and its words can be read', () => {
 
 test('everything the studio owns is kept for working offline', () => {
   const root = new URL('../../public/studio/', import.meta.url)
-  const disk = readdirSync(root, { recursive: true }).map(String).filter((f) => /\.\w+$/.test(f) && !/\.(md|txt)$|^museum\.json$/i.test(f)).map((f) => `/studio/${f}`)
+  const disk = readdirSync(root, { recursive: true }).map(String).filter((f) => f === 'map/places.txt' || (/\.\w+$/.test(f) && !/\.(md|txt)$|^museum\.json$/i.test(f))).map((f) => `/studio/${f}`)
   assert.deepEqual([...ownFiles()].sort(), disk.sort())
 })
 

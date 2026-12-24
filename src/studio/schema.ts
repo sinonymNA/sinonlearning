@@ -238,7 +238,7 @@ export const mapSceneSchema = z.object({
     at: when,
   }).optional(),
   // Country names as in Natural Earth, e.g. "Japan", "United Kingdom". Modern borders.
-  highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when })).default([]),
+  highlights: z.array(z.object({ country: z.string(), color: themed, label: z.string().optional(), at: when, quiet: z.boolean().default(false) })).default([]), // quiet: only tinted, so that the story on top of it leads
   // The land carries today's borders. "auto" says so on a map of an older time; "none" leaves them off.
   borders: z.enum(["auto", "plain", "none"]).default("auto"),
   headline: z.string().optional(),
@@ -342,7 +342,7 @@ export const documentSceneSchema = z.object({
 // A battle from above. Places are fractions of the field; 0 degrees faces up.
 export const unitKinds = ["foot", "horse", "guns", "tanks", "ships", "planes", "command"] as const;
 // What a unit of ships sails in. Left out: what suits the soldiers' arms.
-export const vessels = ["galley", "warship", "steamer", "junk", "carrier"] as const;
+export const vessels = ["galley", "warship", "steamer", "junk", "carrier", "destroyer"] as const;
 export const groundKinds = ["river", "road", "wall", "hill", "wood", "town", "marsh", "sea", "island", "chain"] as const;
 export const soils = ["grass", "dry", "desert", "snow", "mud"] as const;
 export const lights = ["day", "dawn", "dusk", "night", "storm"] as const;
