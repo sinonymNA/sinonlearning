@@ -27,6 +27,7 @@ const columns = [
     title: "Students",
     links: [
       { label: "Explore Student Resources", href: "/students" },
+      { label: "AP World History — Study Guides", href: "/apworld" },
       { label: "Join a Classroom Arcade game", href: "/arcade/join" },
       { label: "Bracketology — Class Warm-Up Game", href: "/bracket" },
       { label: "Econ & Personal Finance Final Review", href: "/final-review" },

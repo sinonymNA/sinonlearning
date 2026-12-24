@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText, ClipboardCheck, Trophy } from "lucide-react";
+import { Users, QrCode, Rocket, Gamepad2, Joystick, BookOpenText, ClipboardCheck, Trophy, Globe } from "lucide-react";
 
 export type ToolStatus = "Live" | "Prototype" | "Planned" | "Coming Later";
 
@@ -12,6 +12,14 @@ export interface Tool {
 }
 
 export const tools: Tool[] = [
+  {
+    name: "AP World History: study guides and print room",
+    status: "Live",
+    description:
+      "Study guides for all nine units, and a locked print room for teachers: 1,000 multiple-choice questions on sources, short answers, document questions and long essays, printed as versions A and B with an answer sheet and a key.",
+    icon: Globe,
+    href: "/apworld",
+  },
   {
     name: "Bracketology",
     status: "Live",

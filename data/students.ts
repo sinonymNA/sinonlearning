@@ -22,10 +22,11 @@ export const studentResources: StudentResourceEntry[] = [
   {
     slug: "study-guides",
     title: "Study Guides",
-    tagline: "Clear, visual guides for the topics that matter most.",
+    tagline: "AP World History, one page for every topic.",
     description:
-      "A planned library of student-facing study guides that distill each unit into the key ideas, vocabulary, and practice you need before a test.",
-    status: "Coming Soon",
+      "Nine units and 71 topics: the story in plain words, the terms, evidence for an essay, common mistakes and a question to check yourself. Read them here or print them.",
+    status: "Available",
+    externalHref: "/apworld",
   },
   {
     slug: "digital-textbooks",

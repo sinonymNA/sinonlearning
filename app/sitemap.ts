@@ -7,6 +7,7 @@ import { studentResources } from "@/data/students";
 import { researchTopics } from "@/data/research";
 import { missionTopics } from "@/data/missionTopics";
 import { SITE_URL } from "@/lib/seo";
+import { topicIds, UNITS } from "@/lib/apworld/course.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/pacer",
     "/final-review",
     "/bracket",
+    "/apworld",
+    ...UNITS.map((u) => `/apworld/u${u.n}`),
+    ...topicIds.map((t) => `/apworld/${t}`),
     "/pacer/walk",
     "/research",
     "/research/kora-model",
