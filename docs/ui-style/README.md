@@ -43,6 +43,8 @@ The colours are this subject's. Another subject brings its own: one main field, 
 
 ## Rules that do not bend
 
+- **Two lights.** Follow the device's light or dark setting. Keep every colour in a variable, with one ink for bright things that stays dark in both, and check that each word can be read in both.
+- **A computer is not a big phone.** On a wide window put a second thing beside the first, such as a flat field with the way to the phone, and keep the answer in one view.
 - Honour `prefers-reduced-motion`: no drifting and no springs, with everything still there and working.
 - Words and controls work without 3D. Pages stop drawing when hidden.
 - School Chromebooks matter: cap the pixel ratio, share materials, and fall back to still pictures of the objects where 3D is slow.

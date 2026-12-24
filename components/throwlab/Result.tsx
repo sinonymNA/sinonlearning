@@ -38,14 +38,16 @@ export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }:
           <div><dt>in the air</dt><dd>{(r.time ?? view.mine.time).toFixed(1)} s</dd></div>
         </dl>
       </div>
+      <div className={`show${r.shot ? " two" : ""}`}>
       <svg className="sky" viewBox={`-4 ${-H} ${W} ${H}`} role="img" aria-label={`The flight of this throw, ${Math.round(far)} feet, beside a throw of ${goal} feet.`}>
         <path d={view.aim.d} fill="none" stroke="#7c8086" strokeWidth={2.5 * big} strokeDasharray={`${1 * big} ${9 * big}`} strokeLinecap="round" />
         <path d={view.mine.d} fill="none" stroke="#ff5229" strokeWidth={6 * big} strokeLinecap="round" />
-        <g stroke="#c8330f" strokeWidth={2 * big}><line x1={goal} x2={goal} y1={0} y2={-6} /></g>
-        <text x={goal} y={-7.2} textAnchor="middle" fill="#c8330f">Goal</text>
+        <g className="goal" strokeWidth={2 * big}><line x1={goal} x2={goal} y1={0} y2={-6} /></g>
+        <text x={goal} y={-7.2} textAnchor="middle">Goal</text>
       </svg>
       {/* eslint-disable-next-line @next/next/no-img-element -- drawn on this device a moment ago; there is no file to fetch */}
       {r.shot && <figure className="proof"><img src={r.shot} alt="Your film, with the circle, the disc wherever it was found, and the flight worked out from them." /><figcaption>The dots are the disc in your film. The yellow line is the flight that fits them.{r.wrong && <> <button type="button" className="plain" onClick={r.wrong}>That is not the disc</button></>}</figcaption></figure>}
+      </div>
       <div className="grass">
         <div>
           <h2>{need.more > 0.75 ? `${goal} feet needs about ${Math.round(need.need)}, which is ${Math.round(need.need) - Math.round(mph) || 1} more` : `That is fast enough for ${goal} feet`}</h2>

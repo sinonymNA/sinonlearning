@@ -28,6 +28,17 @@ What each part is for: near the best angle, feet are almost all speed, so **the 
 
 **No tape? Walk it.** Stand where it landed, hold the button, walk to the circle, let go with the phone over the edge. See "Walking it" below.
 
+### Opening a film (`Film.tsx`, `repack.ts`)
+
+A film once sat on "Opening the film" for ever, for four different reasons, so nothing here waits for the browser to say that it is ready.
+
+- **An iPhone loads no picture until the film has been asked to play**, and in Low Power Mode it only plays while somebody is pressing a button. So the page asks at once, keeps asking, and asks again when "Work it out" is pressed. That button is never locked while a film opens, because the press may be the thing that opens it.
+- **A browser can play a film's sound and not its picture.** iPhones save HEVC, which some computers cannot show. The page says so, and offers a code to open it on the phone.
+- **A phone writes the list of contents at the end of the file**, and some browsers never find it. After four seconds `repack` copies the same pictures into a plainer file (mediabunny, on the device, nothing re-encoded) and tries again.
+- **Safari answers "which picture is this?" with the time it was asked for**, half a picture late, and sometimes with the answer to the question before. `learn` asks one question it knows the answer to. If the browser only repeats the question, picture times are worked out from the ones heard while the film was playing (`clock`, `seek`).
+
+A film that breaks partway goes back to picking with a reason (`giveUp`). Listeners on the playing film must be switched off when it stops, or later steps are taken for playing.
+
 ### How the throw is found (`find.mjs`)
 
 It looks for blobs that are in this picture and not in the ones a tenth of a second before and after. Every pair of blobs that could be the first two of a throw starts a path. Each path is then solved as a real flight, and the one that is flown best, over the most pictures and across the most of the frame, is the throw. That is what tells a disc from an arm, a foot or a bird: only a disc obeys the flight sums.
@@ -76,11 +87,18 @@ Only the length of the step is kept, never where anyone was. iPhones ask for mot
 
 **What the 169 ft throw showed.** The first version of the page could not read it at all, because it only knew the view from the side. The new solver's answer, given before the distance was known, was 24 ft short, and the tape was 2 ft outside its range. Looking for the reason turned up one real mistake: filming trims the picture more than was allowed for, so the lens figure was wrong. That only accounts for a few feet. The rest is within what wind and an unseen flight can do, and one throw cannot say more. The range is wider now, and nothing was adjusted to make this throw come out at 169. The places of the disc in that film are in the tests; the film is not in the repository.
 
+**In Safari's engine** (WebKitGTK, driven from here): the made-up films from behind and in slow motion with playing blocked until a button is pressed, and the screen recording, all read 45 mph and 34 to 36 degrees. The real film opens there after `repack`, but that Linux build cannot jump about in large local files, so it was not read to the end.
+
 **Not yet checked:** a second real throw, a real film from the side, a real walk, and the page on a real phone.
 
 ## What the numbers say about 120 ft to 170 ft
 
 With a 1.6 kg disc: 41 mph to 49 mph. One mile an hour is worth about 6 ft. A clean flight is worth about 2 ft over an ordinary one, and a poor one costs about 5. Release height is worth almost nothing.
+
+## Looks
+
+- **Two lights.** The page follows the device. Every colour is a variable at the top of `throwlab.css`; `--on` is the ink for anything bright and stays dark in both. The e2e part `lights` measures every word against what is behind it.
+- **Computers.** From 600 px wide with a mouse, picking a film and walking show a code (`Scan.tsx`, the page's address and nothing else) that opens the same page on a phone, and a film can be dropped anywhere. From 900 px the answer shows the flight beside the film. The big disc on the front door takes the room that the words leave, so it can never sit under a button. The part `desk` checks six window sizes.
 
 ## Rules
 
@@ -92,4 +110,4 @@ With a 1.6 kg disc: 41 mph to 49 mph. One mile an hour is worth about 6 ft. A cl
 
 ## Checks
 
-`node --test arcade-server/tests/throwlab.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,taps,walk,throws,fit,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throw must still be believed, and a film with no throw must still get none.
+`node --test arcade-server/tests/throwlab.test.mjs` and `node scripts/throwlab-e2e.mjs <url> <outDir> [door,time,film,open,taps,walk,throws,fit,desk,lights,plain]` (makes its own films, and a pretend phone that walks; needs ffmpeg). After touching `find.mjs`, check both ways: the real throw must still be believed, and a film with no throw must still get none.

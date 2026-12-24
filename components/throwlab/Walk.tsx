@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FT } from "../../lib/throwlab/flight.mjs";
 import { readFeet, sayFeet } from "../../lib/throwlab/plan.mjs";
 import { Steps, learn, measure } from "../../lib/throwlab/walk.mjs";
+import Scan from "./Scan";
 import { Plate } from "./Timer";
 
 export type Stride = { m: number; sd: number; n: number };
@@ -43,15 +44,19 @@ export default function Walk({ stride, setStride, done, use = "Use it", back }: 
   // The phone can take a long touch away. That is not letting go: carry on, and one press at the circle ends it.
   const lost = () => { if (held.current && step === "walk") setSlipped(true); held.current = false; };
 
-  if (step === "start") return (
-    <div className="ask">
-      <h1>Walk it off</h1>
-      <p className="lead">Stand where it landed. Hold the button, walk straight to the circle, and let go with the phone over the edge.</p>
-      {oops && <p className="oops" role="alert">{oops}</p>}
-      <div className="doors" style={{ marginTop: 0 }}><button type="button" onClick={begin}>I&rsquo;m at the mark</button>{back && <button type="button" className="plain" onClick={back}>Type it instead</button>}</div>
-      <p className="lead small">It asks for your location and motion. They stay on this phone and are not kept.</p>
+  // A computer cannot be walked anywhere, so there it sends the page to the phone.
+  if (step === "start") { const desk = matchMedia("(min-width:600px) and (hover:hover) and (pointer:fine)").matches && !navigator.maxTouchPoints; return (
+    <div className="pair">
+      <div className="ask">
+        <h1>Walk it off</h1>
+        <p className="lead">{desk ? "This one needs the phone in your hand. It counts the ground from the mark to the circle, and you type the number in here." : "Stand where it landed. Hold the button, walk straight to the circle, and let go with the phone over the edge."}</p>
+        {oops && <p className="oops" role="alert">{oops}</p>}
+        <div className="doors" style={{ marginTop: 0 }}>{!desk && <button type="button" onClick={begin}>I&rsquo;m at the mark</button>}{back && <button type="button" className={desk ? "" : "plain"} onClick={back}>{desk ? "Type the distance" : "Type it instead"}</button>}</div>
+        {!desk && <p className="lead small">It asks for your location and motion. They stay on this phone and are not kept.</p>}
+      </div>
+      <Scan to="walk" title="Open it on your phone">Point its camera at this, then stand where the disc landed.</Scan>
     </div>
-  );
+  ); }
   if (step === "done" && told) {
     const f = Math.round(told.metres / FT), g = Math.max(1, Math.round(told.give / FT));
     return (

@@ -40,7 +40,7 @@ export default function Timer({ disc, setDisc, done, walk, stride, setStride }: 
       ) : (
         <>
           <h1>Hold it while it flies</h1>
-          <p className="lead">Press when the disc leaves the hand. Let go when it lands.</p>
+          <p className="lead">Press when the disc leaves the hand. Let go when it lands.<span className="desk"> The space bar works too.</span></p>
           <button type="button" className={`hold${on ? " on" : ""}`} aria-label="Hold while the disc is in the air"
             onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); down(stamp(e)); }} onPointerUp={(e) => up(stamp(e))} onPointerCancel={() => { setOn(false); setOops("The phone took that touch. Try again."); }}
             onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) down(stamp(e)); } }} onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); up(stamp(e)); } }} onBlur={() => setOn(false)}><Plate /></button>

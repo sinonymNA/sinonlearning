@@ -39,7 +39,7 @@ const S=new THREE.Scene(), cam=new THREE.PerspectiveCamera(24,1,.1,400);
   const g=new THREE.PMREMGenerator(R); S.environment=g.fromScene(e,.03).texture;
 }
 const sun=new THREE.DirectionalLight(0xffffff,1.35); sun.position.set(-5,8,6); S.add(sun);
-const mat=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.42,clearcoat:.6,clearcoatRoughness:.25,...o}), steel=mat(0xdfe2e6,{metalness:1,roughness:.24,clearcoat:0}), dark=mat(0x24272c,{roughness:.55,clearcoat:.2}), white=mat(0xf6f6f4,{roughness:.5});
+const mat=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.42,clearcoat:.6,clearcoatRoughness:.25,...o}), steel=mat(0xdfe2e6,{metalness:1,roughness:.24,clearcoat:0}), dark=mat(0x24272c,{roughness:.55,clearcoat:.2}), night=matchMedia('(prefers-color-scheme:dark)'), white=mat(0xf6f6f4,{roughness:.5});
 const lathe=(pts,m,seg=96)=>new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),seg),m);
 const paint=(n,f)=>{const c=document.createElement('canvas');c.width=c.height=n;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const go=()=>{f(c.getContext('2d'),n);t.needsUpdate=true};go();document.fonts?.load('700 40px "Throw Hanken"').then(go,()=>{});return t};
 const flat=(g,r)=>{const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,.5+p.getX(i)/r/2,.5-p.getZ(i)/r/2);return g};
@@ -90,6 +90,7 @@ function phone(){
   return o;
 }
 const soft=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(20,24,30,.34)');r.addColorStop(.5,'rgba(20,24,30,.12)');r.addColorStop(1,'rgba(20,24,30,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const dim=()=>{dark.color.set(night.matches?0x6b727b:0x24272c)}; dim(); night.addEventListener('change',dim); shut.push(()=>night.removeEventListener('change',dim)); // black rubber would vanish on a dark page
 const shadow=()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,toneMapped:false}));m.renderOrder=-1;S.add(m);return m};
 
 const make={disc,watch,tape,cone,phone}, wobble={disc:1,watch:1.5,tape:1.3,cone:1.7,phone:1.1};
