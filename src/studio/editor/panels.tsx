@@ -1,7 +1,7 @@
 // The panels on the left: add things, write the script, find pictures, and set
 // the look and sound of the whole episode.
 import { useEffect, useRef, useState } from "react";
-import { ClipboardCopy, Clock, Mic, Music, Palette, Pause, Play, Search, Sparkles, Trash2, Upload } from "lucide-react";
+import { ClipboardCopy, Clock, Images, Mic, Music, Palette, Pause, Play, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
 import { fontPairIds, fontPairs, themes, type Theme, type ThemeId } from "../themes";
 import { icons } from "../icons";
@@ -14,7 +14,7 @@ import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt, picturesFor, planFor, type Subject } from "../prompt";
-import { linkIn, linksOf } from "../links";
+import { linkIn, linksOf, picturesIn } from "../links";
 import { searchIn } from "../search";
 import { loadLands, loadWorld } from "../geo";
 import { readAnswer } from "../mend";
@@ -254,7 +254,7 @@ export function ScriptPanel() {
 }
 
 export function MediaPanel() {
-  const { placeMedia: place, addFiles, addLink, fetching, say, sb, hunt } = useStudio();
+  const { placeMedia: place, addFiles, addLink, fetching, say, sb, hunt, setChecking } = useStudio();
   const items = useLibrary();
   const [words, setWords] = useState(hunt?.words ?? "");
   const [found, setFound] = useState<FreePicture[] | null>(null);
@@ -308,6 +308,7 @@ export function MediaPanel() {
   const used = JSON.stringify(sb);
   return (
     <>
+      {picturesIn(sb).length > 0 && <button type="button" className={primary + " mb-3 w-full"} onClick={() => setChecking(true)}><Images size={15} /> Check the film&apos;s pictures</button>}
       <Section title="Yours">
         <FileButton label="Upload pictures and clips" accept="image/*,video/*" multiple className={primary + " w-full"} onFiles={(f) => void addFiles(f)}><Upload size={15} /> Upload</FileButton>
         <p className={note}>Or drop files anywhere, or paste a picture or the link to one, which is fetched from its own site. Several at once become a scene each. They stay in this browser.</p>

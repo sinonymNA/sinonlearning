@@ -19,7 +19,7 @@ export type NameBox = { size: number; wide: number; x: number; y: number; over: 
 // As large as its land allows, as a mapmaker letters it.
 export function nameBox(label: string, spot: Spot, f: FontPair, m: Frame, tall: boolean): NameBox {
   const [l, r] = spot.room.map((v) => Math.min(m.x + m.w, Math.max(m.x, v))), unit = widthOf(label, f, 1.02) + label.length * 0.04;
-  const size = Math.min(Math.max(tall ? 42 : 38, Math.min(96, ((r - l) * 0.84) / unit)), (m.w - 48) / unit), wide = unit * size;
+  const size = Math.min(Math.max(tall ? 42 : m.w < m.h * 1.2 ? 32 : 38, Math.min(!tall && m.w < m.h * 1.2 ? 64 : 96, ((r - l) * 0.84) / unit)), (m.w - 48) / unit), wide = unit * size;
   return { size, wide, x: Math.min(m.x + m.w - wide - 20, Math.max(m.x + 20, (l + r - wide) / 2)), y: Math.min(m.y + m.h - 90, Math.max(m.y + 20, spot.mid[1] - size * 0.67)), over: wide > (r - l) * 0.86 };
 }
 export const tagWide = (text: string, f: FontPair, size: number) => widthOf(text, f, size) + 48;

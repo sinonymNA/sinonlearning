@@ -7,6 +7,7 @@
 type Snap = [year: number, lands: string];
 const NAF = "Morocco|Algeria|Tunisia", BALKANS = "Bulgaria|Greece|Serbia|Macedonia|Albania|Bosnia and Herz.|Montenegro|Kosovo", LEVANT = "Syria|Lebanon|Israel|Palestine|Jordan";
 const STEPPE = "Kazakhstan|Uzbekistan|Turkmenistan|Kyrgyzstan|Tajikistan";
+const SOUTH = "Zhejiang, China|Fujian, China|Jiangxi, China|Hubei, China|Hunan, China|Guangdong, China|Guangxi, China|Sichuan, China";
 const realms: [names: string, snaps: Snap[]][] = [
   ["roman empire,rome,romans", [[-100, `Italy|Spain|Portugal|Greece|Tunisia|Albania`], [117, `Italy|Spain|Portugal|France|Belgium|Switzerland|Austria|Slovenia|Croatia|${BALKANS}|Romania|Turkey|Cyprus|${LEVANT}|Egypt|Libya|${NAF}|England|Wales`]]],
   ["roman republic", [[-146, "Italy|Spain|Greece|Tunisia"], [-44, "Italy|Spain|Portugal|France|Belgium|Greece|Tunisia|Syria"]]],
@@ -27,7 +28,9 @@ const realms: [names: string, snaps: Snap[]][] = [
   ["empire of alexander,alexander's empire,macedonian empire,empire of alexander the great", [[-323, `Greece|Macedonia|Turkey|${LEVANT}|Egypt|Iraq|Iran|Afghanistan|Pakistan|Turkmenistan`]]],
   ["qing dynasty,qing china,qing empire,qing", [[1650, "China"], [1800, "China|Mongolia|Taiwan"]]],
   ["ming dynasty,ming china,ming", [[1400, "Beijing, China|Hebei, China|Shandong, China|Shanxi, China|Shaanxi, China|Henan, China|Jiangsu, China|Anhui, China|Zhejiang, China|Fujian, China|Jiangxi, China|Hubei, China|Hunan, China|Guangdong, China|Guangxi, China|Guizhou, China|Yunnan, China|Sichuan, China"]]],
-  ["song dynasty,song china", [[1100, "Hebei, China|Shandong, China|Shanxi, China|Shaanxi, China|Henan, China|Jiangsu, China|Anhui, China|Zhejiang, China|Fujian, China|Jiangxi, China|Hubei, China|Hunan, China|Guangdong, China|Guangxi, China|Sichuan, China"]]],
+  ["song dynasty,song china,northern song,northern song dynasty", [[960, "Henan, China|Shaanxi, China|Shandong, China|Hebei, China|Jiangsu, China|Anhui, China"], [979, `Hebei, China|Shandong, China|Shanxi, China|Shaanxi, China|Henan, China|Jiangsu, China|Anhui, China|Shanghai, China|Chongqing, China|${SOUTH}`], [1127, `Jiangsu, China|Anhui, China|Shanghai, China|Chongqing, China|${SOUTH}`]]],
+  ["southern song,southern song dynasty", [[1127, `Jiangsu, China|Anhui, China|Shanghai, China|Chongqing, China|${SOUTH}`]]],
+  ["jin dynasty,jin empire,jurchen jin,jurchens", [[1127, "Hebei, China|Beijing, China|Tianjin, China|Shandong, China|Shanxi, China|Shaanxi, China|Henan, China|Liaoning, China|Jilin, China|Heilongjiang, China"]]],
   ["mali empire,empire of mali", [[1330, "Mali|Senegal|Gambia|Guinea"]]],
   ["songhai empire,songhai,songhay", [[1500, "Mali|Niger|Senegal|Gambia"]]],
   ["ghana empire,empire of ghana", [[1000, "Kayes, Mali|Koulikoro, Mali"]]],
@@ -59,5 +62,7 @@ export function realm(name: string, year?: number): string[] | null {
   const at = year === undefined ? (snaps.length > 1 ? snaps.reduce((a, b) => (b[1].length > a[1].length ? b : a)) : snaps[0]) : (snaps.findLast((s) => s[0] <= year + 5) ?? snaps[0]);
   return at[1].split("|");
 }
+// The years at which its land changed, between two others.
+export const turnsOf = (name: string, from: number, to: number) => (index.get(key(name)) ?? []).map((s) => s[0]).filter((y) => y > from + 5 && y < to - 5);
 export const realmNames = realms.map(([names]) => names.split(",")[0]);
 export const allRealms = realms;

@@ -21,6 +21,7 @@ import { NumbersPanel } from "./econ/NumbersPanel";
 import { ThingInspector } from "./econ/ObjectForm";
 import { isEcon } from "../econ/edit";
 import { ExportDialog } from "./ExportPanel";
+import { Pictures } from "./Pictures";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
 import { Commands, CommandsButton } from "./Commands";
@@ -375,6 +376,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
       {s.notice && (
         <div role="status" className={`fixed left-1/2 top-16 z-40 w-max lg:top-[4.6rem] flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ${s.notice.bad ? "bg-[var(--bad)]" : "bg-[var(--strong)]"}`}>
           {s.notice.text}
+          {s.notice.look && <button type="button" className={button + " shrink-0 !min-h-9 !bg-white !text-black"} onClick={() => { player.current?.pause(); s.hush(); s.setChecking(true); }}>Check them</button>}
           <button type="button" className={iconButton + " !size-6 !text-white hover:!bg-white/20"} aria-label="Dismiss" onClick={s.hush}><X size={14} /></button>
         </div>
       )}
@@ -385,6 +387,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
       {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}
       {looking && <History project={id} onClose={() => setLooking(false)} />}
       <NarratorDesk />
+      {s.checking && <Pictures onClose={() => s.setChecking(false)} />}
       {exporting && <ExportDialog onNew={onNew} onClose={() => setExporting(false)} />}
     </main>
   );

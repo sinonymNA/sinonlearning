@@ -3,7 +3,7 @@
 // into the library, with their credits, and the addresses are swapped for them.
 // Pure, apart from bringIn, so arcade-server/tests/studioProcess.test.mjs can load it.
 import { bestOf, commonsFile, fetchPicture, shrink } from "./commons.ts";
-import { searchIn } from "./search.ts";
+import { askIn, searchIn } from "./search.ts";
 import { addMedia, isLink, itemFrom, kindOf, refOf, type MediaItem } from "./media.ts";
 import { museumByLink } from "./museum.ts";
 import type { Scene, Storyboard } from "./schema.ts";
@@ -78,6 +78,36 @@ export function swapLinks(sb: Storyboard, got: Map<string, Brought>): Storyboard
   return { ...sb, scenes: scenes.map((s) => (s.type === "credits" ? { ...s, sources: [...new Set([...s.sources, ...credits])].slice(0, 24) } : s)) };
 }
 
+// Every picture of the film in order, for looking them over: where it is,
+// what is said while it shows, and the words it was looked for with.
+export type Shown = { n: number; scene: string; url: string; words: string; caption: string; credit: string; said: string };
+export function picturesIn(sb: Storyboard): Shown[] {
+  const out: Shown[] = [];
+  let n = -1;
+  for (const s of sb.scenes) overPictures(s, (p, where) => {
+    n++;
+    const x = p as Pic & { mediaName?: string; caption?: string; label?: string; sourceLabel?: string; credit?: string; mediaType?: string };
+    const note = isNote(x.caption) ? x.caption!.replace(/^[^:]*:\s*/, "") : "", caption = note ? "" : (x.caption ?? x.label ?? ""), waits = where === "item" || (where === "main" && (s.type === "framedClip" || s.type === "dive" || s.type === "document"));
+    if ((p.mediaUrl || waits || (x.mediaName && where === "side")) && where !== "layer" && x.mediaType !== "video") out.push({ n, scene: s.id, url: p.mediaUrl ?? "", words: (x.mediaName || note || caption || s.narrationText).slice(0, 90), caption, credit: x.sourceLabel ?? x.credit ?? "", said: s.narrationText });
+    return p;
+  });
+  return out;
+}
+// Another picture in the same place, with its own credit and shape.
+export function swapPicture(sb: Storyboard, at: number, to: Brought): Storyboard {
+  let n = -1, old = "";
+  const mark = "https://swap.invalid/";
+  const scenes = sb.scenes.map((s) => overPictures(s, (p) => {
+    if (++n !== at) return p;
+    const x = p as Pic & { sourceLabel?: string; credit?: string; mediaName?: string };
+    old = x.sourceLabel || x.credit || "";
+    return { ...p, mediaUrl: mark, ...("sourceLabel" in x ? { sourceLabel: "" } : {}), ...("credit" in x ? { credit: undefined } : {}) };
+  }));
+  const still = old && JSON.stringify(scenes.filter((s) => s.type !== "credits")).includes(JSON.stringify(old).slice(1, -1));
+  const left = old && !still ? scenes.map((s) => (s.type === "credits" ? { ...s, sources: s.sources.filter((x) => !x.endsWith(`: ${old}`)) } : s)) : scenes;
+  return swapLinks({ ...sb, scenes: left }, new Map([[mark, to]]));
+}
+
 // A search that found nothing leaves its words behind, for whoever looks by hand.
 export function dropSearches(sb: Storyboard, lost: string[]): Storyboard {
   if (!lost.length || !hasLink(sb)) return sb;
@@ -97,10 +127,10 @@ export async function bringIn(link: string): Promise<Brought> {
   if (had) return brought(had);
   if (/^(?:[\w-]+\.)*(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com)$/i.test(siteOf(link))) throw new Error("That is a video page, and its video cannot be copied from here.");
   // Not a picture but words to look for one with.
-  const words = searchIn(link);
-  if (words) {
-    const p = await bestOf(words);
-    if (!p) throw new Error(`Nothing free was found for “${words}”.`);
+  const what = askIn(link);
+  if (what) {
+    const p = await bestOf(what);
+    if (!p) throw new Error(`Nothing free was found for “${what.words}”.`);
     const { blob, name } = await fetchPicture(p);
     return brought(await addMedia(blob, name, { credit: p.credit, from: link }));
   }

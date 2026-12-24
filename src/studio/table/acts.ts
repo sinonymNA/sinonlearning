@@ -38,7 +38,7 @@ export const personOf = (p: TablePart, i: number): FolkId => p.who ?? folkFor(p.
 export function figure(n: number, s: Pick<Table, "unit" | "after">, cents = !Number.isInteger(n)): string {
   const short = n >= 1e6 && n < 1e15 ? ([[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]] as const).find(([k]) => n >= k)! : null;
   const digits = short ? (n / short[0]).toLocaleString("en-US", { maximumFractionDigits: 2 }) + ` ${short[1]}` : n.toLocaleString("en-US", { minimumFractionDigits: cents && s.unit ? 2 : 0, maximumFractionDigits: 2 });
-  const after = n === 1 ? s.after.trim().replace(/([^s])s$/, "$1") : s.after.trim();
+  const after = n === 1 ? s.after.trim().replace(/([^s])s(?=$|\s*\/|\s+(?:a|per)\b)/, "$1") : s.after.trim();
   return `${s.unit}${digits}${after ? (/^[%°]/.test(after) ? after : ` ${after}`) : ""}`;
 }
 const centsIn = (list: number[]) => list.some((n) => !Number.isInteger(n) && n < 1e6);

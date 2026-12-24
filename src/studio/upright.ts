@@ -21,10 +21,13 @@ const rows = (text: string, f: FontPair, size: number, w: number) => (text ? Mat
 const strip = (text: string, f: FontPair, size: number, w: number) => (text ? rows(text, f, size, w - size * 0.92) * size * 1.28 + size * 0.6 : 0);
 
 // The frame round a clip or a picture. A torn print or a card is cut to the shape of what it holds.
+// A long scroll or panorama shown whole is a sliver. The frame is a window on
+// it, and the picture passes by behind.
+export const sweeps = (s: SceneOf<"framedClip">) => !!s.aspect && s.aspect > 2.4 && s.aspect <= 9 && s.mediaType !== "video" && s.move !== "still" && s.cropZoom <= 1;
 export function clipFrame(scene: SceneOf<"framedClip">, shape: { tall: boolean; square: boolean }, world: string | undefined) {
   const { tall, square } = shape, quote = !!scene.highlightQuote?.trim(), cuts = scene.frameStyle === "torn" || scene.frameStyle === "evidenceCard";
   const most = square ? [quote ? 760 : 900, quote ? 500 : 640] : tall ? [world ? 850 : 960, quote ? 800 : 1080] : [quote ? 1080 : 1240, world === "museum" ? 610 : quote ? 680 : 730];
-  const cut = scene.aspect && cuts ? Math.min(2.4, Math.max(0.55, scene.aspect)) : 0, w = cut ? Math.min(most[0], (most[1] - 50) * cut + 50) : most[0];
+  const cut = scene.aspect && cuts ? Math.min(sweeps(scene) ? 1.7 : 2.4, Math.max(0.55, scene.aspect)) : 0, w = cut ? Math.min(most[0], (most[1] - 50) * cut + 50) : most[0];
   return { w, h: cut ? (w - 50) / cut + 50 : tall ? (quote ? 760 : 900) : most[1] };
 }
 

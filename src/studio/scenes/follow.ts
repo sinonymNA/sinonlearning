@@ -12,7 +12,7 @@ import { inked } from "../land";
 type Cut = { at: number; glide: number; cam: Camera };
 const kept = new WeakMap<MapScene, Map<string, Cut[]>>();
 
-function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: number, titled: boolean, cap: number, named: LonLat[] = []): Camera {
+function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: number, titled: boolean, cap: number, named: LonLat[] = [], dated = false, long = true): Camera {
   // The middle, as the middle of the box on this very projection.
   const mean = points.reduce((n, [lon, lat]) => { const c = Math.cos((lat * Math.PI) / 180); return [n[0] + c * Math.cos((lon * Math.PI) / 180), n[1] + c * Math.sin((lon * Math.PI) / 180), n[2] + Math.sin((lat * Math.PI) / 180)]; }, [0, 0, 0]);
   let cam: Camera = { lon: (Math.atan2(mean[1], mean[0]) * 180) / Math.PI, lat: (Math.atan2(mean[2], Math.hypot(mean[0], mean[1])) * 180) / Math.PI, zoom: 1 };
@@ -30,11 +30,16 @@ function frameOf(points: LonLat[], kind: MapScene["projection"], w: number, h: n
     cam = mid && mid.every(Number.isFinite) ? { lon: mid[0], lat: Math.max(-70, Math.min(72, mid[1])), zoom } : { ...cam, zoom };
   }
   // A city that the title would lie on: a wider shot brings it out from under.
-  if (titled && w > h) for (let k = 0; k < 6; k++) {
+  // On a square the title is wider, and the date stands under it.
+  const square = w <= h * 1.1, across = square ? 0.68 : 0.44, down = square ? (dated ? 0.47 : 0.33) - (long ? 0 : 0.1) : 0.36;
+  if (titled && w >= h) for (let k = 0; k < 7; k++) {
     const proj = makeProjection(kind, cam, w, h, [0.5, 0.56]);
-    if (!named.some((p) => { const q = proj(p); return q && q[0] < w * 0.44 && q[1] < h * 0.36; })) break;
+    const at = named.flatMap((p) => { const q = proj(p); return q ? [q] : []; }), under = at.some((q) => q[0] < w * across && q[1] < h * down), low = square && at.some((q) => q[1] > h * 0.8);
+    if (!under && !low) break;
+    // Too low on a square is under the captions: only the wider shot helps.
+    if (!under) { cam = { ...cam, zoom: Math.max(0.85, cam.zoom * 0.93) }; continue; }
     // Up and to the side, so that everything moves down and to the right.
-    const mid = proj.invert?.([w * 0.455, h * 0.5]);
+    const mid = proj.invert?.(square ? [w * 0.49, h * (dated ? 0.45 : 0.47)] : [w * 0.455, h * 0.5]);
     cam = { lon: mid?.[0] ?? cam.lon, lat: Math.min(72, mid?.[1] ?? cam.lat), zoom: Math.max(0.85, cam.zoom * 0.955) };
   }
   return cam;
@@ -58,7 +63,7 @@ function cutsOf(s: MapScene, lands: Lands, w: number, h: number): Cut[] {
     const past = beats.slice(0, n + 1), shown = past.filter((b, k) => (b.area < 0 || !past.slice(k + 1).some((o) => o.area === b.area)) && !(b.until !== undefined && b.until <= m.at));
     const points = shown.flatMap((b) => b.points);
     if (!points.length) return;
-    const cam = frameOf(points, s.projection, w, h, titled, shown.some((b) => b.area >= 0 && b.points.length) ? 30 : 14, shown.flatMap((b) => b.named ?? [])), last = cuts.at(-1)?.cam;
+    const cam = frameOf(points, s.projection, w, h, titled, shown.some((b) => b.area >= 0 && b.points.length) ? 30 : 14, shown.flatMap((b) => b.named ?? []), s.clock && [...s.areas, ...s.pins, ...s.routes, ...s.fronts].some((x) => x.year !== undefined), (s.headline ?? "").length > 18 || !!s.subtitle), last = cuts.at(-1)?.cam;
     if (last) {
       const p = makeProjection(s.projection, last, w, h)([cam.lon, cam.lat]);
       if (p && Math.hypot((p[0] - w / 2) / w, (p[1] - h / 2) / h) < 0.07 && Math.abs(Math.log(cam.zoom / last.zoom)) < 0.2) return;

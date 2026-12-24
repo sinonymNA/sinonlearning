@@ -622,7 +622,16 @@ const tests = {
     await page.evaluate((t) => { window.__copied = t }, answer)
     await button(page, 'Paste and make my film').click()
     await page.getByTestId('stage').waitFor()
-    await page.getByText('Look at each one, because a search can bring the wrong picture').waitFor()
+    // The stand-in for Wikimedia has only a castle: not close enough to be put in by itself.
+    await page.getByText('1 place is waiting for you to choose').waitFor()
+    assert.equal((await board(page)).scenes[4].mediaUrl, '')
+    await button(page, 'Check them').click()
+    const look = page.getByRole('dialog', { name: 'Check the pictures' })
+    await look.getByText('1 place is still empty').waitFor()
+    await look.getByRole('button', { name: 'Use Osaka castle' }).click()
+    await look.getByAltText('Osaka castle').first().waitFor()
+    await look.getByText('still empty').waitFor({ state: 'detached' })
+    await look.getByRole('button', { name: 'Done' }).click()
     const sb = await board(page), [, sea, land, fight, pic] = sb.scenes
     assert.deepEqual(sb.scenes.slice(0, 5).map((s) => s.type), ['title', 'map', 'map', 'battle', 'framedClip'])
     assert.ok(sea.routes[0].via.length >= 3, 'the ship goes round')
@@ -631,7 +640,7 @@ const tests = {
     assert.equal(fight.units.length, 2); assert.ok(fight.ground.length > 0)
     assert.match(pic.mediaUrl, /^media:/)
     assert.equal(sb.meta.theme, 'journal')
-    assert.deepEqual([errors, outside.filter((o) => !/remotion|wikimedia/.test(o.url)).map((o) => o.url)], [[], []])
+    assert.deepEqual([errors, outside.filter((o) => !/remotion|wikimedia|wikipedia/.test(o.url)).map((o) => o.url)], [[], []])
     await close()
     return 'prompt out, half an answer refused kindly, whole answer in: voyage, empire, siege and picture'
   },

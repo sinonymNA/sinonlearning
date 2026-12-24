@@ -99,10 +99,16 @@ const clockSize = (date: number, f: FontPair, size: number) => {
   return Math.max(...all.map((x) => widthOf(x, f, size))) + size * 0.7;
 };
 function Clock({ date, box, size, on }: { date: number; box: Box; size: number; on: number }) {
-  const { t, f } = useStyle(), wide = clockSize(date, f, size), x = usePortrait() ? (box.l + box.r) / 2 - wide / 2 : box.r - wide;
+  const { t, f } = useStyle(), width = useVideoConfig().width, wide = clockSize(date, f, size), x = usePortrait() ? (box.l + box.r) / 2 - wide / 2 : box.r < width * 0.7 ? box.l : box.r - wide;
   return (
     <div style={{ position: "absolute", left: x, top: box.t, width: wide, textAlign: "center", opacity: on, backgroundColor: t.card, color: t.onCard, boxShadow: `0 10px 0 ${t.accent}`, padding: "6px 0 14px", whiteSpace: "nowrap", ...displayType(f, size) }}>{yearName(date)}</div>
   );
+}
+// Words that the author put on the map: names keep off them.
+function noteBox(l: MapSceneData["layers"][number], f: FontPair, w: number, h: number): Box | null {
+  if (l.kind !== "text") return null;
+  const size = l.size * Math.min(w, h), wide = l.w * w, one = widthOf(l.text, f, size) * (l.font === "hand" ? 0.8 : 1), rows = Math.max(1, Math.ceil(one / Math.max(1, wide - size * 0.76))), across = Math.min(wide, one + size * 0.8), high = rows * size * 1.2 + size * 0.4;
+  return { l: l.x * w - across / 2 - 30, r: l.x * w + across / 2 + 30, t: l.y * h - high / 2 - 20, b: l.y * h + high / 2 + 20 };
 }
 // The room the title block takes.
 export function titleBox(scene: Pick<MapSceneData, "headline" | "subtitle">, f: FontPair, x: number, y: number, w: number, tall: boolean): Box | null {
@@ -162,11 +168,13 @@ export function MapScene({ scene, previous }: { scene: MapSceneData; previous: M
     if (!dated) return null;
     const wide = Math.max(...[...scene.areas.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.fronts.flatMap((a) => [a.year, ...a.steps.map((x) => x.year)]), ...scene.pins.map((p) => p.year), ...scene.routes.map((r) => r.year)].filter((y) => y !== undefined).map((y) => clockSize(y, f, clockType)));
     const x = portrait ? width / 2 - wide / 2 : mount.x + mount.w - (t.world ? 40 : 70) - wide, y = portrait ? Math.min(mount.y + mount.h * 0.86, FLOOR - clockType * 1.5) : mount.y + (t.world ? 40 : 76);
-    return { l: x, t: y, r: x + wide, b: y + clockType * 1.5 };
-  }, [dated, scene, f, clockType, portrait, width, mount.x, mount.y, mount.w, mount.h, t.world]);
+    // On a narrower picture the headline reaches as far as the date, which then stands under it.
+    const title = portrait ? null : titleBox(scene, f, titleX, titleY, titleW, portrait), under = title && title.r + 30 > x;
+    return under ? { l: titleX, t: title.b + 30, r: titleX + wide, b: title.b + 30 + clockType * 1.5 } : { l: x, t: y, r: x + wide, b: y + clockType * 1.5 };
+  }, [dated, scene, f, clockType, portrait, width, mount.x, mount.y, mount.w, mount.h, t.world, titleX, titleY, titleW]);
   const shots = useMemo((): Shot[] => {
     const title = titleBox(scene, f, titleX, titleY, titleW, portrait), centres = scene.highlights.map((h) => world?.countries.get(h.country)?.center ?? null);
-    const fixed = [title, clockBox, keyBox(scene, { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, portrait, height), { l: width * 0.12, r: width * 0.88, t: height * (portrait ? 0.825 : 0.87), b: height }].filter((b): b is Box => !!b);
+    const fixed = [title, clockBox, keyBox(scene, { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, portrait, height), { l: width * 0.12, r: width * 0.88, t: height * (portrait ? 0.825 : 0.87), b: height }, ...scene.layers.map((l) => noteBox(l, f, width, height))].filter((b): b is Box => !!b);
     return shotsOf({
       scene, domains, centres, fronts: lines, f, frame: { x: mount.x, y: mount.y, w: mount.w, h: mount.h }, tall: portrait, letters, fixed, arrive: mapArrival(scene),
       breaks: [...lines.flatMap((x) => x.at.slice(1)), ...domains.flatMap((x) => x.stages.map((s) => s.at)), ...cutTimes(scene, lands, width, height)],

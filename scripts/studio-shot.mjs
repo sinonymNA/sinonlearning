@@ -12,6 +12,7 @@ try {
   page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 400)))
   // Pictures that are looked up come from the app's own shelf, so that this works without Wikimedia.
   const shelf = ['canton', 'den', 'porcelain', 'hong-bowl-photo', 'letter', 'victoria'], origin = new URL(url).origin
+  await page.route('https://en.wikipedia.org/**', (r) => r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }))
   await page.route('https://commons.wikimedia.org/**', (r) => {
     const words = new URL(r.request().url()).searchParams.get('gsrsearch') ?? '', n = [...words].reduce((a, c) => a + c.charCodeAt(0), 0) % shelf.length, at = `${origin}/studio/china/${shelf[n]}.webp`
     return r.fulfill({ json: { query: { pages: { 1: { pageid: n + 1, index: 1, title: `File:Stand-in for ${words.replace(' filetype:bitmap', '')}.webp`, imageinfo: [{ url: at, thumburl: at, width: 1600, mime: 'image/webp', descriptionurl: at, extmetadata: { LicenseShortName: { value: 'Public domain' } } }] } } } }, headers: { 'access-control-allow-origin': '*' } })
@@ -30,10 +31,13 @@ try {
   await page.screenshot({ path: `${out}/page.png` })
   let from = 0
   const all = sb.scenes.map((s) => { const t = from + s.durationInSeconds * 0.82; from += s.durationInSeconds; return t })
-  const head = await page.locator('[data-strip] > div').first().boundingBox()
   let i = 0
   for (const t of times === 'all' ? all : times.split(',').map(Number)) {
-    await page.mouse.click(head.x + (t / from) * (head.width - 40), head.y + 8)
+    // A long film is wider than its window: the strip is rolled along first.
+    await page.locator('[data-strip]').first().evaluate((el, k) => { let box = el; while (box && box.scrollWidth <= box.clientWidth + 4) box = box.parentElement; if (box) box.scrollLeft = k * box.scrollWidth - box.clientWidth / 2 }, t / from)
+    await page.waitForTimeout(60)
+    const now = await page.locator('[data-strip] > div').first().boundingBox()
+    await page.mouse.click(now.x + (t / from) * (now.width - 40), now.y + 8)
     await page.waitForTimeout(150)
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     const wait = page.waitForEvent('download')

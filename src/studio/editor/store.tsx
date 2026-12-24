@@ -40,7 +40,7 @@ function reduce(h: History, a: Action): History {
 export type Media = { url: string; type: "image" | "video"; name: string; aspect?: number; credit?: string; seconds?: number };
 // A line drawn on the map: a journey, a front line or one of its moves, a cut.
 export type Sketched = { what: "route" | "front" | "cut" | "ground"; i: number | null; step: number };
-export type Notice = { text: string; bad?: boolean };
+export type Notice = { text: string; bad?: boolean; look?: boolean }; // look: with the way to the pictures
 type Studio = {
   sb: Storyboard;
   scene: Scene;
@@ -93,6 +93,8 @@ type Studio = {
   say: (text: string, bad?: boolean) => void;
   bringLinks: (again?: boolean) => void; // tries the picture links in the episode
   addLink: (link: string) => Promise<void>; // a picture by its address, on this scene
+  checking: boolean; // the pictures are being looked over
+  setChecking: (on: boolean) => void;
   fetching: number; // how many are on their way
   fresh: boolean; // a film that has just been opened, waiting on its first picture for somebody to press Play
   setFresh: (on: boolean) => void;
@@ -206,7 +208,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
 
   // Links that a chatbot's answer came with, or that were typed in: each is
   // tried once, and the picture takes the link's place in every version.
-  const [fetching, setFetching] = useState(0);
+  const [fetching, setFetching] = useState(0), [checking, setChecking] = useState(false);
   const tried = useRef(new Set<string>());
   const bringLinks = useCallback((again = false) => {
     if (again) tried.current.clear();
@@ -230,7 +232,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       }));
       if (missed.length) dispatch({ do: "all", f: (x) => dropSearches(x, missed) });
       const lost = links.length - came - missed.length, looked = links.filter((l) => searchIn(l)).length;
-      if (looked && !lost) return setNotice({ bad: missed.length > 0 && !came, text: [came && `${came} picture${came > 1 ? "s" : ""} found and put in. Look at each one, because a search can bring the wrong picture.`, missed.length && `${missed.length} could not be found. Click that scene and choose one yourself.`].filter(Boolean).join(" ") });
+      if (looked && !lost) return setNotice({ look: true, text: [came && `${came} picture${came > 1 ? "s" : ""} found and put in. A search can bring the wrong one.`, missed.length && `${missed.length} ${missed.length > 1 ? "places are" : "place is"} waiting for you to choose, because nothing found was close enough.`].filter(Boolean).join(" ") });
       setNotice(lost
         ? { bad: true, text: `${came ? `${came} picture${came > 1 ? "s" : ""} came in. ` : ""}${lost} link${lost > 1 ? "s" : ""} could not be copied. ${lost > 1 ? "" : wrong + " "}The Coach says which, and you can drop the picture in by hand.` }
         : { text: `${came} picture${came > 1 ? "s" : ""} came in from ${came > 1 ? "their links" : "its link"}.` });
@@ -246,7 +248,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
   useEffect(() => () => peeking.current(), []);
   const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
   useEffect(() => {
-    if (!notice || notice.bad) return;
+    if (!notice || notice.bad || notice.look) return;
     const t = setTimeout(() => setNotice(null), 5000);
     return () => clearTimeout(t);
   }, [notice]);
@@ -499,7 +501,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
         if (layer?.kind !== "image") return;
         update((x) => popIt(x, scene.id, layer.id));
         peek(layer.start - 0.1, 1.9);
-      }, say, update, addScenes, addLayer, placeMedia, addFiles, addLink, bringLinks, fetching,
+      }, say, update, addScenes, addLayer, placeMedia, addFiles, addLink, bringLinks, fetching, checking, setChecking,
       saved: sb === savedAs,
       canUndo: h.past.length > 0,
       canRedo: h.next.length > 0,
@@ -553,7 +555,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching, picked]);
+  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching, checking, picked]);
   useEffect(() => {
     here.current = value;
   });

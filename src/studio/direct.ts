@@ -8,7 +8,8 @@
 import { landIds, landNames, plain, unknown, type Lands, type LonLat } from "./lands.ts";
 import { muster } from "./muster.ts";
 import { countryAliases, placeNamed, placesIn, type CountryInfo } from "./places.ts";
-import { realm } from "./realms.ts";
+import { realm, turnsOf } from "./realms.ts";
+import { HIDDEN, mapArrival } from "./clock.ts";
 import type { Area, Scene, SceneOf, Storyboard } from "./schema.ts";
 import { searchFor } from "./search.ts";
 import { seaWays } from "./table/chart.ts";
@@ -31,11 +32,12 @@ function pictures(v: unknown, deep = false): void {
   if (!isRaw(v)) return;
   const note = text(v.caption), words = text(v.find) || (isNote(note) ? (todoIn(note) ?? "").replace(/^[^:]*:\s*/, "") : ""), url = text(v.mediaUrl);
   if (words && !/https?:|^\/studio\/|^media:/.test(url)) {
-    v.mediaUrl = searchFor(wanted(words));
+    const about = isNote(note) ? "" : note || text(v.label);
+    v.mediaUrl = searchFor(wanted(words), { article: text(v.article), about });
     if (isNote(note)) v.caption = "";
     if (!text(v.mediaName) && "find" in v) v.mediaName = words.slice(0, 80);
   }
-  delete v.find;
+  delete v.find; delete v.article;
   for (const [k, x] of Object.entries(v)) if (typeof x === "object" && (deep || k !== "own")) pictures(x, true);
 }
 
@@ -86,6 +88,9 @@ function mapInNames(s: Raw, at: Gazette): void {
   // "empires": [{ "name": "Ottoman Empire", "years": [1300, 1450] }]
   const areas = [...some(s.areas), ...some(s.empires)].flatMap((a): Raw[] => (typeof a === "string" ? [{ label: a }] : isRaw(a) ? [a] : [])).map((a) => {
     const years = some(a.years).map((y) => parseFloat(text(y))).filter(Number.isFinite), label = text(a.label ?? a.name), next: Raw = { ...a, label, lands: some(a.lands) };
+    // A leap from its first year to its last would miss what happened in between.
+    const all = years.flatMap((y, i) => [...(i ? turnsOf(label, years[i - 1], y) : []), y]);
+    if (years.length && !a.steps && all.length <= 6) years.splice(0, years.length, ...all);
     if (years.length) { next.year ??= years[0]; next.steps = [...some(a.steps), ...(a.steps ? [] : years.slice(1).map((year) => ({ year })))]; }
     delete next.years; delete next.name;
     return next;
@@ -104,6 +109,13 @@ function noteInHand(s: Raw): void {
   s.layers = [...some(s.layers), { kind: "text", font: "hand", text: words, x: spot[0], y: spot[1], w: spot[2], size: 0.07, rotation: -4, fill: "tape", enter: "stamp", ...(said.when ? { when: said.when } : {}) }];
 }
 
+// The middle of a face-off says what is compared. Where a chatbot wrote the name
+// of a side there, it says nothing, and stands on the wrong side of the sheet.
+function sidesAsRows(s: Raw): void {
+  const words = (v: unknown) => plain(isRaw(v) ? text(v.label) : text(v)).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(the|and|for|most|before|after|side)$/.test(w)), sides = new Set([...words(s.left), ...words(s.right)]);
+  s.rows = some(s.rows).filter(isRaw).map((r) => (words(r.label).some((w) => sides.has(w)) ? { ...r, label: "" } : r));
+}
+
 export function inNames(root: Raw, scenes: Raw[], countries: CountryInfo[]): void {
   const meta = isRaw(root.meta) ? root.meta : {}, places = new Map<string, LonLat>();
   for (const [name, c] of Object.entries(isRaw(meta.places) ? meta.places : {})) if (isSpot(c)) places.set(plain(name), c);
@@ -111,7 +123,17 @@ export function inNames(root: Raw, scenes: Raw[], countries: CountryInfo[]): voi
   // A place somebody gave coordinates for once is known in every other scene.
   for (const s of scenes) for (const p of some(s.pins)) if (isRaw(p) && isSpot(p.coords) && nameOf(p) && !placeNamed(nameOf(p), countries)) places.set(plain(nameOf(p)), p.coords);
   const at = gazette(places, countries);
+  let shown = 0;
   for (const s of scenes) {
+    // One picture scene with several things to look for is several pictures.
+    const several = s.type === "framedClip" ? [s.find, s.pictures, s.items].find((x) => Array.isArray(x) && x.length) as unknown[] | undefined : undefined;
+    if (several) {
+      s.items = several.map((x): Raw => (isRaw(x) ? x : { find: text(x) })).slice(0, 12); s.type = "photos"; s.layout ??= "pile";
+      delete s.find; delete s.pictures; delete s.frameStyle; delete s.caption; delete s.fit; delete s.move;
+    }
+    // Pictures that all creep closer in the same way look like one long picture.
+    if (s.type === "framedClip" && s.move === undefined) s.move = ["in", "left", "out", "right"][shown++ % 4];
+    if (s.type === "versus") sidesAsRows(s);
     pictures(s);
     if (s.type !== "versus") noteInHand(s);
     if (s.type === "map") mapInNames(s, at);
@@ -195,7 +217,56 @@ export function stagedMap(s: MapScene, world: World): MapScene {
   // One place by itself is shown in its part of the world, not in its own street.
   const single = seen.length <= 1 && !areas.length, projection = wide > 105 ? "naturalEarth1" : s.projection === "orthographic" && wide < 70 ? "orthographic" : "mercator";
   const near = single ? { camera: "fly" as const, focusCoords: (seen[0] ?? mid) as LonLat, zoom: projection === "orthographic" ? 2.6 : countries.length ? Math.min(6, Math.max(2.2, countries[0].zoom * 0.75)) : 5 } : { camera: "follow" as const, focusCoords: mid, zoom: Math.min(8, Math.max(1.1, 250 / Math.max(20, wide))) };
-  return { ...s, ...near, projection, areas, highlights, pins, routes, water: wide < 105, relief: wide < 75, oneHolder: s.oneHolder || areas.length > 1 };
+  return clearNote({ ...s, ...near, projection, areas, highlights, pins, routes, water: wide < 105, relief: wide < 75, oneHolder: s.oneHolder || areas.length > 1 }, big);
+}
+
+// A few words by hand go where nothing else is, and not over the last city.
+function clearNote(s: MapScene, points: LonLat[]): MapScene {
+  if (!s.layers.some((l) => l.kind === "text" && l.font === "hand" && l.fill === "tape") || !points.length) return s;
+  const { mid, across, down } = reach(points), side = (x: number) => (((x - mid[0] + 540) % 360) - 180) / Math.max(1, across);
+  const low = s.pins.map((p) => p.coords as LonLat).filter((p) => p[1] < mid[1] + down * 0.12), right = low.filter((p) => side(p[0]) > 0.08).length, left = low.filter((p) => side(p[0]) < -0.08).length;
+  return { ...s, layers: s.layers.map((l) => (l.kind === "text" && l.font === "hand" && l.fill === "tape" ? { ...l, x: right > left ? 0.22 : 0.78, y: 0.75, w: 0.3, size: 0.058 } : l)) };
+}
+
+// The pace. A chatbot times things to words, and the word may come in the last
+// second of the scene, or the third row's before the first's. Things keep to
+// their words as long as nobody has to look at an empty picture for it.
+export function paced(given: Scene): Scene {
+  // A joke that lands on the last word is gone before it is read.
+  const s: Scene = { ...given, layers: given.layers.map((l) => (l.kind === "text" && l.font === "hand" ? { ...l, start: Math.min(l.start, Math.max(0.3, given.durationInSeconds - 2.4)) } : l)) };
+  const d = s.durationInSeconds, r2 = (n: number) => Math.round(n * 100) / 100, cap = (at: number | undefined, most: number) => (at === undefined || at >= HIDDEN ? at : r2(Math.min(at, most)));
+  if (s.type === "versus") {
+    const n = s.rows.length, late = d * 0.55;
+    // Rows come one under the other, from the first to the last.
+    const first = Math.min(1.2, d * 0.15), gap = Math.max(0.5, (d * 0.72 - first) / Math.max(1, n)), rows = s.rows.map((r, i) => ({ ...r, at: r2(first + i * gap) }));
+    return { ...s, rows: s.layout === "tape" ? rows : s.rows, left: { ...s.left, at: cap(s.left.at, d * 0.3) }, right: { ...s.right, at: cap(s.right.at, late) } };
+  }
+  if (s.type === "map") {
+    const n = s.routes.length, open = mapArrival(s) * 0.75, dated = [...s.pins, ...s.routes, ...s.areas].some((x) => x.year !== undefined);
+    // A journey needs time to be watched.
+    const routes = s.routes.map((r, i) => { const at = dated ? r.at : cap(r.at, d * (n > 1 ? 0.3 + (0.35 * i) / (n - 1) : 0.34)); return { ...r, at, ...(at !== undefined && r.takes !== undefined ? { takes: r2(Math.max(1.2, Math.min(d * 0.55, d - at - 0.7))) } : {}) }; });
+    const near = (a: LonLat, b: LonLat) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3;
+    const pins = s.pins.map((p) => {
+      const out = routes.find((r) => near(r.from as LonLat, p.coords as LonLat)), start = out && (out.at ?? open);
+      return { ...p, at: start !== undefined && (p.at ?? open) > start - 0.5 ? r2(Math.max(0.4, start - 0.5)) : cap(p.at, d * 0.62) };
+    });
+    const areas = s.areas.map((a, i) => ({ ...a, at: a.year === undefined || a.at !== undefined ? cap(a.at, i ? d * 0.6 : d * 0.22) : a.at }));
+    // Named in the headline already: the land needs no second tag.
+    if (areas.length === 1 && plain(s.headline ?? "").includes(plain(areas[0].label))) areas[0] = { ...areas[0], label: "" };
+    const next = { ...s, routes, pins, areas, highlights: s.highlights.map((h) => ({ ...h, at: cap(h.at, d * 0.6) })) };
+    // The first thing is there when the camera arrives.
+    const opens = [...next.pins, ...next.areas, ...next.highlights].map((x) => x.at ?? 0), first = Math.min(...opens);
+    return next.pins.length && opens.length && first > d * 0.3 ? { ...next, pins: next.pins.map((p, i) => (i ? p : { ...p, at: r2(open) })) } : next;
+  }
+  if (s.type === "tabletop") {
+    if (s.act !== "voyage" && s.act !== "pass") return { ...s, parts: s.parts.map((p, i) => ({ ...p, at: cap(p.at, d * (0.3 + 0.4 * ((i + 1) / s.parts.length))) })) };
+    const n = s.parts.length, even = (i: number) => (d * 0.78 * i) / Math.max(1, n - 1);
+    return { ...s, parts: s.parts.map((p, i) => ({ ...p, at: i ? cap(p.at, even(i)) : p.at === undefined ? undefined : r2(Math.min(p.at, 0.6)) })) };
+  }
+  if (s.type === "dataCallout") return { ...s, metricAt: cap(s.metricAt, d * 0.45) };
+  if (s.type === "timeline") return { ...s, events: s.events.map((e, i) => ({ ...e, at: i ? cap(e.at, d * (0.2 + (0.6 * i) / Math.max(1, s.events.length - 1))) : e.at })) };
+  if (s.type === "photos") return { ...s, items: s.items.map((x, i) => ({ ...x, at: i ? cap(x.at, 0.4 + (d * 0.85 * i) / s.items.length) : undefined })) };
+  return s;
 }
 
 export function staged(sb: Storyboard, world: World): Storyboard {

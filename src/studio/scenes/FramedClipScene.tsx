@@ -1,16 +1,17 @@
 // Clips and pictures as evidence: a taped print, torn paper, a polaroid, a
 // newspaper, an old television, or the whole screen.
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { FramedClipScene as FramedClipData } from "../schema";
 import { playable } from "../media";
 import { isNote, spoken, wanted } from "../type";
-import { clipFrame } from "../upright";
+import { clipFrame, sweeps } from "../upright";
 import { displayType, fill, lift, MapBackdrop, MovingType, Paper, Picture, progress, Strip, Tape, torn, usePop, usePortrait, useShape, useStyle } from "./shared";
 
 function Media({ scene }: { scene: FramedClipData }) {
   const { length } = useStyle();
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const src = playable(scene.mediaUrl);
   if (!src && scene.layers.some((l) => l.kind === "image")) return <MapBackdrop />; // a cut-out stands here instead
   if (!src) return <Placeholder scene={scene} />;
@@ -19,6 +20,11 @@ function Media({ scene }: { scene: FramedClipData }) {
   const pan = scene.move === "left" ? interpolate(t, [0, 1], [4.5, -4.5]) : scene.move === "right" ? interpolate(t, [0, 1], [-4.5, 4.5]) : 0;
   const common = { src, type: scene.mediaType, look: scene.look, startFrom: scene.startFromSeconds, speed: scene.speed } as const;
   const whole = scene.fit === "contain" && scene.frameStyle !== "fullBleed";
+  if (sweeps(scene)) {
+    // Never faster than the eye can follow: about a window in five seconds.
+    const over = Math.max(0.01, scene.aspect! / 1.7 - 1), reach = Math.min(1, (length / fps) * 0.2 / over), from = Math.max(0, Math.min(1 - reach, scene.cropX - reach / 2)), at = scene.move === "right" ? from + reach * (1 - t) : from + reach * t;
+    return <Picture {...common} fit="cover" crop={{ cropX: at, cropY: scene.cropY, cropZoom: 1 }} />;
+  }
   return (
     <>
       {/* The picture's own colours, out of focus, fill any gap around it. */}

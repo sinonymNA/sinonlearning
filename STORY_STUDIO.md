@@ -6,6 +6,13 @@ Makes pop history videos in the browser. Paste a script and get a draft; then dr
 
 ## One prompt out, one answer back
 
+**What a real answer taught us (a film about Song China).** Four things were wrong, and none of them could be seen in a made-up answer:
+
+- *Wrong pictures under right captions.* `commons.ts` now looks first at the picture on top of the Wikipedia article the chatbot names (`article`), then at articles and files that a search finds. `fits` (`search.ts`) wants the thing itself named: a dynasty, a country or a metal counts for little. Below `SURE` nothing is put in, because a hole can be seen and a wrong picture cannot. "A or B" is two searches, and the one that goes with the caption wins. `Pictures.tsx` ("Check the pictures") shows each picture beside its words with others to tap.
+- *Slivers.* A picture wider than 2.4 passes behind its frame (`sweeps` in `upright.ts`), and very long scrolls are the last choice.
+- *Empty stages.* `paced` (`direct.ts`) keeps things on their words only as long as nobody has to look at nothing: rows come in order, a journey starts in the first third, a note has two seconds to be read. Notes get their id before the cues are read, or `noteWhen` does nothing.
+- *Things on top of each other.* On a square map the date stands under the title, the camera keeps cities out from under both, names keep off handwritten notes (`noteBox`), and an empire named in the headline has no second tag. An empire told by two years also shows the changes in between (`turnsOf`).
+
 The front door asks for a topic and a length. The next screen copies one prompt (`filmPrompt`), opens a chatbot, and takes the answer back with one press (the clipboard, or the box below it). An answer that stops half way is refused, with a "go on" message to send. "I want to tell the story myself" goes to the five steps below; both keep what was typed with the film.
 
 The prompt never asks for coordinates, because chatbots get them wrong and everything after that looks broken. It asks for names and plain words, and Movy stages them:

@@ -3,7 +3,7 @@
 // author's words are never what is lost. The Code tool stays strict: it uses
 // readStoryboard. Pure; checked by arcade-server/tests/studioProcess.test.mjs.
 import { creditsOf } from "./credits.ts";
-import { inNames, staged, type World } from "./direct.ts";
+import { inNames, paced, staged, type World } from "./direct.ts";
 import { linkIn } from "./links.ts";
 import { EARLY, landOnWords, namedAt, narrationTimes } from "./moments.ts";
 import { parseStoryboard, storyboardSchema, type Scene, type Storyboard } from "./schema.ts";
@@ -74,7 +74,7 @@ function cuesIn(raw: Raw): Cue[] {
     if (typeof raw.turnWhen === "string") cues.push({ words: raw.turnWhen, put: (s, at) => (s.type === "tabletop" ? { ...s, turnAt: at } : s) });
   }
   // Moments of its own for anything that has them: a step of a battle, a pin, a line, a land.
-  for (const k of ["phases", "pins", "routes", "areas", "events", "highlights"]) list(k).forEach((p, i) => {
+  for (const k of ["phases", "pins", "routes", "areas", "events", "highlights", "items"]) list(k).forEach((p, i) => {
     const same = (x: { label?: string; title?: string }) => (x.title ?? x.label ?? "") === (p.title ?? p.label ?? ""); // the list may have changed since
     if (typeof p.when === "string") cues.push({ words: p.when, put: (s, at) => { const now = (s as unknown as Record<string, { label?: string; title?: string }[]>)[k]; if (!now) return s; const n = now[i] && same(now[i]) ? i : now.findIndex(same); return n < 0 ? s : ({ ...s, [k]: now.map((x, q) => (q === n ? { ...x, at } : x)) } as Scene); } });
   });
@@ -183,6 +183,8 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   if (fresh) {
     if (!isRaw(root.meta)) root.meta = {};
     inNames(root, scenes, world.countries);
+    // The director adds notes: whatever stands on a scene needs a name before its words can place it.
+    scenes.forEach((s) => Array.isArray(s.layers) && s.layers.filter(isRaw).forEach((l, k) => (l.id = `layer-${k + 1}`)));
     pictureLinks(scenes);
     scenes.filter((s) => s.type === "tabletop").forEach(setTable);
     // The rest of the film is dressed to go with the table, unless it says how.
@@ -202,7 +204,7 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   if (!res.ok) return { ok: false, error: res.errors[0] };
   if (!fresh) return { ok: true, storyboard: res.storyboard, mended };
   // What the director made has to be a film that opens again.
-  const directed = settled(staged(res.storyboard, world), cues), sound = storyboardSchema.safeParse(directed);
+  const directed = JSON.parse(JSON.stringify(settled(staged(res.storyboard, world), cues))) as Storyboard, sound = storyboardSchema.safeParse(directed);
   return { ok: true, storyboard: sound.success ? directed : settled(res.storyboard, cues), mended };
 }
 
@@ -223,10 +225,10 @@ function settled(sb: Storyboard, cues: Cue[][]): Storyboard {
     if (s.type === "credits") return { ...s, sources: [...new Set([...s.sources, ...maps])].slice(0, 24) };
     const said = narrationTimes(s);
     const first = landOnWords({ ...s, layers: s.layers.filter((l) => l.kind !== "image" || l.mediaUrl) }).scene; // no empty frames on the stage
-    return clearView((cues[i] ?? []).reduce((x, c) => {
+    return clearView(paced((cues[i] ?? []).reduce((x, c) => {
       const hit = namedAt(c.words, said);
       return hit ? c.put(x, Math.round(Math.min(x.durationInSeconds - 0.8, Math.max(0, hit.at - EARLY)) * 100) / 100) : x;
-    }, first));
+    }, first)));
   });
   return tidyBoard({ ...sb, scenes }).board;
 }

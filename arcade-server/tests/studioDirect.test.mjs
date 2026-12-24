@@ -9,15 +9,15 @@ import { geoCentroid, geoContains } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { battles } from '../../src/studio/battles.ts'
 import { fieldAt, restOf } from '../../src/studio/battle.ts'
-import { pickBest } from '../../src/studio/commons.ts'
+import { bestOf, pickBest, picturesFor, SURE } from '../../src/studio/commons.ts'
 import { readLands, unknown } from '../../src/studio/lands.ts'
-import { dropSearches, linksOf } from '../../src/studio/links.ts'
+import { dropSearches, linksOf, picturesIn, swapPicture } from '../../src/studio/links.ts'
 import { readAnswer } from '../../src/studio/mend.ts'
 import { muster } from '../../src/studio/muster.ts'
 import { filmPrompt, promptExample } from '../../src/studio/prompt.ts'
 import { allRealms, realm } from '../../src/studio/realms.ts'
 import { parseStoryboard } from '../../src/studio/schema.ts'
-import { searchFor, searchIn } from '../../src/studio/search.ts'
+import { askIn, fits, searchFor, searchIn, waysToAsk } from '../../src/studio/search.ts'
 
 const topo = createRequire(import.meta.url)('world-atlas/countries-110m.json')
 const lands = readLands(JSON.parse(readFileSync(new URL('../../public/studio/map/lands.json', import.meta.url), 'utf8')))
@@ -86,4 +86,69 @@ test('the prompt asks for names, and its own example comes back whole', () => {
   for (const w of ['How the Ottomans took Constantinople', '4 minutes', 'ships over the hill', 'Ottoman Empire']) assert.ok(p.includes(w), w)
   const r = readAnswer(JSON.stringify(promptExample), world); assert.ok(r.ok); assert.equal(r.mended, 0)
   const again = readAnswer(JSON.stringify(r.storyboard), world); assert.deepEqual(again.storyboard, r.storyboard, 'a film made here is not staged twice')
+})
+
+// Wikimedia, as far as these need it: files by name, a search, and articles with a picture at the top.
+const file = (title, about = '', [width, height] = [1600, 1200]) => ({ pageid: title.length * 1000 + about.length, title: `File:${title}`, imageinfo: [{ url: `https://upload.wikimedia.org/${title}`, thumburl: `https://upload.wikimedia.org/330px-${title}`, width, height, mime: 'image/jpeg', descriptionurl: 'https://commons.wikimedia.org/x', extmetadata: { LicenseShortName: { value: 'CC0' }, ImageDescription: { value: `<p>${about}</p>` } } }] })
+async function wiki({ files = [], found = [], articles = {} }, go) {
+  const was = globalThis.fetch, asked = []
+  globalThis.fetch = async (url) => {
+    const u = new URL(url), q = u.searchParams; asked.push(q.get('gsrsearch') ?? q.get('titles'))
+    const pages = u.hostname.startsWith('en.') ? (q.get('titles') ? [q.get('titles')] : []).flatMap((t) => (articles[t] ? [{ title: t, pageimage: articles[t] }] : []))
+      : q.get('titles') ? files.filter((f) => q.get('titles').split('|').includes(f.title.replace(/_/g, ' '))) : found.map((f, i) => ({ ...f, index: i + 1 }))
+    return { ok: true, json: async () => ({ query: { pages: Object.fromEntries(pages.map((p, i) => [i, p])) } }) }
+  }
+  try { return [await go(), asked] } finally { globalThis.fetch = was }
+}
+
+test('a picture has to show the thing, not only come from its time', async () => {
+  // All three went wrong in a real film about Song China.
+  assert.ok(fits('Song dynasty bronze cannon', 'Song Dynasty Bronze Printing Plates') < SURE)
+  assert.ok(fits('Song dynasty bronze cannon', 'Bronze cannon, Song dynasty') >= SURE)
+  assert.ok(fits('Confucius portrait painting Tang dynasty', 'Confucius Tang Dynasty') >= SURE)
+  const [none] = await wiki({ found: [file('Song Dynasty Bronze Printing Plates.jpg', 'Two printing blocks. Photo by a visitor')] }, () => bestOf({ words: 'Song dynasty bronze cannon or gunpowder manuscript', about: 'Early Chinese gunpowder weapon' }))
+  assert.equal(none, null, 'a hole, and not a wrong picture under a right caption')
+  assert.deepEqual(waysToAsk({ words: 'Great Wall or Song dynasty landscape painting Shan shui', about: 'Song Dynasty landscape painting' }), ['Song dynasty landscape painting Shan shui'])
+  const [some] = await wiki({ found: [file('Song Dynasty Bronze Printing Plates.jpg')] }, () => picturesFor({ words: 'Song dynasty bronze cannon' }))
+  assert.equal(some.length, 1, 'the author may still choose it')
+})
+
+test('the picture at the top of the right article comes first, and slivers come last', async () => {
+  const lead = file('Huo qiang.jpg', 'A drawing from the Huolongjing'), [p, asked] = await wiki({ files: [lead], articles: { 'Fire lance': 'Huo_qiang.jpg' }, found: [file('Fire lance.jpg')] }, () => bestOf({ words: 'fire lance', article: 'Fire lance' }))
+  assert.equal(p.title, 'Huo qiang'); assert.ok(asked.includes('Fire lance'))
+  const scroll = file('Along the River During the Qingming Festival.jpg', '', [30000, 1300]), part = file('Along the River During the Qingming Festival, detail.jpg', '', [1800, 1200])
+  assert.equal(pickBest('Along the River During the Qingming Festival', [scroll, part].map((f) => ({ id: f.title, title: f.title.slice(5, -4), width: f.imageinfo[0].width, aspect: f.imageinfo[0].width / f.imageinfo[0].height }))).title.endsWith('detail'), true)
+  const link = searchFor('fire lance', { article: 'Fire lance', about: 'An early gun' })
+  assert.deepEqual(askIn(link), { words: 'fire lance', article: 'Fire lance', about: 'An early gun' })
+})
+
+test('nobody looks at an empty stage, and lists come in order', () => {
+  const long = 'If you memorized enough Confucian texts and wrote killer essays, even a farmer could technically get a government job, which made China a true meritocracy.'
+  const [v, m, voyage, many] = read([
+    { type: 'versus', layout: 'tape', left: { label: 'Song Bureaucracy' }, right: { label: 'Feudal Europe' }, rows: [{ label: 'Song China', left: 'Exam', right: 'Birth' }, { label: 'How you get in', left: 'Essays', right: 'Castle' }, { label: 'Result', left: 'Merit', right: 'Feudalism' }], narrationText: long },
+    { type: 'map', headline: 'The rice upgrade', routes: [{ from: 'Hanoi', to: 'Hangzhou', by: 'ship', label: 'Champa rice', when: 'Champa rice' }], note: 'yum', noteWhen: 'Champa rice', narrationText: 'Next came the real secret weapon, because China got its hands on a fast-ripening, drought-resistant crop from Vietnam called Champa rice.' },
+    { type: 'tabletop', act: 'voyage', parts: [{ label: 'Hangzhou', note: 'silk and porcelain' }, { label: 'Calicut' }], narrationText: 'Chinese ships, which were giant sailing ships with many masts, packed up silk and porcelain in Hangzhou.' },
+    { type: 'framedClip', find: [{ find: 'Aurelian', article: 'Aurelian', when: 'emperor' }, { find: 'Palmyra', when: 'desert city' }], narrationText: 'A new emperor looked east at a rich desert city.' },
+  ]).scenes
+  const rows = v.rows.map((r) => r.at); assert.deepEqual(rows, [...rows].sort((a, b) => a - b)); assert.ok(rows[0] <= 1.3 && rows[2] < v.durationInSeconds * 0.75)
+  assert.deepEqual(v.rows.map((r) => r.label), ['', 'How you get in', 'Result'], 'the name of a side is not what is compared')
+  const [r] = m.routes; assert.ok(r.at <= m.durationInSeconds * 0.35 && r.at + r.takes < m.durationInSeconds); assert.ok((m.pins[0].at ?? 0) < r.at, 'it leaves from somewhere')
+  assert.ok(m.layers[0].start > 3 && m.layers[0].start <= m.durationInSeconds - 2.3, 'the note waits for its words, and can be read')
+  assert.ok((voyage.parts[0].at ?? 0) <= 0.6)
+  assert.equal(many.type, 'photos'); assert.equal(many.items.length, 2); assert.ok(many.items[1].at > 0.5); assert.equal(askIn(many.items[0].mediaUrl).article, 'Aurelian')
+})
+
+test('an empire told by its first and last year shows what happened in between', () => {
+  const [s] = read([{ type: 'map', headline: 'Meet the Song', empires: [{ name: 'Song Dynasty', years: [960, 1127, 1279] }], narrationText: 'The Song ruled for three hundred years and lost the north halfway.' }]).scenes, [a] = s.areas
+  assert.deepEqual([a.year, ...a.steps.map((x) => x.year)], [960, 979, 1127])
+  assert.ok(a.steps[1].drop.includes('Henan, China'), 'the north is lost in 1127')
+})
+
+test('the pictures of a film can be looked over and swapped, credit and all', () => {
+  const sb = read([{ type: 'framedClip', find: 'Mehmed II portrait', caption: 'Mehmed II', narrationText: 'Him.' }, { type: 'photos', items: [{ find: 'a wall' }, { find: 'a gun' }], narrationText: 'Two things.' }, { type: 'credits', sources: ['A book'] }])
+  const list = picturesIn(sb); assert.deepEqual(list.map((p) => p.words), ['Mehmed II portrait', 'a wall', 'a gun'])
+  const first = swapPicture(sb, list[0].n, { url: 'media:one', name: 'One', type: 'image', aspect: 1.5, credit: 'Ann, CC0' }), then = swapPicture(first, list[0].n, { url: 'media:two', name: 'Two', type: 'image', aspect: 0.8, credit: 'Bob, CC0' })
+  assert.deepEqual([then.scenes[0].mediaUrl, then.scenes[0].sourceLabel, then.scenes[0].aspect], ['media:two', 'Bob, CC0', 0.8])
+  const sources = then.scenes.at(-1).sources; assert.ok(sources.some((x) => x.endsWith('Bob, CC0')) && !sources.some((x) => x.includes('Ann')) && sources.includes('A book'))
+  const gun = swapPicture(sb, list[2].n, { url: 'media:gun', name: 'Gun', type: 'image', credit: 'C' }).scenes[1].items; assert.equal(gun[1].mediaUrl, 'media:gun'); assert.notEqual(gun[0].mediaUrl, 'media:gun')
 })
