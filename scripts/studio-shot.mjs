@@ -1,4 +1,4 @@
-// Stills from Story Studio at given moments, drawn by the real exporter's
+// Stills from Movy at given moments, drawn by the real exporter's
 // thumbnail (so they are exactly what a video would show), plus the page.
 // node scripts/studio-shot.mjs <url> <outDir> <seconds,seconds,...> [storyboard.json] ['{"theme":"daylight"}']
 // Seconds "all" takes one still late in every scene.
@@ -10,6 +10,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
   page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 400)))
+  // Pictures that are looked up come from the app's own shelf, so that this works without Wikimedia.
+  const shelf = ['canton', 'den', 'porcelain', 'hong-bowl-photo', 'letter', 'victoria'], origin = new URL(url).origin
+  await page.route('https://commons.wikimedia.org/**', (r) => {
+    const words = new URL(r.request().url()).searchParams.get('gsrsearch') ?? '', n = [...words].reduce((a, c) => a + c.charCodeAt(0), 0) % shelf.length, at = `${origin}/studio/china/${shelf[n]}.webp`
+    return r.fulfill({ json: { query: { pages: { 1: { pageid: n + 1, index: 1, title: `File:Stand-in for ${words.replace(' filetype:bitmap', '')}.webp`, imageinfo: [{ url: at, thumburl: at, width: 1600, mime: 'image/webp', descriptionurl: at, extmetadata: { LicenseShortName: { value: 'Public domain' } } }] } } } }, headers: { 'access-control-allow-origin': '*' } })
+  })
   await page.goto(url)
   await page.getByRole('button', { name: /^See a finished one/ }).click()
   await page.getByRole('button', { name: 'Code', exact: true }).click()
@@ -18,7 +24,7 @@ try {
   sb = { ...sb, meta: { ...sb.meta, ...(meta ? JSON.parse(meta) : {}) } }
   if (sb.meta.aspectRatio) { delete sb.meta.width; delete sb.meta.height }
   await box.fill(JSON.stringify(sb))
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(/Special:MediaSearch/.test(JSON.stringify(sb)) ? 3500 : 1200)
   const wrong = (await page.getByRole('alert').allInnerTexts()).filter((t) => t.trim())
   if (wrong.length) throw new Error('That storyboard was refused:\n' + wrong.join('\n'))
   await page.screenshot({ path: `${out}/page.png` })

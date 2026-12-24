@@ -1,6 +1,6 @@
 # Everyday Economics: progress
 
-A workspace inside Sinon Story Studio (`/studio/economics`). It uses the same projects, player, timeline, maps, sound and export as the history side. The request is a build in six milestones; this file says where it stands and where to resume.
+A workspace inside Movy (`/movy/economics`, first at `/studio/economics`). It uses the same projects, player, timeline, maps, sound and export as the history side. The request is a build in six milestones; this file says where it stands and where to resume.
 
 ## Baseline, before any of this work
 

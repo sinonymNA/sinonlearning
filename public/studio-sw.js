@@ -1,8 +1,8 @@
-// Lets the Story Studio open and work with no internet. It looks after the
-// pages under /studio only, and holds the app's own files: never a visitor's
+// Lets Movy open and work with no internet. It looks after the
+// pages under /movy and /studio only, and holds the app's own files: never a visitor's
 // pictures or recordings, which are already in the browser.
 const NAME = 'studio-1'
-const own = (u) => u.origin === location.origin && (u.pathname.startsWith('/_next/static/') || u.pathname.startsWith('/studio') || u.pathname.startsWith('/fonts/studio/'))
+const own = (u) => u.origin === location.origin && (u.pathname.startsWith('/_next/static/') || u.pathname.startsWith('/studio') || u.pathname === '/movy' || u.pathname.startsWith('/movy/') || u.pathname.startsWith('/fonts/studio/'))
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

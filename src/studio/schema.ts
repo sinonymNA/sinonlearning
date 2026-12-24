@@ -1,4 +1,4 @@
-// Sinon Story Studio storyboard schema. One JSON document describes a whole
+// Movy storyboard schema. One JSON document describes a whole
 // episode, so a script written by hand or by an LLM can be pasted straight
 // into the JSON tab. The zod schema is the single source of truth: types are
 // inferred from it and every edit is validated through it.
@@ -507,6 +507,7 @@ export const planSchema = z.object({
   minutes: z.number().min(0.25).max(30).default(4),
   subject: z.enum(["history", "money"]).default("history"),
   at: z.enum(["learn", "tell", "choose", "build"]).default("learn"), // the last of these that the author has reached
+  way: z.enum(["quick", "tell"]).default("tell"), // quick: a chatbot writes the whole film; tell: the author does, step by step
   know: z.string().max(20000).default(""), // what they knew before they read anything
   telling: z.string().max(60000).default(""), // the story in their own words, before there were scenes
 });

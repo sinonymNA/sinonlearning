@@ -1,4 +1,4 @@
-// Bakes the backdrops of Story Studio's worlds, in every video shape: a worn
+// Bakes the backdrops of Movy's worlds, in every video shape: a worn
 // journal page, a gallery wall, a war room table, a newsreel title card, a
 // comic page and a detective's cork board. Leather, plaster, parquet and the
 // table are Poly Haven textures (CC0); everything else is made here.

@@ -1,4 +1,4 @@
-// TikTok and Instagram for Story Studio. Both only talk to a server that holds
+// TikTok and Instagram for Movy. Both only talk to a server that holds
 // the app's secret, so these are the few calls that need one: signing in, and
 // passing the finished film on in pieces. Nothing is stored here: the author's
 // keys live in their own browser, in a cookie only this server can open.

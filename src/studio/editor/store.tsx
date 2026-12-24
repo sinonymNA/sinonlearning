@@ -19,7 +19,8 @@ import { addObject, before, duplicateObjects, isEcon, placed, restTime, removeOb
 import type { Econ, Obj, ObjKind } from "../econ/schema";
 import { diveTimes } from "../sound";
 import { isNote } from "../type";
-import { bringIn, linksOf, swapLinks } from "../links";
+import { bringIn, dropSearches, linksOf, swapLinks } from "../links";
+import { searchIn } from "../search";
 import type { Snipping } from "./Scissors";
 import { addMedia, kindOf, playable, refOf, rescue, saveProject, type MediaItem } from "../media";
 
@@ -215,6 +216,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
     setFetching((n) => n + links.length);
     void (async () => {
       let wrong = "", came = 0;
+      const missed: string[] = [];
       await Promise.all(links.map(async (l) => {
         try {
           const got = new Map([[l, await bringIn(l)]]);
@@ -222,11 +224,13 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
           tried.current.delete(l); // it may come again, in a new version of the file
           dispatch({ do: "all", f: (x) => swapLinks(x, got) });
         } catch (e) {
-          wrong = (e as Error).message;
+          if (searchIn(l) && navigator.onLine) missed.push(l); else wrong = (e as Error).message;
         }
         setFetching((n) => n - 1);
       }));
-      const lost = links.length - came;
+      if (missed.length) dispatch({ do: "all", f: (x) => dropSearches(x, missed) });
+      const lost = links.length - came - missed.length, looked = links.filter((l) => searchIn(l)).length;
+      if (looked && !lost) return setNotice({ bad: missed.length > 0 && !came, text: [came && `${came} picture${came > 1 ? "s" : ""} found and put in. Look at each one, because a search can bring the wrong picture.`, missed.length && `${missed.length} could not be found. Click that scene and choose one yourself.`].filter(Boolean).join(" ") });
       setNotice(lost
         ? { bad: true, text: `${came ? `${came} picture${came > 1 ? "s" : ""} came in. ` : ""}${lost} link${lost > 1 ? "s" : ""} could not be copied. ${lost > 1 ? "" : wrong + " "}The Coach says which, and you can drop the picture in by hand.` }
         : { text: `${came} picture${came > 1 ? "s" : ""} came in from ${came > 1 ? "their links" : "its link"}.` });

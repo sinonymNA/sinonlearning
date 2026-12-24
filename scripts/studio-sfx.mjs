@@ -1,4 +1,4 @@
-// Writes Story Studio's sound effects (public/studio/sfx/*.wav). All of them
+// Writes Movy's sound effects (public/studio/sfx/*.wav). All of them
 // are synthesised here, so there is nothing to license. Run: node scripts/studio-sfx.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 const RATE = 44100, TAU = Math.PI * 2

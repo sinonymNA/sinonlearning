@@ -91,6 +91,6 @@ export const searchMuseums = async (words: string) => searchRows(await load(), w
 export async function museumByLink(link: string): Promise<FreePicture | null> {
   if (!/\bsi\.edu\/|\/ark:\/65665\//i.test(link)) return null;
   const row = rowOfLink(await load(), link);
-  if (!row) throw new Error("That one is not in the studio's list of free Smithsonian pictures. Look for it in Media, under Museums.");
+  if (!row) throw new Error("That one is not in Movy's list of free Smithsonian pictures. Look for it in Media, under Museums.");
   return pictureOf(row);
 }

@@ -241,3 +241,20 @@ export function charted<T extends Voyage>(s: T, land: number[][][][], countries:
   laidOut.get(s)!.set(key, got);
   return got;
 }
+
+// The way by water between places, as [longitude, latitude], for the big maps:
+// one list for each leg, or nothing where there is no sensible way by sea.
+const south = (y: number) => ((2 * Math.atan(Math.exp(y * RAD)) - Math.PI / 2) / RAD);
+export function seaWays(places: LonLat[], names: string[], land: number[][][][]): (LonLat[] | null)[] {
+  if (places.length < 2) return [];
+  const stops = unrolled(places), points = stops.map(([lon, lat]): Pt => [lon, north(lat)]), xs = points.map((p) => p[0]), far = spanOf(places) > 18;
+  const world: Frame = (() => { const mid: Pt = [(Math.min(...xs) + Math.max(...xs)) / 2, 8], wide = Math.max(360, Math.max(...xs) - Math.min(...xs) + 40); return { w: 8, d: (8 * (north(77) - north(-60))) / wide, mid: [mid[0], (north(77) + north(-60)) / 2], scale: 8 / wide }; })();
+  const back = (f: Frame) => ([x, z]: Pt): Pt => [x / f.scale + f.mid[0], -z / f.scale + f.mid[1]];
+  let f = far ? world : frameOf(points, 1.7), c = lay(stops, names, land, f, "ship", 330, 1.7);
+  // Then once more on a map cut to the voyage, which follows the coasts closer.
+  if (far) { f = frameOf([...points, ...c.legs.flatMap((l) => l.points.map(back(f)))], 1.7); c = lay(stops, names, land, f, "ship", 330, 1.7); }
+  return c.legs.map((l) => {
+    const dry = l.points.filter((p, i) => i > 1 && i < l.points.length - 2 && !c.wetAt(p[0], p[1])).length;
+    return l.how === "ship" && dry <= l.points.length * 0.1 ? l.points.map(back(f)).map(([x, y]): LonLat => [((((x + 180) % 360) + 360) % 360) - 180, south(y)]) : null;
+  });
+}

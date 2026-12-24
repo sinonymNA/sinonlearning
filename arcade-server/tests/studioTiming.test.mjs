@@ -1,4 +1,4 @@
-// Timing, camera, music, history checks and the class sheet of the Story Studio.
+// Timing, camera, music, history checks and the class sheet of Movy.
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import test from 'node:test'

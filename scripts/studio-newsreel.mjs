@@ -1,5 +1,5 @@
 // Draws public/studio/rice-news.mp4, the short original cartoon that plays on
-// the television in Story Studio's example. Needs ffmpeg.
+// the television in Movy's example. Needs ffmpeg.
 // node scripts/studio-newsreel.mjs
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'

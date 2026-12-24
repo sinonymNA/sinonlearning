@@ -1,4 +1,4 @@
-// Story Studio in a real browser: drafting from a script, editing by hand on
+// Movy in a real browser: drafting from a script, editing by hand on
 // the video and timeline, files, recording, reload, and real MP4 exports
 // checked with ffprobe/ffmpeg (both must be installed). Run it against
 // `npm run build && npm run start`: some faults only show in production.
@@ -548,6 +548,7 @@ const tests = {
     await page.getByLabel('Topic', { exact: true }).fill('Paper money')
     await page.getByLabel('Length of the video, in minutes').fill('5')
     await button(page, 'Start').click()
+    await button(page, 'I want to tell the story myself').click()
     await page.getByText('For 5 minutes you tell about 780 words').waitFor()
     await page.getByLabel('What I know').fill('Jackson hated the bank and is on the twenty.')
     await button(page, 'Copy the chatbot prompt').click()
@@ -588,6 +589,51 @@ const tests = {
     assert.deepEqual([errors, outside.filter((o) => !/remotion/.test(o.url)).map((o) => o.url)], [[], []])
     await close()
     return 'topic to telling to film, kept through a reload, settings only when asked for'
+  },
+
+  // One prompt out, one answer back: maps, a voyage, an empire, a battle and
+  // a picture, all given as names, from a chatbot that stops half way first.
+  async quick() {
+    const { page, errors, outside, close } = await open()
+    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t }; navigator.clipboard.readText = async () => window.__copied })
+    await page.getByLabel('Topic', { exact: true }).fill('How the Ottomans took Constantinople')
+    await page.keyboard.press('Enter')
+    await page.getByText('Tell it what you already know').click()
+    await page.getByLabel('What I know').fill('They dragged ships over a hill.')
+    await button(page, 'Copy the prompt').click()
+    const brief = await page.evaluate(() => window.__copied)
+    for (const w of ['How the Ottomans took Constantinople', 'They dragged ships over a hill.', '"empires"', '"find"']) assert.ok(brief.includes(w), w)
+    // Pressed too early: the prompt itself is not an answer.
+    await button(page, 'Paste and make my film').click()
+    await page.getByText('There was no answer to read').waitFor()
+    const answer = 'Here is your film!\n```json\n' + JSON.stringify({ meta: { title: 'The wall that could not fall' }, scenes: [
+      { type: 'title', title: 'The wall that *could not fall*', narrationText: 'For a thousand years nobody got through.' },
+      { type: 'map', headline: 'A new way to Asia', routes: [{ from: 'Lisbon', to: 'Calicut', by: 'ship', label: 'Vasco da Gama' }], narrationText: 'So the Portuguese sailed from Lisbon to Calicut.' },
+      { type: 'map', headline: 'It grows', empires: [{ name: 'Ottoman Empire', years: [1300, 1400, 1481] }], narrationText: 'The Ottomans grew for two hundred years.' },
+      { type: 'battle', headline: 'The siege', year: 1453, field: 'wall', defends: 'City', sides: [{ name: 'City' }, { name: 'Ottomans' }], units: [{ id: 'g', side: 'City', kind: 'foot', name: 'Defenders', where: 'on the wall' }, { id: 'c', side: 'Ottomans', kind: 'guns', name: 'Cannons', where: 'back' }], phases: [{ title: 'The cannons open fire on the wall', moves: [{ unit: 'c', does: 'fire', target: 'g' }] }], narrationText: 'Then the cannons opened fire.' },
+      { type: 'framedClip', find: 'Mehmed II portrait', narrationText: 'He was twenty-one.' },
+    ] }) + '\n```'
+    await page.evaluate((t) => { window.__copied = t }, answer.slice(0, 900))
+    await button(page, 'Paste and make my film').click()
+    await button(page, 'Paste the rest').waitFor()
+    await button(page, 'Copy “go on”').click()
+    assert.match(await page.evaluate(() => window.__copied), /^Go on/)
+    await page.getByLabel('Your script').fill('')
+    await page.evaluate((t) => { window.__copied = t }, answer)
+    await button(page, 'Paste and make my film').click()
+    await page.getByTestId('stage').waitFor()
+    await page.getByText('Look at each one, because a search can bring the wrong picture').waitFor()
+    const sb = await board(page), [, sea, land, fight, pic] = sb.scenes
+    assert.deepEqual(sb.scenes.slice(0, 5).map((s) => s.type), ['title', 'map', 'map', 'battle', 'framedClip'])
+    assert.ok(sea.routes[0].via.length >= 3, 'the ship goes round')
+    assert.ok(sea.routes[0].from[0] < -8 && sea.routes[0].to[0] > 70)
+    assert.ok(land.areas[0].lands.length > 0 && land.areas[0].steps.length === 2)
+    assert.equal(fight.units.length, 2); assert.ok(fight.ground.length > 0)
+    assert.match(pic.mediaUrl, /^media:/)
+    assert.equal(sb.meta.theme, 'journal')
+    assert.deepEqual([errors, outside.filter((o) => !/remotion|wikimedia/.test(o.url)).map((o) => o.url)], [[], []])
+    await close()
+    return 'prompt out, half an answer refused kindly, whole answer in: voyage, empire, siege and picture'
   },
 
   // Sending it: a stand-in for Google takes a real MP4 in pieces, and the

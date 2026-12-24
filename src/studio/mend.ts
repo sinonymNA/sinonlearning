@@ -3,6 +3,7 @@
 // author's words are never what is lost. The Code tool stays strict: it uses
 // readStoryboard. Pure; checked by arcade-server/tests/studioProcess.test.mjs.
 import { creditsOf } from "./credits.ts";
+import { inNames, staged, type World } from "./direct.ts";
 import { linkIn } from "./links.ts";
 import { EARLY, landOnWords, namedAt, narrationTimes } from "./moments.ts";
 import { parseStoryboard, storyboardSchema, type Scene, type Storyboard } from "./schema.ts";
@@ -72,6 +73,11 @@ function cuesIn(raw: Raw): Cue[] {
     list("parts").forEach((p, i) => typeof p.when === "string" && cues.push({ words: p.when, put: (s, at) => (s.type === "tabletop" ? { ...s, parts: s.parts.map((x, k) => (k === i ? { ...x, at } : x)) } : s) }));
     if (typeof raw.turnWhen === "string") cues.push({ words: raw.turnWhen, put: (s, at) => (s.type === "tabletop" ? { ...s, turnAt: at } : s) });
   }
+  // Moments of its own for anything that has them: a step of a battle, a pin, a line, a land.
+  for (const k of ["phases", "pins", "routes", "areas", "events", "highlights"]) list(k).forEach((p, i) => {
+    const same = (x: { label?: string; title?: string }) => (x.title ?? x.label ?? "") === (p.title ?? p.label ?? ""); // the list may have changed since
+    if (typeof p.when === "string") cues.push({ words: p.when, put: (s, at) => { const now = (s as unknown as Record<string, { label?: string; title?: string }[]>)[k]; if (!now) return s; const n = now[i] && same(now[i]) ? i : now.findIndex(same); return n < 0 ? s : ({ ...s, [k]: now.map((x, q) => (q === n ? { ...x, at } : x)) } as Scene); } });
+  });
   list("shots").forEach((c, i) => typeof c.when === "string" && cues.push({ words: c.when, put: (s, at) => ({ ...s, shots: s.shots.map((x, k) => (k === i ? { ...x, at } : x)) }) }));
   if (typeof raw.hushWhen === "string") cues.push({ words: raw.hushWhen, put: (s, at) => ({ ...s, hushAt: at }) });
   return cues;
@@ -142,7 +148,9 @@ function mendOne(root: Raw, issue: Issue): void {
   if (path[0] === "meta") root.meta = path.length > 1 && isRaw(root.meta) ? Object.fromEntries(Object.entries(root.meta).filter(([k]) => k !== path[1])) : {};
 }
 
-export function readAnswer(text: string): Answer {
+// `world` is given where there is one: the names of countries, the coastlines
+// and the land. Without it the names of cities are still found.
+export function readAnswer(text: string, world: World = { countries: [] }): Answer {
   // Phones and some chat apps bend the quotes.
   const straight = /[“”]\s*(scenes|type)\s*[“”]\s*:/.test(text) ? text.replace(/[“”]/g, '"') : text;
   const { found, open } = blocks(straight), parts: Raw[] = [];
@@ -158,7 +166,7 @@ export function readAnswer(text: string): Answer {
   }
   // Part of an episode would pass for the whole of it, so it is not opened.
   if (open) return { ok: false, error: CUT_OFF };
-  if (wrong) return { ok: false, error: `The chatbot's file has a mistake in it that the studio cannot repair. Tell the chatbot: “Your JSON is not valid (${wrong}). Send the whole file again.”` };
+  if (wrong) return { ok: false, error: `The chatbot's file has a mistake in it that Movy cannot repair. Tell the chatbot: “Your JSON is not valid (${wrong}). Send the whole file again.”` };
   if (!parts.length) return { ok: false, error: "There is no storyboard in that. Copy the chatbot's whole last answer." };
   const scenes = parts.flatMap((p) => p.scenes as unknown[]).filter(isRaw), root: Raw = { ...parts[0], meta: parts.map((p) => p.meta).find(isRaw) ?? {}, scenes };
   // An episode that was made here has names for its scenes, and its own timing.
@@ -173,6 +181,8 @@ export function readAnswer(text: string): Answer {
     if (Array.isArray(s.layers)) s.layers.filter(isRaw).forEach((l, k) => (l.id = `layer-${k + 1}`));
   });
   if (fresh) {
+    if (!isRaw(root.meta)) root.meta = {};
+    inNames(root, scenes, world.countries);
     pictureLinks(scenes);
     scenes.filter((s) => s.type === "tabletop").forEach(setTable);
     // The rest of the film is dressed to go with the table, unless it says how.
@@ -190,7 +200,10 @@ export function readAnswer(text: string): Answer {
   }
   const res = parseStoryboard(root);
   if (!res.ok) return { ok: false, error: res.errors[0] };
-  return { ok: true, storyboard: fresh ? settled(res.storyboard, cues) : res.storyboard, mended };
+  if (!fresh) return { ok: true, storyboard: res.storyboard, mended };
+  // What the director made has to be a film that opens again.
+  const directed = settled(staged(res.storyboard, world), cues), sound = storyboardSchema.safeParse(directed);
+  return { ok: true, storyboard: sound.success ? directed : settled(res.storyboard, cues), mended };
 }
 
 // A close-up would push a note off the edge: the note leaves first, or the

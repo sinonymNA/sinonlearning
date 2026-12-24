@@ -1,4 +1,4 @@
-// Builds the land the Story Studio's territories are made of: every province on
+// Builds the land Movy's territories are made of: every province on
 // Earth, and rivers and lakes. Natural Earth, public domain.
 // npm i --prefix <dir>/tool mapshaper@0.8.25   (once)
 // node scripts/studio-lands.mjs <dir for downloads>

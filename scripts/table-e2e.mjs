@@ -40,7 +40,7 @@ const tests = {
     const { page, close } = await open()
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
     await page.getByPlaceholder('Why eggs got so expensive').fill('Why concert tickets cost so much'); await page.getByLabel(/Length of the video/).fill('3')
-    await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByRole('button', { name: 'Copy the chatbot prompt' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByRole('button', { name: 'I want to tell the story myself' }).click(); await page.getByRole('button', { name: 'Copy the chatbot prompt' }).click()
     const brief = await page.evaluate(() => window.__copied)
     for (const w of ['Why concert tickets cost so much', '3 minutes', 'STEP 1. WHAT I KNOW', 'STEP 5. MY SCRIPT AND THE FILE', '"tabletop"']) assert.ok(brief.includes(w), w)
     for (const next of ['I have read it', 'I told the chatbot instead', 'I have my file']) await page.getByRole('button', { name: next }).click()

@@ -23,7 +23,7 @@ async function enter(req: NextRequest, ctx: Ctx): Promise<{ place: Place; step: 
   if (user?.role !== "teacher") return no("Sign in with your teacher account first.", 401);
   // A page on another site must not be able to post with this browser's cookies.
   const from = req.headers.get("origin");
-  if (req.method !== "GET" && from && from !== siteOf(req) && from !== req.nextUrl.origin) return no("That did not come from the studio.", 403);
+  if (req.method !== "GET" && from && from !== siteOf(req) && from !== req.nextUrl.origin) return no("That did not come from Movy.", 403);
   return { place, step, keys, owner: user.id };
 }
 const passOf = async (place: Place, keys: Keys, owner: string): Promise<Mine | null> => {
@@ -33,7 +33,7 @@ const passOf = async (place: Place, keys: Keys, owner: string): Promise<Mine | n
   if (now.access !== had.access) jar.set(`studio_${place}`, seal(now, keys), { ...jarOf, maxAge: 60 * 86400 });
   return now;
 };
-const closing = (word: string) => new NextResponse(`<!doctype html><meta charset="utf-8"><title>Story Studio</title><body style="font:600 18px system-ui;padding:40px">${word}<script>try{opener&&opener.postMessage({studio:"social"},location.origin)}catch(e){}setTimeout(function(){close()},700)</script>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+const closing = (word: string) => new NextResponse(`<!doctype html><meta charset="utf-8"><title>Movy</title><body style="font:600 18px system-ui;padding:40px">${word}<script>try{opener&&opener.postMessage({studio:"social"},location.origin)}catch(e){}setTimeout(function(){close()},700)</script>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   const at = await enter(req, ctx);

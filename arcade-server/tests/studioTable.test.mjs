@@ -96,7 +96,7 @@ test('the brief for a money video keeps the author in charge and names only what
   for (const w of ['STEP 1. WHAT I KNOW', 'STEP 2. FILL MY GAPS', 'STEP 3. I TELL THE STORY', 'STEP 4. MY CHOICES', 'STEP 5. MY SCRIPT AND THE FILE', 'Why eggs got so expensive', 'Do not add facts, jokes or sentences of your own', 'Never make up a number yourself']) assert.ok(p.includes(w), w)
   for (const a of acts) assert.ok(p.includes(`  ${a}: `), a); for (const id of [...thingIds, ...lookIds]) assert.ok(p.includes(id), id)
   assert.ok(!/undefined|NaN|\[object/.test(p)); assert.ok(partnerPrompt('Silk Road', 3).includes('pop history video about: Silk Road'))
-  for (const ex of [promptExample, moneyExample]) { const r = parseStoryboard(JSON.parse(JSON.stringify(ex).replaceAll('THE LINK I GAVE YOU', ''))); assert.ok(r.ok, r.errors?.join()) }
+  for (const ex of [promptExample, moneyExample]) { const r = parseStoryboard(readAnswer(JSON.stringify(ex)).storyboard); assert.ok(r.ok, r.errors?.join()) }
   assert.deepEqual(new Set([moneyExample, promptExample].flatMap((x) => x.scenes).filter((s) => s.type === 'tabletop').map((s) => s.act)), new Set(acts))
 })
 test('a pasted answer becomes a film: nothing mended, every word kept, everything on its word', () => {

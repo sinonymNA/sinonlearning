@@ -2,7 +2,8 @@
 // where it is, so an episode may arrive with addresses in it. They are fetched
 // into the library, with their credits, and the addresses are swapped for them.
 // Pure, apart from bringIn, so arcade-server/tests/studioProcess.test.mjs can load it.
-import { commonsFile, fetchPicture, shrink } from "./commons.ts";
+import { bestOf, commonsFile, fetchPicture, shrink } from "./commons.ts";
+import { searchIn } from "./search.ts";
 import { addMedia, isLink, itemFrom, kindOf, refOf, type MediaItem } from "./media.ts";
 import { museumByLink } from "./museum.ts";
 import type { Scene, Storyboard } from "./schema.ts";
@@ -67,6 +68,7 @@ export function swapLinks(sb: Storyboard, got: Map<string, Brought>): Storyboard
     }
     if (where === "main") {
       if (s.type === "framedClip" || s.type === "dive" || s.type === "document") Object.assign(next, { sourceLabel: was.sourceLabel || m.credit || "", ...(isNote(was.caption) ? { caption: "" } : {}) });
+      if (s.type === "dive" && m.type === "image" && (m.aspect ?? 1.6) < 1.1) Object.assign(next, { fit: "contain" }); // a tall picture is shown whole
       if (s.type === "framedClip" && m.aspect) Object.assign(next, { aspect: between(m.aspect, 0.05, 20) });
       if (s.type === "document") Object.assign(next, { aspect: between(m.aspect ?? 0.77, 0.2, 5) });
       if (s.type === "title" || s.type === "canvas") Object.assign(next, { backdrop: "picture" });
@@ -76,6 +78,17 @@ export function swapLinks(sb: Storyboard, got: Map<string, Brought>): Storyboard
   return { ...sb, scenes: scenes.map((s) => (s.type === "credits" ? { ...s, sources: [...new Set([...s.sources, ...credits])].slice(0, 24) } : s)) };
 }
 
+// A search that found nothing leaves its words behind, for whoever looks by hand.
+export function dropSearches(sb: Storyboard, lost: string[]): Storyboard {
+  if (!lost.length || !hasLink(sb)) return sb;
+  return { ...sb, scenes: sb.scenes.map((s) => overPictures(s, (p, where) => {
+    const words = p.mediaUrl && lost.includes(p.mediaUrl) ? searchIn(p.mediaUrl) : null;
+    if (!words) return p;
+    const caption = (p as { caption?: string }).caption;
+    return { ...p, mediaUrl: "", ...("mediaName" in p || where !== "event" ? { mediaName: words } : {}), ...(where === "main" && caption === "" ? { caption: `Find: ${words}` } : {}) };
+  })) };
+}
+
 const brought = (m: MediaItem): Brought => ({ url: refOf(m), name: m.name, type: m.type as "image" | "video", aspect: m.aspect, credit: m.credit });
 // Fetches what a link points at. Wikimedia and the Smithsonian tell who made
 // it; from anywhere else only the picture itself can be had, if the site lets it.
@@ -83,6 +96,14 @@ export async function bringIn(link: string): Promise<Brought> {
   const had = itemFrom(link);
   if (had) return brought(had);
   if (/^(?:[\w-]+\.)*(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com)$/i.test(siteOf(link))) throw new Error("That is a video page, and its video cannot be copied from here.");
+  // Not a picture but words to look for one with.
+  const words = searchIn(link);
+  if (words) {
+    const p = await bestOf(words);
+    if (!p) throw new Error(`Nothing free was found for “${words}”.`);
+    const { blob, name } = await fetchPicture(p);
+    return brought(await addMedia(blob, name, { credit: p.credit, from: link }));
+  }
   const title = commonsTitle(link), known = title ? await commonsFile(title) : await museumByLink(link);
   if (title && !known) throw new Error("Wikimedia Commons does not have that file.");
   if (known) {

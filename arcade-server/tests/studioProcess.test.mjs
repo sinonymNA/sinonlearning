@@ -9,6 +9,7 @@ import { fitTake, narrationTimes } from '../../src/studio/moments.ts'
 import { rowOfLink } from '../../src/studio/museum.ts'
 import { notesFor } from '../../src/studio/notes.ts'
 import { layoutPrompt, partnerPrompt, promptExample } from '../../src/studio/prompt.ts'
+import { searchIn } from '../../src/studio/search.ts'
 import { parseStoryboard } from '../../src/studio/schema.ts'
 import { readingTime } from '../../src/studio/script.ts'
 
@@ -29,8 +30,8 @@ test('the example in the brief comes back whole', () => {
   assert.equal(mended, 0)
   assert.deepEqual(sb.scenes.map((s) => s.type), promptExample.scenes.map((s) => s.type))
   assert.equal(sb.meta.score, 'curious')
-  const clip = sb.scenes[2], note = clip.layers[0]
-  assert.equal(clip.mediaUrl, '', 'a placeholder is not a picture')
+  const clip = sb.scenes[3], note = clip.layers[0]
+  assert.equal(searchIn(clip.mediaUrl), 'silver denarius Nero', 'words to look for travel as a search')
   // The note lands on "less silver", which is said past the middle.
   const said = narrationTimes(clip).find((w) => w.text === 'less')
   assert.ok(Math.abs(note.start - said.from) < 0.2, `${note.start} for ${said.from}`)
@@ -47,12 +48,12 @@ test('one bad value costs that value, and the words are always kept', () => {
   ]))
   assert.deepEqual(sb.scenes.map((s) => s.narrationText), words)
   assert.ok(mended >= 7)
-  assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'canvas', 'canvas', 'framedClip', 'canvas'])
+  assert.deepEqual(sb.scenes.map((s) => s.type), ['title', 'map', 'canvas', 'framedClip', 'canvas'])
   assert.deepEqual(sb.scenes[3].layers.map((l) => [l.kind, l.enter]), [['text', 'pop']])
   assert.deepEqual(sb.scenes[3].effects, ['rain'])
   for (const s of sb.scenes) assert.ok(s.durationInSeconds >= readingTime(s.narrationText))
   const map = ok(answer([{ type: 'map', durationInSeconds: 5, focusCoords: [28, 41], zoom: 90, pins: [{ label: 'Nowhere' }, { label: 'Istanbul', coords: [28.9, 41] }], narrationText: 'x' }])).storyboard.scenes[0]
-  assert.deepEqual([map.zoom, map.pins.map((p) => p.label)], [40, ['Istanbul']])
+  assert.deepEqual([map.zoom, map.pins.map((p) => p.label)], [5, ['Istanbul']], 'framed by the app')
 })
 
 test('loose JSON is read, answers in parts are joined, and half an answer is refused', () => {

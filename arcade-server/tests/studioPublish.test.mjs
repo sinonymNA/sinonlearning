@@ -16,7 +16,7 @@ const again = (sb) => { const r = parseStoryboard(JSON.parse(JSON.stringify(sb))
 test('a topic is a film from the start, and every step is only done when the film shows it', () => {
   const sb = again(planFilm({ topic: 'Why eggs got so expensive', minutes: 3, subject: 'money' }, { shape: '9:16', host: { style: 'print', polo: '#1F4E8C' } }))
   assert.ok(onlyPlanned(sb)); assert.equal(sb.meta.title, 'Why eggs got so expensive'); assert.equal(sb.meta.height, 1920); assert.equal(sb.meta.host.polo, '#1F4E8C')
-  assert.equal(walk(sb).at, 'learn'); assert.equal(nextUp(sb), 'Read up on it')
+  assert.equal(walk(sb).at, 'learn'); assert.equal(nextUp(sb), 'Bring the script in'); assert.equal(nextUp({ ...sb, plan: { ...sb.plan, way: 'tell' } }), 'Read up on it')
   const told = { ...sb, plan: { ...sb.plan, at: 'choose', telling: 'So picture this.' } }
   assert.deepEqual([walk(told).at, walk(told).done.tell, walk(told).done.build], ['choose', true, false])
   const film = again(filled(told, { ...demoStoryboard }))

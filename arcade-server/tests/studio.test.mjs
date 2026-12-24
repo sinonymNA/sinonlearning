@@ -1,4 +1,4 @@
-// Sinon Story Studio: storyboard rules, script drafting, editing and maps.
+// Movy: storyboard rules, script drafting, editing and maps.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import { cityNear, placesIn, searchPlaces } from "../../src/studio/places.ts";
 import { readingTime, scriptToScenes } from "../../src/studio/script.ts";
 import { layoutPrompt, partnerPrompt, planFor, promptExample } from "../../src/studio/prompt.ts";
 import { cuesFor, diveTimes, photoTimes, versusTimes } from "../../src/studio/sound.ts";
+import { readAnswer } from "../../src/studio/mend.ts";
 import { boardFrom, templates } from "../../src/studio/templates.ts";
 import { clearBackground } from "../../src/studio/cutout.ts";
 import { close, edgeOf, fillLoop, hints, lift } from "../../src/studio/lift.ts";
@@ -254,7 +255,7 @@ Then, one cold morning, nobody came to bid.`;
 });
 
 test("the chatbot prompt shows a storyboard this page can open", () => {
-  const res = parseStoryboard(JSON.parse(JSON.stringify(promptExample)));
+  const res = parseStoryboard(readAnswer(JSON.stringify(promptExample)).storyboard);
   assert.ok(res.ok, res.errors?.join());
   // The chatbot teaches, asks and tidies, and leaves the telling to the teller.
   assert.ok(partnerPrompt("Silk Road").includes("Silk Road"));

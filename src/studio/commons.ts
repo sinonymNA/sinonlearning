@@ -30,6 +30,23 @@ export async function searchCommons(words: string, signal?: AbortSignal): Promis
     });
 }
 
+// The best free picture for some words. Too many words find nothing, so the
+// last ones are dropped until something is there; of what is found, the one
+// whose own name says most of the words.
+const plainWords = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|of|for|from|with|painting|picture|photo|photograph|portrait|image)$/.test(w));
+export function pickBest(words: string, found: FreePicture[]): FreePicture | null {
+  const mine = plainWords(words), score = (p: FreePicture, i: number) => { const t = new Set(plainWords(p.title)); return mine.filter((w) => t.has(w)).length / Math.max(1, mine.length) - i * 0.04 - (/\b(logo|icon|book|page|pdf|cover|stamp|sign|plaque|screenshot)\b/i.test(p.title) ? 0.5 : 0); };
+  return found.map((p, i) => ({ p, n: score(p, i) })).sort((a, b) => b.n - a.n)[0]?.p ?? null;
+}
+export async function bestOf(words: string, signal?: AbortSignal): Promise<FreePicture | null> {
+  const all = words.split(/\s+/).filter(Boolean);
+  for (const n of [...new Set([all.length, Math.ceil(all.length * 0.7), 3, 2])].filter((n) => n > 0 && n <= all.length)) {
+    const best = pickBest(words, await searchCommons(all.slice(0, n).join(" "), signal));
+    if (best) return best;
+  }
+  return null;
+}
+
 // One file by its name. Whatever its licence, somebody chose it, and the
 // credit says what the licence is.
 export async function commonsFile(title: string, signal?: AbortSignal): Promise<FreePicture | null> {

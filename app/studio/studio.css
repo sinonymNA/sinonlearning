@@ -1,30 +1,58 @@
-/* The studio's own colours. By day the table stands in daylight; when a film is
-   opened the lights go down so that the film is the brightest thing in the
-   room. Everything in src/studio/editor takes its colours from here. */
+/* Movy's colours: the house look (docs/ui-style), white with near-black ink, and
+   the sea, tape yellow and coral of the globe on the front door. Everything in
+   src/studio/editor takes its colours from here, in two lights. */
 .studio{
-  --room:#DCEBE6;--paper:#FFFFFF;--sunk:#EEF5F2;--sunk-2:#E1EDE8;--line:#C6D8D2;
-  --ink:#12302F;--ink-2:#46625F;--ink-3:#7D9691;
-  --act:#CF4026;--on-act:#FFFFFF;--act-ink:#B5341B;
-  --strong:#12302F;--strong-2:#1F4644;--strong-line:#3E6B68;--on-strong:#BFD8D2;
-  --accent:#FFC93C;--accent-2:#FFD766;--on-accent:#2A2005;
+  --ground:#FFFFFF;--room:#F1F2F3;--paper:#FFFFFF;--sunk:#F4F5F6;--sunk-2:#EAECEE;--line:#DDE0E3;
+  --ink:#1B1C1E;--ink-2:#5D6167;--ink-3:#73777D;
+  --act:#C8330F;--on-act:#FFFFFF;--act-ink:#C8330F;
+  --strong:#1B1C1E;--strong-2:#36383C;--strong-line:#54585E;--on-strong:#D3D6DA;
+  --accent:#FFC930;--accent-2:#FFD65C;--on-accent:#1B1C1E;
+  --field:#1C7A9E;--on-field:#FFFFFF;
   --tint:#FFF4D6;--warn:#8A3A12;--bad:#A8231D;
-  --display:"Studio Bricolage",system-ui,sans-serif;
-  --learn:#3E9BDB;--tell:#E8553A;--choose:#F2B01E;--build:#2E9E78;--voice:#8B63D6;--publish:#E0559B;
-  --lift:0 1px 0 rgba(18,48,47,.06),0 10px 28px -12px rgba(18,48,47,.28);
+  --display:"Studio Hanken",system-ui,sans-serif;
+  --learn:#2F86C6;--tell:#DE4A24;--choose:#C98500;--build:#26713A;--voice:#7B54CB;--publish:#CC3F86;
+  --lift:0 0 0 1px rgba(27,28,30,.05),0 10px 26px -14px rgba(27,28,30,.22);
+  --spring:cubic-bezier(.3,1.7,.5,1);
 }
 .studio[data-lights="low"]{
-  --room:#0D181B;--paper:#17262A;--sunk:#1F3237;--sunk-2:#294046;--line:#31494E;
-  --ink:#EAF3F0;--ink-2:#A9C0BB;--ink-3:#7F9893;
-  --act:#FF7A5C;--on-act:#2A0D05;--act-ink:#FF9A80;
-  --strong:#2F5B61;--strong-2:#3A6B72;--strong-line:#4F7F86;--on-strong:#CFE3DE;
-  --tint:#33402B;--warn:#FFC79A;--bad:#E5574E;
-  --lift:0 1px 0 rgba(255,255,255,.04),0 14px 34px -14px rgba(0,0,0,.7);
+  --ground:#121316;--room:#0C0D0F;--paper:#1A1B1F;--sunk:#24262A;--sunk-2:#2C2F34;--line:#3D4046;
+  --ink:#F3F3F1;--ink-2:#A9ADB3;--ink-3:#8B9097;
+  --act:#FF6038;--on-act:#1B1C1E;--act-ink:#FF8A68;
+  --strong:#43474E;--strong-2:#535860;--strong-line:#666C75;--on-strong:#D9DCE0;
+  --field:#155B77;--on-field:#FFFFFF;
+  --tint:#33301F;--warn:#FFC79A;--bad:#C9382F;
+  --lift:0 0 0 1px rgba(255,255,255,.05),0 14px 34px -14px rgba(0,0,0,.7);
 }
-.studio{color-scheme:light;font-family:"Studio Hanken",system-ui,sans-serif;color:var(--ink)}
+.studio{color-scheme:light;font-family:"Studio Hanken",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
 .studio[data-lights="low"]{color-scheme:dark}
-.studio h1,.studio .display{font-family:var(--display);font-weight:760;letter-spacing:-.022em}
-.studio ::selection{background:var(--accent);color:var(--on-accent)}
+.studio h1,.studio .display{font-family:var(--display);font-weight:600;letter-spacing:-.03em}
+.studio ::selection{background:var(--accent);color:#1B1C1E}
 .studio *{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+/* The front door. Objects float round the question (door.js draws them in the empty boxes). */
+.mv-hero{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:max(100svh,600px);padding:max(76px,12svh) 20px 0;isolation:isolate}
+.mv-hero.again{min-height:max(80svh,560px)}
+.mv-hero h1{font-size:clamp(42px,min(7.4vw,12.5svh),100px);line-height:1;letter-spacing:-.04em;text-wrap:balance}
+.mv-hero form{position:relative;z-index:2}
+.mv-stage{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.mv-slot{position:absolute;aspect-ratio:1;pointer-events:none}
+.mv-hero [data-o=globe]{position:relative;z-index:2;flex:1 1 0;min-height:190px;max-height:620px;width:min(80vw,620px);margin:clamp(16px,4svh,40px) 0 clamp(28px,6svh,64px);cursor:grab;touch-action:pan-y}
+.mv-hero [data-o=globe]:active{cursor:grabbing}
+.mv-hero [data-o=a]{left:7vw;top:52%;width:clamp(74px,12vw,190px)}
+.mv-hero [data-o=b]{right:7vw;top:49%;width:clamp(78px,12vw,190px)}
+.mv-hero [data-o=c]{left:19vw;bottom:5svh;width:clamp(66px,8.5vw,136px)}
+.mv-hero [data-o=d]{right:19vw;bottom:6svh;width:clamp(62px,7.5vw,120px)}
+.mv-hero.flat .mv-slot{display:none}
+.mv-go{transition:transform .4s var(--spring)}
+@media(hover:hover){.mv-go:enabled:hover{transform:scale(1.04)}}
+.mv-go:active{transform:scale(.95)}
+@media(max-width:820px){
+.mv-hero{padding-top:84px;min-height:max(100svh,680px)}.mv-hero.again{min-height:max(88svh,640px)}
+.mv-hero [data-o=globe]{width:62vw;min-height:170px}
+.mv-hero [data-o=a]{left:4vw;top:auto;bottom:27%}.mv-hero [data-o=b]{right:4vw;top:auto;bottom:29%}.mv-hero [data-o=c]{left:7vw;bottom:3%}.mv-hero [data-o=d]{right:9vw;bottom:4%}
+}
+/* A short, wide window: the globe sits low and looks over the edge. */
+@media(min-width:821px) and (max-height:620px){.mv-hero [data-o=globe]{min-height:210px}}
 
 /* The track: stones on a table, and somebody walking along it. */
 @keyframes st-hop{0%,100%{transform:translateY(0)}30%{transform:translateY(-13px) rotate(-4deg)}60%{transform:translateY(0) scale(1.05,.95)}}
@@ -38,7 +66,7 @@
 .st-breathe{animation:st-breathe 3.4s ease-in-out infinite;transform-origin:50% 100%}
 .st-blink{animation:st-blink 5.2s linear infinite;transform-box:fill-box;transform-origin:center}
 .st-poster{transition:transform .28s cubic-bezier(.2,.9,.25,1.2),box-shadow .28s}
-@media (hover:hover){.st-poster:hover{transform:translateY(-5px) rotate(-.35deg);box-shadow:0 2px 0 rgba(18,48,47,.06),0 26px 44px -20px rgba(18,48,47,.5)}}
+@media (hover:hover){.st-poster:hover{transform:translateY(-5px) rotate(-.35deg);box-shadow:0 2px 0 rgba(27,28,30,.06),0 26px 44px -20px rgba(27,28,30,.5)}}
 @keyframes st-fall{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--drift),620px) rotate(var(--turn))}}
 .st-confetti{border-radius:2px;animation:st-fall 3.2s cubic-bezier(.25,.4,.55,1) both;animation-delay:calc(var(--i)*70ms)}
-@media (prefers-reduced-motion:reduce){.st-confetti{display:none}.st-land,.st-drop,.st-piece,.st-breathe,.st-blink{animation:none}.st-piece,.st-poster{transition:none}.st-poster:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.st-confetti{display:none}.st-land,.st-drop,.st-piece,.st-breathe,.st-blink{animation:none}.st-piece,.st-poster,.mv-go{transition:none}.st-poster:hover{transform:none}}

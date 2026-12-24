@@ -1,6 +1,23 @@
-# Sinon Story Studio (`/studio`)
+# Movy (`/movy`)
+
+First called Sinon Story Studio. `/studio` still opens the same thing, and folders, saved films, storage keys, `.story` files and `/api/studio` keep the old name so that nothing already made is lost.
 
 Makes pop history videos in the browser. Paste a script and get a draft; then drag, drop, draw and record on it; then export an MP4 or publish it. No backend (but for passing a film on to TikTok or Instagram), no accounts, no map tiles, no paid APIs, and no AI that writes or draws. (The optional narrator is an AI voice; it reads only what the author wrote, on the author's own device.) Clips, pictures and recordings never leave the computer.
+
+## One prompt out, one answer back
+
+The front door asks for a topic and a length. The next screen copies one prompt (`filmPrompt`), opens a chatbot, and takes the answer back with one press (the clipboard, or the box below it). An answer that stops half way is refused, with a "go on" message to send. "I want to tell the story myself" goes to the five steps below; both keep what was typed with the film.
+
+The prompt never asks for coordinates, because chatbots get them wrong and everything after that looks broken. It asks for names and plain words, and Movy stages them:
+
+| The answer says | What makes it a scene |
+|---|---|
+| places by name, a ship from Lisbon to Calicut | `direct.ts` finds them, frames everything and swaps latitude and longitude back when they were given the wrong way round; `seaWays` in `table/chart.ts` takes ships round the land |
+| `"empires": [{"name": "Ottoman Empire", "years": [1300, 1481]}]` | `realms.ts`: about forty old states as modern land by year. Rough borders, to be checked by the author |
+| a battle: `field`, who `defends`, `where` each unit stands, what it `does` to whom | `muster.ts` lays out ground, armies and moves |
+| `"find": "Mehmed II portrait"` | `search.ts`: the words travel as a Wikimedia Commons search and the best free picture comes in with its credit. A search can bring the wrong picture, and Movy says so. When nothing is found the words stay as a "Find:" note |
+
+Only raw answers are staged. A film made here, and a battle laid out by hand, are never touched. Whatever staging makes must open again, or the plain answer is used. `studioDirect.test.mjs` holds all of this, and the e2e part `quick` goes the whole way.
 
 ## Making an episode
 

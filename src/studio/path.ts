@@ -32,6 +32,7 @@ export function walk(sb: Storyboard): Walk {
 // What to do now, in a few words, for the shelf of films.
 export function nextUp(sb: Storyboard): string {
   const w = walk(sb);
+  if (onlyPlanned(sb) && sb.plan?.way === "quick") return "Bring the script in";
   if (w.done.publish) return w.done.voice ? "Published" : steps[w.at].next;
   if (w.at === "voice") return w.toVoice === 0 ? "Write what you will say" : w.voiced ? `${w.toVoice - w.voiced} ${w.toVoice - w.voiced === 1 ? "scene" : "scenes"} left to voice` : steps.voice.next;
   return steps[w.at].next;
@@ -40,7 +41,7 @@ export function nextUp(sb: Storyboard): string {
 // A topic becomes a film straight away, so that nothing typed on the way is lost.
 export function planFilm(plan: Pick<Plan, "topic" | "minutes" | "subject">, more: { shape: Meta["aspectRatio"]; host?: Host }): Storyboard {
   const topic = plan.topic.trim(), sb = withAspect(boardFrom(topic || "Untitled film", [blankScene("title", { title: topic || "Untitled film", kicker: "" })]), more.shape);
-  return { ...sb, meta: { ...sb.meta, ...(more.host ? { host: more.host } : {}) }, plan: { topic, minutes: plan.minutes, subject: plan.subject, at: "learn", know: "", telling: "" } };
+  return { ...sb, meta: { ...sb.meta, ...(more.host ? { host: more.host } : {}) }, plan: { topic, minutes: plan.minutes, subject: plan.subject, at: "learn", way: "quick", know: "", telling: "" } };
 }
 // The finished file takes the plan's place, and keeps the author's own words from it.
 export function filled(plan: Storyboard, film: Storyboard): Storyboard {

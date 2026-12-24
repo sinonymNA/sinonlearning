@@ -19,7 +19,7 @@ export function SetUp({ client, onClient, onClose }: { client: string; onClient:
   return (
     <div className="space-y-4">
       <h2 className="display text-[26px] leading-tight">Set up YouTube once</h2>
-      <p className="text-[14px] leading-relaxed text-[var(--ink-2)]">Google wants every program that sends videos to belong to somebody. This makes the studio yours. After it, sending is one press.</p>
+      <p className="text-[14px] leading-relaxed text-[var(--ink-2)]">Google wants every program that sends videos to belong to somebody. This makes Movy yours. After it, sending is one press.</p>
       <ol className="space-y-4">{steps.map((s, i) => <li key={i} className="flex gap-3 text-[14px] leading-relaxed"><span aria-hidden className="display flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--sunk-2)] text-[15px]">{i + 1}</span><div className="min-w-0 flex-1">{s}</div></li>)}</ol>
       <TextField label="Client ID" value={id} placeholder="1234-abc.apps.googleusercontent.com" onChange={(v) => { setId(v); setSaid(""); }} />
       {id.trim() && !good && <p className="text-[13px] text-[var(--warn)]">It ends in .apps.googleusercontent.com. This looks like something else.</p>}

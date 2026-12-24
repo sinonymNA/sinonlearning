@@ -1,4 +1,4 @@
-# Story Studio: where it can go
+# Movy: where it can go
 
 It is a one-person studio, so the test for every idea is: does it help one author make a better history video, faster, while the story stays theirs? Ideas for sharing, accounts, teams and a public release are left out on purpose.
 

@@ -1,11 +1,11 @@
-// Works without the internet: a small worker keeps the studio's own files.
+// Works without the internet: a small worker keeps Movy's own files.
 // Only the live site uses it; while developing, stale files would mislead.
 import { checkSupport } from "../exportVideo";
 import { ownFiles } from "../files";
 
 export function workOffline() {
   if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-  void navigator.serviceWorker.register("/studio-sw.js", { scope: "/studio" }).then(async () => {
+  void navigator.serviceWorker.register("/studio-sw.js", { scope: location.pathname.startsWith("/movy") ? "/movy" : "/studio" }).then(async () => {
     const worker = (await navigator.serviceWorker.ready).active;
     worker?.postMessage({ keep: [location.pathname] });
     // Once the page itself has settled.

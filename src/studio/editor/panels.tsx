@@ -15,6 +15,8 @@ import { hasMusic } from "../music";
 import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt, picturesFor, planFor, type Subject } from "../prompt";
 import { linkIn, linksOf } from "../links";
+import { searchIn } from "../search";
+import { loadLands, loadWorld } from "../geo";
 import { readAnswer } from "../mend";
 import { withLook, withOwnLook } from "../actions";
 import { lookFrom, themeOf } from "../look";
@@ -129,13 +131,15 @@ export function AddPanel() {
 }
 
 // Turns pasted text into an episode. A chatbot's answer arrives as a
-// storyboard, which this recognises too.
-export function readScript(text: string): { board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string; word?: string } {
+// storyboard, which this recognises too. The world comes along, so that places
+// can be found, ships can sail round the land and empires get their borders.
+export async function readScript(text: string): Promise<{ board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string; word?: string }> {
   if (/[“”"]\s*scenes\s*[“”"]\s*:/.test(text) || /^\s*(```|\{)/.test(text)) {
-    const res = readAnswer(text);
+    const [world, lands] = await Promise.all([loadWorld("110m").catch(() => null), loadLands().catch(() => undefined)]);
+    const res = readAnswer(text, { countries: countryList(), land: world?.land, lands });
     if (!res.ok) return { title: "", scenes: [], error: res.error };
-    const { storyboard: board, mended } = res, links = linksOf(board).length;
-    const word = [links && `Fetching ${links} picture${links > 1 ? "s" : ""}.`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`].filter(Boolean).join(" ");
+    const { storyboard: board, mended } = res, links = linksOf(board), looks = links.filter((l) => searchIn(l)).length;
+    const word = [links.length > 0 && `${looks ? "Looking for" : "Fetching"} ${links.length} picture${links.length > 1 ? "s" : ""}…`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`].filter(Boolean).join(" ");
     return { board, title: board.meta.title, scenes: board.scenes, word: word || undefined };
   }
   const { title, scenes } = scriptToScenes(text, countryList());
@@ -204,8 +208,8 @@ export function ScriptPanel() {
   const { sb, scene, setScene, select, addScenes, update, say } = useStudio();
   const [text, setText] = useState("");
   const [reading, setReading] = useState(false);
-  function make(replace: boolean) {
-    const got = readScript(text);
+  async function make(replace: boolean) {
+    const got = await readScript(text);
     if (got.error) return say(got.error, true);
     if (replace) {
       update((x) => (got.board ? { ...got.board, meta: { ...x.meta, title: got.board.meta.title } } : { ...x, scenes: got.scenes }));
@@ -223,8 +227,8 @@ export function ScriptPanel() {
       <Section title="Paste a script">
         <TextField label="Script" rows={6} value={text} placeholder={"One paragraph per scene, or a chatbot's whole answer. Places, numbers, dates and quotes become maps, charts, timelines and quote cards."} onChange={setText} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primary} disabled={!text.trim()} onClick={() => make(false)}>Add as scenes</button>
-          <button type="button" className={button} disabled={!text.trim()} onClick={() => make(true)}>Replace episode</button>
+          <button type="button" className={primary} disabled={!text.trim()} onClick={() => void make(false)}>Add as scenes</button>
+          <button type="button" className={button} disabled={!text.trim()} onClick={() => void make(true)}>Replace episode</button>
         </div>
       </Section>
       <Section title="Work with a chatbot" open={false}>
@@ -507,7 +511,7 @@ export function SoundPanel() {
             <CheckField label="Quieter while someone speaks" checked={meta.duckMusic} onChange={(duckMusic) => setMeta({ duckMusic })} />
           </>
         )}
-        <p className={note}>These tracks were made for this studio and are yours to publish. With your own, use music you have the right to publish.</p>
+        <p className={note}>These tracks were made for Movy and are yours to publish. With your own, use music you have the right to publish.</p>
       </Section>
       <Section title="Sound effects">
         <CheckField label="Whooshes, pops and pencil scratches" checked={meta.soundEffects} onChange={(soundEffects) => setMeta({ soundEffects })} />

@@ -1,5 +1,5 @@
 "use client";
-// Sinon Story Studio. The home screen picks an episode; the editor shows it as
+// Movy. The home screen picks an episode; the editor shows it as
 // a video you can take hold of, with a timeline under it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GraduationCap, ArrowLeft, Braces, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clapperboard, History as HistoryIcon, Image as ImageIcon, Palette, Pin, Plus, Redo2, ScrollText, Send, SlidersHorizontal, Undo2, Volume2, X } from "lucide-react";
@@ -109,7 +109,7 @@ export default function StudioApp({ workspace = "story" }: { workspace?: "story"
     setHello(word);
     setOpen(p);
   }
-  if (!projects) return <main className="studio flex h-dvh items-center justify-center bg-[var(--room)] font-semibold">Opening your studio…</main>;
+  if (!projects) return <main className="studio flex h-dvh items-center justify-center bg-[var(--ground)] font-semibold">Opening Movy…</main>;
   if (!open) return <Home workspace={workspace} projects={projects} saved={saved} onOpen={(p) => { setWaiting(false); setHello(undefined); setOpen(p); }} onNew={begin} onGone={() => void refresh()} />;
   return (
     <StudioProvider key={open.id} id={open.id} first={open.storyboard} hello={hello} waiting={waiting}>

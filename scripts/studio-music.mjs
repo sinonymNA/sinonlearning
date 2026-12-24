@@ -1,4 +1,4 @@
-// Writes Story Studio's soundtrack (public/studio/music/*.mp3). Every note is
+// Writes Movy's soundtrack (public/studio/music/*.mp3). Every note is
 // written here and every instrument is synthesised here, so there is nothing
 // to license. Needs ffmpeg. Run: node scripts/studio-music.mjs [name ...]
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
