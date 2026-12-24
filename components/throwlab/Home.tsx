@@ -63,7 +63,7 @@ function Home({ go }: { go: Go }) {
       <section className="film">
         <div className="up">
           <h2>How to film a throw worth measuring</h2>
-          <ul><li>Stand fifty feet from the circle and zoom in</li><li>Stand straight out to the side, on the throwing arm&rsquo;s side</li><li>Get the whole circle and the first ten feet of flight</li><li>Put the phone on something that never moves</li><li>Use slow motion if you have it</li></ul>
+          <ul><li>Film from the side or from behind. The side reads best</li><li>Get the whole circle in, and a second of flight with it</li><li>Rest the phone on something that never moves</li><li>Leave the zoom alone</li><li>Tape the throw as well. Film and tape together beat either one</li></ul>
           <p className="note">Distances come from a flight model for a 1.6 kg disc released at 36 degrees, checked against published throws. The discs are drawn larger than life.</p>
         </div>
         <div className="slot disc" data-o="disc" data-r="58,0,24" />

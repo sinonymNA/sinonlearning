@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { MPH } from "../../lib/throwlab/flight.mjs";
 import { goal as asks, sayFeet, tidy } from "../../lib/throwlab/plan.mjs";
-import Film from "./Film";
+import Film, { type Hand } from "./Film";
 import Home, { type Go } from "./Home";
 import Result, { type DiscId, type Reading } from "./Result";
 import Timer from "./Timer";
 
 type Kept = { id: string; when: number; speed: number; angle: number; give: number; feet: number | null; disc: DiscId; how: "clock" | "film" };
-type Store = { disc: DiscId; goal: number; away: number; throws: Kept[] };
+type Store = { disc: DiscId; goal: number; away: number; hand: Hand; throws: Kept[] };
 type Page = Parameters<Go>[0];
 const KEY = "throwlab:v1", PAGES: Page[] = ["home", "time", "film", "throws"];
 const open = (): Store => { try { return tidy(JSON.parse(localStorage.getItem(KEY) ?? "null")) as Store; } catch { return tidy(null) as Store; } };
@@ -33,9 +33,9 @@ export default function ThrowLab() {
       <header className="bar"><button type="button" onClick={() => go("home")}>Throw Lab</button>{page !== "throws" ? <button type="button" onClick={() => go("throws")}>Your throws</button> : <button type="button" onClick={() => go("time")}>Time a throw</button>}</header>
       {full && <p className="oops" role="alert" style={{ padding: "0 var(--pad)" }}>This browser would not save that. Private windows and full storage do this.</p>}
       {page === "throws" ? <Throws store={store} drop={(id) => save({ throws: store.throws.filter((t) => t.id !== id) })} go={go} />
-        : r ? <Result r={r} goal={store.goal} setGoal={(goal) => save({ goal })} keep={keep} kept={kept} again={again} setFeet={(feet) => setR({ ...r, feet })} />
+        : r ? <Result r={r} goal={store.goal} setGoal={(goal) => save({ goal })} keep={keep} kept={kept} again={again} setFeet={(feet) => setR({ ...r, ...r.taped?.(feet), feet })} />
         : page === "time" ? <Timer key={round} disc={store.disc} setDisc={(disc) => save({ disc })} done={done} />
-        : <Film key={round} disc={store.disc} setDisc={(disc) => save({ disc })} away={store.away} setAway={(away) => save({ away })} done={done} />}
+        : <Film key={round} disc={store.disc} setDisc={(disc) => save({ disc })} away={store.away} setAway={(away) => save({ away })} hand={store.hand} setHand={(hand) => save({ hand })} done={done} />}
     </div></main>
   );
 }

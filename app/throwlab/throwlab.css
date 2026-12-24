@@ -148,6 +148,7 @@ html:has(.tl){background:#fff;color-scheme:light}
 .tl .film-tool h1{font-size:clamp(26px,3.6vw,46px)}
 .tl .film-tool .steps p{color:var(--soft)}
 .tl .screen{position:relative;flex:1;min-height:0;background:#101113;touch-action:none;cursor:crosshair;overflow:hidden}
+.tl .screen[aria-busy=true]{cursor:progress}
 .tl .screen canvas{position:absolute;inset:0;width:100%;height:100%}
 .tl .screen .lens{pointer-events:none;border-radius:50%;box-shadow:0 0 0 4px #fff,0 10px 30px #0008;width:150px;height:150px;inset:auto}
 .tl .deck{display:flex;gap:10px 14px;align-items:center;padding:12px var(--pad) max(12px,env(safe-area-inset-bottom));flex-wrap:wrap}
@@ -160,6 +161,7 @@ html:has(.tl){background:#fff;color-scheme:light}
 .tl .file{position:relative;display:inline-grid;place-items:center;height:56px;padding:0 30px;border-radius:999px;background:var(--tape);font-weight:600;font-size:18px;cursor:pointer;transition:transform .4s var(--spring)}
 .tl .file:hover{transform:scale(1.04)}.tl .file:has(:focus-visible){outline:3px solid var(--ink);outline-offset:4px}
 .tl .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.tl .proof{margin:0;padding:22px var(--pad) 30px;display:grid;gap:10px;justify-items:center}.tl .proof img{display:block;width:min(100%,920px);height:auto;border-radius:22px}.tl .proof figcaption{color:var(--soft);text-align:center;max-width:34em}
 .tl .away{display:flex;align-items:center;gap:12px;font-weight:600}
 .tl .away input{width:92px;height:52px;font:600 24px "Throw Hanken",system-ui,sans-serif;text-align:center;border:0;border-radius:14px;background:#eff0f1;color:var(--ink)}
 

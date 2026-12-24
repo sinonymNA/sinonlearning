@@ -4,7 +4,7 @@ import { DISCS, FLIGHTS, FT, MPH, fly, speedFor } from "../../lib/throwlab/fligh
 import { gains, goal as asks, readFeet, sayFeet } from "../../lib/throwlab/plan.mjs";
 
 export type DiscId = "women" | "boys" | "junior" | "men";
-export type Reading = { speed: number; angle: number; give: number; angleGive: number; disc: DiscId; feet: number | null; time?: number; how: "clock" | "film" };
+export type Reading = { speed: number; angle: number; give: number; angleGive: number; disc: DiscId; feet: number | null; time?: number; how: "clock" | "film"; tilt?: number; wind?: number; far?: number; farGive?: number; away?: number; tall?: number; pictures?: number; shot?: string; taped?: (feet: number) => Partial<Reading> };
 type Gain = { id: "speed" | "angle" | "tilt" | "height"; feet: number; lose?: number; way?: number; unsure?: boolean };
 
 const ft = (n: number) => (n < 0.95 ? "under 1 ft" : `${n < 10 ? Math.round(n * 2) / 2 : Math.round(n)} ft`);
@@ -21,18 +21,18 @@ export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }:
   const [tape, setTape] = useState(""), typed = readFeet(tape);
   const mph = r.speed * MPH, give = Math.max(1, Math.round(r.give * MPH));
   const view = useMemo(() => {
-    const line = (speed: number, angle: number) => { const f = fly({ speed, angle, disc: r.disc, tilt: FLIGHTS.usual, path: true }); return { ...f, d: "M" + (f.path as number[][]).filter((_, i) => i % 4 === 0).concat([[f.time, f.far, 0]]).map(([, x, y]) => `${(x / FT).toFixed(1)} ${(-y / FT).toFixed(1)}`).join("L") }; };
-    const mine = line(r.speed, r.angle), aim = line(speedFor(goal * FT, { disc: r.disc, tilt: FLIGHTS.usual }), 36);
+    const line = (speed: number, angle: number, tilt: number = FLIGHTS.usual, wind = 0) => { const f = fly({ speed, angle, disc: r.disc, tilt, wind, path: true }); return { ...f, d: "M" + (f.path as number[][]).filter((_, i) => i % 4 === 0).concat([[f.time, f.far, 0]]).map(([, x, y]) => `${(x / FT).toFixed(1)} ${(-y / FT).toFixed(1)}`).join("L") }; };
+    const mine = line(r.speed, r.angle, r.tilt, r.wind), aim = line(speedFor(goal * FT, { disc: r.disc, tilt: FLIGHTS.usual }), 36);
     return { mine, aim, tip: Math.max(mine.top, aim.top) / FT, wide: Math.max(goal, mine.far / FT, r.feet ?? 0) };
   }, [r, goal]);
-  const need = asks({ feet: goal, now: r.speed, disc: r.disc }), list = gains(r) as Gain[], far = r.feet ?? view.mine.far / FT;
+  const need = asks({ feet: goal, now: r.speed, disc: r.disc }), list = gains(r) as Gain[], far = r.feet ?? r.far ?? view.mine.far / FT;
   const W = view.wide + 14, H = view.tip + 9, big = W / 1000;
   return (
     <div className="out">
       <div className="say">
         <h1>{Math.round(mph)} miles an hour</h1>
         <dl className="facts">
-          <div><dt>{r.feet ? "taped" : "should go"}</dt><dd>{r.feet ? sayFeet(r.feet) : `${Math.round(far)} ft`}</dd></div>
+          <div><dt>{r.feet ? "taped" : r.farGive ? <>should go, &plusmn; {Math.round(r.farGive)} ft</> : "should go"}</dt><dd>{r.feet ? sayFeet(r.feet) : `${Math.round(far)} ft`}</dd></div>
           <div><dt>angle, &plusmn; {Math.round(r.angleGive)}&deg;</dt><dd>{Math.round(r.angle)}&deg;</dd></div>
           <div><dt>{"in the air"}</dt><dd>{(r.time ?? view.mine.time).toFixed(1)} s</dd></div>
         </dl>
@@ -43,11 +43,14 @@ export default function Result({ r, goal, setGoal, keep, kept, again, setFeet }:
         <g stroke="#c8330f" strokeWidth={2 * big}><line x1={goal} x2={goal} y1={0} y2={-6} /></g>
         <text x={goal} y={-7.2} textAnchor="middle" fill="#c8330f">Goal</text>
       </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element -- drawn on this device a moment ago; there is no file to fetch */}
+      {r.shot && <figure className="proof"><img src={r.shot} alt="Your film, with the circle, the disc wherever it was found, and the flight worked out from them." /><figcaption>The dots are the disc in your film. The yellow line is the flight that fits them.</figcaption></figure>}
       <div className="grass">
         <div>
           <h2>{need.more > 0.75 ? `${goal} feet needs about ${Math.round(need.need)}, which is ${Math.round(need.need) - Math.round(mph) || 1} more` : `That is fast enough for ${goal} feet`}</h2>
-          <p>The speed is good to about {give} {give === 1 ? "mile" : "miles"} an hour. {r.how === "clock" ? "It comes from the tape and the time in the air." : "It comes from the circle and the disc in your film."} {DISCS[r.disc].label} disc.</p>
-          {r.how === "film" && (r.feet ? <p>An ordinary flight at that speed and angle goes about {Math.round(view.mine.far / FT)} feet, and the tape says {sayFeet(r.feet)}.</p>
+          <p>The speed is good to about {give} {give === 1 ? "mile" : "miles"} an hour. {r.how === "clock" ? "It comes from the tape and the time in the air." : `It comes from the circle and the disc in ${r.pictures} pictures of your film${r.feet ? ", and the tape" : ""}.`} {DISCS[r.disc].label} disc.</p>
+          {r.how === "film" && r.away && <p>It puts the phone {Math.round(r.away)} feet from the circle and {Math.max(1, Math.round(r.tall ?? 0))} {Math.round(r.tall ?? 0) > 1 ? "feet" : "foot"} off the ground. If that is not where you were, tap the circle again.</p>}
+          {r.how === "film" && (r.feet ? <p>The film alone said {Math.round(r.far ?? 0)} feet, give or take {Math.round(r.farGive ?? 0)}. The tape says {sayFeet(r.feet)}.</p>
             : <form className="taped" onSubmit={(e) => { e.preventDefault(); if (typed) setFeet(typed); }}><label>Taped it? <input inputMode="text" placeholder="118 6" aria-label="Taped distance in feet and inches" value={tape} onChange={(e) => setTape(e.target.value)} /></label><button type="submit" disabled={!typed}>Add</button></form>)}
           <div className="goalset"><button type="button" aria-label="Goal five feet shorter" onClick={() => setGoal(Math.max(40, goal - 5))}>&minus;</button><output aria-live="polite">Goal {goal} ft</output><button type="button" aria-label="Goal five feet longer" onClick={() => setGoal(Math.min(250, goal + 5))}>+</button></div>
           <div className="do"><button type="button" onClick={keep} disabled={kept}>{kept ? "Kept" : "Keep this throw"}</button><button type="button" className="plain" onClick={again}>Another throw</button></div>
