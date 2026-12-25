@@ -22,9 +22,9 @@ export const studentResources: StudentResourceEntry[] = [
   {
     slug: "study-guides",
     title: "Study Guides",
-    tagline: "AP World History, one page for every topic.",
+    tagline: "AP World History, two pages for every topic.",
     description:
-      "Nine units and 71 topics: the story in plain words, the terms, evidence for an essay, common mistakes and a question to check yourself. Read them here or print them.",
+      "Nine units and 71 topics: the story in plain words, a picture and a map, the terms, evidence for an essay, and practice questions that tell you why. Read them here or print them.",
     status: "Available",
     externalHref: "/apworld",
   },

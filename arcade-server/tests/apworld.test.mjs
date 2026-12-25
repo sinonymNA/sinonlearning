@@ -11,6 +11,8 @@ import { lock, plainPass, unlock } from "../../lib/apworld/lock.mjs";
 import { chooseItems, chooseSets, fillPlan, keyOf, nameOf, readPlan, stock, swapPick, version } from "../../lib/apworld/packet.mjs";
 import { bubbles, esc, guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
 import { GUIDES, guideFaults, guideOf, topicOf } from "../../lib/apworld/guide.mjs";
+import { ART } from "../../lib/apworld/art.mjs";
+import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { chartSvg } from "../../lib/apworld/draw.mjs";
 import { countOf } from "../../lib/apworld/bank.mjs";
 import { join, split } from "../../lib/apworld/key.mjs";
@@ -82,12 +84,25 @@ test("a packet names itself", () => { assert.equal(nameOf(unit(3), "test"), "Uni
 
 test("study guides: every topic is there and complete", () => {
   assert.deepEqual(guideFaults(), []); assert.equal(GUIDES.length, 9);
-  for (const id of topicIds) { const t = topicOf(id); assert.ok(t && t.name === topicName(id) && t.tell.length >= 1 && t.terms.length >= 4 && t.facts.length >= 2 && t.quick?.answer, id); }
+  for (const id of topicIds) { const t = topicOf(id); assert.ok(t && t.name === topicName(id) && t.tell.length === 3 && t.terms.length >= 6 && t.facts.length >= 3 && t.mc.length === 4 && t.sa.parts.length === 3, id); }
   assert.equal(topicOf("1.99"), null); assert.equal(guideOf(12), null); const h = guideHtml(unit(2)); assert.equal((h.match(/<article/g) ?? []).length, unit(2).length + 1); assert.ok(!/undefined|NaN|\[object/.test(h));
 });
 test("study guides are plain to read", () => {
-  const words = GUIDES.flatMap((g) => g.topics.flatMap((t) => t.tell)).join(" "), sentences = words.split(/(?<=[.!?])\s+/), long = sentences.filter((s) => s.split(/\s+/).length > 34); assert.deepEqual(long, []);
+  const words = GUIDES.flatMap((g) => g.topics.flatMap((t) => t.tell.map((x) => x.text))).join(" "), sentences = words.split(/(?<=[.!?])\s+/), long = sentences.filter((s) => s.split(/\s+/).length > 34); assert.deepEqual(long, []);
   const mean = words.split(/\s+/).length / sentences.length; assert.ok(mean < 17, `${mean.toFixed(1)} words to a sentence`);
+});
+test("every topic has a picture and a map or chart, with words for whoever can't see them", () => {
+  for (const id of topicIds) for (const x of [PICTURES[id], ART[id]]) { assert.ok(x?.w > 100 && x.h > 100 && x.alt.length > 20, id); assert.ok(fs.statSync(path.join(ROOT, "public", x.src)).size > 1000, x.src); } assert.ok(topicIds.every((id) => PICTURES[id].credit.length > 10));
+});
+test("maps and charts have no colour, so that a copier can print them", () => {
+  for (const id of topicIds) { const svg = fs.readFileSync(path.join(ROOT, "public", ART[id].src), "utf8").replace(/base64,[A-Za-z0-9+/=]+/g, ""); assert.ok(!/undefined|NaN|<pattern/.test(svg), id); for (const [, v] of svg.matchAll(/(?:fill|stroke|color)(?:=|:)"?([^";}>\s]+)/g)) { const h = /^#([0-9a-f]{3,8})$/i.exec(v)?.[1], p = h && (h.length < 6 ? [...h.slice(0, 3)] : h.slice(0, 6).match(/../g)); assert.ok(p ? p.every((c) => c === p[0]) : /^(none|white|black|url\(#[^)]*\)|currentColor)$/.test(v), `${id}: ${v}`); } }
+});
+test("the length of an answer in the guides does not give it away", () => {
+  const qs = GUIDES.flatMap((g) => g.topics.flatMap((t) => t.mc)), place = [0, 0, 0, 0]; for (const q of qs) { place[q.choices.filter((c, i) => i !== q.right && c.length >= q.choices[q.right].length).length]++; assert.ok(q.why.length > 15 && q.stem.length > 15, q.stem); }
+  assert.equal(qs.length, 284); place.forEach((n, i) => assert.ok(n / qs.length > 0.1 && n / qs.length < 0.45, `place ${i + 1} by length: ${n}`)); for (const i of [0, 1, 2, 3]) assert.equal(qs.filter((q) => q.right === i).length, 71);
+});
+test("a topic prints on two sides, with its answers upside down at the end", () => {
+  const h = guideHtml(["2.2"], false); assert.equal((h.match(/class="p-leaf/g) ?? []).length, 2); assert.equal((h.match(/<img /g) ?? []).length, 2); const t = topicOf("2.2"), foot = h.slice(h.indexOf("p-flip")); for (const q of t.mc) { assert.ok(foot.includes(esc(q.why))); assert.ok(!h.slice(0, h.indexOf("p-flip")).includes(esc(q.why))); }
 });
 test("a chart names its axis, its places and its amounts", () => { const svg = chartSvg({ bars: [["Here", 1], ["There", 2]], max: 2, unit: "Millions" }, "Two places", "t"); assert.ok(svg.includes("<svg") && !/NaN|undefined/.test(svg)); for (const x of ["Here", "There", "Millions", "Two places"]) assert.ok(svg.includes(x), x); });
 

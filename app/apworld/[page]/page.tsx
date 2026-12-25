@@ -9,7 +9,7 @@ export const dynamicParams = false;
 export const generateStaticParams = () => [...UNITS.map((u) => ({ page: `u${u.n}` })), ...topicIds.map((page) => ({ page }))];
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page } = await params, n = unitOf(page), u = UNITS[(n || +page.split(".")[0]) - 1];
-  return n ? { title: `AP World Unit ${n}: ${u.name} study guide | Sinon Learning`, description: `Dates, key ideas, comparisons and common mistakes for AP World History Unit ${n}, ${u.name} (${u.from}–${u.to}), with a page for every topic.` } : { title: `AP World ${page} ${topicName(page)} study guide | Sinon Learning`, description: `Topic ${page} of AP World History, ${topicName(page)}: the main ideas, key terms and why they matter, evidence for essays, and a question to check yourself.` };
+  return n ? { title: `AP World Unit ${n}: ${u.name} study guide | Sinon Learning`, description: `Dates, key ideas, comparisons and common mistakes for AP World History Unit ${n}, ${u.name} (${u.from}–${u.to}), with a page for every topic.` } : { title: `AP World ${page} ${topicName(page)} study guide | Sinon Learning`, description: `Topic ${page} of AP World History, ${topicName(page)}: the main ideas, key terms and why they matter, a map, evidence for essays, and practice questions with reasons.` };
 }
 export default async function Page({ params }: Props) {
   const { page } = await params, n = unitOf(page);

@@ -6,7 +6,7 @@ import { UNITS, topicIds, topicName } from "../../lib/apworld/course.mjs";
 import { unlock } from "../../lib/apworld/lock.mjs";
 import { chooseItems, chooseSets, fillPlan, nameOf, stock, swapPick } from "../../lib/apworld/packet.mjs";
 import { guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
-import { printAs } from "./Bits";
+import { pictures, printAs } from "./Bits";
 
 type Source = { title: string; kind: string };
 type Item = { id: string; topics: string[]; ask?: string; source?: Source | null; parts?: { ask: string }[]; reason?: string; short?: boolean };
@@ -28,7 +28,7 @@ const READY: { id: string; name: string; what: string; line: string; count: Coun
   { id: "essay", name: "Essay day", what: "essay", line: "Students choose 1 of 3 long essays", count: { mcq: 0, saq: 0, dbq: 0, leq: 3 }, two: false, bubble: false },
   { id: "docs", name: "Document day", what: "document question", line: "One full document question", count: { mcq: 0, saq: 0, dbq: 1, leq: 0 }, two: false, bubble: false },
   { id: "exam", name: "Practice exam", what: "practice exam", line: "All nine units, weighted like the real one", count: { mcq: 55, saq: 3, dbq: 1, leq: 3 }, two: true, bubble: true, whole: true },
-  { id: "guide", name: "Study guides", what: "study guide", line: "A page for each topic you pick", count: { mcq: 0, saq: 0, dbq: 0, leq: 0 }, two: false, bubble: false },
+  { id: "guide", name: "Study guides", what: "study guide", line: "Two pages for each topic, with pictures, maps and practice", count: { mcq: 0, saq: 0, dbq: 0, leq: 0 }, two: false, bubble: false },
   { id: "all", name: "Everything", what: "question book", line: "All there is for the units you pick", count: "all", two: false, bubble: false },
 ];
 const LOOKS: { k: "two" | "bubble" | "words" | "lines" | "tight" | "big"; name: string; line: string }[] = [
@@ -91,12 +91,12 @@ function Room({ open }: { open: Unit[] }) {
   });
   const print = async () => {
     // A phone only opens its print window straight after a tap, so nothing is waited for unless a picture is still on its way.
-    const late = [...sheet.current!.querySelectorAll("img")].filter((i) => !i.complete); if (late.length) await Promise.all(late.map((i) => i.decode().catch(() => {})));
+    if ([...sheet.current!.querySelectorAll("img")].some((i) => !i.complete)) await pictures(sheet.current!);
     if (!guide && !empty) { const next = [{ at: new Date().toISOString(), plan }, ...load().filter((x) => x.plan.seed !== plan.seed || x.plan.title !== plan.title)].slice(0, 40); keep(PACKETS, JSON.stringify(next)); setKept(next); }
     setQuiet(!(await printAs(guide ? nameOf(plan.topics, "study guide") : view === "key" ? `${plan.title} KEY` : plan.title)));
   };
   const drop = (at: string) => { const next = kept.filter((x) => x.at !== at); keep(PACKETS, JSON.stringify(next)); setKept(next); };
-  const guidePages = plan.topics.length + chosen.length, shut = !guide && view === "key" && !key;
+  const guidePages = plan.topics.length * 2 + chosen.length, shut = !guide && view === "key" && !key;
 
   return (
     <div className="room"><header className="bar"><Link className="btn plain" href="/apworld">AP World History</Link>{key ? <button type="button" className="plain" onClick={forget}>Lock the key</button> : <span />}</header>
@@ -118,7 +118,7 @@ function Room({ open }: { open: Unit[] }) {
       <div className="sheets"><div className="tabs">{guide ? <strong>Study guide</strong> : <div role="group" aria-label="What to look at">{([["student", "For students"], ["key", "Key"]] as [View, string][]).map(([v, name]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{name}</button>)}</div>}
         {!shut && <button type="button" className="print" disabled={!guide && empty} onClick={() => void print()}>{guide ? `Print ${guidePages} pages` : view === "key" ? "Print the key" : "Print for students"}</button>}</div>
         {quiet && <p className="quiet" role="status">Nothing opened? This browser keeps pages from printing. Open this page in Safari or Chrome, or use the browser&rsquo;s own menu: Share, then Print.</p>}
-        {shut ? <KeyDoor give={setKey} /> : !guide && empty ? <p className="lead none">Nothing chosen yet. Say how many questions you want of each kind.</p> : <div ref={sheet} className={`paper${plan.tight ? " tight" : ""}${plan.big ? " big" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />}</div>
+        {shut ? <KeyDoor give={setKey} /> : !guide && empty ? <p className="lead none">Nothing chosen yet. Say how many questions you want of each kind.</p> : <div ref={sheet} className={guide ? "paper" : `paper${plan.tight ? " tight" : ""}${plan.big ? " big" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />}</div>
     </div>
   );
 }

@@ -116,7 +116,7 @@
 .paper .p-model p{text-indent:14pt;margin:0}
 .paper .p-model h4+p{text-indent:0}
 /* study guides */
-@media print{.paper .p-guide{--k:.95}.paper .p-unit{--k:.93}.paper.big .p-guide{--k:1.12}}
+@media print{.paper .p-guide{--k:1}.paper .p-unit{--k:.93}.paper.big .p-guide{--k:1.18}}
 .paper .p-topic header{border-bottom:1.5pt solid var(--rule);padding-bottom:7pt;margin-bottom:9pt}
 .paper .p-topic h2{font-size:calc(21pt*var(--k));margin:1pt 0 0}
 .paper .p-over{font-size:calc(9pt*var(--k));font-weight:600;color:var(--lo)}
@@ -131,23 +131,59 @@
 .paper .p-years th,.paper .p-years td{padding:2.2pt 6pt 2.2pt 0}
 .paper .p-mistakes dt{font-weight:600;margin-top:5pt}
 .paper .p-mistakes dt::before{content:"✗ ";font-family:"AP Sans",sans-serif}
-.paper .p-try{break-inside:avoid}
-.paper .p-turned{margin-top:3pt!important;color:var(--lo)}
-.paper .p-turned b{font:600 .92em "AP Sans",sans-serif}
-
-.paper .p-own{break-inside:avoid;margin-top:4pt}
-.paper .p-own .p-lines{margin-left:0}
+/* a topic: two sides of one sheet, each exactly as tall as the page */
+.paper .p-leaf{display:flex;flex-direction:column;justify-content:space-between;gap:7pt;font-size:calc(9.4pt*var(--k));line-height:1.36}
+.paper .p-leaf header{margin-bottom:0;padding-bottom:5pt}
+.paper .p-leaf h2{margin-bottom:0;font-size:calc(19pt*var(--k))}
+.paper .p-leaf .p-bigq{margin-top:2pt!important;font-size:calc(11pt*var(--k))}
+.paper .p-leaf h3{margin:0 0 3pt;font-size:calc(10pt*var(--k))}
+.paper .p-story{display:grid;grid-template-columns:1fr 2.42in;gap:0 15pt}
+.paper .p-main,.paper .p-side{display:flex;flex-direction:column;justify-content:space-between;gap:5pt}
+.paper .p-main{font-size:calc(9.4pt*var(--k)*var(--g,1))}
+.paper .p-shot img{display:block;width:100%;height:auto;max-height:3.4in;object-fit:contain;object-position:left top}
+.paper .p-shot figcaption,.paper .p-look,.paper .p-when,.paper .p-art figcaption,.paper .p-art small{font-family:"AP Sans",system-ui,sans-serif;font-size:calc(8.3pt*var(--k));line-height:1.36}
+.paper .p-shot figcaption{margin-top:4pt}
+.paper .p-shot small,.paper .p-art small{display:block;color:var(--lo);font-size:calc(7pt*var(--k));line-height:1.3;margin-top:1.5pt}
+.paper .p-look{margin-top:4pt;padding:4pt 6pt;border:.75pt solid var(--rule);border-radius:3pt}
+.paper .p-look b,.paper .p-flip b{font-weight:700}
+.paper .p-art figcaption{font-weight:650;font-size:calc(9pt*var(--k));margin-bottom:3pt}
+.paper .p-art figcaption span{font-weight:400;color:var(--lo);font-size:.8em;margin-left:3pt}
+.paper .p-art img{display:block;width:100%;height:auto}
+.paper .p-when>div{display:grid;grid-template-columns:44pt 1fr;gap:0 5pt;margin-bottom:3pt}
+.paper .p-when dt{font-weight:700}
+.paper .p-when dd{margin:0}
+.paper .p-leaf .p-terms{font-size:calc(8.4pt*var(--k));line-height:1.32}
+.paper .p-leaf .p-terms th,.paper .p-leaf .p-terms td,.paper .p-leaf .p-data th,.paper .p-leaf .p-data td{padding:2.2pt 8pt 2.2pt 0}
+.paper .p-leaf .p-terms th[scope=row]{width:22%}
+.paper .p-leaf .p-terms td:nth-child(2){width:37%}
+.paper .p-leaf .p-data{font-size:calc(8.8pt*var(--k));table-layout:fixed}
+.paper .p-leaf .p-data th:first-child{width:21%}
+.paper .p-leaf .p-pair li,.paper .p-leaf .p-pair p{font-size:calc(9.2pt*var(--k));line-height:1.37}
+.paper .p-leaf .p-pair{grid-template-columns:1.25fr 1fr}
+.paper .p-leaf .p-qs>li{margin-bottom:6pt;padding-left:15pt;font-size:calc(9.2pt*var(--k));line-height:1.35}
+.paper .p-leaf .p-qs>li::before{font-size:calc(9pt*var(--k))}
+.paper .p-leaf .p-ans li{margin-top:1pt;line-height:1.3}
+.paper .p-own p{font:400 calc(8.3pt*var(--k))/1.36 "AP Sans",system-ui,sans-serif}
+.paper .p-own i{display:block;height:17pt;border-bottom:.5pt solid #8d8d8d}
+.paper .p-abc{display:flex;gap:7pt;margin-top:3pt}
+.paper .p-abc b{font:700 calc(9.2pt*var(--k))/1.42 "AP Sans",sans-serif;width:9pt;flex:none}
+.paper .p-write{flex:1;display:flex;flex-direction:column;font-size:calc(9.4pt*var(--k))}
+.paper .p-room{flex:1;min-height:33pt;margin-left:16pt;display:flex;flex-direction:column}
+.paper .p-room i{flex:1;border-bottom:.5pt solid #8d8d8d}
+.paper .p-flip{transform:rotate(180deg);border-bottom:.5pt solid var(--thin);padding-bottom:4pt;color:#333;font:400 calc(6.9pt*var(--k))/1.32 "AP Sans",system-ui,sans-serif}
+.paper .p-flip p+p{margin-top:2pt}
 
 /* on the screen the sheet lies on the page; phones get the same words in one column */
 @media screen{
 .paper{padding:clamp(18px,4vw,.6in);border-radius:4px;box-shadow:0 1px 2px #0002,0 14px 44px #0000001f;font-size:calc(11.2pt*var(--k))}
 .paper .p-part+.p-part,.paper .p-version+.p-version{margin-top:34pt;padding-top:28pt;border-top:1.5pt dashed #9a9a9a}
 .paper .p-topic+.p-topic{margin-top:40pt}
-.paper .p-own{display:none}
+.paper .p-leaf+.p-leaf{margin-top:30pt;padding-top:24pt;border-top:1.5pt dashed #9a9a9a}
+.paper .p-room{flex:none;height:51pt}
 }
-@media screen and (max-width:640px){.paper .p-qs{columns:1}.paper .p-pair{grid-template-columns:1fr}.paper .p-letters>div{columns:3}.paper .p-bubbles{gap:14pt;flex-wrap:wrap}.paper .p-source table{width:100%}.paper .p-source th,.paper .p-source td{padding-right:8pt}.paper .p-rubric th{width:74pt}.paper .p-names{flex-wrap:wrap}.paper .p-names span{flex-basis:100%}.paper .p-names .p-short{flex-basis:30%}}
+@media screen and (max-width:640px){.paper .p-qs{columns:1}.paper .p-pair{grid-template-columns:1fr}.paper .p-letters>div{columns:3}.paper .p-bubbles{gap:14pt;flex-wrap:wrap}.paper .p-source table{width:100%}.paper .p-source th,.paper .p-source td{padding-right:8pt}.paper .p-rubric th{width:74pt}.paper .p-names{flex-wrap:wrap}.paper .p-names span{flex-basis:100%}.paper .p-names .p-short{flex-basis:30%}.paper .p-story,.paper .p-leaf .p-pair{grid-template-columns:1fr;gap:10pt 0}.paper .p-shot img{max-height:none}.paper .p-leaf .p-data{table-layout:auto}}
 
-@page{size:letter;margin:.62in .65in .7in}
+@page{size:letter;margin:.55in .65in .6in}
 @media print{
 html,body{background:#fff!important;height:auto!important;min-height:0!important;display:block!important}
 .paper{padding:0;box-shadow:none;border-radius:0}
@@ -155,6 +191,16 @@ html,body{background:#fff!important;height:auto!important;min-height:0!important
 .paper .p-version:first-child>.p-part:first-child{break-before:auto}
 .paper .p-topic{break-before:page}
 .paper .p-guide>.p-topic:first-child{break-before:auto}
+.paper .p-leaf{height:9.65in;break-inside:avoid}
+.paper .p-leaf+.p-leaf{break-before:page}
+/* the picture takes the room that the story leaves */
+.paper .p-story{flex:1}
+.paper .p-side{height:0;min-height:100%}
+.paper .p-shot{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.paper .p-shot img{flex:0 1 auto;min-height:1.3in}
+.paper .p-shot figcaption,.paper .p-look{flex:none}
+.paper.big .p-side{height:auto}
+.paper.big .p-leaf{height:auto;min-height:9.65in}
 .paper .p-saq .p-one{break-inside:auto}
 .paper .p-part.p-on{break-before:auto}
 .paper .p-on .p-one{break-inside:avoid;margin-top:20pt}
