@@ -6,7 +6,7 @@ import { UNITS, topicIds, topicName } from "../../lib/apworld/course.mjs";
 import { unlock } from "../../lib/apworld/lock.mjs";
 import { chooseItems, chooseSets, fillPlan, nameOf, stock, swapPick } from "../../lib/apworld/packet.mjs";
 import { guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
-import { pictures, printAs } from "./Bits";
+import { PdfButton, pictures, printAs } from "./Bits";
 
 type Source = { title: string; kind: string };
 type Item = { id: string; topics: string[]; ask?: string; source?: Source | null; parts?: { ask: string }[]; reason?: string; short?: boolean };
@@ -115,7 +115,7 @@ function Room({ open }: { open: Unit[] }) {
           <div className="looks">{LOOKS.map((l) => <label className="tick" key={l.k}><input type="checkbox" checked={plan[l.k]} onChange={(e) => setPlan({ ...plan, [l.k]: e.target.checked, ...(e.target.checked && l.k === "big" ? { tight: false } : e.target.checked && l.k === "tight" ? { big: false } : !e.target.checked && l.k === "big" ? { tight: true } : {}) })} /><span><b>{l.name}</b><small>{l.line}</small></span></label>)}</div></section></>}
         {kept.length > 0 && <section><h2>Printed before</h2><ul className="kept">{kept.map((x) => <li key={x.at}><button type="button" className="plain" onClick={() => { setPlan(x.plan); setNamed(true); setReady("test"); setView("student"); scrollTo({ top: 0 }); }}>{x.plan.title}</button><small>{new Date(x.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small><button type="button" className="plain" aria-label={`Forget ${x.plan.title}`} onClick={() => drop(x.at)}>×</button></li>)}</ul></section>}
       </div>
-      <div className="sheets"><div className="tabs">{guide ? <strong>Study guide</strong> : <div role="group" aria-label="What to look at">{([["student", "For students"], ["key", "Key"]] as [View, string][]).map(([v, name]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{name}</button>)}</div>}
+      <div className="sheets"><div className="tabs">{guide ? <><strong>Study guide</strong><PdfButton className="second pdf" topics={plan.topics} covers name={nameOf(plan.topics, "study guide")} /></> : <div role="group" aria-label="What to look at">{([["student", "For students"], ["key", "Key"]] as [View, string][]).map(([v, name]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{name}</button>)}</div>}
         {!shut && <button type="button" className="print" disabled={!guide && empty} onClick={() => void print()}>{guide ? `Print ${guidePages} pages` : view === "key" ? "Print the key" : "Print for students"}</button>}</div>
         {quiet && <p className="quiet" role="status">Nothing opened? This browser keeps pages from printing. Open this page in Safari or Chrome, or use the browser&rsquo;s own menu: Share, then Print.</p>}
         {shut ? <KeyDoor give={setKey} /> : !guide && empty ? <p className="lead none">Nothing chosen yet. Say how many questions you want of each kind.</p> : <div ref={sheet} className={guide ? "paper" : `paper${plan.tight ? " tight" : ""}${plan.big ? " big" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />}</div>

@@ -16,6 +16,7 @@ import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { chartSvg } from "../../lib/apworld/draw.mjs";
 import { countOf } from "../../lib/apworld/bank.mjs";
 import { join, split } from "../../lib/apworld/key.mjs";
+import { stampOf } from "../../lib/apworld/stamp.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../.."), MARK = "SECRETWHY";
 const whole = UNITS.map((u) => { const ts = u.topics.map((_, i) => `${u.n}.${i + 1}`), t = (i) => ts[i % ts.length], src = (id) => ({ id, kind: "text", title: `Writer ${id}`, book: "A book", text: `Words of ${id}`, gloss: [["vex", "annoy"]] });
@@ -111,6 +112,13 @@ test("the length of an answer in the guides does not give it away", () => {
 });
 test("a topic prints on two sides, with its answers upside down at the end", () => {
   const h = guideHtml(["2.2"], false); assert.equal((h.match(/class="p-leaf/g) ?? []).length, 2); assert.equal((h.match(/<img /g) ?? []).length, 2); const t = topicOf("2.2"), foot = h.slice(h.indexOf("p-flip")); for (const q of t.mc) { assert.ok(foot.includes(esc(q.why))); assert.ok(!h.slice(0, h.indexOf("p-flip")).includes(esc(q.why))); }
+});
+test("the finished PDF files hold the words of today", () => {
+  const made = JSON.parse(fs.readFileSync(path.join(ROOT, "public/apworld/pdf/made.json"), "utf8")); for (const u of UNITS) { assert.equal(made[u.n], stampOf(u.n), `unit ${u.n}: run node scripts/apworld-files.mjs`); assert.equal(fs.readFileSync(path.join(ROOT, `public/apworld/pdf/unit-${u.n}.pdf`)).subarray(0, 5).toString(), "%PDF-"); }
+});
+test("every size on the paper is counted from one length, so that Safari can draw it to fit its own page", () => {
+  const css = fs.readFileSync(path.join(ROOT, "app/apworld/paper.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/@page\{[^}]*\}/, "").replace("--p:1pt", ""); assert.deepEqual(css.match(/(?<![\w#.-])\d*\.?\d+(?:pt|in|cm|mm)\b/g), null); const safari = css.slice(css.indexOf("@supports (font:-apple-system-body)")); assert.match(safari, /container-type:inline-size/); assert.match(safari, /--p:calc\(100cqi\//);
+  assert.match(css, /\.p-duo \.p-qs\{columns:auto\}/); assert.equal((guideHtml(["2.2"], false).match(/<ol class="p-qs"/g) ?? []).length, 2);
 });
 test("a chart names its axis, its places and its amounts", () => { const svg = chartSvg({ bars: [["Here", 1], ["There", 2]], max: 2, unit: "Millions" }, "Two places", "t"); assert.ok(svg.includes("<svg") && !/NaN|undefined/.test(svg)); for (const x of ["Here", "There", "Millions", "Two places"]) assert.ok(svg.includes(x), x); });
 

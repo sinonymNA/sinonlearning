@@ -122,7 +122,7 @@
 .ap .sheets .paper{max-width:8.5in;margin:0 auto}.ap .none{padding:60px 0}
 @media(min-width:1001px){.ap .side{position:sticky;top:0;max-height:100dvh;overflow:auto;padding:0 6px 40px;margin:0 -6px;scrollbar-width:thin}}
 @media(max-width:1000px){.ap .room{grid-template-columns:minmax(0,1fr)}.ap .sheets{margin-top:34px}.ap .sheets .tabs{margin:0 calc(-1*var(--pad));padding-inline:var(--pad)}}
-.ap .tabs strong{font-size:21px;font-weight:600}.ap .quiet{font-weight:600;color:var(--deep);max-width:34em;margin:0 0 16px!important}
+.ap .tabs strong{font-size:21px;font-weight:600}.ap .tabs .pdf{height:46px;padding:0 20px;font-size:16px;background:var(--chip);color:var(--ink);margin-left:auto}.ap .quiet{font-weight:600;color:var(--deep);max-width:34em;margin:0 0 16px!important}
 .ap .keydoor{display:grid;gap:18px;justify-items:start;max-width:480px;padding:26px 0 60px}.ap .keydoor h2{font-size:clamp(26px,2.9vw,38px)}
 /* phones and tablets: the print button stays in reach of the thumb, wherever the page is */
 @media(max-width:1000px){.ap .room{padding-bottom:130px}.ap .tabs .print{position:fixed;z-index:20;left:max(var(--pad),calc(50vw - 260px));right:max(var(--pad),calc(50vw - 260px));bottom:calc(14px + env(safe-area-inset-bottom));height:60px;box-shadow:0 0 0 6px var(--ground),0 10px 30px #0005}.ap .tabs .print:disabled{opacity:1;background:var(--chip);color:var(--soft)}}
@@ -134,5 +134,5 @@
 .tl.ap{background:#fff;min-height:0;overflow:visible}
 .ap .sheet{display:block}
 .ap .study,.ap .bar,.ap .side,.ap .tabs,.ap .none,.ap .quiet,.ap .keydoor,.ap canvas.stage{display:none!important}
-.ap .room{display:block;padding:0}.ap .sheets .paper{max-width:none;margin:0}
+.ap .room{display:block;padding:0}.ap .sheets{margin:0}.ap .sheets .paper{max-width:none;margin:0}
 }

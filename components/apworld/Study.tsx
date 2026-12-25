@@ -4,7 +4,7 @@ import { guideOf, topicOf } from "../../lib/apworld/guide.mjs";
 import { ART } from "../../lib/apworld/art.mjs";
 import { guideHtml } from "../../lib/apworld/paper.mjs";
 import { PICTURES } from "../../lib/apworld/pictures.mjs";
-import { Practice, PrintButton, ShortAnswer, Terms } from "./Bits";
+import { PdfButton, Practice, PrintButton, ShortAnswer, Terms } from "./Bits";
 
 const Bar = ({ unit }: { unit?: number }) => <header className="bar"><Link className="btn plain" href="/apworld">AP World History</Link>{unit ? <Link className="btn plain" href={`/apworld/u${unit}`}>Unit {unit}</Link> : <Link className="btn plain" href="/apworld#units">All units</Link>}</header>;
 /** What the printer gets. On the screen it stays hidden. */
@@ -23,7 +23,7 @@ export function UnitPage({ n }: { n: number }) {
   const u = UNITS[n - 1], g = guideOf(n)!, topics = topicIds.filter((t) => +t.split(".")[0] === n), before = UNITS[n - 2], after = UNITS[n];
   return (
     <><div className="study"><Bar />
-      <section className="head"><p className="over">Unit {n} · {u.from}–{u.to === 2001 ? "today" : u.to} · {u.weight[0]}–{u.weight[1]}% of the exam</p><h1>{u.name}</h1><p className="lead">{g.big}</p><div className="doors left"><a className="btn" href="#topics">Start with {topics[0]}</a><PrintButton label={`Print the unit (${topics.length * 2 + 1} pages)`} name={`AP World Unit ${n} study guide`} /></div></section>
+      <section className="head"><p className="over">Unit {n} · {u.from}–{u.to === 2001 ? "today" : u.to} · {u.weight[0]}–{u.weight[1]}% of the exam</p><h1>{u.name}</h1><p className="lead">{g.big}</p><div className="doors left"><a className="btn" href="#topics">Start with {topics[0]}</a><PrintButton label={`Print the unit (${topics.length * 2 + 1} pages)`} name={`AP World Unit ${n} study guide`} /><PdfButton topics={topics} covers name={`AP World Unit ${n} study guide`} /></div></section>
       <section className="topics" id="topics"><h2>Topics</h2><ol>{topics.map((t) => <li key={t}><Link href={`/apworld/${t}`}><Img of={PICTURES[t]} alt="" lazy /><b>{t}</b><span><strong>{topicName(t)}</strong><small>{topicOf(t)!.ask}</small></span></Link></li>)}</ol></section>
       <section className="two"><div><h2>Dates to know</h2><ol className="line">{g.years.map((y) => <li key={y.when + y.what}><b>{y.when}</b><span>{y.what}</span></li>)}</ol></div>
         <div><h2>Common mistakes</h2><dl className="wrongs">{g.wrong.map((w) => <div key={w.no}><dt>{w.no}</dt><dd>{w.yes}</dd></div>)}</dl></div></section>
@@ -38,7 +38,7 @@ export function TopicPage({ id }: { id: string }) {
   const t = topicOf(id)!, at = topicIds.indexOf(id), before = topicIds[at - 1], after = topicIds[at + 1], pic = PICTURES[id], name = `AP World ${id} ${t.name}`;
   return (
     <><div className="study"><Bar unit={t.unit} />
-      <section className="head"><p className="over">Topic {id} · {t.unitName}</p><h1>{t.name}</h1><p className="lead ink">{t.ask}</p><div className="doors left"><a className="btn" href="#practice">Practice questions</a><PrintButton label="Print (2 pages)" name={name} /></div></section>
+      <section className="head"><p className="over">Topic {id} · {t.unitName}</p><h1>{t.name}</h1><p className="lead ink">{t.ask}</p><div className="doors left"><a className="btn" href="#practice">Practice questions</a><PrintButton label="Print (2 pages)" name={name} /><PdfButton topics={[id]} covers={false} name={name} /></div></section>
       <section className="story"><div className="tell"><p className="opening"><Told of={t.open} /></p>{t.tell.map((x) => <div key={x.head}><h2>{x.head}</h2><p><Told of={x.text} /></p></div>)}</div>
         <figure className="shot"><Img of={pic} /><figcaption>{t.pic.caption}</figcaption><p className="closely"><b>Look closely</b> {t.pic.look}</p><small>{pic.credit}</small></figure></section>
       <section><div className="inshort"><h2>In short</h2><p>{t.short}</p></div></section>
