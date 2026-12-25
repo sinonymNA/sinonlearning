@@ -7,6 +7,7 @@ import { z } from "zod";
 import { fontPairIds, themeIds } from "./themes.ts";
 import { trackIds } from "./tracks.ts";
 import { econSceneFields, econSchema } from "./econ/schema.ts";
+import { playFields } from "./play/schema.ts";
 import { lookIds, tabletopFields } from "./table/schema.ts";
 import { hostSchema, poses } from "./host.ts";
 
@@ -434,6 +435,7 @@ export const creditsSceneSchema = z.object({
 });
 
 // Real things on a table: cut up, stacked, handed on, weighed, fought over.
+export const playSceneSchema = z.object({ ...base, type: z.literal("play"), ...playFields });
 export const tabletopSceneSchema = z.object({ ...base, type: z.literal("tabletop"), ...tabletopFields });
 
 // Stop and think: a question, time to answer it, and (perhaps) the answer.
@@ -450,7 +452,7 @@ export const questionSceneSchema = z.object({
 const econSceneSchema = z.object({ ...base, type: z.literal("econ"), ...econSceneFields });
 
 export const sceneSchema = z.discriminatedUnion("type", [
-  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema, econSceneSchema, tabletopSceneSchema,
+  mapSceneSchema, framedClipSceneSchema, dataCalloutSceneSchema, titleSceneSchema, quoteSceneSchema, timelineSceneSchema, versusSceneSchema, canvasSceneSchema, diveSceneSchema, photosSceneSchema, creditsSceneSchema, questionSceneSchema, documentSceneSchema, battleSceneSchema, econSceneSchema, tabletopSceneSchema, playSceneSchema,
 ]);
 
 export const aspects = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] } as const;
@@ -507,6 +509,8 @@ export const planSchema = z.object({
   minutes: z.number().min(0.25).max(30).default(4),
   subject: z.enum(["history", "money"]).default("history"),
   at: z.enum(["learn", "tell", "choose", "build"]).default("learn"), // the last of these that the author has reached
+  acted: z.boolean().default(false), // a short story played by characters, instead of a film of maps and pictures
+  shape: z.enum(["auto", "rule", "you", "inside", "follow"]).default("auto"), // how such a story is told
   way: z.enum(["quick", "tell"]).default("tell"), // quick: a chatbot writes the whole film; tell: the author does, step by step
   know: z.string().max(20000).default(""), // what they knew before they read anything
   telling: z.string().max(60000).default(""), // the story in their own words, before there were scenes
@@ -658,6 +662,7 @@ const starters: Record<SceneType, object> = {
   battle: { durationInSeconds: 12, headline: "The battle", sides: [{ name: "Attackers" }, { name: "Defenders" }] },
   econ: { durationInSeconds: 6 },
   tabletop: { durationInSeconds: 8, act: "split", thing: "burger", headline: "Where does the money *go?*", invented: true, parts: [{ label: "Ingredients", amount: 4.5 }, { label: "Labor", amount: 4.5 }, { label: "Rent", amount: 2.1 }, { label: "Other costs", amount: 2.4 }, { label: "Profit", amount: 1.5, keep: true }] },
+  play: { durationInSeconds: 6, cast: [{ name: "Ada", about: "young inventor, red dress", top: "#C93A32", robe: true, cut: "bun" }, { name: "Tom", about: "merchant, green coat, top hat", top: "#3E5C4A", hat: "top" }], cuts: [{ line: "Ada shows Tom a letter", acts: [{ who: "Ada", does: "show", to: "Tom", thing: "letter" }, { who: "Tom", does: "stand" }] }, { line: "Tom is shocked | close", frame: "close", acts: [{ who: "Tom", does: "gasp" }] }] },
   question: { durationInSeconds: 14, question: "What do *you* think happened next?" },
   credits: { durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }] },
 };

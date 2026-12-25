@@ -2,6 +2,7 @@
 // right, so one bad value costs that value and not the episode, and the
 // author's words are never what is lost. The Code tool stays strict: it uses
 // readStoryboard. Pure; checked by arcade-server/tests/studioProcess.test.mjs.
+import { isScreenplay, readScreenplay } from "./play/script.ts";
 import { creditsOf } from "./credits.ts";
 import { inNames, paced, staged, type World } from "./direct.ts";
 import { linkIn } from "./links.ts";
@@ -167,6 +168,7 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
   // Part of an episode would pass for the whole of it, so it is not opened.
   if (open) return { ok: false, error: CUT_OFF };
   if (wrong) return { ok: false, error: `The chatbot's file has a mistake in it that Movy cannot repair. Tell the chatbot: “Your JSON is not valid (${wrong}). Send the whole file again.”` };
+  if (!parts.length && isScreenplay(text)) parts.push(readScreenplay(text) as unknown as Raw);
   if (!parts.length) return { ok: false, error: "There is no storyboard in that. Copy the chatbot's whole last answer." };
   const scenes = parts.flatMap((p) => p.scenes as unknown[]).filter(isRaw), root: Raw = { ...parts[0], meta: parts.map((p) => p.meta).find(isRaw) ?? {}, scenes };
   // An episode that was made here has names for its scenes, and its own timing.
@@ -178,7 +180,7 @@ export function readAnswer(text: string, world: World = { countries: [] }): Answ
     if (!fresh) return;
     s.id = `scene-${i + 1}`;
     const words = s.narrationText as string, asked = parseFloat(String(s.durationInSeconds));
-    s.durationInSeconds = Math.max(Number.isFinite(asked) ? Math.min(120, Math.max(1, asked)) : 5, words.trim() ? readingTime(words) : 1);
+    s.durationInSeconds = Math.max(Number.isFinite(asked) ? Math.min(120, Math.max(1, asked)) : 5, words.trim() && s.type !== "play" ? readingTime(words) : 1);
     if (Array.isArray(s.layers)) s.layers.filter(isRaw).forEach((l, k) => (l.id = `layer-${k + 1}`));
   });
   if (fresh) {

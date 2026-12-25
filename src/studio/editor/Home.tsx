@@ -1,5 +1,7 @@
 // The first screen. One question starts a film; under it are the films that
 // are already on their way, and shelves of things to start from.
+import { readAnswer } from "../mend";
+import { stories } from "../play/stories";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Clapperboard, FileText, FolderOpen, ListChecks, Plus, Shirt } from "lucide-react";
 import { blankScene, parseStoryboard, readStoryboard, withAspect, type Meta, type Scene, type Storyboard } from "../schema";
@@ -97,10 +99,11 @@ function Shelf({ title, about, children }: { title: string; about?: string; chil
 }
 
 // What it is about, how long, and what kind: a film exists from here on.
-function Asking({ subject: first, again, onStart }: { subject: Subject; again: boolean; onStart: (topic: string, minutes: number, subject: Subject) => void }) {
-  const [topic, setTopic] = useState(""), [minutes, setMinutes] = useState("4"), [subject, setSubject] = useState<Subject>(first), box = useRef<HTMLInputElement>(null);
-  const n = Number(minutes), ok = n >= 0.25 && n <= 30;
-  const go = () => (topic.trim() ? ok && onStart(topic, n, subject) : box.current?.focus());
+function Asking({ subject: first, again, onStart }: { subject: Subject; again: boolean; onStart: (topic: string, minutes: number, subject: Subject, acted: boolean) => void }) {
+  const [topic, setTopic] = useState(""), [acted, setActed] = useState(first === "history"), [length, setLength] = useState<Record<"s" | "m", string>>({ s: "45", m: "4" }), [subject, setSubject] = useState<Subject>(first), box = useRef<HTMLInputElement>(null);
+  // A story with characters is a short one, so it is counted in seconds.
+  const unit = acted ? "s" : "m", minutes = length[unit], n = Number(minutes) / (acted ? 60 : 1), ok = n >= 0.25 && n <= (acted ? 3 : 30);
+  const go = () => (topic.trim() ? ok && onStart(topic, n, subject, acted) : box.current?.focus());
   // The objects round the question. The page is whole without them.
   const hero = useRef<HTMLElement>(null), show = useRef<((kind: Subject) => void) | null>(null);
   useEffect(() => {
@@ -115,15 +118,15 @@ function Asking({ subject: first, again, onStart }: { subject: Subject; again: b
     <section ref={hero} aria-label="Start a film" className={`mv-hero ${again ? "again" : ""}`}>
       <h1>What’s your next film about?</h1>
       <form onSubmit={(e) => { e.preventDefault(); go(); }} className="mt-6 flex w-full max-w-[1000px] flex-col gap-2 rounded-[28px] bg-[var(--sunk-2)] p-2.5 text-left lg:mt-9 lg:flex-row lg:items-center lg:gap-3 lg:rounded-full">
-        <input ref={box} aria-label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={subject === "money" ? "Why eggs got so expensive" : "Why the Mongols loved paper money"} autoComplete="off"
+        <input ref={box} aria-label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={acted ? "The island with money too big to move" : subject === "money" ? "Why eggs got so expensive" : "Why the Mongols loved paper money"} autoComplete="off"
           className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[17px] font-semibold text-[var(--ink)] placeholder:font-medium sm:text-[19px] placeholder:text-[var(--ink-3)] focus:outline-none lg:px-6 lg:text-[23px]" />
         <div className="flex items-center gap-2">
-          <select aria-label="What kind of video" value={subject} onChange={(e) => setSubject(e.target.value as Subject)} className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-full border-0 bg-[var(--paper)] px-4 text-[15px] font-bold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--act)] lg:flex-none"><option value="history">History</option><option value="money">Economics and money</option></select>
-          <label className="flex min-h-12 items-center gap-1.5 rounded-full bg-[var(--paper)] pl-4 pr-4 text-[15px] font-bold focus-within:outline-2 focus-within:outline-[var(--act)]"><input aria-label="Length of the video, in minutes" type="number" inputMode="decimal" min={0.25} max={30} step={0.25} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-12 bg-transparent text-right text-[var(--ink)] focus:outline-none" />minutes</label>
+          <select aria-label="What kind of video" value={acted ? "story" : subject} onChange={(e) => { const v = e.target.value; setActed(v === "story"); if (v !== "story") setSubject(v as Subject); }} className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-full border-0 bg-[var(--paper)] px-4 text-[15px] font-bold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--act)] lg:flex-none"><option value="story">Story with characters</option><option value="history">History film</option><option value="money">Money film</option></select>
+          <label className="flex min-h-12 items-center gap-1.5 rounded-full bg-[var(--paper)] pl-4 pr-4 text-[15px] font-bold focus-within:outline-2 focus-within:outline-[var(--act)]"><input aria-label={`Length of the video, in ${acted ? "seconds" : "minutes"}`} type="number" inputMode="decimal" min={acted ? 15 : 0.25} max={acted ? 180 : 30} step={acted ? 5 : 0.25} value={minutes} onChange={(e) => setLength({ ...length, [unit]: e.target.value })} className="w-12 bg-transparent text-right text-[var(--ink)] focus:outline-none" />{acted ? "seconds" : "minutes"}</label>
         </div>
         <button type="submit" className="flex min-h-13 cursor-pointer items-center justify-center gap-2 mv-go rounded-full bg-[var(--accent)] px-8 text-[17px] font-semibold text-[var(--on-accent)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]">Start <ArrowRight size={19} strokeWidth={2.6} /></button>
       </form>
-      {!ok && <p role="alert" className="mt-2 px-4 text-sm text-[var(--warn)]">Choose a length from 0.25 to 30 minutes.</p>}
+      {!ok && <p role="alert" className="mt-2 px-4 text-sm text-[var(--warn)]">{acted ? "Choose a length from 15 to 180 seconds." : "Choose a length from 0.25 to 30 minutes."}</p>}
       <div data-o="globe" role="img" aria-label="A globe with a ship sailing round it. Swipe it sideways to spin it." />
       {([["a", "8,-28,-6"], ["b", "6,-24,9"], ["c", "14,32,-8"], ["d", "16,-20,10"]] as const).map(([o, r]) => <div key={o} className="mv-slot" data-o={o} data-r={r} />)}
     </section>
@@ -144,6 +147,8 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
   const done = useMemo(() => ({ demo: withLook(demoStoryboard, look), opium: withLook(opiumStoryboard, look) }), [look]);
   const tables = useMemo(() => lookIds.map((id) => ({ id, board: withAspect(tableFilm(id), shape) })), [shape]);
   const econ = useMemo(() => films.map((f) => ({ ...f, board: withAspect(f.make(), shape) })), [shape]);
+  // Three finished stories, made on the spot from the plain text a chatbot would send.
+  const acted = useMemo(() => stories.flatMap((x) => { const r = readAnswer(x.text); return r.ok ? [{ ...x, board: withLook(withAspect(r.storyboard, picked ?? "9:16"), "everyday") }] : []; }), [picked]);
   // The opening, in the look and shape that are picked.
   const opening = useDeferredValue(words);
   const sample = useMemo(() => {
@@ -193,7 +198,7 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
               </div>
             )}
           </header>
-          <Asking subject={workspace === "economics" ? "money" : "history"} again={projects.length > 0} onStart={(topic, minutes, subject) => onNew(planFilm({ topic, minutes, subject }, { shape, host }))} />
+          <Asking subject={workspace === "economics" ? "money" : "history"} again={projects.length > 0} onStart={(topic, minutes, subject, acted) => onNew(planFilm({ topic, minutes, subject, acted }, { shape: acted ? (picked ?? "9:16") : shape, host }))} />
       <div className="mx-auto flex max-w-[1400px] flex-col gap-14 px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 lg:gap-20">
           {!saved && <p role="alert" className="rounded-2xl bg-[var(--tint)] p-4 text-sm text-[var(--warn)]">This browser is not letting the page save, which usually means a private window. Export a project file before you close it.</p>}
         {projects.length > 0 && (
@@ -229,6 +234,9 @@ export function Home({ workspace = "story", projects, saved, onOpen, onNew, onGo
             <div><h3 className="mb-2 text-[13px] font-bold">Its shape</h3><ShapePicker value={shape} onPick={setPicked} /></div>
           </div>
         </section>
+        <Shelf title="Stories with characters" about="Each of these was made from a page of plain text. Open one, change a line, and it is acted out again.">
+          {acted.map((x) => <StartCard key={x.id} label={`New film from ${x.name}`} name={x.name} about={`${x.about}.`} board={x.board} width={wide ? 180 : 150} height={wide ? 300 : 250} onPick={() => onNew(x.board, undefined, true)} />)}
+        </Shelf>
         {workspace === "economics" && money}
         {workspace === "economics" && table}
         <Shelf title="Start from a shape" about={`An outline to fill in, in the ${themes[look].name.toLowerCase()} look.`}>

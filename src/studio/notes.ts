@@ -12,6 +12,7 @@ import { momentsOf } from "./moments.ts";
 import { musicPlan } from "./music.ts";
 import { cutoutOf } from "./pack.ts";
 import { diveTimes, questionTimes, versusTimes } from "./sound.ts";
+import { playNotes } from "./play/check.ts";
 import { tableNotes } from "./table/check.ts";
 import { FH, FW, landOf, seaAt, WATER } from "./terrain.ts";
 import { comparable, todoIn, wanted } from "./type.ts";
@@ -19,7 +20,7 @@ import { comparable, todoIn, wanted } from "./type.ts";
 export type Note = { scene: string | null; kind: "Hook" | "Pace" | "Flow" | "Variety" | "Proof" | "Missing"; text: string };
 
 const DULL = /^\s*(in this video|today,? (we|i)\b|welcome|hello|hi\b|hey\b|my name is|let'?s talk about|since the (dawn|beginning))/i;
-const named: Record<Scene["type"], string> = { title: "title cards", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles", econ: "economics scenes", tabletop: "tabletop scenes" };
+const named: Record<Scene["type"], string> = { title: "title cards", play: "acted scenes", map: "maps", framedClip: "clip scenes", dataCallout: "number scenes", quote: "quotes", timeline: "timelines", versus: "versus scenes", canvas: "collages", dive: "screen dives", photos: "photo scenes", credits: "credits", question: "question cards", document: "documents", battle: "battles", econ: "economics scenes", tabletop: "tabletop scenes" };
 
 // The moments at which something new appears in a scene, in seconds. Two
 // exhibits that open a scene are not news, nor is a move of the camera.
@@ -53,7 +54,7 @@ export function notesFor(sb: Storyboard): Note[] {
   if (first.durationInSeconds > 5.5) add(first, "Hook", `The opening lasts ${first.durationInSeconds} s. People decide in about three. Cut it, or land the surprise sooner.`);
   if (DULL.test(first.narrationText)) add(first, "Hook", "This opening clears its throat. Start with the strangest true sentence in the story.");
   // A film that follows one thing through is held together by it, not by variety.
-  const follows = scenes.filter((s) => s.type === "econ").length > scenes.length / 2;
+  const follows = scenes.filter((s) => s.type === "econ" || s.type === "play").length >= scenes.length / 2;
   if (!follows && scenes.length > 3 && !scenes.slice(0, 3).some((s) => words(s).includes("?"))) add(first, "Hook", "No question in the first three scenes. Give people something they need answered.");
 
   scenes.forEach((s, i) => {
@@ -68,8 +69,9 @@ export function notesFor(sb: Storyboard): Note[] {
     const told = [s.narrationText, ...(s.type === "battle" ? [s.intro, ...s.phases.map((p) => p.title), s.outcomeNote] : [])].map(choppy).find(Boolean);
     if (told) add(s, "Flow", `This stops and starts: “${told}” Join it into one sentence and read it aloud.`);
     if (s.type === "econ") for (const n of econNotes(sb, s)) add(s, n.kind, n.text);
-    if (s.type !== "econ" && i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
+    if (s.type !== "econ" && s.type !== "play" && i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
+    if (s.type === "play") for (const n of playNotes(s)) add(s, n.kind, n.text);
     if (s.type === "tabletop") for (const n of tableNotes(s, storyAt(sb, i).year)) add(s, n.kind, n.text);
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");
     if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && s.mediaUrl && !s.sourceLabel.trim()) add(s, "Proof", "Say where this comes from. A named source is what separates history from rumour.");

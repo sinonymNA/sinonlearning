@@ -1,4 +1,5 @@
 // Renders the episode to a video file inside this tab (WebCodecs).
+import { cutTimes, endOf } from "./play/stage";
 import { table } from "./scenes/TabletopScene";
 import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from "@remotion/web-renderer";
 import type { WebRendererContainer, WebRendererVideoCodec } from "@remotion/web-renderer";
@@ -6,7 +7,7 @@ import { VideoComposition } from "./VideoComposition";
 import { POSTER_FRAME, PosterComposition, posterSize } from "./Poster";
 import { slidesOf } from "./formats";
 import { ThumbComposition } from "./Thumb";
-import { totalFrames, type Post, type Storyboard } from "./schema";
+import { sceneStarts, totalFrames, type Post, type Storyboard } from "./schema";
 import { hasMusic } from "./music";
 import { fontPairs, type FontPairId } from "./themes";
 
@@ -75,6 +76,27 @@ export async function exportStill(sb: Storyboard, frame: number): Promise<Blob> 
   const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } };
   const still = await renderStillOnWeb({ ...patient, composition: compositionOf(storyboard), inputProps: { storyboard }, frame, scale: 1, licenseKey });
   return still.blob({ format: "png" });
+}
+
+// Every shot of an acted story in one picture, numbered, for somebody to look over.
+export async function shotSheet(sb: Storyboard, tell: (i: number, n: number) => void): Promise<Blob> {
+  await loadStudioFonts(sb);
+  const storyboard: Storyboard = { ...sb, meta: { ...sb.meta, captions: "off" } }, { fps, width, height } = sb.meta, starts = sceneStarts(sb);
+  const shots = sb.scenes.flatMap((s, i) => (s.type === "credits" || s.audience === "class" ? [] : s.type === "play" ? cutTimes(s).map((t, k) => ({ at: starts[i] + Math.floor((t + (endOf(s, k) - t) * 0.62) * fps), say: k ? "" : s.narrationText })) : [{ at: starts[i] + Math.floor(s.durationInSeconds * 0.7 * fps), say: s.narrationText }])).slice(0, 40);
+  const across = width > height ? 4 : 6, w = width > height ? 420 : 270, h = Math.round((w * height) / width), foot = 86, c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = across * (w + 12) + 12; c.height = Math.ceil(shots.length / across) * (h + foot) + 12;
+  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, c.width, c.height); g.textBaseline = "top";
+  const was = table.size; table.size = Math.min(1, (w / width) * 1.2); // no larger than it is shown
+  try { for (const [i, s] of shots.entries()) {
+    tell(i + 1, shots.length);
+    const still = await renderStillOnWeb({ ...patient, composition: compositionOf(storyboard), inputProps: { storyboard }, frame: s.at, scale: w / width, licenseKey }), img = await createImageBitmap(await still.blob({ format: "png" })), x = 12 + (i % across) * (w + 12), y = 12 + Math.floor(i / across) * (h + foot);
+    g.drawImage(img, x, y, w, h); img.close();
+    g.fillStyle = "#111111"; g.font = "700 20px sans-serif"; g.fillText(String(i + 1), x, y + h + 5);
+    g.font = "15px sans-serif"; let line = "", row = 0;
+    for (const word of s.say.split(/\s+/)) { const next = line ? `${line} ${word}` : word; if (g.measureText(next).width > w - 30 && line) { if (row < 4) g.fillText(line, x + 30, y + h + 6 + row++ * 18); line = word; } else line = next; }
+    if (row < 4) g.fillText(line, x + 30, y + h + 6 + row * 18);
+  } } finally { table.size = was; }
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be made."))), "image/jpeg", 0.86));
 }
 
 // The picture people see before they press play, 1280 by 720 for a wide film.

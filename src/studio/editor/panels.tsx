@@ -1,5 +1,7 @@
 // The panels on the left: add things, write the script, find pictures, and set
 // the look and sound of the whole episode.
+import { isScreenplay } from "../play/script";
+import { reviewPrompt } from "../play/prompt";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardCopy, Clock, Images, Mic, Music, Palette, Pause, Play, Search, Sparkles, Trash2, Upload } from "lucide-react";
 import { iconNames, marks, newLayer, readStoryboard, transitions, withAspect, aspects, type Scene, type SceneType, type Storyboard } from "../schema";
@@ -130,11 +132,31 @@ export function AddPanel() {
   );
 }
 
+// A chatbot can look at the film as well: every shot in one picture, and the
+// story as the plain lines it was made from. Its answer goes in the box above.
+function Better() {
+  const { sb, say } = useStudio(), [busy, setBusy] = useState("");
+  const picture = async () => {
+    setBusy("Drawing every shot…");
+    try { const { shotSheet, download } = await import("../exportVideo"); download(await shotSheet(sb, (i, n) => setBusy(`Drawing shot ${i} of ${n}…`)), "every-shot.jpg"); } catch (e) { say((e as Error).message, true); }
+    setBusy("");
+  };
+  return (
+    <Section title="Make this story better">
+      <p className={note}>Save the picture of every shot, give it to a chatbot together with the words, and paste its answer above.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} disabled={!!busy} onClick={() => void picture()}>{busy || "1. Save the picture of every shot"}</button>
+        <Copy label="2. Copy what to ask" text={reviewPrompt(sb)} />
+      </div>
+    </Section>
+  );
+}
+
 // Turns pasted text into an episode. A chatbot's answer arrives as a
 // storyboard, which this recognises too. The world comes along, so that places
 // can be found, ships can sail round the land and empires get their borders.
 export async function readScript(text: string): Promise<{ board?: Storyboard; title: string; scenes: Storyboard["scenes"]; error?: string; word?: string }> {
-  if (/[“”"]\s*scenes\s*[“”"]\s*:/.test(text) || /^\s*(```|\{)/.test(text)) {
+  if (isScreenplay(text) || /[“”"]\s*scenes\s*[“”"]\s*:/.test(text) || /^\s*(```|\{)/.test(text)) {
     const [map, lands] = await Promise.all([loadWorld("50m").catch(() => null), loadLands().catch(() => undefined), loadPlaces().catch(() => undefined)]), world = { countries: countryList(), land: map?.land, lands };
     let res = readAnswer(text, world);
     // Islands, passes and battlefields that are on no list of cities.
@@ -242,6 +264,7 @@ export function ScriptPanel() {
         <Copy label="Copy: lay out my script" text={layoutPrompt(text || sb.scenes.map((s) => s.narrationText.trim()).filter(Boolean).join("\n\n"))} />
         <p className={note}>Already have a finished script? The second one asks only for scenes, with your words left exactly as they are. Paste either answer above.</p>
       </Section>
+      {sb.scenes.some((s) => s.type === "play") && <Better />}
       <CaptionsSection />
       <Section title="Narration">
         <button type="button" className={button} disabled={!sb.scenes.some((s) => s.narrationText.trim())} onClick={() => setReading(true)}><Mic size={14} /> Record it all from a teleprompter</button>

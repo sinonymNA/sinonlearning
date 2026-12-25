@@ -39,6 +39,7 @@ const tests = {
   async flow() {
     const { page, close } = await open()
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
+    await page.getByLabel('What kind of video').selectOption('money')
     await page.getByPlaceholder('Why eggs got so expensive').fill('Why concert tickets cost so much'); await page.getByLabel(/Length of the video/).fill('3')
     await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByRole('button', { name: 'I want to tell the story myself' }).click(); await page.getByRole('button', { name: 'Copy the chatbot prompt' }).click()
     const brief = await page.evaluate(() => window.__copied)

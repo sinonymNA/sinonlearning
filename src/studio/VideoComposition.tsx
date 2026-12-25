@@ -28,6 +28,7 @@ import { DiveScene } from "./scenes/DiveScene";
 import { PhotosScene } from "./scenes/PhotosScene";
 import { CreditsScene } from "./scenes/CreditsScene";
 import { TabletopScene } from "./scenes/TabletopScene";
+import { PlayScene } from "./scenes/PlayScene";
 import { QuestionScene } from "./scenes/QuestionScene";
 import { Layers } from "./scenes/Layers";
 import { Effects, useJolt } from "./scenes/Effects";
@@ -85,7 +86,7 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
 }
 
 // Scenes with a backdrop or a map, where banknotes and confetti can fall behind the words.
-const roomBehind = (s: Scene) => s.type !== "dive" && s.type !== "tabletop" && !(s.type === "versus" && s.layout === "split") && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
+const roomBehind = (s: Scene) => s.type !== "dive" && s.type !== "tabletop" && s.type !== "play" && !(s.type === "versus" && s.layout === "split") && !(s.type === "framedClip" && s.frameStyle === "fullBleed");
 
 export function SceneContent({ scene, previous }: { scene: Scene; previous: Scene | null }) {
   const jolt = useJolt(scene.effects);
@@ -111,6 +112,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: Scen
       {scene.type === "document" && <DocumentScene scene={scene} />}
       {scene.type === "battle" && <BattleScene scene={scene} />}
       {scene.type === "econ" && <EconScene scene={scene} previous={previous?.type === "econ" ? previous : null} />}
+      {scene.type === "play" && <PlayScene scene={scene} />}
       {scene.type === "tabletop" && <TabletopScene scene={scene} />}
       {scene.type === "question" && <QuestionScene scene={scene} />}
       <Layers layers={scene.layers} said={said} />

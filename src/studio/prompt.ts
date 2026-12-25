@@ -13,7 +13,7 @@ import { tracks } from "./tracks.ts";
 export const promptExample = {
   meta: { title: "Why Rome Ran Out of Money", aspectRatio: "16:9", score: "curious" },
   scenes: [
-    { type: "title", durationInSeconds: 4, kicker: "Rome, 274", title: "The empire that *printed itself broke*", narrationText: "Long before Rome fell, its money was already dying." },
+    { type: "dataCallout", durationInSeconds: 5, headline: "Silver in a Roman coin", metric: "1/20", sublabel: "by the year 270", score: "tense", narrationText: "In Rome you could be paid in silver coins that had almost no silver in them." },
     { type: "map", durationInSeconds: 6, headline: "What fed the city", pins: ["Rome", "Alexandria"], routes: [{ from: "Alexandria", to: "Rome", by: "ship", label: "Grain", when: "grain shipped" }], narrationText: "The city lived on grain shipped from Egypt, a month away across the sea." },
     { type: "map", durationInSeconds: 8, headline: "Too much to guard", empires: [{ name: "Roman Empire", years: [-100, 117] }], note: "all of it needs soldiers", noteWhen: "every border", narrationText: "In two hundred years Rome had wrapped itself around a whole sea, and every border needed soldiers who wanted to be paid." },
     { type: "framedClip", durationInSeconds: 5, frameStyle: "evidenceCard", find: "silver denarius Nero", article: "Denarius", caption: "A silver denarius", narrationText: "To pay its soldiers, Rome put less silver in every coin.", note: "less silver!", noteWhen: "less silver" },
@@ -35,8 +35,7 @@ export const promptExample = {
 export const moneyExample = {
   meta: { title: "Who Gets Your Fifteen Dollars", aspectRatio: "16:9", score: "curious", table: "toys" },
   scenes: [
-    { type: "tabletop", durationInSeconds: 5, act: "show", thing: "burger", headline: "The restaurant keeps", number: "$1.50", invented: true, narrationText: "You pay fifteen dollars for this burger, and the restaurant keeps a dollar fifty." },
-    { type: "title", durationInSeconds: 4, kicker: "One burger", title: "Who gets *your money?*", narrationText: "So who gets the rest of your money?" },
+    { type: "tabletop", durationInSeconds: 5, act: "show", thing: "burger", headline: "The restaurant keeps", number: "$1.50", invented: true, narrationText: "You pay fifteen dollars for this burger, and the restaurant keeps a dollar fifty, so who gets the rest of your money?" },
     { type: "tabletop", durationInSeconds: 11, act: "split", thing: "burger", headline: "Where $15 *goes*", parts: [{ label: "Ingredients", amount: 4.5 }, { label: "Labor", amount: 4.5 }, { label: "Rent", amount: 2.1, note: "Rent and power", when: "the rent" }, { label: "Everything else", amount: 2.4 }, { label: "Profit", amount: 1.5, keep: true }], invented: true, narrationText: "The ingredients take a slice, the labor takes one just as big, then the rent, then everything else, and what is left is profit." },
     { type: "tabletop", durationInSeconds: 8, act: "pass", thing: "sack", headline: "From field to fryer", parts: [{ label: "Farmer", amount: 1 }, { label: "Factory", amount: 2 }, { label: "Truck", amount: 2.5 }, { label: "Restaurant", amount: 6, keep: true }], invented: true, narrationText: "A farmer sells the potatoes to a factory, a truck drives them here, and the restaurant turns them into fries." },
     { type: "tabletop", durationInSeconds: 8, act: "price", thing: "eggs", headline: "Then eggs *jumped*", from: 2, to: 4, turnWhen: "price doubled", source: "Where the figures are from", score: "tense", narrationText: "Then came a bad winter for chickens, and the price doubled." },
@@ -90,7 +89,7 @@ ${example.scenes.map((s) => JSON.stringify(s)).join(",\n")}
 Rules for the file:
 - Titles, headlines and labels must be short phrases taken from my script. Use only facts, figures and quotations that are in it.
 - Anything on screen that is a sentence (a battle's intro, phase titles and outcomeNote, a subtitle) is one sentence that flows. Never write a sentence followed by a short punchy one: write "They attack the walls twice and are pushed back both times", not "They attack the walls. Twice they are pushed back."
-- Open on a title scene with one line of at most 12 words. After that use one scene for each thought, usually one or two sentences. Never use the same scene type three times in a row, except tabletop, where the act has to change each time.
+- Never open on a title scene, and never show the name of the film first. The first scene is the strangest thing in the story with its picture already there: somebody or something moving on a map, a battle, a real picture or a number, and at most 14 spoken words. Use a title scene only for a new chapter in a film longer than 4 minutes. Use one scene for each thought, usually one or two sentences. Never use the same scene type three times in a row, except tabletop, where the act has to change each time.
 - durationInSeconds is the number of words divided by 2.6, plus a second. The app corrects it when a voice is recorded.
 - Never write coordinates, zoom levels or positions. Give names, and the app finds the places, frames the picture and moves the camera.
 - MAPS. A map scene has any of these, and each appears as its name is said:

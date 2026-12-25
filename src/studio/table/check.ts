@@ -3,7 +3,7 @@ import { figure, sharesOf, turns, type Table } from "./acts.ts";
 import { fighterOf, winnerOf } from "./history.ts";
 
 // What toys would make light of.
-const grave = /\b(enslaved?|slaves?|slave (trade|ship)|slavery|middle passage|human cargo|genocide|holocaust|massacres?|famine|starvation|ethnic cleansing|trail of tears|lynch\w*|death (march|camp)|concentration camp)\b/i, mass = /\b(genocide|holocaust|massacres?|ethnic cleansing|lynch\w*)\b/i;
+export const grave = /\b(enslaved?|slaves?|slave (trade|ship)|slavery|middle passage|human cargo|genocide|holocaust|massacres?|famine|starvation|ethnic cleansing|trail of tears|lynch\w*|death (march|camp)|concentration camp)\b/i, mass = /\b(genocide|holocaust|massacres?|ethnic cleansing|lynch\w*)\b/i;
 // Nothing of the kind was there before this year.
 const since: Partial<Record<Table["ride"], [number, string]>> = { steamship: [1807, "Steamships"], train: [1825, "Railways for passengers"], ship: [1956, "Container ships"] }, armed: Partial<Record<ReturnType<typeof fighterOf>, [number, string]>> = { trooper: [1915, "Steel helmets like these"], redcoat: [1645, "Red coats"], musketeer: [1500, "Muskets"] };
 

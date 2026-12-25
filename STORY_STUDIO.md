@@ -101,7 +101,7 @@ Keys: space plays; arrows step a frame, or nudge the selected layer (Shift for m
 
 ## Storyboard
 
-Fourteen scene types: `battle`, `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`, `document`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
+Scene types: `play` (see "Stories with characters"), `tabletop`, `econ`, `battle`, `title`, `map`, `framedClip`, `dataCallout`, `quote`, `timeline`, `versus`, `canvas`, `dive`, `photos`, `credits`, `question`, `document`. Any scene can carry `effects` (old film, snow, embers, raining money...). Any scene can carry `layers` (`image`, `text`, `mark`, `icon`), placed in fractions of the frame, so an episode survives a change of shape. Coordinates are `[longitude, latitude]`. `*Stars*` highlight words in titles and quotes. Media is referred to as `media:<id>`. Episodes from the first version still open, and one left in localStorage is moved into the library.
 
 ## Moments
 
@@ -224,6 +224,33 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 ## The dive
 
 `diveTimes` in `sound.ts` is the only clock: the set comes on, the camera goes, it arrives in the static, the static clears, and it may leave again. The scene, its sound effects, the trimmer, the Coach and splitting all read it. The way in never takes more than 60% of a scene. The clip starts, and is first heard, when the static clears (a painting shows its picture all along). The set is drawn from one camera in frame pixels rather than with a CSS scale, so it stays sharp close up.
+
+## Stories with characters
+
+The short films: 30 to 60 seconds, tall, little block people who act out one true and strange story. The author gives a topic, Movy gives a prompt, any chatbot (a free one is enough) sends back a page of plain lines, and Movy makes the whole film from it. Nobody writes JSON, coordinates or camera moves.
+
+| File | What it does |
+| --- | --- |
+| `play/prompt.ts` | The prompt (`storyPrompt`, five shapes in `storyShapes`), the second prompt that shows a chatbot every shot (`reviewPrompt`), the film back as plain lines (`screenplayOf`), and what was made lately so the next one is different (`recent`, on the device only). |
+| `play/script.ts` | Reads the answer (`readScreenplay`). It forgives bold type, numbering, chat around it, people nobody introduced and sentences without shots. `paceShots` never holds a shot longer than about three seconds. |
+| `play/words.ts` | What words mean: places, building styles, verbs, things, moods, clothes. **To teach Movy a new word, add it here.** |
+| `play/stage.ts`, `poses.ts` | Where everybody is and what their body does at any second. The only clock (`cutTimes`) and the only answer to who is where (`castAt`). |
+| `play/camera.ts` | How each shot is taken. Two shots in a row are never the same, whoever speaks is in the picture, and faces stay above the captions. |
+| `play/figure.js`, `sets.js`, `picture.js` | Drawing only. 20 places in 12 building styles, each with its own chance (`seed`). |
+| `scenes/PlayScene.tsx` | The picture with the speech bubble, the big number and the sign of the place over it. |
+| `editor/PlayForm.tsx` | Editing: a shot is a line of text, and changing the line acts it out again. |
+| `play/stories.ts` | Three stories to open. They are only text, so they also test the reader. |
+
+Rules:
+- The scene type is `play`. Its shots are called `cuts`, because `shots` is the camera of every scene.
+- The figures are original soft blocks. Never copy the look, the names or the logos of a game.
+- Films begin in the middle of things. There is no title card, in these or in any film from a prompt.
+- Never for slavery, massacres, genocide or famine: the prompt refuses them and the Coach says so (`play/check.ts`, `grave` in `table/check.ts`).
+- Money looks like money of the place: dollar bills only in American and modern places (`paperOf`), and stone money stands on the ground. Pictures on walls never carry made-up writing.
+- People look like where the story is set (`regions`), unless their line in CAST says otherwise.
+- If a chatbot writes a verb, place or thing in the prompt's lists, it must be understood: `studioPlay.test.mjs` reads the lists out of the prompt itself.
+
+Run `node --test arcade-server/tests/studioPlay.test.mjs`, then `node --no-warnings scripts/play-e2e.mjs <dev>/studio <outDir> [flow,sheet,phone,film] [answer.txt]`. `sheet` saves a picture of every shot, which is the quickest way to look at a story.
 
 ## Things on a table
 

@@ -546,6 +546,7 @@ const tests = {
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t } })
     await page.context().addInitScript(() => localStorage.removeItem('studio:settings'))
     await page.getByLabel('Topic', { exact: true }).fill('Paper money')
+    await page.getByLabel('What kind of video').selectOption('history')
     await page.getByLabel('Length of the video, in minutes').fill('5')
     await button(page, 'Start').click()
     await button(page, 'I want to tell the story myself').click()
@@ -596,6 +597,7 @@ const tests = {
   async quick() {
     const { page, errors, outside, close } = await open()
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t }; navigator.clipboard.readText = async () => window.__copied })
+    await page.getByLabel('What kind of video').selectOption('history')
     await page.getByLabel('Topic', { exact: true }).fill('How the Ottomans took Constantinople')
     await page.keyboard.press('Enter')
     await page.getByText('Tell it what you already know').click()

@@ -69,7 +69,9 @@ const queue = (who: object, job: () => void) => { line.delete(who); line.set(who
 
 const same = (was: unknown[], ...now: unknown[]) => now.every((v, i) => v === was[i]);
 const FINE = 16, pace = { at: 0, seconds: 0, samples: 6, slow: 0, fine: 1, scene: null as unknown };
-function Picture3({ scene, seconds, look, painted }: { scene: SceneOf<"tabletop">; seconds: number; look: LookId; painted: number }) {
+type How = { W: number; H: number; px: number; samples: number };
+// `paint` draws what is not on a table: an acted scene brings its own.
+export function Picture3({ scene, seconds, look, painted = 0, paint }: { scene: SceneOf<"tabletop"> | SceneOf<"play">; seconds: number; look: LookId; painted?: number; paint?: (to: CanvasRenderingContext2D, how: How) => void }) {
   const { width: W, height: H } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), drawn = useRef<unknown[]>([]), scale = useCurrentScale({ dontThrowIfOutsideOfRemotion: true }), { isRendering } = useRemotionEnvironment(), small = useContext(Small);
   useLayoutEffect(() => {
     const to = canvas.current?.getContext("2d");
@@ -78,9 +80,10 @@ function Picture3({ scene, seconds, look, painted }: { scene: SceneOf<"tabletop"
       const now = [scene, seconds, look, W, H, px, samples, painted];
       if (now.every((v, i) => v === drawn.current[i])) return;
       drawn.current = now;
-      world!.draw(to, stageAt(scene, seconds, W / H), camAt(scene, seconds, W / H), look, { W, H, px, samples, seconds });
+      if (paint) return paint(to, { W, H, px, samples });
+      if (scene.type === "tabletop") world!.draw(to, stageAt(scene, seconds, W / H), camAt(scene, seconds, W / H), look, { W, H, px, samples, seconds });
     };
-    if (isRendering) return draw(table.size, FINE);
+    if (isRendering) return draw(table.size, table.size < 0.4 ? 5 : table.size < 1 ? 8 : FINE); // a small picture hides its edges, and "faster" is chosen to be faster
     if (small) { // drawn a little larger than it is shown
       const who = to.canvas; queue(who, () => { if (who.isConnected) draw(Math.min(1, scale * 1.7), 5); });
       return () => void line.delete(who);
@@ -102,7 +105,7 @@ function Picture3({ scene, seconds, look, painted }: { scene: SceneOf<"tabletop"
 }
 
 // What a label is written on, in each look.
-function card(look: LookId, strong: boolean, k: number, i: number): CSSProperties {
+export function card(look: LookId, strong: boolean, k: number, i: number): CSSProperties {
   const l = looks[look], base: CSSProperties = { backgroundColor: strong ? l.accent : l.card, color: strong ? l.onAccent : l.cardInk };
   if (look === "comic") return { ...base, border: `${4 * k}px solid #111111`, boxShadow: `${6 * k}px ${6 * k}px 0 #111111` };
   if (look === "banknote") return { ...base, border: `${2.5 * k}px solid ${strong ? l.accent : l.ink}`, boxShadow: `0 0 0 ${3.5 * k}px ${strong ? l.accent : l.card}` };

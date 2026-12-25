@@ -4,6 +4,12 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Clapperboard, ExternalLink, Plus } from "lucide-react";
 import { CUT_OFF } from "../mend";
 import { filled, steps, walk, type StepId } from "../path";
+import { recent, remember, storyPrompt, storyShapes, type StoryShape } from "../play/prompt";
+import { goesWith } from "../table/labels";
+import { looks } from "../table/looks";
+import { lookIds, type LookId } from "../table/schema";
+import { CheckField } from "./fields";
+import { readScenes } from "./Narrator";
 import { filmPrompt, goOnMessage, partnerPrompt, picturesFor, pictureShelves, planFor, tellingMessage } from "../prompt";
 import { withAspect, type Meta, type Plan } from "../schema";
 import { withLook } from "../actions";
@@ -34,10 +40,17 @@ function Panel({ title, children, aside }: { title: string; children: ReactNode;
 }
 const Way = ({ items }: { items: ReactNode[] }) => <ol className="space-y-3">{items.map((x, i) => <li key={i} className="flex gap-3"><span aria-hidden className="display flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--sunk-2)] text-[15px]">{i + 1}</span><span className="min-w-0 pt-0.5">{x}</span></li>)}</ol>;
 
+// What the little people and their world are made of.
+const Made = ({ value, onPick }: { value: LookId; onPick: (id: LookId) => void }) => (
+  <div role="group" aria-label="Look" className="flex flex-wrap gap-2">
+    {lookIds.map((id) => <button key={id} type="button" aria-pressed={value === id} title={looks[id].about} onClick={() => onPick(id)} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-2 bg-[var(--paper)] px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--act)] ${value === id ? "border-[var(--act)]" : "border-[var(--line)]"}`}><span aria-hidden className="size-5 shrink-0 rounded-full border border-black/15" style={{ background: `linear-gradient(135deg, ${looks[id].back[0]} 50%, ${looks[id].accent} 50%)` }} />{looks[id].name}</button>)}
+  </div>
+);
+
 // The short way: one prompt out, one answer back.
-type QuickWay = { plan: Plan; set: (p: Partial<Plan>, key?: string) => void; text: string; setText: (t: string) => void; problem: string; make: (words: string) => Promise<void>; shape: Meta["aspectRatio"]; setShape: (a: Meta["aspectRatio"]) => void; look: ThemeId; setLook: (id: ThemeId) => void; wide: boolean; saved: boolean };
-function Quick({ plan, set, text, setText, problem, make, shape, setShape, look, setLook, wide, saved }: QuickWay) {
-  const prompt = filmPrompt(plan.topic, plan.minutes, plan.subject, plan.know), [copied, setCopied] = useState(""), [byHand, setByHand] = useState(false), [busy, setBusy] = useState(false), [shut, setShut] = useState(false);
+type QuickWay = { plan: Plan; set: (p: Partial<Plan>, key?: string) => void; text: string; setText: (t: string) => void; problem: string; make: (words: string) => Promise<void>; shape: Meta["aspectRatio"]; setShape: (a: Meta["aspectRatio"]) => void; look: ThemeId; setLook: (id: ThemeId) => void; wide: boolean; saved: boolean; table: LookId; setTable: (id: LookId) => void; read: boolean; setRead: (on: boolean) => void };
+function Quick({ plan, set, text, setText, problem, make, shape, setShape, look, setLook, wide, saved, table, setTable, read, setRead }: QuickWay) {
+  const [before] = useState(recent), prompt = plan.acted ? storyPrompt(plan.topic, plan.minutes, plan.shape, plan.know, before) : filmPrompt(plan.topic, plan.minutes, plan.subject, plan.know), [copied, setCopied] = useState(""), [byHand, setByHand] = useState(false), [busy, setBusy] = useState(false), [shut, setShut] = useState(false);
   const cut = problem === CUT_OFF, has = copied === prompt;
   const copy = () => navigator.clipboard.writeText(prompt).then(() => setCopied(prompt), () => setByHand(true));
   const build = async (words: string) => { setBusy(true); try { await make(words); } finally { setBusy(false); } };
@@ -53,7 +66,8 @@ function Quick({ plan, set, text, setText, problem, make, shape, setShape, look,
       <div className="mt-8 grid gap-14 lg:mt-14 lg:grid-cols-2 lg:gap-20">
         <section aria-label="Take this to a chatbot" className="st-land min-w-0">
           <h2 className="display text-balance text-[38px] leading-none sm:text-[58px]">Take this to a chatbot</h2>
-          <p className="mt-4 max-w-[34em] text-pretty text-[18px] leading-relaxed text-[var(--ink-2)]">The prompt asks for the whole film: the words, the maps, {plan.subject === "money" ? "the numbers" : "the battles"} and which pictures to look for.</p>
+          <p className="mt-4 max-w-[34em] text-pretty text-[18px] leading-relaxed text-[var(--ink-2)]">{plan.acted ? "Any free chatbot will do. It only has to write the story, one plain line for every shot." : <>The prompt asks for the whole film: the words, the maps, {plan.subject === "money" ? "the numbers" : "the battles"} and which pictures to look for.</>}</p>
+          {plan.acted && <div role="group" aria-label="How the story is told" className="mt-5 flex flex-wrap gap-2">{(Object.keys(storyShapes) as StoryShape[]).map((id) => <button key={id} type="button" aria-pressed={plan.shape === id} title={storyShapes[id].about} onClick={() => set({ shape: id })} className={`min-h-11 cursor-pointer rounded-full px-4 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--act)] ${plan.shape === id ? "bg-[var(--strong)] text-white" : "bg-[var(--sunk)] hover:bg-[var(--sunk-2)]"}`}>{storyShapes[id].name}</button>)}</div>}
           <div className="mt-6 flex flex-wrap items-center gap-3"><button type="button" className={big} onClick={() => void copy()}>{has ? <><Check size={19} strokeWidth={2.6} /> Copied</> : "Copy the prompt"}</button></div>
           <p className="mt-5 flex flex-wrap items-center gap-2"><span className="mr-1 text-[15px] text-[var(--ink-2)]">Copy it and open</span>{bots.map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" onClick={() => void copy()} className={out + " !min-h-11"}>{name} <ExternalLink size={13} /></a>)}</p>
           {byHand && <textarea readOnly rows={5} aria-label="Prompt" className={wordsBox} value={prompt} onFocus={(e) => e.target.select()} />}
@@ -64,7 +78,7 @@ function Quick({ plan, set, text, setText, problem, make, shape, setShape, look,
         </section>
         <section aria-label="Bring back its answer" className="st-land min-w-0" style={{ ["--i" as string]: 2 }}>
           <h2 className="display text-balance text-[38px] leading-none sm:text-[58px]">Bring back its answer</h2>
-          <p className="mt-4 max-w-[34em] text-pretty text-[18px] leading-relaxed text-[var(--ink-2)]">Copy everything it wrote, then press the button. Movy draws the maps, lines up the armies and looks for the pictures.</p>
+          <p className="mt-4 max-w-[34em] text-pretty text-[18px] leading-relaxed text-[var(--ink-2)]">{plan.acted ? "Copy everything it wrote, then press the button. Movy builds the places, dresses the people and films every shot." : "Copy everything it wrote, then press the button. Movy draws the maps, lines up the armies and looks for the pictures."}</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {text.trim() && !cut ? <button type="button" className={big} disabled={busy} onClick={() => void build(text)}><Clapperboard size={19} /> {busy ? "Making it…" : "Make my film"}</button>
               : <button type="button" className={has || cut ? big : quiet} disabled={busy} onClick={() => void paste()}><ClipboardPaste size={19} /> {busy ? "Making it…" : cut ? "Paste the rest" : "Paste and make my film"}</button>}
@@ -72,19 +86,20 @@ function Quick({ plan, set, text, setText, problem, make, shape, setShape, look,
           </div>
           {shut && !text.trim() && <p role="status" className="mt-4 text-[15px] text-[var(--warn)]">There was no answer to read on the clipboard. Copy the chatbot’s answer, or paste it into the box.</p>}
           {problem && <p role="alert" className="mt-4 text-[15px] leading-relaxed text-[var(--warn)]">{cut ? "The answer stops before the end. Send the chatbot “go on”, copy what it adds, and paste the rest here." : problem}</p>}
-          <textarea aria-label="Your script" rows={wide ? 5 : 4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Or paste it here. Text around the file is fine." className={wordsBox + " !mt-5"} />
-          <div className="mt-6"><p className="mb-2 text-[15px] font-semibold">Look</p><LookPicker row econ={plan.subject === "money"} value={look} onPick={setLook} /></div>
+          <textarea aria-label="Your script" rows={wide ? 5 : 4} value={text} onChange={(e) => setText(e.target.value)} placeholder={plan.acted ? "Or paste it here. It is fine if the chatbot chats around it." : "Or paste it here. Text around the file is fine."} className={wordsBox + " !mt-5"} />
+          <div className="mt-6"><p className="mb-2 text-[15px] font-semibold">Look</p>{plan.acted ? <Made value={table} onPick={setTable} /> : <LookPicker row econ={plan.subject === "money"} value={look} onPick={setLook} />}</div>
           <div className="mt-4"><p className="mb-2 text-[15px] font-semibold">Shape</p><ShapePicker value={shape} onPick={setShape} /></div>
+          {plan.acted && <div className="mt-4"><CheckField label="Have the narrator read it out loud" checked={read} onChange={setRead} /></div>}
         </section>
       </div>
-      <p className="mt-12 text-[15px] text-[var(--ink-2)]" aria-live="polite">{saved ? "Saved on this device." : "Saving…"} <button type="button" className="min-h-11 cursor-pointer font-bold text-[var(--ink)] underline underline-offset-4" onClick={() => set({ way: "tell" })}>I want to tell the story myself</button></p>
+      <p className="mt-12 text-[15px] text-[var(--ink-2)]" aria-live="polite">{saved ? "Saved on this device." : "Saving…"} {!plan.acted && <button type="button" className="min-h-11 cursor-pointer font-bold text-[var(--ink)] underline underline-offset-4" onClick={() => set({ way: "tell" })}>I want to tell the story myself</button>}</p>
     </>
   );
 }
 
 export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; onHome: () => void; onFilm: (step: StepId) => void }) {
-  const { sb, update, saved } = useStudio(), wide = useWide(), [lights, flip] = useLights("home"), plan: Plan = sb.plan ?? { topic: sb.meta.title, minutes: 4, subject: "history", at: "learn", way: "quick", know: "", telling: "" }, quick = plan.way === "quick" && !start;
-  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(start && start !== "voice" && start !== "publish" ? start : plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio);
+  const { sb, update, saved } = useStudio(), wide = useWide(), [lights, flip] = useLights("home"), plan: Plan = sb.plan ?? { topic: sb.meta.title, minutes: 4, subject: "history", at: "learn", way: "quick", acted: false, shape: "auto", know: "", telling: "" }, quick = plan.way === "quick" && !start;
+  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(start && start !== "voice" && start !== "publish" ? start : plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio), [table, setTable] = useState<LookId>("toys"), [read, setRead] = useState(true);
   const set = (p: Partial<Plan>, key?: string) => update((x) => ({ ...x, plan: { ...plan, ...x.plan, ...p }, ...(p.topic !== undefined && x.scenes.length <= 1 ? { meta: { ...x.meta, title: p.topic.trim() || "Untitled film" } } : {}) }), key && `plan${key}`);
   const order = ["learn", "tell", "choose", "build"] as const;
   // Going back to look at an earlier step does not undo the later ones.
@@ -94,6 +109,13 @@ export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; on
   async function make(words: string) {
     const got = await readScript(words);
     if (got.error) return setProblem(got.error);
+    if (plan.acted && got.board?.scenes.some((s) => s.type === "play")) {
+      const theme = goesWith[table], story = withAspect(got.board, shape), film = withLook({ ...story, meta: { ...story.meta, table } }, theme);
+      remember(film); update((x) => filled(x, film)); onFilm("build");
+      // The narrator sits in the next room, which has to open first.
+      if (read) setTimeout(() => readScenes(film.scenes.filter((s) => s.narrationText.trim()).map((s) => s.id)), 900);
+      return;
+    }
     const board = withAspect(got.board ?? boardFrom(got.title, got.scenes), shape), film = !quick && /"theme"\s*:/.test(words) || (!quick && board.meta.table !== "auto") ? board : withLook(board, look);
     update((x) => filled(x, got.board ? film : { ...film, meta: { ...film.meta, title: plan.topic.trim() || film.meta.title } }));
     onFilm("build");
@@ -104,10 +126,10 @@ export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; on
         <header className="flex items-center gap-2">
           <button type="button" className={iconButton} aria-label="All episodes" title="All films" disabled={!saved} onClick={onHome}><ArrowLeft size={20} /></button>
           <input aria-label="Topic" value={plan.topic} onChange={(e) => set({ topic: e.target.value }, "topic")} className="display min-w-0 flex-1 rounded-xl bg-transparent px-2 py-1 text-[20px] hover:bg-[var(--sunk)] focus:bg-[var(--sunk)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/40 sm:text-[26px]" />
-          <label className="flex min-h-11 items-center gap-1 rounded-full bg-[var(--sunk-2)] px-4 text-[14px] font-bold"><input aria-label="Length of the video, in minutes" type="number" inputMode="decimal" min={0.25} max={30} step={0.25} value={plan.minutes} onChange={(e) => { const n = Number(e.target.value); if (n >= 0.25 && n <= 30) set({ minutes: n }, "minutes"); }} className="w-11 bg-transparent text-right focus:outline-none" />min</label>
+          <label className="flex min-h-11 items-center gap-1 rounded-full bg-[var(--sunk-2)] px-4 text-[14px] font-bold"><input aria-label={`Length of the video, in ${plan.acted ? "seconds" : "minutes"}`} type="number" inputMode="decimal" min={plan.acted ? 15 : 0.25} max={plan.acted ? 180 : 30} step={plan.acted ? 5 : 0.25} value={plan.acted ? Math.round(plan.minutes * 60) : plan.minutes} onChange={(e) => { const n = Number(e.target.value) / (plan.acted ? 60 : 1); if (n >= 0.25 && n <= 30) set({ minutes: n }, "minutes"); }} className="w-11 bg-transparent text-right focus:outline-none" />{plan.acted ? "s" : "min"}</label>
           <Lamp lights={lights} onClick={flip} />
         </header>
-        {quick ? <Quick plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} /> : <>
+        {quick ? <Quick plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} table={table} setTable={setTable} read={read} setRead={setRead} /> : <>
         <div className="mx-auto mt-4 max-w-[1040px] lg:mt-6"><Track walk={w} at={at} onGo={step} host={sb.meta.host} wide={wide} locked={(id) => (id === "voice" || id === "publish") && !made} /></div>
         <div className="mt-5 lg:mt-8" key={at}>
           {at === "learn" && (

@@ -2,7 +2,7 @@
 // scene's length, and slide the selected scene's layers in time.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
 import { Thumbnail } from "@remotion/player";
-import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, Boxes, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type, TrendingDown } from "lucide-react";
+import { ZoomIn, ChevronDown, ChevronUp, Eye, Grid3x3, Keyboard, Link2, Repeat, StepBack, StepForward, Unlink2, Boxes, ChartLine, CircleHelp, Clock, Copy, GraduationCap, FilePlay, FileText, Drama, Flag, Globe2, Image as ImageIcon, Maximize, Mic, Pause, Play, Quote, Scissors, Images, Receipt, Shapes, Signature, Sparkles, SquareScissors, Swords, Trash2, Tv, Type, TrendingDown } from "lucide-react";
 import { sceneFrames, totalFrames, type Layer, type Meta, type Scene, type SceneType } from "../schema";
 import { Small } from "../scenes/TabletopScene";
 import { sceneAt, withLayer, withScene } from "../actions";
@@ -42,11 +42,12 @@ export const kinds: Record<SceneType, { name: string; icon: typeof Globe2; about
   document: { name: "Document", icon: FileText, about: "Read a letter line by line" },
   econ: { name: "Economics", icon: Receipt, about: "Money, graphs and props that share your numbers" },
   tabletop: { name: "Tabletop", icon: Boxes, about: "3D things cut up, stacked and passed on" },
+  play: { name: "Acted story", icon: Drama, about: "Characters act it out in a 3D place" },
   question: { name: "Question", icon: CircleHelp, about: "Stop and think, for class" },
   credits: { name: "Credits", icon: Signature, about: "Made by you, with sources" },
 };
 export const titleOf = (s: Scene) =>
-  unstar((s.type === "framedClip" || s.type === "dive" || s.type === "document" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.type === "question" ? s.question : s.headline) || s.narrationText || kinds[s.type].name);
+  unstar((s.type === "framedClip" || s.type === "dive" || s.type === "document" ? spoken(s.caption) : s.type === "title" ? s.title : s.type === "quote" ? s.quote : s.type === "canvas" ? "" : s.type === "play" ? s.sign : s.type === "question" ? s.question : s.headline) || s.narrationText || kinds[s.type].name);
 const layerName = (l: Layer) => (l.kind === "text" ? l.text : l.kind === "image" ? (l.mediaName ?? "Picture") : l.kind === "mark" ? `${l.shape[0].toUpperCase()}${l.shape.slice(1)}` : l.kind === "host" ? `You, ${poseNames[l.pose].toLowerCase()}` : l.icon);
 
 type Where = { lon?: number; lat?: number; year?: number }; // where and when the story is, as plain numbers so that stills are only redrawn when they change
@@ -68,7 +69,7 @@ const Drawn = memo(function Drawn({ scene, meta, econ, width, lon, lat, year }: 
 });
 // A battle is a whole landscape to build: only once somebody can see it.
 export function SceneStill(p: { scene: Scene; meta: Meta; econ?: Econ; width: number } & Where) {
-  const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle" && p.scene.type !== "tabletop");
+  const box = useRef<HTMLSpanElement>(null), [seen, setSeen] = useState(p.scene.type !== "battle" && p.scene.type !== "tabletop" && p.scene.type !== "play");
   useEffect(() => {
     if (seen || !box.current) return;
     const eye = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "80px" });

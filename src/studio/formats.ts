@@ -41,7 +41,7 @@ export function slidesOf(sb: Storyboard): Slide[] {
 
 // The scenes a short would take if nobody chose: the opening, then the
 // liveliest, in order, until the time is up. Credits always fit in the description.
-const pull: Partial<Record<Scene["type"], number>> = { title: 5, dataCallout: 4, versus: 4, dive: 3, map: 3, battle: 4, tabletop: 5, document: 3, quote: 2, framedClip: 2, photos: 2, timeline: 1, canvas: 1 };
+const pull: Partial<Record<Scene["type"], number>> = { title: 5, dataCallout: 4, versus: 4, dive: 3, map: 3, battle: 4, tabletop: 5, play: 5, document: 3, quote: 2, framedClip: 2, photos: 2, timeline: 1, canvas: 1 };
 export function shortPick(sb: Storyboard, most = 50): string[] {
   const fit = sb.scenes.filter((s) => s.type !== "credits" && s.audience !== "class");
   const picked = new Set<string>();

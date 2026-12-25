@@ -13,7 +13,7 @@ let gl, scene, mirror, camera, sun, sky, amb, floor, paints, light, flat, info, 
 const COINS = 360, SAMPLES = 16, DUST = { wake: "#FFFFFF", track: "#C2342C", dust: "#D8C39C", smoke: "#F4F2EE" };
 const HASH = `float h3(ivec3 p){ uint h = uint(p.x)*374761393u ^ uint(p.y)*668265263u ^ uint(p.z)*2246822519u; h = (h ^ (h >> 13u))*1274126177u; return float((h ^ (h >> 16u)) & 0xffffffu)/16777215.0; }
 float vn(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); ivec3 q=ivec3(i); return mix(mix(mix(h3(q),h3(q+ivec3(1,0,0)),f.x),mix(h3(q+ivec3(0,1,0)),h3(q+ivec3(1,1,0)),f.x),f.y),mix(mix(h3(q+ivec3(0,0,1)),h3(q+ivec3(1,0,1)),f.x),mix(h3(q+ivec3(0,1,1)),h3(q+ivec3(1,1,1)),f.x),f.y),f.z); }`;
-const uni = { uRough: { value: 0.4 }, uMetal: { value: 0.5 }, uLumps: { value: 0 }, uWood: { value: 0 }, uBoil: { value: 0 }, uFull: { value: 1 }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uFloor: { value: new THREE.Color() }, uTable: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uLit: { value: 1 }, uFar: { value: 1 } }, uClear = { value: 0 }; // 1: only what stands there, on nothing
+const uni = { uRough: { value: 0.4 }, uMetal: { value: 0.5 }, uLumps: { value: 0 }, uWood: { value: 0 }, uBoil: { value: 0 }, uFull: { value: 1 }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() }, uFloor: { value: new THREE.Color() }, uTable: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uLit: { value: 1 }, uFar: { value: 1 }, uFade: { value: 0 }, uTile: { value: 0 } }, uClear = { value: 0 }; // 1: only what stands there, on nothing
 
 // Paint that knows what it is painted on: wood grain, thumb marks, crumbs, metal, glass.
 function dress(m, plain) {
@@ -42,9 +42,9 @@ function ground(white) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRaw;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRaw = (modelMatrix * vec4(position, 1.0)).xyz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRaw; uniform float uFull, uMirror, uFar, uLit; ${ROOM} ${HASH}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRaw; uniform float uFull, uMirror, uFar, uLit, uFade, uTile; ${ROOM} ${HASH}`)
       .replace("vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;", `float got = clamp((reflectedLight.directDiffuse.g + reflectedLight.indirectDiffuse.g) / uFull, 0.0, 1.0); float away = length(vRaw.xz);
-      ${white ? "vec3 outgoingLight = vec3(got);" : `vec3 base = mix(roomAt(), uFloor, uTable);
+      ${white ? "vec3 outgoingLight = vec3(got);" : `vec3 base = mix(roomAt(), uFloor, uTable); if (uTile > 0.5) { float g = 0.55*vn(vec3(vRaw.xz*0.7, 1.0)) + 0.45*vn(vec3(vRaw.xz*3.1, 4.0)); base *= 0.9 + 0.2*g; } if (uFade > 0.0) base = mix(base, roomAt(), smoothstep(uFade*0.35, uFade, away));
       if (uMirror > 0.0) { float pool = exp(-dot(vRaw.xz, vRaw.xz) * 0.028); base = mix(roomAt(), uFloor * (0.12 + 2.5 * pool), smoothstep(1.0, 0.45, away / uFar)); base *= 0.9 + 0.2 * vn(vec3(vRaw.x*0.6, vRaw.z*9.0, 0.0)); diffuseColor.a = 1.0 - uMirror * smoothstep(9.0, 1.0, away); }
       vec3 outgoingLight = base * mix(vec3(0.16, 0.2, 0.26) * 0.9 + 0.12, vec3(1.0), got);`}`);
   };
@@ -176,6 +176,8 @@ function build(stage, reflect) {
     x.geometry = x.userData.low.geometry = shape; x.position.set(...at); x.rotation.set(lean, turn, tilt, "ZYX"); const wide = 1 / Math.sqrt(squash); x.scale.set(size * wide, size * squash, size * wide); x.visible = true; x.userData.id = 0.02 + ((used * 37) % 89) / 100; x.userData.tag = tag; x.userData.skin = skin; x.userData.low.material = skin?.lit ?? paints; used++;
     if (reflect) { const l = x.userData.low; l.position.copy(x.position); l.rotation.copy(x.rotation); l.scale.copy(x.scale); l.visible = true; }
   };
+  // Bodies with joints and the places they are in come as shapes with a place of their own.
+  for (const [shape, at, tag] of stage.solids ?? []) { put(shape, [0, 0, 0], 0, 0, 0, 1, 1, tag); const x = pool[used - 1]; at.decompose(x.position, x.quaternion, x.scale); if (reflect) { const l = x.userData.low; l.position.copy(x.position); l.quaternion.copy(x.quaternion); l.scale.copy(x.scale); } }
   if (stage.board) put(stage.board.kind === "chart" ? chartShape(stage.board.chart, SEA, LAND) : groundShape(stage.board.ground, stage.board.w, stage.board.d, SEA, GROUND), [0, 0, 0], 0, 0, 0, 1, 1, 0.5);
   const mine = stage.pieces.filter((p) => p.thing.startsWith("own:")).length > 4 ? 60 : 104;
   for (const p of stage.pieces) { const o = p.thing.startsWith("own:") && stage.own?.find((x) => x.id === p.thing); put(o ? ownShape(o, p.cut, mine) : pieceShape(p.thing, p.cut), p.at, p.turn, p.tilt, 0, p.size, p.squash, p.tag ?? (p.keep ? 1 : 0.5), o ? skinOf(o) : null); }
@@ -199,19 +201,20 @@ const solidOnes = () => [...pool.filter((x) => x.visible), coins, blocks, beads]
 function wear(kind) { for (const x of solidOnes()) x.material = (x.userData.skin && (kind === paints ? x.userData.skin.lit : kind === flat && x.userData.skin.flat)) || kind; floor.material = kind === light ? floor.userData.white : floor.userData.colour; floor.visible = kind === paints || kind === light; }
 
 export function draw(to, stage, cam, lookId, how) {
-  const { W, H, px, samples = SAMPLES, seconds, clear = false } = how, look = looks[lookId], lit = look.kind === "lit", w = Math.max(16, Math.round(W * px)), h = Math.max(16, Math.round(H * px)), N = Math.max(1, samples), K = lit ? 0 : Math.max(2, Math.ceil(samples / 2.6));
+  const { W, H, px, samples = SAMPLES, seconds, clear = false } = how, set = stage.set, look = set ? { ...looks[lookId], ...set.light } : looks[lookId], lit = look.kind === "lit", w = Math.max(16, Math.round(W * px)), h = Math.max(16, Math.round(H * px)), N = Math.max(1, samples), K = lit ? 0 : Math.max(2, Math.ceil(samples / 2.6));
   if (gl.domElement.width !== w || gl.domElement.height !== h) gl.setSize(w, h, false);
-  const c = (x, u) => u.value.set(x), reflect = look.mirror > 0 && !clear; uClear.value = clear ? 1 : 0;
-  uni.uRough.value = look.rough; uni.uMetal.value = look.mirror ? 0.72 : 0.25; uni.uLumps.value = look.lumps; uni.uWood.value = look.wood; uni.uBoil.value = look.steps ? Math.floor(seconds * 6) * 0.045 : 0; uni.uMirror.value = clear ? 0 : look.mirror; uni.uTable.value = look.floor && !reflect ? 1 : 0; uni.uSize.value.set(w, h);
+  const c = (x, u) => u.value.set(x), reflect = look.mirror > 0 && !clear && !set; uClear.value = clear ? 1 : 0;
+  uni.uRough.value = look.rough; uni.uMetal.value = look.mirror ? 0.72 : 0.25; uni.uLumps.value = look.lumps; uni.uWood.value = look.wood; uni.uBoil.value = look.steps ? Math.floor(seconds * 6) * 0.045 : 0; uni.uMirror.value = clear || set ? 0 : look.mirror; uni.uFade.value = set?.fade ?? 0; uni.uTile.value = set ? 1 : 0; uni.uTable.value = look.floor && !reflect ? 1 : 0; uni.uSize.value.set(w, h);
   c(look.back[0], uni.uTop); c(look.back[1], uni.uLow); c(look.floor ?? look.back[1], uni.uFloor);
   paints.clearcoat = look.coat; paints.envMapIntensity = look.env; floor.userData.colour.transparent = reflect; mirror.visible = reflect;
   build(stage, reflect);
-  if (look.floor && !reflect) { floor.scale.set(1, 1, 0.5); floor.position.z = 22.5 - 5.2; } else { floor.scale.set(1, 1, 1); floor.position.z = 0; }
+  floor.position.y = set?.low ?? 0;
+  if (set) { floor.scale.set(1, 1, 1); floor.position.z = 0; } else if (look.floor && !reflect) { floor.scale.set(1, 1, 0.5); floor.position.z = 22.5 - 5.2; } else { floor.scale.set(1, 1, 1); floor.position.z = 0; }
   uni.uFar.value = 17;
   camera.aspect = W / H; camera.fov = (FOV * 180) / Math.PI;
   const [ce, se, ca, sa] = [Math.cos(cam.el), Math.sin(cam.el), Math.cos(cam.az), Math.sin(cam.az)], T = new THREE.Vector3(...cam.target), eye = new THREE.Vector3(ce * sa, se, ce * ca).multiplyScalar(cam.dist).add(T), right = new THREE.Vector3(ca, 0, -sa), up = new THREE.Vector3(-se * sa, ce, -se * ca);
   const aim = (jx, jy, lx, ly) => {
-    camera.near = Math.max(0.5, cam.dist - 14); camera.far = cam.dist + 60; camera.updateProjectionMatrix(); const e = camera.projectionMatrix.elements;
+    camera.near = Math.max(0.5, cam.dist - 14); camera.far = cam.dist + (set ? 90 : 60); camera.updateProjectionMatrix(); const e = camera.projectionMatrix.elements;
     // A lens has a width: what lies nearer or further than the table's middle blurs a little.
     const off = right.clone().multiplyScalar(lx).addScaledVector(up, ly); camera.position.copy(eye).add(off); camera.up.set(0, 1, 0); camera.lookAt(eye.clone().sub(T).multiplyScalar(-1).add(eye)); camera.updateMatrixWorld();
     e[8] = -cam.shift[0] + (jx * 2) / w + (lx / cam.dist) * e[0]; e[9] = -cam.shift[1] + (jy * 2) / h + (ly / cam.dist) * e[5]; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
