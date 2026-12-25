@@ -248,6 +248,8 @@ Rules:
 - Never for slavery, massacres, genocide or famine: the prompt refuses them and the Coach says so (`play/check.ts`, `grave` in `table/check.ts`).
 - Money looks like money of the place: dollar bills only in American and modern places (`paperOf`), and stone money stands on the ground. Pictures on walls never carry made-up writing.
 - People look like where the story is set (`regions`), unless their line in CAST says otherwise.
+- What is too large for a hand (a car, a horse, stone money) stands on the ground (`huge` in `stage.ts`), and small things are never held in front of a face (`slight`).
+- The bar for the reader is a bad chatbot, not a good one. It was checked with a tiny open model (3B), far weaker than any free chatbot, and its habits (rules copied back, "a man in a red hat" as a whole shot) are tests now. When an answer goes wrong, add it as a test and fix the engine.
 - If a chatbot writes a verb, place or thing in the prompt's lists, it must be understood: `studioPlay.test.mjs` reads the lists out of the prompt itself.
 
 Run `node --test arcade-server/tests/studioPlay.test.mjs`, then `node --no-warnings scripts/play-e2e.mjs <dev>/studio <outDir> [flow,sheet,phone,film] [answer.txt]`. `sheet` saves a picture of every shot, which is the quickest way to look at a story.
