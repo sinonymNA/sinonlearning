@@ -16,6 +16,9 @@ type Shown = { src: string; w: number; h: number; alt: string };
 const Img = ({ of, alt = of.alt, lazy }: { of: Shown; alt?: string; lazy?: boolean }) => <img src={of.src} width={of.w} height={of.h} alt={alt} loading={lazy ? "lazy" : undefined} decoding="async" />;
 const Rows = ({ of, name }: { of: { head: string[]; rows: string[][] }; name: string }) => <div className="wide" tabIndex={0} role="region" aria-label={name}><table><thead><tr>{of.head.map((h, i) => <th scope="col" key={i}>{h}</th>)}</tr></thead><tbody>{of.rows.map((x) => <tr key={x[0]}>{x.map((c, i) => (i ? <td key={i}>{c}</td> : <th scope="row" key={i}>{c}</th>))}</tr>)}</tbody></table></div>;
 
+/** A story, with each new word in bold where it is explained. */
+const Told = ({ of }: { of: string }) => <>{of.split("*").map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))}</>;
+
 export function UnitPage({ n }: { n: number }) {
   const u = UNITS[n - 1], g = guideOf(n)!, topics = topicIds.filter((t) => +t.split(".")[0] === n), before = UNITS[n - 2], after = UNITS[n];
   return (
@@ -36,8 +39,9 @@ export function TopicPage({ id }: { id: string }) {
   return (
     <><div className="study"><Bar unit={t.unit} />
       <section className="head"><p className="over">Topic {id} · {t.unitName}</p><h1>{t.name}</h1><p className="lead ink">{t.ask}</p><div className="doors left"><a className="btn" href="#practice">Practice questions</a><PrintButton label="Print (2 pages)" name={name} /></div></section>
-      <section className="story"><div className="tell">{t.tell.map((x) => <div key={x.head}><h2>{x.head}</h2><p>{x.text}</p></div>)}</div>
+      <section className="story"><div className="tell"><p className="opening"><Told of={t.open} /></p>{t.tell.map((x) => <div key={x.head}><h2>{x.head}</h2><p><Told of={x.text} /></p></div>)}</div>
         <figure className="shot"><Img of={pic} /><figcaption>{t.pic.caption}</figcaption><p className="closely"><b>Look closely</b> {t.pic.look}</p><small>{pic.credit}</small></figure></section>
+      <section><div className="inshort"><h2>In short</h2><p>{t.short}</p></div></section>
       <section className="where"><div className="art"><h2>{t.art.title}</h2><figure><Img of={ART[id]} lazy />{(t.art.from || t.art.spec?.includes("fill=")) && <figcaption>{t.art.from ?? "Borders are simplified."}</figcaption>}</figure></div>
         <div><h2>Dates to know</h2><ol className="line">{t.times.map((y) => <li key={y.when + y.what}><b>{y.when}</b><span>{y.what}</span></li>)}</ol></div></section>
       <Terms terms={t.terms} />

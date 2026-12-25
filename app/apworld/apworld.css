@@ -44,7 +44,8 @@
 .ap .study .over{font-weight:600;color:var(--link);margin:0 0 12px!important}
 .ap .study .lead{margin-top:20px}.ap .lead.ink{color:var(--ink);font-size:clamp(20px,2.1vw,27px);line-height:1.35}
 .ap .story{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(36px,6vw,100px);align-items:start}
-.ap .tell{display:grid;gap:34px}.ap .tell p{font-size:clamp(18px,1.5vw,20px);line-height:1.6;max-width:38em;margin-top:10px}
+.ap .tell{display:grid;gap:34px}.ap .tell p{font-size:clamp(18px,1.5vw,20px);line-height:1.6;max-width:38em;margin-top:10px}.ap .tell .opening{margin-top:0;font-size:clamp(20px,1.8vw,24px);line-height:1.5;max-width:32em}.ap .tell b{font-weight:700}
+.ap .inshort{background:var(--sand);border-radius:28px;padding:clamp(24px,3vw,44px)}.ap .inshort p{font-size:clamp(20px,1.8vw,24px);line-height:1.45;max-width:40em;margin-top:10px}
 .ap .study figure{margin:0}.ap .shot img{display:block;width:100%;height:auto;max-height:640px;object-fit:contain;object-position:0 0;border-radius:4px}
 .ap .shot figcaption{margin-top:14px;font-size:17px;line-height:1.45}.ap .shot small{display:block;margin-top:14px;color:var(--soft);font-size:14px;line-height:1.4}
 .ap .closely{background:var(--sand);border-radius:20px;padding:16px 20px;margin-top:16px;font-size:17px;line-height:1.45}.ap .closely b{display:block;font-weight:600}

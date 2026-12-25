@@ -20,7 +20,15 @@ The author opened the print room to everyone, so the questions are in the open (
 2. **The pictures** are listed in `guides/pictures.txt` (museum, address, title, a description for somebody who cannot see it). `node scripts/apworld-pictures.mjs` fetches and shrinks them to `public/apworld/pic/` and writes `pictures.mjs`. Only works in the public domain or under CC0, each credited on the page. Works of the Met are fetched first with `scripts/apworld-met.py`.
 3. **The maps and charts** are written as names (`MAP:`, `CHART:` and `BAR:` lines), never as drawings. `node --no-warnings scripts/apworld-guide-art.mjs [topic,...]` finds the land, the places and the sea routes in Movy's map data, draws them (`atlas.mjs`) to `public/apworld/guide/` and writes `art.mjs`. It reports every name it could not find and every label that leaves the map or lies on another one. Never run two of these at once.
    **Everything drawn is black, white and gray** (tested), so that it copies well: areas differ by stripes, dots, crossed lines and dashes, routes by the kind of line. The stripes are real lines cut at the border, not SVG patterns, which blur in a PDF.
-4. **The room**: `node --no-warnings scripts/apworld-fit.mjs --write` measures every sheet in a browser and finds how large the story can be and how many lines to write on fit (`room.mjs`); without `--write` it checks that every side of every topic fits its page. Run both after any change to the words, the pictures or `paper.css`.
+4. **The room**: `node --no-warnings scripts/apworld-fit.mjs --write` measures every sheet in a browser and finds how large the story and how high the map can be (`room.mjs`); without `--write` it checks that every side of every topic fits its page. Run both after any change to the words, the pictures or `paper.css`.
+
+### How the words are written
+The author asked for guides that a student who knows nothing can read alone and understand. So:
+- `OPEN:` begins with a person, a place or a moment and says when and where it is. Three `H:` sections follow, each about 90 words, and `SHORT:` answers the question of the topic in two or three sentences. `*stars*` mark a new word, and it is explained in the same sentence or the next one.
+- Nothing is mentioned that has not been explained on the same page: who a person was, where a place is, what a system did to people. A name that would need a second explanation is left out.
+- Every practice question and every short answer can be answered from the topic's own two pages.
+- `FACT:` lines are evidence that the story does not already give.
+- Sentences are at most 34 words and 17 on average (tested), and a long sentence is not followed by a short punchy one. The story and its opening have room for about 330 words on paper.
 
 `art.mjs`, `pictures.mjs` and `room.mjs` are made by these scripts and are never changed by hand. In a practice question the place of the right answer comes from the topic's name, and its length must not give it away (tested: it is the longest of the four about a quarter of the time).
 

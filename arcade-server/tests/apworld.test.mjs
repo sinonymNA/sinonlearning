@@ -88,8 +88,16 @@ test("study guides: every topic is there and complete", () => {
   assert.equal(topicOf("1.99"), null); assert.equal(guideOf(12), null); const h = guideHtml(unit(2)); assert.equal((h.match(/<article/g) ?? []).length, unit(2).length + 1); assert.ok(!/undefined|NaN|\[object/.test(h));
 });
 test("study guides are plain to read", () => {
-  const words = GUIDES.flatMap((g) => g.topics.flatMap((t) => t.tell.map((x) => x.text))).join(" "), sentences = words.split(/(?<=[.!?])\s+/), long = sentences.filter((s) => s.split(/\s+/).length > 34); assert.deepEqual(long, []);
+  const words = GUIDES.flatMap((g) => g.topics.flatMap((t) => [t.open, ...t.tell.map((x) => x.text), t.short])).join(" "), sentences = words.split(/(?<=[.!?]"?)\s+/), long = sentences.filter((s) => s.split(/\s+/).length > 34); assert.deepEqual(long, []);
   const mean = words.split(/\s+/).length / sentences.length; assert.ok(mean < 17, `${mean.toFixed(1)} words to a sentence`);
+});
+test("a topic can be understood by somebody who knows nothing about it", () => {
+  for (const id of topicIds) {
+    const t = topicOf(id), story = [t.open, ...t.tell.map((x) => x.text)], count = (s) => s.split(/\s+/).length, all = story.join(" ");
+    assert.ok(count(t.open) >= 30 && count(t.short) >= 20, `${id}: opens slowly and ends with the answer`); assert.ok(count(all) >= 260, `${id}: ${count(all)} words are too few to explain it`);
+    for (const s of story) assert.equal((s.match(/\*/g) ?? []).length % 2, 0, `${id}: a star without its partner`); assert.ok(!/\*/.test(t.short + t.ask), id); assert.ok((all.match(/\*[^*]+\*/g) ?? []).length >= 2, `${id}: new words are marked where they are explained`);
+    const h = guideHtml([id], false); assert.ok(!h.includes("*"), id); assert.ok(h.includes(esc(t.short)), id);
+  }
 });
 test("every topic has a picture and a map or chart, with words for whoever can't see them", () => {
   for (const id of topicIds) for (const x of [PICTURES[id], ART[id]]) { assert.ok(x?.w > 100 && x.h > 100 && x.alt.length > 20, id); assert.ok(fs.statSync(path.join(ROOT, "public", x.src)).size > 1000, x.src); } assert.ok(topicIds.every((id) => PICTURES[id].credit.length > 10));
