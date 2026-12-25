@@ -35,18 +35,20 @@ const { buildBank, countOf } = await import("../lib/apworld/bank.mjs"), { join, 
 const PICS = path.join(ROOT, "public/apworld/img"), FROM = path.join(WORK, "img"), OUT = path.join(ROOT, "public/apworld/bank.json"), KEY = path.join(ROOT, "public/apworld/key.enc"), ORDER = path.join(WORK, "order.json");
 fs.mkdirSync(PICS, { recursive: true }); fs.mkdirSync(FROM, { recursive: true });
 const files = kept(), world = (k) => { const c = JSON.parse(fs.readFileSync(path.join(ROOT, `node_modules/world-atlas/countries-${k}.json`), "utf8")), l = JSON.parse(fs.readFileSync(path.join(ROOT, `node_modules/world-atlas/land-${k}.json`), "utf8")); return { countries: feature(c, c.objects.countries).features, land: feature(l, l.objects.land) }; };
-const wanted = [...new Set(Object.values(files).flatMap((t) => [...t.matchAll(/\| image \|.*\| SI:(\S+)/g)].map((m) => m[1])))], sizes = new Map();
-const unitOf = (id) => (id.startsWith("FS-") ? "fs" : id.startsWith("NMAfA-") ? "nmafa" : "chsdm");
-for (const id of wanted) {
-  const raw = path.join(FROM, `${id}.jpg`);
+const wanted = [...new Set(Object.values(files).flatMap((t) => [...t.matchAll(/\| (?:image|map) \|.*\| ((?:SI|MET):\S+)/g)].map((m) => m[1])))], old = new Set(Object.values(files).flatMap((t) => [...t.matchAll(/\| map \|.*\| ((?:SI|MET):\S+)/g)].map((m) => m[1]))), sizes = new Map(); // `old`: maps made at the time, kept larger because they are full of small names
+const unitOf = (id) => id.split("-")[0].toLowerCase();
+for (const ref of wanted) {
+  const [home, id] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)], met = home === "MET", name = met ? `met-${id}` : id, raw = met ? path.join(WORK, "raw", `${name}.jpg`) : path.join(FROM, `${id}.jpg`);
+  if (met && !fs.existsSync(raw)) throw new Error(`${ref} is not here yet: python3 scripts/apworld-met.py .apworld/raw <index folder> ${id}`);
   if (!fs.existsSync(raw)) { const r = await fetch(`https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/${unitOf(id)}/${id}.jpg`); if (!r.ok) throw new Error(`${id}: ${r.status}`); fs.writeFileSync(raw, Buffer.from(await r.arrayBuffer())); }
-  const crop = Object.values(files).map((t) => new RegExp(`SI:${id.replace(/[.]/g, "\\.")}\\s*\\n[^\\n]*\\ncrop ([^\\n]+)`).exec(t)?.[1]).find(Boolean)?.trim().split(/\s+/).map(Number) ?? null;
+  const crop = Object.values(files).map((t) => new RegExp(`${ref.replace(/[.]/g, "\\.")}\\s*\\n[^\\n]*\\ncrop ([^\\n]+)`).exec(t)?.[1]).find(Boolean)?.trim().split(/\s+/).map(Number) ?? null;
   let img = sharp(raw, { limitInputPixels: false }).rotate(); const m = await img.metadata();
-  if (crop) img = sharp(await img.toBuffer(), { limitInputPixels: false }).extract({ left: Math.round(m.width * crop[0]), top: Math.round(m.height * crop[1]), width: Math.round(m.width * crop[2]), height: Math.round(m.height * crop[3]) });
-  const done = await img.resize({ width: 1100, height: 1100, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
-  fs.writeFileSync(path.join(PICS, `${id}.webp`), done.data); sizes.set(id, { src: `/apworld/img/${id}.webp`, w: done.info.width, h: done.info.height });
+  if (crop) img = sharp(await img.toBuffer(), { limitInputPixels: false }).extract({ left: Math.round(m.width * crop[0]), top: Math.round(m.height * crop[1]), width: Math.round(m.width * crop[2]), height: Math.round(m.height * crop[3]) }); // a fifth number makes a dark scan lighter
+  if (crop?.[4]) img = img.modulate({ brightness: crop[4] });
+  const done = await img.resize({ width: old.has(ref) ? 1600 : 1100, height: 1100, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
+  fs.writeFileSync(path.join(PICS, `${name}.webp`), done.data); sizes.set(ref, { src: `/apworld/img/${name}.webp`, w: done.info.width, h: done.info.height });
 }
-const { units, wrong } = buildBank(Array.from({ length: 9 }, (_, i) => files[`u${i + 1}.txt`]), { pulled: JSON.parse(files["sources.json"]), near: world("50m"), far: world("110m"), picture: (id) => sizes.get(id) });
+const { units, wrong } = buildBank(Array.from({ length: 9 }, (_, i) => files[`u${i + 1}.txt`]), { pulled: JSON.parse(files["sources.json"]), near: world("50m"), far: world("110m"), picture: (ref) => sizes.get(ref) });
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 // Where each right answer stands is drawn once by real chance and kept with the written units. It must not come from anything public, or the open file would give the key away.
 const order = fs.existsSync(ORDER) ? JSON.parse(fs.readFileSync(ORDER, "utf8")) : {}, draw = () => { const a = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };

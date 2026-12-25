@@ -23,7 +23,7 @@
 .paper .p-names{display:flex;gap:calc(14*var(--p));margin-top:calc(14*var(--p));font-size:calc(9.5*var(--p)*var(--k));font-weight:600}
 .paper .p-names span{flex:3;border-bottom:calc(.75*var(--p)) solid var(--rule);padding-bottom:calc(2*var(--p))}
 .paper .p-names .p-short{flex:1}
-.paper .p-legal{font-size:calc(7*var(--p));color:var(--lo);margin-top:calc(14*var(--p))}
+.paper .p-top .p-legal{font-size:calc(7*var(--p));margin-top:calc(8*var(--p))}
 /* a source */
 .paper .p-source{margin-bottom:calc(8*var(--p));break-inside:avoid}
 .paper blockquote{border-left:calc(2*var(--p)) solid var(--rule);padding-left:calc(9*var(--p));break-inside:avoid;text-wrap:pretty}
@@ -34,6 +34,7 @@
 .paper .p-gloss b{color:var(--in);font-weight:600}
 .paper .p-pic{display:block;width:auto;height:auto;max-width:min(100%,316.8*var(--p));max-height:calc(223.2*var(--p));margin:calc(6*var(--p)) 0}
 .paper .p-pic.p-tall{max-height:calc(259.2*var(--p))}
+.paper .p-pic.p-atlas{max-width:100%;max-height:calc(330*var(--p))}
 .paper .p-figure{max-width:calc(381.6*var(--p));margin-top:calc(7*var(--p))}
 .paper .p-figure.p-map{max-width:calc(360*var(--p))}
 .paper .p-figure svg{display:block;width:100%;height:auto;max-height:calc(309.6*var(--p))}
@@ -62,6 +63,8 @@
 .paper.tight .p-with .p-source{margin-bottom:0}
 .paper.tight .p-set .p-with{padding-bottom:calc(151.2*var(--p));margin-bottom:calc(8*var(--p) - 151.2*var(--p))}
 .paper.tight .p-pic{max-height:calc(187.2*var(--p))}.paper.tight .p-pic.p-tall{max-height:calc(216*var(--p))}
+/* a document question fits one sheet, front and back: objects give way, maps made at the time do not */
+.paper.tight .p-docu .p-pic.p-tall{max-height:calc(176*var(--p))}.paper.tight .p-pic.p-atlas{max-height:calc(250*var(--p))}.paper.tight .p-docu{margin-bottom:calc(11*var(--p))}
 .paper.tight .p-qs>li{margin-bottom:calc(6*var(--p))}
 /* writing */
 .paper .p-ask{font-size:calc(12*var(--p)*var(--k));line-height:1.4;font-weight:500;margin-bottom:calc(8*var(--p));text-wrap:pretty}

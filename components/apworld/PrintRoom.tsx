@@ -9,7 +9,7 @@ import { guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
 import { PdfButton, pictures, printAs } from "./Bits";
 
 type Source = { title: string; kind: string };
-type Item = { id: string; topics: string[]; ask?: string; source?: Source | null; parts?: { ask: string }[]; reason?: string; short?: boolean };
+type Item = { id: string; topics: string[]; ask?: string; source?: Source | null; parts?: { ask: string }[]; reason?: string };
 type SetOf = { id: string; source: Source; questions: { id: string; topic: string }[] };
 type Key = Record<string, unknown>;
 type Unit = { unit: number; sets: SetOf[]; saq: Item[]; leq: Item[]; dbq: Item[] };
@@ -26,7 +26,7 @@ const READY: { id: string; name: string; what: string; line: string; count: Coun
   { id: "quiz", name: "Quick quiz", what: "quiz", line: "10 multiple choice", count: { mcq: 10, saq: 0, dbq: 0, leq: 0 }, two: false, bubble: false },
   { id: "test", name: "Unit test", what: "test", line: "30 multiple choice, 2 short answers", count: { mcq: 30, saq: 2, dbq: 0, leq: 0 }, two: true, bubble: true },
   { id: "essay", name: "Essay day", what: "essay", line: "Students choose 1 of 3 long essays", count: { mcq: 0, saq: 0, dbq: 0, leq: 3 }, two: false, bubble: false },
-  { id: "docs", name: "Document day", what: "document question", line: "One full document question", count: { mcq: 0, saq: 0, dbq: 1, leq: 0 }, two: false, bubble: false },
+  { id: "docs", name: "Document day", what: "document question", line: "One question with seven documents", count: { mcq: 0, saq: 0, dbq: 1, leq: 0 }, two: false, bubble: false },
   { id: "exam", name: "Practice exam", what: "practice exam", line: "All nine units, weighted like the real one", count: { mcq: 55, saq: 3, dbq: 1, leq: 3 }, two: true, bubble: true, whole: true },
   { id: "guide", name: "Study guides", what: "study guide", line: "Two pages for each topic, with pictures, maps and practice", count: { mcq: 0, saq: 0, dbq: 0, leq: 0 }, two: false, bubble: false },
   { id: "all", name: "Everything", what: "question book", line: "All there is for the units you pick", count: "all", two: false, bubble: false },
