@@ -58,7 +58,7 @@ export default function Slides({ src, poster, name, count, lessons, part, keep }
         <p className="sr">{text}</p>
         <div className="keys"><button type="button" className="step" aria-label="Slide before" disabled={page === 1} onClick={() => go(page - 1)}><Arrow back /></button><button type="button" className="step" aria-label="Next slide" disabled={page === count} onClick={() => go(page + 1)}><Arrow /></button><output aria-live="polite">{page} <span>of {count}</span></output><button type="button" onClick={() => void present(true)}>Present</button></div>
       </div>
-      <nav aria-label={`${part}s`}><ol>{lessons.map((l, i) => <li key={l.page}><button type="button" aria-current={i === now ? "true" : undefined} onClick={() => go(l.page)}><b>{/^\d+\.\d+/.exec(l.title)?.[0] ?? i + 1}</b><span>{l.title.replace(/^\d+\.\d+ /, "")}</span></button></li>)}</ol></nav>
+      <nav aria-label={`${part}s`}><ol>{lessons.map((l, i) => <li key={l.page}><button type="button" aria-current={i === now ? "true" : undefined} onClick={() => go(l.page)}><b>{/^(?:Unit )?(\d+(?:\.\d+)?)(?=[: ])/.exec(l.title)?.[1] ?? i + 1}</b><span>{l.title.replace(/^(?:Unit \d+: |\d+\.\d+ )/, "")}</span></button></li>)}</ol></nav>
     </section>
   );
 }

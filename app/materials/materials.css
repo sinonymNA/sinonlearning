@@ -10,6 +10,7 @@
 .mt .covers img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:18px;background:var(--chip);transition:transform .45s var(--spring)}
 .mt .covers a:hover img,.mt .covers a:focus-visible img{transform:translateY(-8px) rotate(-.6deg)}.mt .covers a:active img{transform:scale(.97)}
 .mt .covers small{display:block;margin-top:16px;font-size:15px;color:var(--soft)}.mt .covers strong{display:block;font-size:clamp(21px,1.8vw,26px);font-weight:600;letter-spacing:-.02em;line-height:1.15;margin-top:3px}.mt .covers span{display:block;color:var(--soft);line-height:1.4;margin-top:6px;text-wrap:pretty}
+.mt .shelf .any{font-size:clamp(28px,3vw,44px);font-weight:600;letter-spacing:-.03em;margin:clamp(56px,10vh,110px) 0 0}.mt .shelf .any+.covers{margin-top:clamp(20px,3.4vh,36px)}
 @media(max-width:1000px){.mt .covers{grid-template-columns:1fr 1fr}}@media(max-width:620px){.mt .covers{grid-template-columns:1fr}.mt .shelf .top .slot+.slot{display:none}}
 
 /* a unit: a still page to work from */
@@ -34,3 +35,6 @@
 @media(max-width:1000px){.mt .study .slides,.mt .both{grid-template-columns:minmax(0,1fr)}.mt .slides nav ol{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
 @media(max-width:620px){.mt .slides nav ol{grid-template-columns:1fr}.mt .show{margin:0 calc(-1*var(--pad))}.mt .show .leaf{border-radius:0}.mt .show .keys{padding:0 var(--pad)}}
 @media(prefers-reduced-motion:reduce){.mt .covers img{transition:none}.mt .covers a:hover img{transform:none}}
+/* a set has no slides of its own, unless it is the starters */
+.mt .study .setpic{display:block;width:100%;max-width:760px;height:auto;aspect-ratio:16/9;border-radius:18px;margin:clamp(18px,3vh,34px) var(--pad) 0}@media(max-width:900px){.mt .study .setpic{width:calc(100% - 2*var(--pad))}}
+.mt .study .setpic+.both,.mt .study .slides+.both{margin-top:clamp(36px,6vh,72px)}.mt .both.one{grid-template-columns:minmax(0,860px)}

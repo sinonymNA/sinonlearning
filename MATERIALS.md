@@ -6,6 +6,14 @@ Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0, 1, 
 - **A unit** (`app/materials/[unit]`): the slides in the page (`Slides.tsx`, drawn from the PDF with pdf.js, only the pages looked at are fetched), files to print, and the teachers' part.
 - **The list of units** is `lib/materials/catalog.mjs`. Counts, sizes and the slide each lesson starts on are in `lib/materials/index.json`, which the pack script writes. Never edit that by hand.
 
+- **Sets** (`SETS` in `catalog.mjs`, the same route): things for any unit, such as starters, the big timeline, maps, snapshots, writing guides and activity sheets. Open files are in `public/materials/x`, locked ones in `public/materials/t/x-*.enc`, and `scripts/materials-sets.mjs <folder>` puts them there with the key that already exists. A row with `for: "apwh-7"` also shows on that unit's page.
+
+## Maps, timeline and starters
+
+- `lib/materials/states.mjs` is the one dated table of who held which land (whole countries, provinces or cuts of them; a later line wins). `mapwords.mjs` has the words. `node --no-warnings scripts/materials-maps.mjs <outDir> [world,blank,<region>] [letter|a4]` draws ten world maps, the blank ones and eight region posters, and says which names it had to leave out. After a change, look at every page. Borders are rough and every sheet says so.
+- `lib/materials/timeline.mjs` is the big timeline (`node scripts/materials-timeline.mjs <outDir> [letter|a4]`): six lanes, never more than three rulers at once in a lane, so that the sheets line up when they are taped. Pictures come from `lib/apworld/pictures.mjs` with their credits.
+- The starters (`node --no-warnings scripts/materials-starters.mjs <outDir>`) are written in `.apworld/starters/*.txt`, which git ignores because the teacher notes are in there. The kept copy is `content/starters.enc`; `node scripts/materials-sets.mjs --words` puts it back. A starter is one question that students would really argue about, with sides to pick. Slavery, genocide and conquest are asked plainly, never acted out, and nobody is asked about their own family, faith or money.
+
 ## What must stay locked
 
 This repository is public. Answer slides, speaker notes, day-by-day plans and teacher copies are only ever saved locked, in `public/materials/t/*.enc`. The files are locked with 32 random bytes, and those bytes are inside `public/materials/key.enc`, which opens with the AP World teacher words (`lib/apworld/lock.mjs`). A browser that remembers the words for the print room opens these too. The open slides have no answer slides, and their check pages say that the teacher has the answers.

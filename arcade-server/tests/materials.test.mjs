@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { UNITS, courseOf, nameOf } from "../../lib/materials/catalog.mjs";
+import { SETS, UNITS, courseOf, extrasOf, nameOf, saveAs } from "../../lib/materials/catalog.mjs";
+import { STATES, COLONIES } from "../../lib/materials/states.mjs";
+import { REGIONS, WORLD } from "../../lib/materials/mapwords.mjs";
+import { BARS, LANES, SHEETS } from "../../lib/materials/timeline.mjs";
+import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { openWith, sealWith } from "../../lib/materials/seal.mjs";
-const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8"));
+const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8")), sets = JSON.parse(fs.readFileSync("lib/materials/sets.json", "utf8"));
 
 test("every unit has its files, and the sizes shown are the real ones", () => {
   assert.deepEqual(Object.keys(index), UNITS.map((u) => u.id));
@@ -18,4 +22,22 @@ test("nothing for teachers lies open", () => {
 });
 test("a sealed file opens with its key and with no other", async () => {
   const a = crypto.getRandomValues(new Uint8Array(32)), b = crypto.getRandomValues(new Uint8Array(32)), shut = await sealWith(a, new TextEncoder().encode("answers")); assert.equal(new TextDecoder().decode(await openWith(a, shut)), "answers"); await assert.rejects(openWith(b, shut));
+});
+
+test("every set has its files and nothing else, and what is for teachers is locked", () => {
+  const files = (side) => SETS.flatMap((s) => (s[side] ?? []).flatMap((r) => r.files.map(([f]) => f))), open = files("open"), teach = files("teach");
+  assert.equal(new Set(SETS.map((s) => s.id).concat(UNITS.map((u) => u.id))).size, SETS.length + UNITS.length);
+  assert.deepEqual(fs.readdirSync(`${DIR}/x`).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.open).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.teach).sort(), [...teach].sort());
+  for (const f of open) { assert.doesNotMatch(f, /teacher|answer/); assert.equal(fs.statSync(`${DIR}/x/${f}`).size, sets.open[f]); } for (const f of teach) assert.equal(fs.statSync(`${DIR}/t/x-${f}.enc`).size, sets.teach[f] + 28);
+  for (const s of SETS) { assert.ok(courseOf(s) && fs.existsSync(`${DIR}/${s.id}.webp`)); if (s.slides) assert.ok(sets.lessons[s.id].every((l, i, a) => l.page <= s.count && (!i || l.page > a[i - 1].page))); const names = s.open.flatMap((r) => r.files.map(([f]) => saveAs(s, r, f))); assert.equal(new Set(names).size, names.length); }
+  assert.equal(extrasOf("apwh-7").length, 2); assert.ok(!fs.readFileSync("content/starters.enc").includes("Listen")); assert.ok(!fs.existsSync("lib/materials/starters"));
+});
+test("the timeline: every event stands on its own sheet, and never more than three rulers at once", () => {
+  for (const [i, [from, to, head, line, pic, cap, lanes]] of SHEETS.entries()) { assert.ok(head && line && cap && PICTURES[pic]?.credit); if (i) assert.equal(from, SHEETS[i - 1][1]); assert.equal(lanes.length, LANES.length); for (const l of lanes) { assert.ok(l.length > 0 && l.length < 5); for (const [y, t] of l) { const n = +String(y).replace("c", ""); assert.ok(n >= from && n <= to, `${y} ${t}`); assert.ok(t.length < 95, t); } } }
+  for (let y = 1200; y <= 2001; y++) for (let k = 0; k < LANES.length; k++) assert.ok(BARS.filter((b) => b[0] === k && y >= b[2] && y < b[3]).length <= 3, `${LANES[k][0]} ${y}`);
+});
+test("the maps: every year has its words, and no state holds two shapes at once", () => {
+  for (const [y, head, l] of [...WORLD, ...REGIONS.flatMap((r) => r.sheets)]) { assert.ok(y >= 1200 && y <= 2001 && head && l.length === 3); assert.ok(STATES.some(([, , s]) => s.some(([a, b]) => y >= a && y < b))); }
+  for (const r of REGIONS) assert.ok(r.sheets.every((s, i) => !i || s[0] > r.sheets[i - 1][0]), r.id);
+  for (const [name, , s] of [...STATES, ...COLONIES]) for (const [a, b] of s) assert.ok(a < b, name);
 });

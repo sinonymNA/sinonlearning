@@ -16,12 +16,14 @@ const ROWS: [string, string, string, string[]][] = [
   ["notes", "Speaker notes", "What to say on each slide, next to a small picture of it", ["pdf"]],
 ];
 
-export default function Teacher({ unit, sizes }: { unit: string; sizes: Record<string, number> }) {
-  const u = unitOf(unit)!, [key, setKey] = useState<Key | null>(null), [words, setWords] = useState(""), [stay, setStay] = useState(true), [busy, setBusy] = useState(false), [no, setNo] = useState("");
+export type Row = { title: string; what: string; files: { file: string; name: string; label: string; size: number }[] };
+/** The teachers' part: of a unit, or of a set (then `rows` says what is in it). */
+export default function Teacher({ unit = "", sizes = {}, rows }: { unit?: string; sizes?: Record<string, number>; rows?: Row[] }) {
+  const u = unitOf(unit), [key, setKey] = useState<Key | null>(null), [words, setWords] = useState(""), [stay, setStay] = useState(true), [busy, setBusy] = useState(false), [no, setNo] = useState("");
   useEffect(() => { let gone = false, was = ""; try { was = localStorage.getItem(PASS) ?? ""; } catch { /* private windows */ } if (was) fetchKey(was).then((k) => { if (!gone && k) setKey(k); }).catch(() => {}); return () => { gone = true; }; }, []);
   const open = async () => { if (busy || !words.trim()) return; setBusy(true); setNo(""); try { const k = await fetchKey(words); if (k) { if (stay) keep(words); setWords(""); setKey(k); } else setNo("Those words don’t open it. Check the spelling and the order."); } catch { setNo("The answers didn’t load. Check the connection and try again."); } setBusy(false); };
   if (!key) return (
-    <form className="keydoor" onSubmit={(e) => { e.preventDefault(); void open(); }}><h2>For teachers</h2><p>The answers, the day-by-day plan and what to say on each slide. They open with the same teacher words as the AP World print room.</p>
+    <form className="keydoor" onSubmit={(e) => { e.preventDefault(); void open(); }}><h2>For teachers</h2><p>{rows ? `${rows.map((r) => r.title).join(" and ")}. ${rows.length > 1 ? "They open" : "It opens"}` : "The answers, the day-by-day plan and what to say on each slide. They open"} with the same teacher words as the AP World print room.</p>
       <label className="pass">Teacher words<input type="password" value={words} autoComplete="current-password" onChange={(e) => setWords(e.target.value)} /></label>
       <label className="tick"><input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /><span>Remember them on this device</span></label>
       {no && <p className="no" role="alert">{no}</p>}<button type="submit" disabled={busy || !words.trim()}>{busy ? "Opening" : "Open"}</button></form>
@@ -29,8 +31,8 @@ export default function Teacher({ unit, sizes }: { unit: string; sizes: Record<s
   const own = key.decks[unit], decks: [string, string][] = typeof own === "string" ? [["Open", own]] : own ?? [];
   return (
     <div className="files"><div className="row"><h2>For teachers</h2><button type="button" className="plain" onClick={() => { keep(null); setKey(null); }}>Lock again</button></div>
-      <ul>{ROWS.filter(([kind]) => sizes[`${kind}.pdf`]).map(([kind, title, what, exts]) => <li key={kind}><div><strong>{kind === "plan" && u.days ? `${u.days}-day plan` : title}</strong><span>{kind === "teacher" && sizes["plan.pdf"] ? "The packet with every answer filled in" : what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
-        <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get">{decks.map(([name, id]) => <a className="btn" key={id} href={`https://claude.ai/artifact/${id}`} target="_blank" rel="noreferrer">{name}</a>)}</div></li></ul></div>
+      <ul>{rows?.map((r) => <li key={r.title}><div><strong>{r.title}</strong><span>{r.what}</span></div><div className="get">{r.files.map((f) => <Get key={f.file} k={key} file={f.file} name={f.name} ext={f.file.split(".").pop()!} size={f.size} />)}</div></li>)}{u && ROWS.filter(([kind]) => sizes[`${kind}.pdf`]).map(([kind, title, what, exts]) => <li key={kind}><div><strong>{kind === "plan" && u.days ? `${u.days}-day plan` : title}</strong><span>{kind === "teacher" && sizes["plan.pdf"] ? "The packet with every answer filled in" : what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
+        {u && <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get">{decks.map(([name, id]) => <a className="btn" key={id} href={`https://claude.ai/artifact/${id}`} target="_blank" rel="noreferrer">{name}</a>)}</div></li>}</ul></div>
   );
 }
 /** Fetches a locked file, opens it here in the browser and hands it over. A phone's share sheet needs a fresh tap, so after a slow download the button asks for one more. */

@@ -1,0 +1,146 @@
+{
+ "open": {
+  "econ-starters.pdf": 356002,
+  "apwh-starters.pdf": 3462966,
+  "timeline.pdf": 1128230,
+  "timeline-a4.pdf": 1122519,
+  "maps-world.pdf": 3116792,
+  "maps-world-a4.pdf": 3117143,
+  "maps-blank.pdf": 2334694,
+  "maps-blank-a4.pdf": 2334914,
+  "region-east-asia.pdf": 924984,
+  "region-east-asia-a4.pdf": 925694,
+  "region-south-asia.pdf": 990132,
+  "region-south-asia-a4.pdf": 989822,
+  "region-southeast-asia.pdf": 1221527,
+  "region-southeast-asia-a4.pdf": 1220317,
+  "region-middle-east.pdf": 962269,
+  "region-middle-east-a4.pdf": 960104,
+  "region-africa.pdf": 1056069,
+  "region-africa-a4.pdf": 1056177,
+  "region-europe.pdf": 1618016,
+  "region-europe-a4.pdf": 1620108,
+  "region-americas.pdf": 893599,
+  "region-americas-a4.pdf": 892535,
+  "region-russia.pdf": 1898750,
+  "region-russia-a4.pdf": 1896768,
+  "snapshots-1.docx": 112135,
+  "snapshots-1.pdf": 234920,
+  "snapshots-2.docx": 183501,
+  "snapshots-2.pdf": 261342,
+  "snapshots-3.docx": 206585,
+  "snapshots-3.pdf": 234471,
+  "snapshots-4.docx": 55232,
+  "snapshots-4.pdf": 200334,
+  "snapshots-5.docx": 55316,
+  "snapshots-5.pdf": 200878,
+  "snapshots-6.docx": 264110,
+  "snapshots-6.pdf": 245704,
+  "snapshots-7.docx": 163903,
+  "snapshots-7.pdf": 244540,
+  "snapshots-8.docx": 55178,
+  "snapshots-8.pdf": 201151,
+  "snapshots-9.docx": 55103,
+  "snapshots-9.pdf": 200078,
+  "snapshot-dbq-blank.docx": 34955,
+  "snapshot-dbq-blank.pdf": 71101,
+  "snapshot-leq-blank.docx": 34762,
+  "snapshot-leq-blank.pdf": 68885,
+  "how-to-write.docx": 34340,
+  "how-to-write.pdf": 172740,
+  "infographics.pdf": 64563,
+  "hip-poster.pdf": 197263,
+  "hip-poster-tape.pdf": 621852,
+  "hip-poster-18x24.pdf": 679283,
+  "activities-5.docx": 723405,
+  "activities-5.pdf": 554715,
+  "stop-the-war.docx": 620806,
+  "stop-the-war.pdf": 266564
+ },
+ "teach": {
+  "econ-starters-teacher.pdf": 71094,
+  "apwh-starters-teacher.pdf": 80086,
+  "snapshots-teacher.docx": 203566,
+  "snapshots-teacher.pdf": 604454,
+  "how-to-write-teacher.docx": 39764,
+  "how-to-write-teacher.pdf": 173156,
+  "activities-5-teacher.docx": 730891,
+  "activities-5-teacher.pdf": 569598,
+  "stop-the-war-teacher.docx": 622082,
+  "stop-the-war-teacher.pdf": 272743
+ },
+ "lessons": {
+  "econ-starters": [
+   {
+    "title": "Unit 1: Economic Foundations",
+    "page": 2
+   },
+   {
+    "title": "Unit 2: Careers and Life After High School",
+    "page": 12
+   },
+   {
+    "title": "Unit 3: Income, Taxes and Budgeting",
+    "page": 22
+   },
+   {
+    "title": "Unit 4: Banking, Investing and Credit",
+    "page": 32
+   },
+   {
+    "title": "Unit 5: Wealth Protection and Consumer Rights",
+    "page": 42
+   },
+   {
+    "title": "Unit 6: Microeconomics",
+    "page": 52
+   },
+   {
+    "title": "Unit 7: Macroeconomics and Trade",
+    "page": 62
+   }
+  ],
+  "apwh-starters": [
+   {
+    "title": "Unit 0: Before 1200",
+    "page": 2
+   },
+   {
+    "title": "Unit 1: The Global Tapestry",
+    "page": 6
+   },
+   {
+    "title": "Unit 2: Networks of Exchange",
+    "page": 13
+   },
+   {
+    "title": "Unit 3: Land-Based Empires",
+    "page": 20
+   },
+   {
+    "title": "Unit 4: Transoceanic Interconnections",
+    "page": 24
+   },
+   {
+    "title": "Unit 5: Revolutions",
+    "page": 32
+   },
+   {
+    "title": "Unit 6: Consequences of Industrialization",
+    "page": 42
+   },
+   {
+    "title": "Unit 7: Global Conflict",
+    "page": 50
+   },
+   {
+    "title": "Unit 8: Cold War and Decolonization",
+    "page": 59
+   },
+   {
+    "title": "Unit 9: Globalization",
+    "page": 68
+   }
+  ]
+ }
+}
