@@ -56,10 +56,14 @@ const HELD = "letter, map, book, coins, a bill, ticket, card, box, sack, bag, ba
 export function storyPrompt(topic: string, minutes: number, shape: StoryShape = "auto", know = "", told: Told[] = []): string {
   const words = wordsFor(minutes), says = Math.max(5, Math.round(words / 13)), first = told.slice(0, 6);
   return `Write a short true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
-My app acts it out with little 3D characters from the plain lines you write. It is about ${Math.round(minutes * 60)} seconds long: ${words - 10} to ${words + 10} spoken words, in ${says - 1} to ${says + 2} SAY lines. Do not ask me anything first.
+My app acts it out with little 3D characters from the plain lines you write. It is about ${Math.round(minutes * 60)} seconds long: ${words - 10} to ${words + 10} spoken words, in ${says - 1} to ${says + 2} SAY lines.
+
+We do this in two messages.
+YOUR FIRST MESSAGE: find the five strangest true stories in this topic and give me a list, numbered 1 to 5, the best one first. Each is two short lines: the opening line of the video, then what the twist is and how sure you are that it is true. Then ask "Which number?" and stop. Do not write the script yet.
+YOUR SECOND MESSAGE: when I answer with a number, write that one as the finished script and nothing else. If I answer in words, do what I say.
 ${know.trim() ? `\nThis is what I already know and want in it, in my own way of telling it. Put right what is wrong:\n${know.trim()}\n` : ""}
-STEP 1, THE STORY (think it through, and show me only the winner)
-- Find the strangest true thing about this topic: a rule, a price, a mistake or a punishment that sounds made up. Write six different first lines in your head and keep the one a 14-year-old would stop scrolling for.
+WHAT MAKES A GOOD STORY
+- It is the strangest true thing about the topic: a rule, a price, a mistake or a punishment that sounds made up. The five differ from each other, and each opens with a line a 14-year-old would stop scrolling for.
 - The first SAY line drops us into the middle of it, in at most 14 words. No greeting, no title, no "did you know", no date first.
 ${storyShapes[shape].ask ? `- ${storyShapes[shape].ask}\n` : `- Pick the shape that fits: one strange rule and somebody who runs into it, "You are ..." through one bad day, a famous moment seen from inside, or one thing followed from hand to hand.\n`}- One main character with a name wants one simple thing. Everything that happens is because of what happened before: "so" and "but", never "and then".
 - About one third in, a "but" makes it worse. Put one number in it that people can picture.
@@ -68,7 +72,7 @@ ${storyShapes[shape].ask ? `- ${storyShapes[shape].ask}\n` : `- Pick the shape t
 - Everything is true. Real people keep their real names, and an ordinary person you made up to stand for many is called by a job ("a merchant"), or gets a first name and goes on the CHECK list. Never invent a quotation, a law or a number.
 - Never make light of slavery, massacres, genocide or famine. If the topic is one of these, say so and stop.
 ${first.length ? `\nMy last videos, so make this one different from them, with another kind of opening and other places:\n${first.map((t) => `- ${t.title}. It opened with "${t.first}" and was set in: ${t.places.join(", ")}.`).join("\n")}\n` : ""}
-STEP 2, WRITE IT LIKE THIS (an example about something else)
+WRITE THE SCRIPT LIKE THIS (an example about something else)
 
 ${storyExample}
 
@@ -84,7 +88,7 @@ HOW THE LINES WORK
 - Before the twist, one line for my class version only: PAUSE: a question they can guess at.
 - At the end: SOURCES: with where each fact can be found, then CHECK THESE: with every date, number, name and made-up character I should look up.
 
-Now send only the finished script, from TITLE to CHECK THESE, without the rules above. No comments, no table, no code.`;
+Now send your first message: the five stories and "Which number?". After my answer, send only the finished script, from TITLE to CHECK THESE, without the rules above. No comments, no table, no code.`;
 }
 
 // The film as the plain lines it was made from, so that a chatbot can mend it.
@@ -126,3 +130,10 @@ const KEY = "movy:told";
 export const recent = (): Told[] => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown; return Array.isArray(x) ? (x as Told[]).filter((t) => t && typeof t.title === "string" && typeof t.first === "string" && Array.isArray(t.places)) : []; } catch { return []; } };
 export const toldBy = (sb: Storyboard): Told | null => { const plays = sb.scenes.filter((s) => s.type === "play"); return plays.length ? { title: sb.meta.title, first: (sb.scenes.find((s) => s.narrationText.trim())?.narrationText ?? "").slice(0, 120), places: [...new Set(plays.map((s) => (s.where || s.place).split(",").slice(0, 2).join(",")))].slice(0, 5) } : null; };
 export function remember(sb: Storyboard) { const t = toldBy(sb); if (!t) return; try { localStorage.setItem(KEY, JSON.stringify([t, ...recent().filter((x) => x.title !== t.title)].slice(0, 12))); } catch { /* no room: the next prompt just knows less */ } }
+
+// The list of stories instead of the script: the number has not been answered yet.
+export const isStoryList = (text: string) => !/^\W*SAY\W*:/im.test(text) && (/which (number|one)/i.test(text) || (text.match(/^\W*[1-5][.):]/gm) ?? []).length >= 3);
+
+// Puts words on the clipboard. Says whether it worked, and lets the next screen know what is there.
+export const clip = { has: "" };
+export const copyPrompt = (text: string) => { const done = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard")); return done.then(() => { clip.has = text; return true; }, () => false); };

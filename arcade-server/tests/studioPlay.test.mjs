@@ -6,7 +6,7 @@ import { momentsOf } from '../../src/studio/moments.ts'
 import { notesFor } from '../../src/studio/notes.ts'
 import { camOf, framing, roomOf } from '../../src/studio/play/camera.ts'
 import { playNotes } from '../../src/studio/play/check.ts'
-import { screenplayOf, storyPrompt, storyShapes, reviewPrompt } from '../../src/studio/play/prompt.ts'
+import { isStoryList, screenplayOf, storyPrompt, storyShapes, reviewPrompt } from '../../src/studio/play/prompt.ts'
 import { builds, deeds, heldIds, places } from '../../src/studio/play/schema.ts'
 import { Company, isScreenplay, readShot } from '../../src/studio/play/script.ts'
 import { castAt, cutTimes, endOf, headAt } from '../../src/studio/play/stage.ts'
@@ -101,6 +101,11 @@ test('faces stay in the picture, tall and wide, in every shot', () => {
 
 test('the same moment is always the same picture', () => {
   const s = plays(film(stories[0].text))[2]; for (const t of [0, 1.3, 2.9]) assert.deepEqual(castAt(s, t), castAt(structuredClone(s), t))
+})
+
+test('the chatbot offers five stories first, and the list is never taken for a script', () => {
+  const ask = storyPrompt('Salt', 0.75); assert.match(ask, /numbered 1 to 5/); assert.match(ask, /Which number\?/); assert.doesNotMatch(ask, /Do not ask me anything/)
+  assert.ok(isStoryList('Here are five!\n**1.** In this city...\n2) You are a king...\n3. A letter...\n\nWhich number?')); for (const x of stories) assert.ok(!isStoryList(x.text)); assert.ok(!isStoryList(`Which number? You said 2.\n${stories[0].text}`))
 })
 
 test('a film goes back to plain lines and comes out the same', () => {

@@ -229,6 +229,8 @@ Text never leaves the frame. Never set a type size by hand: use `Lines`, `Moving
 
 The short films: 30 to 60 seconds, tall, little block people who act out one true and strange story. The author gives a topic, Movy gives a prompt, any chatbot (a free one is enough) sends back a page of plain lines, and Movy makes the whole film from it. Nobody writes JSON, coordinates or camera moves.
 
+What the author does, and nothing more: type a topic and press Start (the prompt is on the clipboard already), paste it into a chatbot, answer its list of five stories with a number, copy the script, press "Paste and make my film" (`Easy` in `editor/Path.tsx`). The voice is fetched and reads by itself (`readScenes(ids, true)`; the page says so beforehand). Every setting has a good default and waits under "More choices". Do not add a step or a visible setting here. Pasting the list instead of the script is answered in plain words (`isStoryList`).
+
 | File | What it does |
 | --- | --- |
 | `play/prompt.ts` | The prompt (`storyPrompt`, five shapes in `storyShapes`), the second prompt that shows a chatbot every shot (`reviewPrompt`), the film back as plain lines (`screenplayOf`), and what was made lately so the next one is different (`recent`, on the device only). |

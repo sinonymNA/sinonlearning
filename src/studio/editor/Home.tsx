@@ -1,6 +1,7 @@
 // The first screen. One question starts a film; under it are the films that
 // are already on their way, and shelves of things to start from.
 import { readAnswer } from "../mend";
+import { copyPrompt, recent, storyPrompt } from "../play/prompt";
 import { stories } from "../play/stories";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Clapperboard, FileText, FolderOpen, ListChecks, Plus, Shirt } from "lucide-react";
@@ -103,7 +104,8 @@ function Asking({ subject: first, again, onStart }: { subject: Subject; again: b
   const [topic, setTopic] = useState(""), [acted, setActed] = useState(first === "history"), [length, setLength] = useState<Record<"s" | "m", string>>({ s: "45", m: "4" }), [subject, setSubject] = useState<Subject>(first), box = useRef<HTMLInputElement>(null);
   // A story with characters is a short one, so it is counted in seconds.
   const unit = acted ? "s" : "m", minutes = length[unit], n = Number(minutes) / (acted ? 60 : 1), ok = n >= 0.25 && n <= (acted ? 3 : 30);
-  const go = () => (topic.trim() ? ok && onStart(topic, n, subject, acted) : box.current?.focus());
+  // For a story the prompt is on the clipboard by the time the next screen opens.
+  const go = () => { if (!topic.trim()) return box.current?.focus(); if (!ok) return; if (acted) void copyPrompt(storyPrompt(topic, n, "auto", "", recent())); onStart(topic, n, subject, acted); };
   // The objects round the question. The page is whole without them.
   const hero = useRef<HTMLElement>(null), show = useRef<((kind: Subject) => void) | null>(null);
   useEffect(() => {
@@ -122,7 +124,7 @@ function Asking({ subject: first, again, onStart }: { subject: Subject; again: b
           className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[17px] font-semibold text-[var(--ink)] placeholder:font-medium sm:text-[19px] placeholder:text-[var(--ink-3)] focus:outline-none lg:px-6 lg:text-[23px]" />
         <div className="flex items-center gap-2">
           <select aria-label="What kind of video" value={acted ? "story" : subject} onChange={(e) => { const v = e.target.value; setActed(v === "story"); if (v !== "story") setSubject(v as Subject); }} className="min-h-12 min-w-0 flex-1 cursor-pointer rounded-full border-0 bg-[var(--paper)] px-4 text-[15px] font-bold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--act)] lg:flex-none"><option value="story">Story with characters</option><option value="history">History film</option><option value="money">Money film</option></select>
-          <label className="flex min-h-12 items-center gap-1.5 rounded-full bg-[var(--paper)] pl-4 pr-4 text-[15px] font-bold focus-within:outline-2 focus-within:outline-[var(--act)]"><input aria-label={`Length of the video, in ${acted ? "seconds" : "minutes"}`} type="number" inputMode="decimal" min={acted ? 15 : 0.25} max={acted ? 180 : 30} step={acted ? 5 : 0.25} value={minutes} onChange={(e) => setLength({ ...length, [unit]: e.target.value })} className="w-12 bg-transparent text-right text-[var(--ink)] focus:outline-none" />{acted ? "seconds" : "minutes"}</label>
+          {!acted && <label className="flex min-h-12 items-center gap-1.5 rounded-full bg-[var(--paper)] pl-4 pr-4 text-[15px] font-bold focus-within:outline-2 focus-within:outline-[var(--act)]"><input aria-label={`Length of the video, in ${acted ? "seconds" : "minutes"}`} type="number" inputMode="decimal" min={acted ? 15 : 0.25} max={acted ? 180 : 30} step={acted ? 5 : 0.25} value={minutes} onChange={(e) => setLength({ ...length, [unit]: e.target.value })} className="w-12 bg-transparent text-right text-[var(--ink)] focus:outline-none" />minutes</label>}
         </div>
         <button type="submit" className="flex min-h-13 cursor-pointer items-center justify-center gap-2 mv-go rounded-full bg-[var(--accent)] px-8 text-[17px] font-semibold text-[var(--on-accent)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]">Start <ArrowRight size={19} strokeWidth={2.6} /></button>
       </form>

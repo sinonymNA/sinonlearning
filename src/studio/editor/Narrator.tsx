@@ -16,9 +16,10 @@ const pick = (id: ReaderId) => [id, `${readers[id].name} (${about(id)})`] as con
 // Stopping is not a mistake. The rest is said in the window: it covers the page's own notices.
 const complain = (e: unknown) => (e as Error).name !== "AbortError" && set({ error: (e as Error).message });
 
-let start: (scenes: string[]) => void = () => {};
-// Has the narrator read these scenes. Without the voice, shows how to get it.
-export const readScenes = (scenes: string[]) => start(scenes);
+let start: (scenes: string[], fetch?: boolean) => void = () => {};
+// Has the narrator read these scenes. Without the voice, shows how to get it, or
+// just gets it (`fetch`) where the page has already said that it will.
+export const readScenes = (scenes: string[], fetch = false) => start(scenes, fetch);
 
 // Always there while an episode is open, so that reading goes on with the
 // window closed.
@@ -28,9 +29,9 @@ export function NarratorDesk() {
   useEffect(() => {
     now.current = s;
   });
-  const run = useCallback(async (ids: string[]) => {
+  const run = useCallback(async (ids: string[], fetch = false) => {
     if (!ids.length) return;
-    if (!(await look())) return openNarrator();
+    if (!(await look()) && !fetch) return openNarrator();
     let done = 0;
     try {
       for (const id of ids) {
@@ -52,7 +53,7 @@ export function NarratorDesk() {
     set({ job: null });
   }, []);
   useEffect(() => {
-    start = (ids) => void run(ids);
+    start = (ids, fetch) => void run(ids, fetch);
     return () => {
       start = () => {};
       stop();
@@ -71,8 +72,8 @@ export function NarratorDesk() {
   );
 }
 function Working() {
-  const { job, waking } = useNarrator();
-  return job && <span>{waking ? "Waking the voice…" : `Reading ${job.all > 1 ? `scene ${job.done + 1} of ${job.all}` : "this scene"}, ${Math.round(job.part * 100)}%`}</span>;
+  const { job, waking, stored, loaded, total } = useNarrator();
+  return job && <span>{waking ? (stored === false && total ? `Getting the voice, ${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB` : "Waking the voice…") : `Reading ${job.all > 1 ? `scene ${job.done + 1} of ${job.all}` : "this scene"}, ${Math.round(job.part * 100)}%`}</span>;
 }
 
 // One sound at a time, played from here.
