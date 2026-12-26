@@ -438,55 +438,47 @@
   }
  },
  "apwh-1": {
-  "slides": 97,
+  "slides": 102,
   "lessons": [
    {
-    "title": "A Broken Bowl",
-    "page": 3
+    "title": "1.1 China Runs on a Test",
+    "page": 1
    },
    {
-    "title": "The Emperor’s Test",
-    "page": 14
+    "title": "1.2 One Faith, Many Rulers",
+    "page": 16
    },
    {
-    "title": "The Narrow Sea",
-    "page": 23
+    "title": "1.3 Kings, Temples and Tolls",
+    "page": 31
    },
    {
-    "title": "The Sultan’s Problem",
-    "page": 33
+    "title": "1.4 Empires on Their Own",
+    "page": 46
    },
    {
-    "title": "Baghdad Falls, the Books Don’t",
-    "page": 42
+    "title": "1.5 Gold, Salt and Stone",
+    "page": 61
    },
    {
-    "title": "The King With Too Much Gold",
-    "page": 53
+    "title": "1.6 Land for Loyalty",
+    "page": 75
    },
    {
-    "title": "The Poor End of the World",
-    "page": 65
-   },
-   {
-    "title": "The Half Nobody Knew",
-    "page": 76
-   },
-   {
-    "title": "One World, Side by Side",
-    "page": 88
+    "title": "1.7 Why Do People Obey?",
+    "page": 90
    }
   ],
   "files": {
-   "slides.pdf": 12981442,
-   "packet.pdf": 1234679,
-   "packet.docx": 734008
+   "slides.pdf": 8299795,
+   "packet.pdf": 1557810,
+   "packet.docx": 2045202
   },
   "teach": {
-   "teacher.docx": 752902,
-   "teacher.pdf": 1285961,
-   "notes.pdf": 2104783,
-   "answers.pdf": 398414
+   "teacher.docx": 2052637,
+   "teacher.pdf": 1585171,
+   "notes.pdf": 2215876,
+   "plan.pdf": 24330
   }
  },
  "apwh-6": {
