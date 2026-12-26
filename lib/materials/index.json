@@ -572,5 +572,57 @@
    "notes.pdf": 2641442,
    "plan.pdf": 24306
   }
+ },
+ "apwh-7": {
+  "slides": 127,
+  "lessons": [
+   {
+    "title": "7.1 When the Old Empires Fell",
+    "page": 1
+   },
+   {
+    "title": "7.2 One Wrong Turn",
+    "page": 15
+   },
+   {
+    "title": "7.3 The Gun Turns Around",
+    "page": 28
+   },
+   {
+    "title": "7.4 When the Money Stopped",
+    "page": 41
+   },
+   {
+    "title": "7.5 The Empires Keep Their Land",
+    "page": 55
+   },
+   {
+    "title": "7.6 Back to Adwa",
+    "page": 70
+   },
+   {
+    "title": "7.7 Rubber, Oil and a Sunday Morning",
+    "page": 85
+   },
+   {
+    "title": "7.8 A Crime without a Name",
+    "page": 100
+   },
+   {
+    "title": "7.9 The Empires Come Home",
+    "page": 115
+   }
+  ],
+  "files": {
+   "slides.pdf": 8861098,
+   "packet.pdf": 2105622,
+   "packet.docx": 4201710
+  },
+  "teach": {
+   "teacher.docx": 4210983,
+   "teacher.pdf": 2154632,
+   "notes.pdf": 2944771,
+   "plan.pdf": 53085
+  }
  }
 }
