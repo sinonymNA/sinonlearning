@@ -481,6 +481,50 @@
    "plan.pdf": 24330
   }
  },
+ "apwh-2": {
+  "slides": 94,
+  "lessons": [
+   {
+    "title": "2.1 The Longest Relay",
+    "page": 1
+   },
+   {
+    "title": "2.2 The Largest Land Empire Ever",
+    "page": 16
+   },
+   {
+    "title": "2.3 The Wind Keeps a Schedule",
+    "page": 31
+   },
+   {
+    "title": "2.4 A Town Made of Salt",
+    "page": 45
+   },
+   {
+    "title": "2.5 What Travelers Left Behind",
+    "page": 58
+   },
+   {
+    "title": "2.6 A Passenger Nobody Saw",
+    "page": 70
+   },
+   {
+    "title": "2.7 Three Roads, One World",
+    "page": 84
+   }
+  ],
+  "files": {
+   "slides.pdf": 5368880,
+   "packet.pdf": 1407807,
+   "packet.docx": 1623908
+  },
+  "teach": {
+   "teacher.docx": 1631160,
+   "teacher.pdf": 1435623,
+   "notes.pdf": 2088408,
+   "plan.pdf": 24796
+  }
+ },
  "apwh-6": {
   "slides": 113,
   "lessons": [
