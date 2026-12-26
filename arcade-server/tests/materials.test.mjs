@@ -5,6 +5,7 @@ import { SETS, UNITS, courseOf, extrasOf, nameOf, saveAs } from "../../lib/mater
 import { STATES, COLONIES } from "../../lib/materials/states.mjs";
 import { REGIONS, WORLD } from "../../lib/materials/mapwords.mjs";
 import { BARS, LANES, SHEETS } from "../../lib/materials/timeline.mjs";
+import { PORTRAITS, grown } from "../../lib/materials/portraits.mjs";
 import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { openWith, sealWith } from "../../lib/materials/seal.mjs";
 const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8")), sets = JSON.parse(fs.readFileSync("lib/materials/sets.json", "utf8"));
@@ -40,4 +41,12 @@ test("the maps: every year has its words, and no state holds two shapes at once"
   for (const [y, head, l] of [...WORLD, ...REGIONS.flatMap((r) => r.sheets)]) { assert.ok(y >= 1200 && y <= 2001 && head && l.length === 3); assert.ok(STATES.some(([, , s]) => s.some(([a, b]) => y >= a && y < b))); }
   for (const r of REGIONS) assert.ok(r.sheets.every((s, i) => !i || s[0] > r.sheets[i - 1][0]), r.id);
   for (const [name, , s] of [...STATES, ...COLONIES]) for (const [a, b] of s) assert.ok(a < b, name);
+});
+test("the data portraits: twenty, sourced, and their parts add up", () => {
+  const of = (id) => [...PORTRAITS.econ, ...PORTRAITS.apwh].find((p) => p.id === id), sum = (id) => of(id).rows.reduce((n, r) => n + r[1], 0);
+  assert.equal(PORTRAITS.econ.length, 10); assert.equal(PORTRAITS.apwh.length, 10); for (const p of [...PORTRAITS.econ, ...PORTRAITS.apwh]) assert.ok(p.source.length > 40 && p.after && p.fact && p.ask.includes("?") && p.sub, p.id);
+  assert.ok(Math.abs(sum("budget") - 100) < 0.01); assert.ok(Math.abs(sum("debt") - 19.105) < 0.01); assert.ok(Math.abs(sum("trade") - 10702656) < 3); assert.equal(of("war").parts.reduce((n, r) => n + r[1], 0), 60);
+  for (const r of of("makers").rows) assert.ok(r.slice(1).reduce((a, b) => a + b) < 100);
+  // $100 at the end of each month for 47 years at 7%: 100 * ((1 + .07/12)^564 - 1) / (.07/12)
+  assert.ok(Math.abs(grown(18, 65, 0.07) - (100 * ((1 + 0.07 / 12) ** 564 - 1)) / (0.07 / 12)) < 0.01);
 });
