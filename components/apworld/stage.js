@@ -6,7 +6,8 @@ import { feature } from "topojson-client";
 import world from "world-atlas/land-110m.json";
 const rad = (d) => (d * Math.PI) / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 
-export function stage(root) {
+// `kit` gives another page its own objects (components/materials/objects.js); the first one is the large one.
+export function stage(root, kit) {
   const shut = [], still = matchMedia("(prefers-reduced-motion:reduce)").matches, listen = (on, name, go) => { on.addEventListener(name, go, { passive: true }); shut.push(() => on.removeEventListener(name, go)); };
   const cv = document.createElement("canvas"); cv.className = "stage"; cv.setAttribute("aria-hidden", "true"); let R;
   try { R = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); } catch { root.classList.add("flat"); return { turn() {}, end() {} }; }
@@ -63,8 +64,8 @@ export function stage(root) {
   }
 
   const soft = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(20,24,30,.32)"); r.addColorStop(0.5, "rgba(20,24,30,.11)"); r.addColorStop(1, "rgba(20,24,30,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const make = { globe, vase, compass, pencil, packet };
-  const things = Object.keys(make).map((k, i) => { const g = make[k](), hold = new THREE.Group(), sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, toneMapped: false })); sh.renderOrder = -1; hold.rotation.order = "ZXY"; hold.add(g); S.add(hold, sh); return { k, g, hold, sh, i, x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, born: false, stops: [] }; }), main = things[0], needle = things[2].g.getObjectByName("needle");
+  const make = kit ? kit({ THREE, M, mat, lathe, paint, brass, white, red, rad, globe, pencil, packet }) : { globe, vase, compass, pencil, packet };
+  const things = Object.keys(make).map((k, i) => { const g = make[k](), hold = new THREE.Group(), sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, toneMapped: false })); sh.renderOrder = -1; hold.rotation.order = "ZXY"; hold.add(g); S.add(hold, sh); return { k, g, hold, sh, i, x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, born: false, stops: [] }; }), main = things[0], needle = things.find((o) => o.k === "compass")?.g.getObjectByName("needle");
   const course = root.querySelector(".course");
   const measure = () => { W = document.documentElement.clientWidth; H = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, W < 700 ? 2 : 1.75)); R.setSize(W, H, false); cam.aspect = W / H; cam.position.z = H / 100 / 2 / Math.tan(rad(12)); cam.updateProjectionMatrix(); for (const o of things) o.stops = [...root.querySelectorAll(`[data-o=${o.k}]`)].map((e) => { const b = e.getBoundingClientRect(), stick = getComputedStyle(e).position === "sticky" && e.closest("[data-stick]"); if (!stick) return { x: b.left + b.width / 2, y: b.top + scrollY + b.height / 2, s: Math.min(b.width, b.height), r: e.dataset.r.split(",").map((v) => rad(+v)) }; const p = stick.getBoundingClientRect(); return { x: b.left + b.width / 2, y: p.top + scrollY + H / 2, end: p.bottom + scrollY - H / 2, s: Math.min(b.width, b.height), r: e.dataset.r.split(",").map((v) => rad(+v)) }; }); };
   // Where a thing should be. A stop inside a sticky box holds it in the middle of the window while its section passes.
@@ -77,16 +78,17 @@ export function stage(root) {
     // the globe: it idles, follows a hand, or swings round to a place on a spring
     if (aim) { const d = Math.atan2(Math.sin(aim[0] - spin), Math.cos(aim[0] - spin)); if (still) { spin = aim[0]; tilt = aim[1]; } else { vs += (d * 46 - vs * 9.5) * dt; vt += ((aim[1] - tilt) * 46 - vt * 9.5) * dt; spin += vs * dt; tilt += vt * dt; } }
     else if (!still && held === null) { flick *= Math.exp(-dt * 1.6); spin += (0.16 + flick) * dt; tilt += (rad(16) - tilt) * Math.min(1, dt * 2); }
-    ball.rotation.set(tilt, spin, 0); needle.rotation.z = rad(24) + Math.sin(t * 1.7) * 0.05 * (still ? 0 : 1) - mx * 0.9;
-    const cb = course.getBoundingClientRect(), away = ease(clamp(1.25 - Math.max(cb.top - H * 0.35, H * 0.65 - cb.bottom, 0) / (H * 0.3), 0, 1)); // the small things step aside while the units are being read
+    ball?.rotation.set(tilt, spin, 0); if (needle) needle.rotation.z = rad(24) + Math.sin(t * 1.7) * 0.05 * (still ? 0 : 1) - mx * 0.9;
+    const cb = course?.getBoundingClientRect(), away = !cb ? 0 : ease(clamp(1.25 - Math.max(cb.top - H * 0.35, H * 0.65 - cb.bottom, 0) / (H * 0.3), 0, 1)); // the small things step aside while the units are being read
     for (const o of things) {
-      const g = goal(o); if (!g) continue; const gx = g.x + (o === main ? 0 : (o.i % 2 ? -1 : 1) * W * 0.75 * away), gy = g.y - sy;
+      const g = goal(o); if (!g) continue; // on a page with its own objects, a thing on its way between two places goes round the side, never across the words
+      const far = kit && o !== main ? ease(clamp((Math.min(...o.stops.map((q) => Math.abs(q.y - g.y))) - 8) / (H * 0.22), 0, 1)) : 0, gx = g.x + (o === main ? 0 : (o.i % 2 ? -1 : 1) * W * 0.75 * away) + (g.x > W / 2 ? 1 : -1) * (W * 0.5 + o.s) * far, gy = g.y - sy;
       if (!o.born || still) { o.x = gx; o.y = gy; o.s = still ? g.s : g.s * 0.55; o.born = true; }
       if (!still) { const k = 120 - o.i * 12, c = 2 * Math.sqrt(k) * 0.72, h = dt / 2; for (let j = 0; j < 2; j++) { o.vx += ((gx - o.x) * k - o.vx * c) * h; o.x += o.vx * h; o.vy += ((gy - o.y) * k - o.vy * c) * h; o.y += o.vy * h; o.vs += ((g.s - o.s) * 90 - o.vs * 14) * h; o.s += o.vs * h; } }
       const id = still ? 0 : 1, near = (o.i + 2) * 7, bob = Math.sin(t * 0.9 + o.i * 1.9) * o.s * (o === main ? 0.008 : 0.025) * id, vis = o.y > -o.s && o.y < H + o.s; o.hold.visible = o.sh.visible = vis; if (!vis) continue;
       o.hold.position.set((o.x - W / 2 - mx * near) / 100, (H / 2 - o.y + bob + my * near) / 100, 0); o.hold.scale.setScalar(Math.max(o.s, 1) / 212);
       o.hold.rotation.set(g.r[0] + my * 0.3 + lean * 0.08, g.r[1] + mx * (o === main ? 0.25 : 0.7) + Math.sin(t * 0.5 + o.i) * 0.14 * id * (o === main ? 0 : 1), g.r[2] - mx * 0.1 - Math.sin(t * 0.6 + o.i * 2) * (o === main ? 0.01 : 0.045) * id);
-      const z = o.s / 190, far = 1 + z / cam.position.z; o.sh.position.set(((o.x - W / 2 - mx * near * 0.5) / 100) * far, ((H / 2 - o.y - o.s * 0.58) / 100) * far, -z); o.sh.scale.set((o.s * 1.1) / 100, (o.s * 0.18) / 100, 1);
+      const z = o.s / 190, back = 1 + z / cam.position.z; o.sh.position.set(((o.x - W / 2 - mx * near * 0.5) / 100) * back, ((H / 2 - o.y - o.s * 0.58) / 100) * back, -z); o.sh.scale.set((o.s * 1.1) / 100, (o.s * 0.18) / 100, 1);
     }
     R.render(S, cam);
   };

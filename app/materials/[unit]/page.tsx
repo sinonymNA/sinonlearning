@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import Slides from "@/components/materials/Slides";
+import Teacher from "@/components/materials/Teacher";
+import { courseOf, nameOf, sizeOf, unitOf, UNITS } from "@/lib/materials/catalog.mjs";
+import index from "@/lib/materials/index.json";
+
+type Kept = { slides: number; lessons: { title: string; page: number }[]; files: Record<string, number>; teach: Record<string, number> };
+type Props = { params: Promise<{ unit: string }> };
+export const dynamicParams = false;
+export const generateStaticParams = () => UNITS.map((u) => ({ unit: u.id }));
+export async function generateMetadata({ params }: Props): Promise<Metadata> { const u = unitOf((await params).unit); return u ? { title: `${courseOf(u)!.name} Unit ${u.n}: ${u.name} | Sinon Learning`, description: `Slides and a notes packet. ${u.ask}` } : {}; }
+const ROWS: [string, string, string, string[]][] = [
+  ["packet", "Notes packet", "20 pages, two for each day", ["docx", "pdf"]],
+  ["extra", "Review and extra practice", "To get ready for the test", ["docx", "pdf"]],
+  ["slides", "Slides", "Every slide as one file", ["pdf"]],
+];
+
+export default async function Page({ params }: Props) {
+  const u = unitOf((await params).unit); if (!u) notFound();
+  const c = courseOf(u)!, k = (index as unknown as Record<string, Kept>)[u.id], at = UNITS.indexOf(u), before = UNITS[at - 1], after = UNITS[at + 1];
+  return (
+    <div className="study"><header className="bar"><Link className="btn plain" href="/materials">All materials</Link></header>
+      <section className="head"><p className="over">{c.name} · Unit {u.n}</p><h1>{u.name}</h1><p className="lead">{u.ask}</p></section>
+      <Slides src={`/materials/${u.id}-slides.pdf`} poster={`/materials/${u.id}.webp`} name={u.name} count={k.slides} lessons={k.lessons} part={c.part} keep={`materials:at:${u.id}`} />
+      <div className="both"><div className="files"><h2>To print or save</h2><ul>{ROWS.filter(([kind]) => k.files[`${kind}.pdf`]).map(([kind, title, what, exts]) => (
+        <li key={kind}><div><strong>{title}</strong><span>{what}</span></div><div className="get">{exts.map((ext) => <a className="btn" key={ext} href={`/materials/${u.id}-${kind}.${ext}`} {...(ext === "pdf" ? { target: "_blank" } : { download: `${nameOf(u, kind)}.${ext}` })}>{ext === "pdf" ? "PDF" : "Word"} <small>{sizeOf(k.files[`${kind}.${ext}`])}</small></a>)}</div></li>))}</ul>
+        <p className="tip">For Google Docs, get the Word file, put it in Drive and open it there.</p></div>
+        <Teacher unit={u.id} sizes={k.teach} /></div>
+      <nav className="turn" aria-label="Other units">{before ? <Link href={`/materials/${before.id}`}><small>{courseOf(before)!.name} · Unit {before.n}</small>{before.name}</Link> : <span />}{after ? <Link href={`/materials/${after.id}`}><small>{courseOf(after)!.name} · Unit {after.n}</small>{after.name}</Link> : <span />}</nav></div>
+  );
+}

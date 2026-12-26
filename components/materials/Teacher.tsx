@@ -1,0 +1,41 @@
+"use client";
+import { useEffect, useState } from "react";
+import { unlock } from "../../lib/apworld/lock.mjs";
+import { nameOf, sizeOf, unitOf } from "../../lib/materials/catalog.mjs";
+import { openWith } from "../../lib/materials/seal.mjs";
+import { hand } from "../apworld/Bits";
+
+type Key = { secret: string; decks: Record<string, string> };
+const PASS = "apworld:pass", TYPE: Record<string, string> = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }; // the same teacher words as the AP World print room, and kept in the same place
+const keep = (v: string | null) => { try { if (v === null) localStorage.removeItem(PASS); else localStorage.setItem(PASS, v); } catch { /* private windows */ } };
+const fetchKey = async (words: string) => { const r = await fetch("/materials/key.enc"); if (!r.ok) throw new Error(String(r.status)); return (await unlock(new Uint8Array(await r.arrayBuffer()), words)) as Key | null; };
+const ROWS: [string, string, string, string[]][] = [
+  ["teacher", "Teacher copy", "The packet with every answer filled in, and the plan for ten days", ["docx", "pdf"]],
+  ["answers", "Answer slides", "The answers to every Check Yourself, to show in class", ["pdf"]],
+  ["notes", "Speaker notes", "What to say on each slide, next to a small picture of it", ["pdf"]],
+];
+
+export default function Teacher({ unit, sizes }: { unit: string; sizes: Record<string, number> }) {
+  const u = unitOf(unit)!, [key, setKey] = useState<Key | null>(null), [words, setWords] = useState(""), [stay, setStay] = useState(true), [busy, setBusy] = useState(false), [no, setNo] = useState("");
+  useEffect(() => { let gone = false, was = ""; try { was = localStorage.getItem(PASS) ?? ""; } catch { /* private windows */ } if (was) fetchKey(was).then((k) => { if (!gone && k) setKey(k); }).catch(() => {}); return () => { gone = true; }; }, []);
+  const open = async () => { if (busy || !words.trim()) return; setBusy(true); setNo(""); try { const k = await fetchKey(words); if (k) { if (stay) keep(words); setWords(""); setKey(k); } else setNo("Those words don’t open it. Check the spelling and the order."); } catch { setNo("The answers didn’t load. Check the connection and try again."); } setBusy(false); };
+  if (!key) return (
+    <form className="keydoor" onSubmit={(e) => { e.preventDefault(); void open(); }}><h2>For teachers</h2><p>The answers, the day-by-day plan and what to say on each slide. They open with the same teacher words as the AP World print room.</p>
+      <label className="pass">Teacher words<input type="password" value={words} autoComplete="current-password" onChange={(e) => setWords(e.target.value)} /></label>
+      <label className="tick"><input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /><span>Remember them on this device</span></label>
+      {no && <p className="no" role="alert">{no}</p>}<button type="submit" disabled={busy || !words.trim()}>{busy ? "Opening" : "Open"}</button></form>
+  );
+  return (
+    <div className="files"><div className="row"><h2>For teachers</h2><button type="button" className="plain" onClick={() => { keep(null); setKey(null); }}>Lock again</button></div>
+      <ul>{ROWS.map(([kind, title, what, exts]) => <li key={kind}><div><strong>{title}</strong><span>{what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
+        <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get"><a className="btn" href={`https://claude.ai/artifact/${key.decks[unit]}`} target="_blank" rel="noreferrer">Open</a></div></li></ul></div>
+  );
+}
+/** Fetches a locked file, opens it here in the browser and hands it over. A phone's share sheet needs a fresh tap, so after a slow download the button asks for one more. */
+function Get({ k, file, name, ext, size }: { k: Key; file: string; name: string; ext: string; size: number }) {
+  const [now, setNow] = useState<"" | "wait" | "again" | "no">(""), [made, setMade] = useState<File | null>(null), word = ext === "pdf" ? "PDF" : "Word";
+  const press = async () => {
+    if (now === "wait") return; try { let f = made; if (!f) { setNow("wait"); const r = await fetch(`/materials/t/${file}.enc`); if (!r.ok) throw new Error(String(r.status)); f = new File([(await openWith(Uint8Array.from(atob(k.secret), (c) => c.charCodeAt(0)), await r.arrayBuffer())) as BlobPart], name, { type: TYPE[ext] }); setMade(f); } setNow((await hand(f)) ? "" : "again"); } catch { setNow("no"); }
+  };
+  return <button type="button" className="btn" aria-live="polite" onClick={() => void press()}>{now === "wait" ? "Getting it" : now === "again" ? "Ready: open it" : now === "no" ? "Try again" : <>{word} <small>{sizeOf(size)}</small></>}</button>;
+}

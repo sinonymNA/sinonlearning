@@ -1,0 +1,460 @@
+{
+ "econ-1": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "Scarcity and Resources",
+    "page": 4
+   },
+   {
+    "title": "Who Gets What?",
+    "page": 13
+   },
+   {
+    "title": "Opportunity Cost and One More",
+    "page": 19
+   },
+   {
+    "title": "Incentives",
+    "page": 29
+   },
+   {
+    "title": "Economic Systems",
+    "page": 36
+   },
+   {
+    "title": "Goals",
+    "page": 43
+   },
+   {
+    "title": "Government’s Job",
+    "page": 49
+   },
+   {
+    "title": "Better Workers, Better Tools",
+    "page": 56
+   },
+   {
+    "title": "Do One Thing Well",
+    "page": 67
+   },
+   {
+    "title": "The PPC",
+    "page": 74
+   }
+  ],
+  "files": {
+   "slides.pdf": 4411989,
+   "packet.pdf": 1762585,
+   "packet.docx": 2236790,
+   "extra.pdf": 347761,
+   "extra.docx": 434802
+  },
+  "teach": {
+   "teacher.docx": 2687853,
+   "teacher.pdf": 2303239,
+   "notes.pdf": 1823268,
+   "answers.pdf": 455733
+  }
+ },
+ "econ-2": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "After High School",
+    "page": 3
+   },
+   {
+    "title": "What School Really Costs",
+    "page": 11
+   },
+   {
+    "title": "Free Money First",
+    "page": 19
+   },
+   {
+    "title": "Borrowing for School",
+    "page": 26
+   },
+   {
+    "title": "FAFSA and Aid Offers",
+    "page": 33
+   },
+   {
+    "title": "Which Job?",
+    "page": 42
+   },
+   {
+    "title": "Rent or Buy?",
+    "page": 48
+   },
+   {
+    "title": "Getting a Car",
+    "page": 56
+   },
+   {
+    "title": "Keep the Job, Watch Your Posts",
+    "page": 63
+   },
+   {
+    "title": "What Will It Pay?",
+    "page": 73
+   }
+  ],
+  "files": {
+   "slides.pdf": 2641761,
+   "packet.pdf": 1304107,
+   "packet.docx": 1247627,
+   "extra.pdf": 195959,
+   "extra.docx": 101823
+  },
+  "teach": {
+   "teacher.docx": 1376308,
+   "teacher.pdf": 1606471,
+   "notes.pdf": 1910643,
+   "answers.pdf": 137785
+  }
+ },
+ "econ-3": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "How You Get Paid",
+    "page": 3
+   },
+   {
+    "title": "Read Your Pay Stub",
+    "page": 13
+   },
+   {
+    "title": "How Tax Brackets Work",
+    "page": 20
+   },
+   {
+    "title": "Fill Out a Form 1040",
+    "page": 27
+   },
+   {
+    "title": "Refund or Owe?",
+    "page": 35
+   },
+   {
+    "title": "Budget It, Then Save First",
+    "page": 41
+   },
+   {
+    "title": "Your Checking Account",
+    "page": 51
+   },
+   {
+    "title": "Do the Numbers Match?",
+    "page": 57
+   },
+   {
+    "title": "Net Worth",
+    "page": 63
+   },
+   {
+    "title": "Taxes and Who Pays Them",
+    "page": 70
+   }
+  ],
+  "files": {
+   "slides.pdf": 2551547,
+   "packet.pdf": 1072515,
+   "packet.docx": 1064464,
+   "extra.pdf": 405971,
+   "extra.docx": 189917
+  },
+  "teach": {
+   "teacher.docx": 1299596,
+   "teacher.pdf": 1618761,
+   "notes.pdf": 1906705,
+   "answers.pdf": 130743
+  }
+ },
+ "econ-4": {
+  "slides": 80,
+  "lessons": [
+   {
+    "title": "Money and Banks",
+    "page": 3
+   },
+   {
+    "title": "Ways to Pay",
+    "page": 12
+   },
+   {
+    "title": "Money That Grows",
+    "page": 18
+   },
+   {
+    "title": "Stocks, Bonds and Funds",
+    "page": 27
+   },
+   {
+    "title": "Build a Portfolio",
+    "page": 33
+   },
+   {
+    "title": "Bets and Bubbles",
+    "page": 41
+   },
+   {
+    "title": "What a Loan Really Costs",
+    "page": 48
+   },
+   {
+    "title": "Credit Cards and Credit Scores",
+    "page": 56
+   },
+   {
+    "title": "Would You Lend to Them?",
+    "page": 64
+   },
+   {
+    "title": "When Debt Wins",
+    "page": 71
+   }
+  ],
+  "files": {
+   "slides.pdf": 3738675,
+   "packet.pdf": 1485024,
+   "packet.docx": 1819481,
+   "extra.pdf": 931567,
+   "extra.docx": 790544
+  },
+  "teach": {
+   "teacher.docx": 2576808,
+   "teacher.pdf": 2480698,
+   "notes.pdf": 1881657,
+   "answers.pdf": 129294
+  }
+ },
+ "econ-5": {
+  "slides": 83,
+  "lessons": [
+   {
+    "title": "Wealth That Outlives You",
+    "page": 3
+   },
+   {
+    "title": "Risk and the Right Insurance",
+    "page": 11
+   },
+   {
+    "title": "Reading a Policy",
+    "page": 21
+   },
+   {
+    "title": "Why Does It Cost That Much?",
+    "page": 28
+   },
+   {
+    "title": "Who’s on Your Side?",
+    "page": 36
+   },
+   {
+    "title": "When a Business Rips You Off",
+    "page": 42
+   },
+   {
+    "title": "Laws That Have Your Back",
+    "page": 49
+   },
+   {
+    "title": "Stop a Thief",
+    "page": 56
+   },
+   {
+    "title": "It Happened. Now What?",
+    "page": 65
+   },
+   {
+    "title": "Too Good to Be True",
+    "page": 71
+   }
+  ],
+  "files": {
+   "slides.pdf": 3464188,
+   "packet.pdf": 854681,
+   "packet.docx": 819424,
+   "extra.pdf": 880734,
+   "extra.docx": 924480
+  },
+  "teach": {
+   "teacher.docx": 1670727,
+   "teacher.pdf": 1744911,
+   "notes.pdf": 1932122,
+   "answers.pdf": 129447
+  }
+ },
+ "econ-6": {
+  "slides": 85,
+  "lessons": [
+   {
+    "title": "What Would You Pay?",
+    "page": 3
+   },
+   {
+    "title": "Would You Bother for a Dollar?",
+    "page": 10
+   },
+   {
+    "title": "Where They Meet",
+    "page": 17
+   },
+   {
+    "title": "What Moves Supply?",
+    "page": 24
+   },
+   {
+    "title": "What Moves Demand?",
+    "page": 31
+   },
+   {
+    "title": "How Much Does It Move?",
+    "page": 39
+   },
+   {
+    "title": "When the Government Sets the Price",
+    "page": 48
+   },
+   {
+    "title": "Who Owns the Business?",
+    "page": 57
+   },
+   {
+    "title": "Lots of Sellers",
+    "page": 66
+   },
+   {
+    "title": "A Few, or Only One",
+    "page": 73
+   }
+  ],
+  "files": {
+   "slides.pdf": 4246059,
+   "packet.pdf": 2063544,
+   "packet.docx": 1616080,
+   "extra.pdf": 588317,
+   "extra.docx": 401067
+  },
+  "teach": {
+   "teacher.docx": 2109843,
+   "teacher.pdf": 3133740,
+   "notes.pdf": 1869303,
+   "answers.pdf": 127560
+  }
+ },
+ "econ-7": {
+  "slides": 87,
+  "lessons": [
+   {
+    "title": "Follow the Money",
+    "page": 3
+   },
+   {
+    "title": "Prices and Jobs",
+    "page": 11
+   },
+   {
+    "title": "Boom and Bust",
+    "page": 20
+   },
+   {
+    "title": "Who Runs the Money?",
+    "page": 28
+   },
+   {
+    "title": "The Gas and the Brake",
+    "page": 36
+   },
+   {
+    "title": "The Checkbook",
+    "page": 44
+   },
+   {
+    "title": "Why We Trade",
+    "page": 53
+   },
+   {
+    "title": "Walls and Tolls",
+    "page": 61
+   },
+   {
+    "title": "Georgia and the World",
+    "page": 69
+   },
+   {
+    "title": "What’s a Dollar Worth?",
+    "page": 76
+   }
+  ],
+  "files": {
+   "slides.pdf": 4072492,
+   "packet.pdf": 1829000,
+   "packet.docx": 1675467,
+   "extra.pdf": 287741,
+   "extra.docx": 140897
+  },
+  "teach": {
+   "teacher.docx": 1830506,
+   "teacher.pdf": 2251407,
+   "notes.pdf": 1879085,
+   "answers.pdf": 128637
+  }
+ },
+ "apwh-6": {
+  "slides": 97,
+  "lessons": [
+   {
+    "title": "The Cloth Everybody Wanted",
+    "page": 3
+   },
+   {
+    "title": "The Tea Problem",
+    "page": 14
+   },
+   {
+    "title": "The Company Goes Too Far",
+    "page": 26
+   },
+   {
+    "title": "The War That Stopped the Mills",
+    "page": 36
+   },
+   {
+    "title": "The Race for Africa",
+    "page": 47
+   },
+   {
+    "title": "What They Told Themselves",
+    "page": 58
+   },
+   {
+    "title": "Nobody Just Watched",
+    "page": 68
+   },
+   {
+    "title": "Everybody Moves",
+    "page": 78
+   },
+   {
+    "title": "The Wheel",
+    "page": 89
+   }
+  ],
+  "files": {
+   "slides.pdf": 8401963,
+   "packet.pdf": 1768208,
+   "packet.docx": 934203
+  },
+  "teach": {
+   "teacher.docx": 951711,
+   "teacher.pdf": 1817622,
+   "notes.pdf": 2041779,
+   "answers.pdf": 119788
+  }
+ }
+}

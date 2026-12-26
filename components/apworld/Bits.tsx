@@ -23,13 +23,14 @@ export function PrintButton({ label, name }: { label: string; name: string }) {
   const print = async () => { const late = [...document.querySelectorAll<HTMLImageElement>(".sheet img")].some((i) => !i.complete); if (late) await pictures(document.querySelector(".sheet")!); setQuiet(!(await printAs(name))); };
   return <><button type="button" className="second" onClick={() => void print()}>{label}</button>{quiet && <p className="quiet" role="status">Nothing opened? This browser keeps pages from printing. Open this page in Safari or Chrome, or use its own menu: Share, then Print.</p>}</>;
 }
+/** Gives a finished file to the person: the share sheet on a phone (Print is in it), a download anywhere else. False when the tap was too long ago. */
+export async function hand(file: File) {
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { return (e as Error).name === "AbortError"; } }
+  const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
+}
 /** The guide as a file. Its pages are finished, so it prints the same from every phone and computer. A phone shows its share sheet, which has Print in it, but only while the tap is fresh: when the file took too long, the button asks for a second tap. */
 export function PdfButton({ topics, covers, name, className = "second" }: { topics: string[]; covers: boolean; name: string; className?: string }) {
   const [now, setNow] = useState<"" | "making" | "ready" | "failed">(""), made = useRef<{ key: string; file: File } | null>(null), key = `${topics.join()}${covers}`;
-  const hand = async (file: File) => {
-    if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { return (e as Error).name === "AbortError"; } }
-    const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
-  };
   const press = async () => {
     if (now === "making") return;
     try { if (made.current?.key !== key) { setNow("making"); made.current = { key, file: new File([await guidePdf(topics, covers)], `${name}.pdf`, { type: "application/pdf" }) }; } setNow((await hand(made.current.file)) ? "" : "ready"); } catch { made.current = null; setNow("failed"); }

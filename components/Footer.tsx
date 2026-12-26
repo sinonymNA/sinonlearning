@@ -13,6 +13,7 @@ const columns = [
     title: "Teachers",
     links: [
       { label: "Teacher Apps", href: "/teachers" },
+      { label: "Class Materials — Slides and Notes", href: "/materials" },
       { label: "Margins — Essay Grading", href: "/margins" },
       { label: "Slider — Slideshow Builder", href: "/slider" },
       { label: "Reel — Explainer Videos", href: "/reel" },
@@ -27,6 +28,7 @@ const columns = [
     title: "Students",
     links: [
       { label: "Explore Student Resources", href: "/students" },
+      { label: "Slides and Notes — Economics and AP World", href: "/materials" },
       { label: "AP World History — Study Guides", href: "/apworld" },
       { label: "Join a Classroom Arcade game", href: "/arcade/join" },
       { label: "Bracketology — Class Warm-Up Game", href: "/bracket" },
