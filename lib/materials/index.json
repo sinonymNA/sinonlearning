@@ -405,6 +405,58 @@
    "answers.pdf": 128637
   }
  },
+ "apwh-1": {
+  "slides": 97,
+  "lessons": [
+   {
+    "title": "A Broken Bowl",
+    "page": 3
+   },
+   {
+    "title": "The Emperor’s Test",
+    "page": 14
+   },
+   {
+    "title": "The Narrow Sea",
+    "page": 23
+   },
+   {
+    "title": "The Sultan’s Problem",
+    "page": 33
+   },
+   {
+    "title": "Baghdad Falls, the Books Don’t",
+    "page": 42
+   },
+   {
+    "title": "The King With Too Much Gold",
+    "page": 53
+   },
+   {
+    "title": "The Poor End of the World",
+    "page": 65
+   },
+   {
+    "title": "The Half Nobody Knew",
+    "page": 76
+   },
+   {
+    "title": "One World, Side by Side",
+    "page": 88
+   }
+  ],
+  "files": {
+   "slides.pdf": 12981521,
+   "packet.pdf": 1234679,
+   "packet.docx": 734008
+  },
+  "teach": {
+   "teacher.docx": 752902,
+   "teacher.pdf": 1285961,
+   "notes.pdf": 2104783,
+   "answers.pdf": 398414
+  }
+ },
  "apwh-6": {
   "slides": 97,
   "lessons": [

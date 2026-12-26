@@ -1,6 +1,6 @@
 # Class materials (`/materials`)
 
-Slides and notes for Economics (Units 1 to 7) and AP World History (Unit 6), with doors to the study guides and the print room.
+Slides and notes for Economics (Units 1 to 7) and AP World History (Units 1 and 6), with doors to the study guides and the print room.
 
 - **Front door** (`components/materials/Home.tsx`): the house look. The objects are in `objects.js` and are moved by `components/apworld/stage.js`, which takes a page's own objects as its second argument.
 - **A unit** (`app/materials/[unit]`): the slides in the page (`Slides.tsx`, drawn from the PDF with pdf.js, only the pages looked at are fetched), files to print, and the teachers' part.
