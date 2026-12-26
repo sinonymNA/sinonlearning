@@ -29,7 +29,7 @@ export default function Teacher({ unit, sizes }: { unit: string; sizes: Record<s
   const own = key.decks[unit], decks: [string, string][] = typeof own === "string" ? [["Open", own]] : own ?? [];
   return (
     <div className="files"><div className="row"><h2>For teachers</h2><button type="button" className="plain" onClick={() => { keep(null); setKey(null); }}>Lock again</button></div>
-      <ul>{ROWS.filter(([kind]) => sizes[`${kind}.pdf`]).map(([kind, title, what, exts]) => <li key={kind}><div><strong>{title}</strong><span>{kind === "teacher" && sizes["plan.pdf"] ? "The packet with every answer filled in" : what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
+      <ul>{ROWS.filter(([kind]) => sizes[`${kind}.pdf`]).map(([kind, title, what, exts]) => <li key={kind}><div><strong>{kind === "plan" && u.days ? `${u.days}-day plan` : title}</strong><span>{kind === "teacher" && sizes["plan.pdf"] ? "The packet with every answer filled in" : what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
         <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get">{decks.map(([name, id]) => <a className="btn" key={id} href={`https://claude.ai/artifact/${id}`} target="_blank" rel="noreferrer">{name}</a>)}</div></li></ul></div>
   );
 }

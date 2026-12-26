@@ -30,7 +30,7 @@ for (const u of UNITS.filter((x) => !was || only.includes(x.id))) {
   const lessons = slides.flatMap((s, i) => (/^[sd]\d+$/.test(s.id) ? [{ title: s.title.replace(/^\d+\.\s+/, ""), page: i + 1 }] : []));
   index[u.id] = { slides: slides.length, lessons, files, teach };
 }
-fs.writeFileSync(INDEX, JSON.stringify(index, null, 1) + "\n");
+fs.writeFileSync(INDEX, JSON.stringify(Object.fromEntries(UNITS.filter((u) => index[u.id]).map((u) => [u.id, index[u.id]])), null, 1) + "\n");
 const shut = await lock({ secret: Buffer.from(secret).toString("base64"), decks }, pass); fs.writeFileSync(path.join(OUT, "key.enc"), shut);
 if ((await unlock(shut, pass))?.decks["econ-1"] !== decks["econ-1"] || !decks["econ-1"]) throw new Error("the key does not open again");
 console.log(`${UNITS.length} units, ${Object.values(index).reduce((n, u) => n + u.slides, 0)} slides`);

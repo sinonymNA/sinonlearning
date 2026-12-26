@@ -405,6 +405,38 @@
    "answers.pdf": 128637
   }
  },
+ "apwh-0": {
+  "slides": 54,
+  "lessons": [
+   {
+    "title": "0.1 How Do We Know?",
+    "page": 1
+   },
+   {
+    "title": "0.2 Why Do Empires Fall Apart?",
+    "page": 14
+   },
+   {
+    "title": "0.3 Why Do Beliefs Travel?",
+    "page": 27
+   },
+   {
+    "title": "0.4 The World in 1200",
+    "page": 41
+   }
+  ],
+  "files": {
+   "slides.pdf": 3893676,
+   "packet.pdf": 582641,
+   "packet.docx": 535344
+  },
+  "teach": {
+   "teacher.docx": 538773,
+   "teacher.pdf": 593460,
+   "notes.pdf": 1140597,
+   "plan.pdf": 21248
+  }
+ },
  "apwh-1": {
   "slides": 97,
   "lessons": [
