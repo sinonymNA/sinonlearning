@@ -1,0 +1,10 @@
+export type Ask = { q: string; nudge: string; own?: boolean };
+export type Kind = "scene" | "talk" | "find";
+export type Person = { name: string; also: string };
+export type Chapter = { id: string; at: number; title: string; text: string; marks: string[] };
+export type Answer = { id: string; q: string; raw: string; text: string; seconds: number; state: "wait" | "done" | "none" };
+export type Scene = { id: string; at: number; title: string; kind: Kind; who: string; made: number; text: string | null; placed: string | null; answers: Answer[] };
+export type Card = { id: string; at: number; title: string; kind: Kind; who: string; questions: Ask[] };
+export type Note = { id: string; at: number; text: string };
+export type Book = { id: string; title: string; at: number; goal: number; people: Person[]; chapters: Chapter[]; scenes: Scene[]; cards: Card[]; notes: Note[]; log: { t: number; words: number; seconds: number }[]; gone: string[] };
+export type Settings = { current: string | null; pause: number; voice: string; rate: number; before: boolean; asked: string[]; account: boolean; met: Record<string, { v: number; at: number }> };

@@ -8,6 +8,7 @@ const jobs = [
   ["node_modules/@diffusionstudio/piper-wasm/build/piper_phonemize.data", "public/pacer-hd/piper_phonemize.data"],
   // Movy's narrator (Kokoro, Apache 2.0): its reader, the runtime of exactly the version it was built with, and the voices in src/studio/readers.ts
   ["node_modules/kokoro-js/dist/kokoro.web.js", "public/studio-voice/kokoro.js"],
+  ["node_modules/@huggingface/transformers/dist/transformers.min.js", "public/studio-voice/transformers.js"], // Out Loud: turns talking into words
   ["node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs", "public/studio-voice/ort-wasm-simd-threaded.jsep.mjs"],
   ["node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm", "public/studio-voice/ort-wasm-simd-threaded.jsep.wasm"],
   ...["af_heart", "af_bella", "bf_emma", "af_nicole", "af_sarah", "af_aoede", "af_kore", "am_michael", "am_fenrir", "am_puck", "bm_george", "bm_fable"].map((v) => [`node_modules/kokoro-js/voices/${v}.bin`, `public/studio-voice/voices/${v}.bin`]),

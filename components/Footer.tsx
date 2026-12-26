@@ -18,6 +18,7 @@ const columns = [
       { label: "Slider — Slideshow Builder", href: "/slider" },
       { label: "Reel — Explainer Videos", href: "/reel" },
       { label: "Dash — Classroom Display", href: "/dash" },
+      { label: "Out Loud — Write a Book by Talking", href: "/outloud" },
       { label: "Scaffold — Notes Generator", href: "/notesheet" },
       { label: "Classroom Tools", href: "/tools" },
       { label: "Classroom Arcade", href: "/arcade" },
