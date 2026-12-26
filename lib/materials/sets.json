@@ -55,7 +55,11 @@
   "activities-5.docx": 723405,
   "activities-5.pdf": 554715,
   "stop-the-war.docx": 620806,
-  "stop-the-war.pdf": 266564
+  "stop-the-war.pdf": 266564,
+  "snapshots-five-dbqs.docx": 171951,
+  "snapshots-five-dbqs.pdf": 289107,
+  "snapshots-five-leqs.docx": 60266,
+  "snapshots-five-leqs.pdf": 243621
  },
  "teach": {
   "econ-starters-teacher.pdf": 71094,
@@ -67,7 +71,9 @@
   "activities-5-teacher.docx": 730891,
   "activities-5-teacher.pdf": 569598,
   "stop-the-war-teacher.docx": 622082,
-  "stop-the-war-teacher.pdf": 272743
+  "stop-the-war-teacher.pdf": 272743,
+  "snapshots-five-teacher.docx": 77653,
+  "snapshots-five-teacher.pdf": 182729
  },
  "lessons": {
   "econ-starters": [
