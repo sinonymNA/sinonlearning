@@ -3,11 +3,11 @@
 // never the same picture twice in a row. Pure.
 import { FOV, seen, type Cam } from "../table/acts.ts";
 import type { FrameId, PlayShot } from "./schema.ts";
-import { LAND, POP, solemn, beganAt, castAt, cutTimes, endOf, handAt, handOf, headAt, indoors, shotAt, travels, type Actor, type Play, type V3 } from "./stage.ts";
+import { LAND, POP, solemn, beganAt, castAt, cutTimes, endOf, handAt, handOf, headAt, indoors, shotAt, travels, type Actor, type Bit, type Play, type V3 } from "./stage.ts";
 
 export type Framed = { frame: Exclude<FrameId, "auto">; on: string[]; az: number; el: number };
 const { max, min, abs } = Math;
-const feeling = new Set(["gasp", "think", "cry", "laugh", "whisper", "tremble", "nod", "refuse", "look", "shrug", "drink"]), big = new Set(["shout", "stomp", "point", "salute", "show"]), between = new Set(["give", "take", "trade", "shake", "teach", "talk", "grab", "fight", "push"]);
+const feeling = new Set(["gasp", "think", "cry", "laugh", "whisper", "tremble", "nod", "refuse", "look", "shrug", "drink", "phone"]), big = new Set(["shout", "stomp", "point", "salute", "show"]), between = new Set(["give", "take", "trade", "shake", "teach", "talk", "grab", "fight", "push"]);
 const swing: Partial<Record<Play["place"], number>> = { street: 0.34, prison: 0.22, mine: 0.24, shop: 0.4, home: 0.4, school: 0.4, office: 0.4, bank: 0.4, court: 0.36, palace: 0.4, temple: 0.36, factory: 0.4, ship: 0.42 };
 
 // How every shot of the scene is taken, decided once.
@@ -19,7 +19,8 @@ export function framing(s: Play): Framed[] {
     const lead = s.cuts[beganAt(s, i).first], acts = lead.acts, doers = acts.filter((a) => a.does !== "stand"), all = acts.map((a) => a.who), main = acts.find((a) => a.says) ?? (c.frame === "close" ? acts.find((a) => a.does === "gasp") : undefined) ?? doers[0] ?? acts[0], before = out[i - 1], held = main && handOf(main);
     const last = i === s.cuts.length - 1, natural = (): Framed["frame"] => (!acts.length ? (c.thing ? "thing" : "wide") : acts.some((a) => travels.has(a.does)) || acts.length > 3 || main.does === "cheer" || main.does === "fall" || main.does === "sleep" || main.does === "dance" || main.does === "jump" || main.does === "fly" || main.does === "grow" || main.does === "shrink" || lead.giant ? "wide" : acts.length === 1 && s.sign && !i ? "wide" : big.has(main.does) ? "low" : between.has(main.does) && acts.length > 1 ? "two" : feeling.has(main.does) ? "close" : acts.length > 1 ? "two" : "two");
     const both = (main?.to && between.has(main.does)) || (main?.does === "whisper" && main.to); // something done to somebody needs them both in the picture
-    let frame: Framed["frame"] = c.frame === "auto" ? natural() : c.frame === "close" && both ? "two" : c.frame, on = frame === "close" || frame === "thing" ? [main?.who].filter(Boolean) as string[] : all;
+    const work = main && main.does !== "gasp" && (!!main.near || main.does === "peel"); // hands on a latch are what a close look is for
+    let frame: Framed["frame"] = c.frame === "auto" ? natural() : c.frame === "close" && (both || work) ? "two" : c.frame, on = frame === "close" || frame === "thing" ? [main?.who].filter(Boolean) as string[] : all;
     if (c.carry && c.frame === "auto") {
       // The same moment again: the face it is done to, the thing in the hand, or everybody from further off.
       const round = i - beganAt(s, i).first, other = acts.find((a) => a.who !== main?.who), moving = acts.some((a) => travels.has(a.does) && a.does !== "enter");
@@ -40,7 +41,7 @@ export function framing(s: Play): Framed[] {
 }
 
 type Box = V3[];
-function boxOf(f: Framed, actors: Actor[], loose: { at: V3; size: number }[], tall: boolean): Box {
+function boxOf(f: Framed, actors: Actor[], loose: { at: V3; size: number }[], tall: boolean, bits: Bit[] = []): Box {
   const who = actors.filter((a) => f.on.includes(a.name)), pts: Box = [], put = (at: V3, w: number, lo: number, hi: number) => { for (const x of [-w, w]) for (const y of [lo, hi]) pts.push([at[0] + x, at[1] + y, at[2]]); };
   if (f.frame === "thing") { const a = who.find((x) => x.held); if (a) put(handAt(a), 0.3, -0.24, 0.32); else if (loose.length && !who.length) put([0, 0.55, 0], 0.62, -0.25, 1.0); else for (const x of who) put(headAt(x), 0.36, -0.42, 0.4); return pts; }
   for (const a of who) {
@@ -49,7 +50,11 @@ function boxOf(f: Framed, actors: Actor[], loose: { at: V3; size: number }[], ta
     else if (f.frame === "two" || f.frame === "over" || f.frame === "low") { put(h, 0.36 * k, -0.62 * k, top * k); if (f.frame === "low" || !tall) put([a.at[0], a.pose.up, a.at[2]], 0.34 * k, 0.42 * k, 1); }
     else { put(h, 0.4, 0, top * k); put(a.at, 0.42, 0, 1); }
   }
+  // A hand in the air, or with something in it, is not cut off.
+  if (who.length === 1 && f.frame !== "wide" && f.frame !== "high" && f.frame !== "top" && (who[0].held || ["wave", "surrender", "show", "salute"].includes(who[0].does))) { const h = handAt(who[0]); put(h, 0.17, -0.12, who[0].held ? 0.22 : 0.14); if (who[0].does === "surrender") put([2 * who[0].at[0] - h[0], h[1], h[2]], 0.17, -0.12, 0.14); }
   for (const l of loose) if (l.size > 1) put([l.at[0], 0, l.at[2]], min(1, Math.max(0.62, l.size * 0.5)), 0, l.at[1] > 0.3 ? 2.1 : 1.25);
+  // A door that somebody has to do with, or what they point at, belongs in the picture.
+  if (who.length && f.frame !== "close") for (const b of bits) { if (b.kind === "door") put(b.at, 0.42, tall ? 0.7 : 0.4, 2.0); if (b.kind === "crate" || b.kind === "stand") put(b.at, 0.36, 0.35, 1.35); }
   if (f.frame === "wide" && who.length === 1) pts.push([who[0].at[0] - 1.0, 0, 0], [who[0].at[0] + 1.0, 2.1, 0]);
   if (!pts.length) pts.push([-2.2, 0, 0], [2.2, 2.7, 0]);
   return pts;
@@ -62,7 +67,7 @@ export function camOf(s: Play, time: number, aspect: number): Cam {
   if (!f) return { target: [0, 1, 0], dist: 9, el: 0.15, az: 0, shift: [0, 0], aspect };
   const lead = s.cuts[beganAt(s, i).first], c0 = s.cuts[i], going = lead.acts.some((a) => ["walk", "run", "chase", "sneak", "march"].includes(a.does) && !(a.does === "walk" && a.to)), settle = lead.acts.some((a) => a.does === "enter" || a.does === "walk") && !going;
   // Framed on where people will be; somebody on the move is followed.
-  const when = going ? time : settle ? Math.max(from + 1.2, from + d * 0.8) : from + min(0.8, d * 0.5), here = castAt(s, min(when, endOf(s, i) - 0.02)), away0 = f.frame !== "wide" && (lead.acts.some((a) => a.does === "leave")), sky = lead.acts.some((a) => a.does === "fly"), pts = boxOf(f, away0 || sky ? castAt(s, from).actors : here.actors, sky || c0.rain ? [] : here.loose, tall);
+  const when = going ? time : settle ? Math.max(from + 1.2, from + d * 0.8) : from + min(0.8, d * 0.5), here = castAt(s, min(when, endOf(s, i) - 0.02)), away0 = f.frame !== "wide" && (lead.acts.some((a) => a.does === "leave")), sky = lead.acts.some((a) => a.does === "fly"), pts = boxOf(f, away0 || sky ? castAt(s, from).actors : here.actors, sky || c0.rain ? [] : here.loose, tall, lead.giant || c0.rain ? [] : here.bits.filter((b) => b.kind !== "door" || lead.acts.some((a) => a.near === "door" || a.does === "peel")));
   // Somebody who bends or kneels stays in the picture from first to last.
   if (!going && !settle && !away0 && !sky && f.frame !== "thing") for (const x of [0.05, 0.95]) pts.push(...boxOf(f, castAt(s, from + d * x).actors, [], tall));
   const lo = [0, 1, 2].map((k) => min(...pts.map((p) => p[k]))), hi = [0, 1, 2].map((k) => max(...pts.map((p) => p[k])));

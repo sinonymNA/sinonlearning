@@ -60,7 +60,7 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
       </Section>
       <Section title="The place">
         <SelectField label="Where" value={scene.place} options={named(places)} onChange={(place) => set({ place })} />
-        <SelectField label="How it is built" value={scene.build} options={named(builds, { mesoamerican: "Aztec and Maya", islamic: "Middle Eastern" })} onChange={(build) => set({ build })} />
+        <SelectField label="How it is built" value={scene.build} options={named(builds, { mesoamerican: "Aztec and Maya", islamic: "Middle Eastern", city: "American city, 1890 to 1945" })} onChange={(build) => set({ build })} />
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Time of day" value={scene.hour} options={named(hours)} onChange={(hour) => set({ hour })} />
           <SelectField label="Weather" value={scene.sky} options={named(skies)} onChange={(sky) => set({ sky })} />
@@ -80,7 +80,7 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
             <div className="grid grid-cols-2 gap-2">
               <ColorField label="Top" value={p.top} fallback={p.top} onChange={(top) => top && dress(i, { top }, "top")} />
               <ColorField label="Trousers" value={p.bottom} fallback={p.bottom} onChange={(bottom) => bottom && dress(i, { bottom }, "bottom")} />
-              <SelectField label="Hat" value={p.hat} options={named(hats, { none: "No hat", cone: "Cone hat", skull: "Skullcap", hard: "Hard hat", top: "Top hat", official: "Official’s hat" })} onChange={(hat) => dress(i, { hat }, "hat")} />
+              <SelectField label="Hat" value={p.hat} options={named(hats, { none: "No hat", cone: "Cone hat", skull: "Skullcap", hard: "Hard hat", police: "Police cap", steel: "Steel helmet", beanie: "Knitted hat", top: "Top hat", official: "Official’s hat" })} onChange={(hat) => dress(i, { hat }, "hat")} />
               <SelectField label="Hair" value={p.cut} options={named(hairs, { queue: "Long braid" })} onChange={(cut) => dress(i, { cut }, "cut")} />
             </div>
             <div role="group" aria-label={`Skin of ${p.name}`} className="flex gap-1.5">{SKIN.map((c: string, n: number) => <button key={c} type="button" aria-label={`Skin ${n + 1}`} aria-pressed={p.skin === n} onClick={() => dress(i, { skin: n }, "skin")} className={`size-7 cursor-pointer rounded-full border-[3px] ${p.skin === n ? "border-[var(--act)]" : "border-transparent"}`} style={{ backgroundColor: c }} />)}</div>

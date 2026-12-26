@@ -14,7 +14,7 @@ export type Actor = { name: string; look: Player; at: V3; turn: number; pose: Po
 // How far a body is from its right shape in a film told loudly, and what comes out of it.
 export type Fun = { sx: number; sy: number; head: number; eyes: number; steam?: number; tears?: number };
 export type Extra = { at: V3; turn: number; size: number; look: Player; arms: 0 | 1; hop: number };
-export type Bit = { kind: "chair" | "desk" | "loom" | "bench" | "block" | "crate"; at: V3; turn: number };
+export type Bit = { kind: "chair" | "desk" | "loom" | "bench" | "block" | "crate" | "door" | "stand"; at: V3; turn: number; open?: number; taped?: boolean };
 export type Lone = { thing: string; at: V3; turn: number; size: number; tilt: number };
 export type Cast = { actors: Actor[]; extras: Extra[]; bits: Bit[]; loose: Lone[]; shot: number; since: number };
 
@@ -54,12 +54,24 @@ const usual: Partial<Record<Deed, string>> = { write: "pen", read: "letter", ham
 const huge: Record<string, number> = { stone: 1.05, car: 2.3, truck: 2.6, horse: 1.9, camel: 1.9, wagon: 2.2, train: 2.8, cannon: 1.5, ship: 2.4, sailship: 2.4, junk: 2.4, steamship: 2.6, chest: 0.9, barrel: 0.8, house: 2.2, shop: 2.2, factory: 2.6, bank: 2.4, castle: 2.6, gas: 1.2 };
 // Too small for two arms, and in front of the face it would hide it.
 const slight = new Set<string>(tools.filter((x) => !["cloth", "bag", "stone", "basket", "laptop", "rope", "brick", "picture"].includes(x)));
-const empty = new Set<Deed>(["grab", "shake", "push", "cheer", "sleep", "fall", "kneel", "weave", "count", "fight", "hide", "cry", "laugh", "jump", "dance", "gasp", "tremble", "fly", "spin", "grow", "shrink", "flat"]);
-export const handOf = (a: Act1): string | undefined => (empty.has(a.does) ? (a.does === "fight" ? a.thing : undefined) : a.does === "write" ? "pen" : a.does === "hammer" ? "hammer" : a.thing ?? usual[a.does]);
+const empty = new Set<Deed>(["open", "shut", "tape", "surrender", "grab", "shake", "push", "cheer", "sleep", "fall", "kneel", "weave", "count", "fight", "cry", "laugh", "jump", "dance", "gasp", "tremble", "fly", "spin", "grow", "shrink", "flat"]);
+export const handOf = (a: Act1): string | undefined => (empty.has(a.does) ? (a.does === "fight" ? a.thing : undefined) : a.does === "phone" ? (a.thing === "phone" ? "phone" : "telephone") : a.does === "peel" ? "tape" : a.does === "hide" ? a.thing : a.does === "write" ? "pen" : a.does === "hammer" ? "hammer" : a.thing ?? usual[a.does]);
 const inside = new Set<PlaceId>(["palace", "home", "school", "office", "shop", "factory", "bank", "prison", "court", "temple"]);
 export const indoors = (p: PlaceId) => inside.has(p);
 
 export const LAND = 0.42, POP = 0.38; // when the enormous thing arrives, and when the eyes jump out
+
+// The door of a scene: where it is, how far open it stands and whether there is tape on the latch. It is there in
+// every shot with somebody in it, so that a cut never takes it away.
+const doorish = (a: Act1) => a.does === "open" || a.does === "shut" || a.does === "tape" || (a.does === "peel" && a.thing !== "letter") || a.thing === "door" || a.near === "door";
+const doors = new WeakMap<Play, boolean>();
+export const hasDoor = (s: Play): boolean => { let v = doors.get(s); if (v === undefined) doors.set(s, (v = s.cuts.some((c) => !c.carry && c.acts.some(doorish)))); return v; };
+export function doorAt(s: Play, i: number, since: number): { open: number; taped: boolean } {
+  const all = s.cuts.map((c, k) => ({ k, a: c.carry ? undefined : c.acts.find((x) => ["open", "shut", "tape", "peel"].includes(x.does)) })), firstTape = all.find((x) => x.a?.does === "tape" || x.a?.does === "peel")?.a?.does, u = ease((since - 0.25) / 0.45);
+  let open = 0, taped = firstTape ? firstTape === "peel" : /\b(taped?|tapes|latch)\b/i.test(`${s.narrationText} ${s.cuts.map((c) => c.line).join(" ")}`);
+  for (const { k, a } of all) { if (!a || k > i) continue; const w = k < i ? 1 : u; if (a.does === "open") open += (1 - open) * w; if (a.does === "shut") { if (k === i && !open) open = 1; open *= 1 - w; } if (a.does === "tape" && w > 0.5) taped = true; if (a.does === "peel" && w > 0.5) taped = false; }
+  return { open, taped };
+}
 
 type Mark = { x: number; z: number };
 // The places people take in one shot. They keep to the side they first came
@@ -78,11 +90,13 @@ export function castAt(s: Play, time: number): Cast {
   const t = max(0, time), i = shotAt(s, t), shot: PlayShot | undefined = s.cuts[i];
   if (!shot) return { actors: [], extras: [], bits: [], loose: [], shot: 0, since: 0 };
   const { first, at } = beganAt(s, i), lead = s.cuts[first], since = t - at, marks = marksOf(s, first), bits: Bit[] = [], actors: Actor[] = [], loose: Lone[] = [];
+  const door = hasDoor(s) && lead.acts.length > 0 && !lead.giant, doorX = max(0, ...[...marks.values()].map((m) => m.x)) + 1.0, spot: Mark = { x: doorX, z: -0.22 };
+  if (door) { const d = doorAt(s, first, since); bits.push({ kind: "door", at: [spot.x, 0, spot.z], turn: -0.34, open: d.open, taped: d.taped }); }
   let end = first; while (s.cuts[end + 1]?.carry) end++;
   const lasts = max(0.6, endOf(s, end) - at);
   for (const a of lead.acts) {
     const look = s.cast.find((p) => p.name === a.who), m = marks.get(a.who); if (!look || !m || actors.some((x) => x.name === a.who)) continue;
-    const seed = hash(a.who) % 97, side = m.x < -0.01 || (abs(m.x) < 0.01 && seed % 2) ? -1 : 1, to = a.to ? marks.get(a.to) : undefined, other = to ?? [...marks.entries()].find(([n]) => n !== a.who)?.[1], b = since + (seed % 10) * 0.012;
+    const seed = hash(a.who) % 97, side = door && abs(m.x) < 0.01 ? -1 : m.x < -0.01 || (abs(m.x) < 0.01 && seed % 2) ? -1 : 1, to = a.to ? marks.get(a.to) : undefined, other = to ?? [...marks.entries()].find(([n]) => n !== a.who)?.[1], b = since + (seed % 10) * 0.012;
     let { x } = m; const { z } = m; let turn: number, moving = false;
     const toward = (q: Mark, face: number) => { const full = atan2(q.x - x, q.z - z); return full * face; };
     if (travels.has(a.does)) {
@@ -99,12 +113,16 @@ export function castAt(s: Play, time: number): Cast {
       if (hunter && a.does === "stand") { x = m.x + 3.6 * (b - lasts / 2) * 0.72 + 0.35; turn = 1.25; moving = true; }
       else turn = touching.has(a.does) && to ? toward(to, 0.86) : other ? toward(other, a.does === "stand" ? 0.6 : a.does === "gasp" || a.does === "show" ? 0.32 : 0.66) : ((seed % 5) - 2) * 0.09;
     }
+    // What it is about stands beside whoever has to do with it, and is looked at.
+    if (door && doorish(a) && !travels.has(a.does)) turn = 0.95;
+    else if (a.near && a.near !== "door") { const way = door ? -1 : m.x > 0.01 ? 1 : m.x < -0.01 ? -1 : a.does === "enter" || a.does === "walk" ? -side : 1, wide = huge[a.near], q: Mark = { x: m.x + way * (wide ? 0.75 + wide * 0.5 : 0.92), z: z - (wide ? 0.55 : 0.1) }; if (!travels.has(a.does)) turn = a.does === "point" || a.does === "look" || a.does === "gasp" ? way * 0.9 : way * 0.3;
+      if (wide) loose.push({ thing: a.near, at: [q.x, 0, q.z], turn: way * -0.3, size: wide, tilt: 0 }); else if (a.near === "sign") loose.push({ thing: "sign", at: [q.x, 0.12, q.z - 0.15], turn: 0, size: 1.0, tilt: 0 }); else if (a.near === "microphone") { bits.push({ kind: "stand", at: [q.x, 0, q.z], turn: 0 }); loose.push({ thing: "microphone", at: [q.x, 0.74, q.z], turn: 0, size: 1.5, tilt: 0 }); } else { bits.push({ kind: "crate", at: [q.x, 0, q.z], turn: 0.2 }); loose.push({ thing: a.near, at: [q.x, 0.55, q.z], turn: -way * 0.35, size: 0.7, tilt: 0 }); } }
     if (a.does === "read" || a.does === "write" || a.does === "count" || a.does === "weave") turn *= 0.5;
-    const does: Deed = moving && a.does === "stand" ? "run" : a.does, sits = seated.includes(does) && !moving, great = !!a.thing && a.thing in huge && does !== "throw" && does !== "drop", held = great ? undefined : handOf(a);
+    const does: Deed = moving && a.does === "stand" ? "run" : a.does, sits = seated.includes(does) && !moving, great = !!a.thing && a.thing in huge && does !== "throw" && does !== "drop", held0 = great ? undefined : handOf(a), held = held0 === "door" ? undefined : held0;
     // Stone money, a car or a horse: it stands on the ground in front of whoever has to do with it.
     if (great) { const rolls = does === "push" || does === "carry" || does === "grab", way = to ? Math.sign(to.x - x) || 1 : 1, go = rolls ? 0.22 * b : 0; if (rolls) { x += way * go; turn = way * 1.2; } else turn = way * 0.75; const wide = huge[a.thing!]; loose.push({ thing: a.thing!, at: [x + way * ((rolls ? 0.95 : 1.15) + (wide - 1.05) * 0.5), 0, z + (rolls ? 0.1 : -0.25) - (wide - 1.05) * 0.5], turn: way * (rolls ? 0.35 : 0.2), size: wide, tilt: 0 }); }
     // It leaves the hand when it is given, thrown or dropped.
-    const gone = (does === "throw" && b > 0.56) || (does === "drop" && b > 0.1) || ((does === "give" || does === "trade") && !!to && b > 1.15), p = poseFor(great && does === "carry" ? "push" : does === "carry" && held && slight.has(held) ? "show" : does, b, seed, !!held && !gone, moving);
+    const early = does === "peel" && b < 0.45, gone = early || (does === "throw" && b > 0.56) || (does === "drop" && b > 0.1) || ((does === "give" || does === "trade") && !!to && b > 1.15), p = poseFor(great && does === "carry" ? "push" : does === "carry" && held && slight.has(held) ? "show" : does, b, seed, !!held && !gone, moving);
     // Held out to whoever is to see it, and not in front of a face.
     if (does === "show" && to && held) { const r = ease(b / 0.4); p.r = [0.06 + 1.08 * r, 0.05, 0.28 + 0.4 * r]; }
     // The one it is given to takes it.
@@ -146,14 +164,14 @@ export function castAt(s: Play, time: number): Cast {
 }
 
 const pale = ["#8C9BB0", "#B08D7A", "#8FA58B", "#A79AB8", "#B7A98A", "#7F96A3"], coats = [0, 1, 2, 3, 4, 5, 6, 7];
-const caps: Record<Play["build"], HatId[]> = { chinese: ["cone", "skull", "none"], japanese: ["cone", "none", "none"], indian: ["turban", "none", "scarf"], islamic: ["turban", "scarf", "none"], african: ["none", "scarf", "none"], pacific: ["none", "none", "straw"], roman: ["none", "none"], medieval: ["scarf", "cap", "none"], european: ["cap", "bowler", "none", "scarf"], american: ["cap", "bowler", "none"], mesoamerican: ["none", "none"], modern: ["none", "none", "cap"] };
-const skinOf: Record<Play["build"], [number, number]> = { chinese: [1, 3], japanese: [1, 3], indian: [3, 5], islamic: [2, 4], african: [5, 7], pacific: [3, 5], roman: [1, 3], medieval: [0, 1], european: [0, 1], american: [0, 6], mesoamerican: [3, 4], modern: [0, 7] };
+const caps: Record<Play["build"], HatId[]> = { chinese: ["cone", "skull", "none"], japanese: ["cone", "none", "none"], indian: ["turban", "none", "scarf"], islamic: ["turban", "scarf", "none"], african: ["none", "scarf", "none"], pacific: ["none", "none", "straw"], roman: ["none", "none"], medieval: ["scarf", "cap", "none"], european: ["cap", "bowler", "none", "scarf"], american: ["cap", "bowler", "none"], mesoamerican: ["none", "none"], modern: ["none", "none", "cap"], city: ["cap", "bowler", "none", "none"] };
+const skinOf: Record<Play["build"], [number, number]> = { chinese: [1, 3], japanese: [1, 3], indian: [3, 5], islamic: [2, 4], african: [5, 7], pacific: [3, 5], roman: [1, 3], medieval: [0, 1], european: [0, 1], american: [0, 6], city: [0, 6], mesoamerican: [3, 4], modern: [0, 7] };
 // People further back. They are few shapes, drawn many times.
 export function crowdOf(s: Play, t: number, lead: PlayShot): Extra[] {
   const loud = lead.acts.some((a) => a.does === "cheer" || a.does === "shout") || /\b(crowd|everyone|everybody|people|town)\b.*\b(cheer|shout|protest|celebrat|clap|scream)/i.test(lead.line), list: Extra[] = [];
   for (let k = 0; k < s.crowd; k++) {
     const r = (n: number) => (hash(`${s.seed}:${k}:${n}`) % 1000) / 1000, side = k % 2 ? 1 : -1, x = side * (lead.acts.length ? 1.75 + r(1) * 2.1 : 0.15 + r(1) * 1.7), z = lead.acts.length ? -1.7 - r(2) * 2.4 : -0.2 - r(2) * 2.2, [lo, hi] = skinOf[s.build], arms = loud ? 1 : 0;
-    list.push({ at: [x + (loud ? 0 : 0.12 * sin(t * 0.7 + k)), 0, z], turn: atan2(-x, 3.4) * 0.8 + 0.2 * sin(t * 0.9 + k * 2), size: 0.9 + 0.14 * r(3), arms, hop: loud ? abs(sin(t * 6 + k)) * 0.12 : 0, look: { name: "", about: "", joke: "", skin: lo + Math.floor(r(4) * (hi - lo + 0.99)), hair: lo >= 1 && s.build !== "modern" ? "#231A17" : ["#231A17", "#5E3B22", "#8A5A2C"][k % 3], cut: k % 3 === 1 ? "long" : lo >= 5 ? "curly" : "short", hat: caps[s.build][k % caps[s.build].length], hatColor: ["#3A3F4A", "#D9BE77", "#7A4B3A"][k % 3], top: pale[coats[k % 6] % pale.length], bottom: "#4A4650", robe: s.build !== "modern" && s.build !== "american" && k % 2 === 0, beard: false, glasses: false, apron: false, size: 1 } });
+    list.push({ at: [x + (loud ? 0 : 0.12 * sin(t * 0.7 + k)), 0, z], turn: atan2(-x, 3.4) * 0.8 + 0.2 * sin(t * 0.9 + k * 2), size: 0.9 + 0.14 * r(3), arms, hop: loud ? abs(sin(t * 6 + k)) * 0.12 : 0, look: { name: "", about: "", joke: "", skin: lo + Math.floor(r(4) * (hi - lo + 0.99)), hair: lo >= 1 && s.build !== "modern" ? "#231A17" : ["#231A17", "#5E3B22", "#8A5A2C"][k % 3], cut: k % 3 === 1 ? "long" : lo >= 5 ? "curly" : "short", hat: caps[s.build][k % caps[s.build].length], hatColor: ["#3A3F4A", "#D9BE77", "#7A4B3A"][k % 3], top: pale[coats[k % 6] % pale.length], bottom: "#4A4650", robe: s.build !== "modern" && s.build !== "american" && s.build !== "city" && k % 2 === 0, beard: false, glasses: false, apron: false, suit: false, badge: false, size: 1 } });
   }
   return list;
 }

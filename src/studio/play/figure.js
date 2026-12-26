@@ -14,11 +14,17 @@ const ball = (b, color, m, a = 14, c = 10) => b.geometry(new THREE.SphereGeometr
 const tube = (b, color, top, low, h, m, around = 18) => b.geometry(new THREE.CylinderGeometry(top, low, h, around), color, m);
 
 const HIP = 0.62, SHOULDER = 0.44, NECK = 0.55, THIGH = 0.3, UPPER = 0.24;
-const torso = (p) => keep(`t:${p.top}:${p.bottom}:${p.robe}:${p.apron}:${p.cut === "long"}`, () => {
+const torso = (p) => keep(`t:${p.top}:${p.bottom}:${p.robe}:${p.apron}:${p.suit}:${p.badge}:${p.name.length % 4}`, () => {
   const b = new Bench(), trim = tint(p.top, p.top < "#555555" ? 0.35 : -0.28);
   block(b, p.top, 0.45, 0.55, 0.28, move(0, 0.29, 0), 0.09);
   if (p.robe) { block(b, trim, 0.47, 0.09, 0.3, move(0, 0.12, 0), 0.035); for (const s of [-1, 1]) block(b, trim, 0.055, 0.32, 0.03, move(s * 0.055, 0.4, 0.138, 1, 1, 1, 0, 0, s * -0.34), 0.012); }
+  else if (p.suit) { // a shirt and a tie between two lapels
+    const lapel = tint(p.top, p.top < "#555555" ? 0.16 : -0.2), tie = ["#A8322E", "#2F5C9E", "#3E7A56", "#C79A35"][p.name.length % 4];
+    b.geometry(new THREE.ShapeGeometry(new THREE.Shape([[-0.1, 0.56], [0.1, 0.56], [0, 0.22]].map(([x, y]) => new THREE.Vector2(x, y)))), "#F4F2EA", move(0, 0, 0.1425)); block(b, tie, 0.05, 0.045, 0.02, move(0, 0.515, 0.15), 0.01); block(b, tie, 0.048, 0.24, 0.014, move(0, 0.38, 0.147), 0.006);
+    for (const s of [-1, 1]) { block(b, lapel, 0.062, 0.36, 0.03, move(s * 0.072, 0.395, 0.147, 1, 1, 1, 0, 0, s * -0.29), 0.012); block(b, "#F4F2EA", 0.075, 0.04, 0.05, move(s * 0.05, 0.55, 0.12, 1, 1, 1, 0, 0, s * 0.5), 0.012); } for (const y of [0.17, 0.07]) ball(b, lapel, move(0, y, 0.143, 0.016, 0.016, 0.009), 8, 6); block(b, "#F4F2EA", 0.07, 0.03, 0.012, move(0.13, 0.4, 0.143), 0.004);
+  }
   else { block(b, tint(p.bottom, -0.2), 0.455, 0.07, 0.285, move(0, 0.035, 0), 0.03); block(b, "#E7C15A", 0.07, 0.055, 0.02, move(0, 0.035, 0.145), 0.01); for (const s of [-1, 1]) block(b, tint(p.top, 0.42), 0.11, 0.045, 0.05, move(s * 0.06, 0.545, 0.115, 1, 1, 1, 0, 0, s * 0.5), 0.015); for (let i = 0; i < 3; i++) ball(b, trim, move(0, 0.44 - i * 0.12, 0.142, 0.014, 0.014, 0.008), 8, 6); }
+  if (p.badge) { block(b, "#22283A", 0.045, 0.24, 0.016, move(0, 0.4, 0.145), 0.006); b.geometry(new THREE.CylinderGeometry(0.036, 0.036, 0.016, 6), "#EDB92E", move(0.125, 0.41, 0.146, 1, 1, 1, Math.PI / 2)); for (const s of [-1, 1]) block(b, trim, 0.1, 0.085, 0.012, move(s * 0.125, 0.33, 0.142), 0.01); }
   if (p.apron) { block(b, "#EFE6D2", 0.34, 0.5, 0.03, move(0, 0.2, 0.145), 0.012); }
   return b.done();
 });
@@ -43,9 +49,12 @@ function wearHat(b, id, color) {
   else if (id === "tricorn") { const g = new THREE.CylinderGeometry(0.4, 0.3, 0.1, 3); b.geometry(g, color, move(0, 0.48, 0, 1, 1, 0.92, 0, Math.PI)); b.geometry(new THREE.SphereGeometry(0.2, 18, 8, 0, TAU, 0, Math.PI / 2), color, move(0, 0.48, 0)); }
   else if (id === "hard") { b.geometry(new THREE.SphereGeometry(0.27, 22, 10, 0, TAU, 0, Math.PI / 2), color, move(0, 0.4, 0, 1, 0.8, 1)); tube(b, color, 0.31, 0.31, 0.025, move(0, 0.405, 0.03), 24); block(b, light, 0.06, 0.06, 0.44, move(0, 0.6, 0), 0.02); ball(b, "#FFF3C4", move(0, 0.52, 0.245, 0.055, 0.055, 0.03)); }
   else if (id === "chef") { tube(b, "#F6F3EA", 0.2, 0.2, 0.16, move(0, 0.5, 0)); for (let i = 0; i < 6; i++) ball(b, "#F6F3EA", move(Math.cos(i * 1.047) * 0.13, 0.65, Math.sin(i * 1.047) * 0.13, 0.13, 0.11, 0.13)); }
+  else if (id === "police") { tube(b, color, 0.27, 0.235, 0.09, move(0, 0.535, -0.01, 1, 1, 1, 0.06), 26); tube(b, tint(color, 0.12), 0.255, 0.27, 0.025, move(0, 0.59, -0.012, 1, 1, 1, 0.06), 26); tube(b, "#14161D", 0.24, 0.245, 0.07, move(0, 0.465, 0), 26); block(b, "#14161D", 0.34, 0.025, 0.17, move(0, 0.43, 0.27, 1, 1, 1, 0.28), 0.012); b.geometry(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 6), "#EDB92E", move(0, 0.52, 0.255, 1, 1, 1, Math.PI / 2 - 0.1)); }
+  else if (id === "steel") { b.geometry(new THREE.SphereGeometry(0.285, 24, 12, 0, TAU, 0, Math.PI / 2), color, move(0, 0.36, 0, 1, 0.94, 1)); tube(b, dark, 0.29, 0.315, 0.04, move(0, 0.365, 0), 26); }
+  else if (id === "beanie") { b.geometry(new THREE.SphereGeometry(0.258, 22, 12, 0, TAU, 0, Math.PI / 2), color, move(0, 0.38, -0.005, 1, 1.02, 1)); tube(b, light, 0.264, 0.264, 0.085, move(0, 0.41, -0.005), 24); }
   else if (id === "cap") { b.geometry(new THREE.SphereGeometry(0.255, 22, 9, 0, TAU, 0, Math.PI / 2), color, move(0, 0.38, 0, 1, 0.66, 1)); block(b, dark, 0.34, 0.03, 0.18, move(0, 0.395, 0.27, 1, 1, 1, 0.12), 0.014); }
 }
-const covered = new Set(["cap", "bowler", "helmet", "turban", "skull", "scarf", "hard", "chef", "official", "straw", "cone", "top", "tricorn"]);
+const covered = new Set(["police", "steel", "beanie", "cap", "bowler", "helmet", "turban", "skull", "scarf", "hard", "chef", "official", "straw", "cone", "top", "tricorn"]);
 const head = (p) => keep(`d:${p.skin}:${p.hair}:${p.cut}:${p.hat}:${p.hatColor}:${p.beard}:${p.glasses}`, () => {
   const b = new Bench(), s = SKIN[p.skin], low = covered.has(p.hat);
   tube(b, tint(s, -0.12), 0.085, 0.09, 0.12, move(0, 0, 0));
@@ -53,7 +62,8 @@ const head = (p) => keep(`d:${p.skin}:${p.hair}:${p.cut}:${p.hat}:${p.hatColor}:
   for (const x of [-1, 1]) ball(b, s, move(x * 0.235, 0.23, 0, 0.04, 0.06, 0.045), 10, 8);
   ball(b, tint(s, -0.13), move(0, 0.205, 0.222, 0.036, 0.032, 0.034), 12, 8);
   if (p.cut !== "bald") {
-    if (p.cut === "curly") { for (let i = 0; i < (low ? 9 : 22); i++) { const a = i * 2.4, r = low ? 0.215 : Math.sqrt((i + 0.5) / 22) * 0.235, y = low ? 0.33 : 0.47 - r * r * 1.2, z = Math.sin(a) * r - 0.025; if (z > 0.14 && y < 0.42) continue; ball(b, p.hair, move(Math.cos(a) * r, y, z, 0.075), 10, 8); } }
+    if (p.cut === "curly" && low) { block(b, p.hair, 0.482, 0.24, 0.13, move(0, 0.33, -0.165), 0.055); for (const x of [-1, 1]) block(b, p.hair, 0.045, 0.13, 0.24, move(x * 0.226, 0.365, -0.05), 0.02); }
+    else if (p.cut === "curly") { for (let i = 0; i < 22; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 22) * 0.235, y = 0.47 - r * r * 1.2, z = Math.sin(a) * r - 0.025; if (z > 0.14 && y < 0.42) continue; ball(b, p.hair, move(Math.cos(a) * r, y, z, 0.075), 10, 8); } }
     else {
       if (!low) { block(b, p.hair, 0.49, 0.15, 0.45, move(0, 0.435, -0.012), 0.07); block(b, p.hair, 0.3, 0.085, 0.08, move(-0.07, 0.4, 0.2, 1, 1, 1, 0, 0, 0.1), 0.035); }
       block(b, p.hair, 0.485, p.cut === "queue" ? 0.2 : 0.27, 0.13, move(0, 0.32, -0.165), 0.06);
@@ -88,7 +98,7 @@ const face = (p, mood, mouth, blink) => keep(`f:${mood}:${mouth}:${blink}:${p.ha
 });
 
 // Things made for a hand. Long ones stand along +y with the grip at 0.
-const long = new Set(["pen", "hammer", "hoe", "broom", "sword", "torch", "flag", "sign", "lantern", "musket", "stick", "flower", "microphone"]), wood = "#8A5A35", iron = "#8D97A3";
+const long = new Set(["flashlight", "pen", "hammer", "hoe", "broom", "sword", "torch", "flag", "sign", "lantern", "musket", "stick", "flower", "microphone"]), wood = "#8A5A35", iron = "#8D97A3";
 const tool = (id) => keep(`tool:${id}`, () => {
   const b = new Bench();
   switch (id) {
@@ -119,6 +129,11 @@ const tool = (id) => keep(`tool:${id}`, () => {
     case "stick": tube(b, wood, 0.018, 0.022, 0.8, move(0, 0.16, 0), 10); ball(b, "#A8733F", move(0, 0.57, 0, 0.035)); break;
     case "microphone": tube(b, "#2B2F38", 0.024, 0.018, 0.2, move(0, 0, 0), 12); ball(b, "#9AA3AD", move(0, 0.14, 0, 0.05)); break;
     case "camera": block(b, "#2F343D", 0.24, 0.16, 0.1, move(0, 0, 0), 0.02); tube(b, "#4B525D", 0.055, 0.055, 0.08, move(0, 0, 0.08, 1, 1, 1, Math.PI / 2), 18); tube(b, "#8EC3DD", 0.04, 0.04, 0.01, move(0, 0, 0.122, 1, 1, 1, Math.PI / 2), 18); block(b, "#E9E4D8", 0.07, 0.035, 0.05, move(-0.05, 0.09, 0), 0.008); break;
+    case "tape": { const g = new THREE.LatheGeometry([[0.085, -0.045], [0.145, -0.045], [0.145, 0.045], [0.085, 0.045], [0.085, -0.045]].map(([x, y]) => new THREE.Vector2(x, y)), 32); b.geometry(g, "#B9C0C8", move(0, 0.06, 0, 1, 1, 1, Math.PI / 2)); const c = new THREE.LatheGeometry([[0.075, -0.047], [0.092, -0.047], [0.092, 0.047], [0.075, 0.047], [0.075, -0.047]].map(([x, y]) => new THREE.Vector2(x, y)), 28); b.geometry(c, "#C9A06A", move(0, 0.06, 0, 1, 1, 1, Math.PI / 2)); block(b, "#C9D0D8", 0.13, 0.012, 0.088, move(0.05, -0.088, 0, 1, 1, 1, 0, 0, 0.12), 0.003); break; }
+    case "telephone": block(b, "#23262E", 0.05, 0.25, 0.055, move(-0.03, 0.02, 0), 0.022); for (const y of [0.13, -0.09]) tube(b, "#23262E", 0.05, 0.042, 0.055, move(0.005, y, 0, 1, 1, 1, 0, 0, -Math.PI / 2), 16); for (let i = 0; i < 7; i++) b.geometry(new THREE.TorusGeometry(0.016, 0.006, 6, 10), "#3A3F4A", move(-0.02 - i * 0.004, -0.16 - i * 0.024, 0, 1, 1, 1, Math.PI / 2 + 0.3)); break;
+    case "recorder": block(b, "#8A939E", 0.52, 0.36, 0.14, move(0, 0.06, 0), 0.02); block(b, "#2F343D", 0.48, 0.32, 0.01, move(0, 0.06, 0.071), 0.006); for (const x of [-0.12, 0.12]) { tube(b, "#D7DEE5", 0.098, 0.098, 0.018, move(x, 0.115, 0.085, 1, 1, 1, Math.PI / 2), 26); tube(b, "#7A4B33", 0.07, 0.07, 0.022, move(x, 0.115, 0.086, 1, 1, 1, Math.PI / 2), 24); tube(b, "#F4F2EA", 0.026, 0.026, 0.026, move(x, 0.115, 0.088, 1, 1, 1, Math.PI / 2), 14); } for (let i = 0; i < 4; i++) block(b, i === 3 ? "#D8432F" : "#E9E4D8", 0.055, 0.035, 0.02, move(-0.12 + i * 0.08, -0.045, 0.08), 0.006); break;
+    case "flashlight": tube(b, "#2F343D", 0.032, 0.03, 0.24, move(0, 0.02, 0), 16); tube(b, "#4B525D", 0.055, 0.034, 0.08, move(0, 0.175, 0), 18); tube(b, "#FFF1B0", 0.048, 0.048, 0.012, move(0, 0.218, 0), 18); block(b, "#D8432F", 0.02, 0.04, 0.012, move(0, 0.06, 0.032), 0.004); break;
+    case "door": block(b, "#5B6470", 1.02, 1.96, 0.08, move(0, 0.98, -0.02), 0.015); block(b, "#33548C", 0.86, 1.86, 0.08, move(0, 0.93, 0.02), 0.015); ball(b, "#E7C15A", move(-0.33, 0.92, 0.09, 0.045)); break;
     case "wheel": b.geometry(new THREE.TorusGeometry(0.13, 0.03, 10, 26), "#6F7783", move(0, 0, 0)); for (let i = 0; i < 3; i++) block(b, "#8D97A3", 0.24, 0.028, 0.025, move(0, 0, 0, 1, 1, 1, 0, 0, i * Math.PI / 3), 0.006); tube(b, "#E7B33C", 0.035, 0.035, 0.05, move(0, 0, 0, 1, 1, 1, Math.PI / 2), 14); for (let i = 0; i < 8; i++) block(b, "#6F7783", 0.045, 0.045, 0.05, move(Math.cos(i * Math.PI / 4) * 0.165, Math.sin(i * Math.PI / 4) * 0.165, 0, 1, 1, 1, 0, 0, i * Math.PI / 4), 0.008); break;
     case "cloth": for (let i = 0; i < 3; i++) block(b, ["#D8543C", "#EFE4CA", "#3E8CC7"][i], 0.34, 0.075, 0.25, move(0, i * 0.078, 0), 0.03); break;
     case "stone": { const g = new THREE.TorusGeometry(0.34, 0.15, 12, 30); b.geometry(g, "#B4AA98", move(0, 0.49, 0, 1, 1, 0.62), 0.6); break; }
@@ -193,16 +208,24 @@ const small = (p, arms) => keep(`x:${p.skin}:${p.hair}:${p.cut}:${p.hat}:${p.hat
 });
 export const passer = (e, out) => out.push([small(e.look, e.arms), to(e.at[0], e.hop, e.at[2]).multiply(ry(e.turn)).multiply(M().makeScale(e.size, e.size, e.size)), 0.1]);
 
+// A way in, in a piece of wall, and the door itself on its hinges. The latch is on the side where people stand.
+const doorway = () => keep("bit:doorway", () => { const b = new Bench(); block(b, "#77818F", 1.7, 2.6, 0.16, move(0, 1.3, -0.1), 0.02); block(b, "#5C6674", 1.74, 0.16, 0.2, move(0, 0.08, -0.09), 0.02); block(b, "#E9E4D8", 1.12, 2.14, 0.1, move(0, 1.07, -0.04), 0.015); block(b, "#F3CF7A", 0.94, 2.04, 0.06, move(0, 1.02, 0.0), 0.004); block(b, "#C99A4E", 0.94, 0.5, 0.062, move(0, 0.25, 0.001), 0.004); block(b, "#77818F", 1.76, 0.1, 0.3, move(0, 2.6, -0.06), 0.02); return b.done(); });
+const leaf = (taped) => keep(`bit:leaf:${taped}`, () => { const b = new Bench(); block(b, "#2F5C9E", 0.92, 2.0, 0.06, move(-0.46, 1.01, 0), 0.012); for (const y of [0.5, 1.5]) block(b, "#3F6FB4", 0.62, 0.66, 0.012, move(-0.46, y, 0.032), 0.01); for (const z of [-1, 1]) { ball(b, "#E7C15A", move(-0.8, 0.98, z * 0.075, 0.045)); tube(b, "#C9A24A", 0.018, 0.018, 0.05, move(-0.8, 0.98, z * 0.045, 1, 1, 1, Math.PI / 2), 10); } block(b, "#C9D0D8", 0.02, 0.2, 0.05, move(-0.918, 1.0, 0), 0.004);
+  if (taped) { block(b, "#EEF1F4", 0.2, 0.13, 0.012, move(-0.84, 1.12, 0.036, 1, 1, 1, 0, 0, 0.06), 0.003); block(b, "#EEF1F4", 0.014, 0.13, 0.085, move(-0.928, 1.115, 0, 1, 1, 1), 0.003); block(b, "#D4DAE0", 0.2, 0.012, 0.014, move(-0.84, 1.075, 0.038, 1, 1, 1, 0, 0, 0.06), 0.002); } return b.done(); });
 const furnish = (kind) => keep(`bit:${kind}`, () => {
   const b = new Bench(), w = "#A26E43", d = "#7C5130";
   if (kind === "chair") { block(b, w, 0.42, 0.06, 0.4, move(0, 0.21, 0), 0.02); block(b, w, 0.42, 0.42, 0.05, move(0, 0.46, -0.2), 0.02); for (const x of [-1, 1]) for (const z of [-1, 1]) block(b, d, 0.05, 0.2, 0.05, move(x * 0.17, 0.1, z * 0.16), 0.01); }
   else if (kind === "desk") { block(b, w, 1.02, 0.06, 0.52, move(0, 0.61, 0), 0.02); for (const x of [-1, 1]) for (const z of [-1, 1]) block(b, d, 0.06, 0.58, 0.06, move(x * 0.45, 0.29, z * 0.2), 0.01); block(b, d, 0.9, 0.12, 0.03, move(0, 0.52, 0.2), 0.01); }
   else if (kind === "loom") { for (const x of [-1, 1]) { block(b, d, 0.07, 1.0, 0.07, move(x * 0.5, 0.5, 0.12), 0.015); block(b, d, 0.07, 0.62, 0.07, move(x * 0.5, 0.31, -0.22), 0.015); } block(b, w, 1.12, 0.08, 0.08, move(0, 0.98, 0.12), 0.02); tube(b, w, 0.05, 0.05, 1.05, move(0, 0.62, -0.22, 1, 1, 1, 0, 0, Math.PI / 2)); for (let i = 0; i < 15; i++) block(b, i % 5 === 2 ? "#C93A32" : "#F1E6CC", 0.035, 0.5, 0.012, move(-0.42 + i * 0.06, 0.79, -0.05, 1, 1, 1, 0.75), 0.004); block(b, "#C93A32", 0.88, 0.02, 0.18, move(0, 0.665, -0.16, 1, 1, 1, 0.1), 0.006); }
   else if (kind === "block") { tube(b, "#8A5A35", 0.2, 0.23, 0.5, move(0, 0.25, 0), 16); block(b, "#5B636E", 0.36, 0.13, 0.19, move(0, 0.565, 0), 0.03); }
+  else if (kind === "stand") { tube(b, "#2F343D", 0.17, 0.19, 0.035, move(0, 0.018, 0), 24); tube(b, "#5B636E", 0.016, 0.018, 0.8, move(0, 0.42, 0), 10); }
   else if (kind === "crate") { block(b, "#B98350", 0.92, 0.55, 0.92, move(0, 0.275, 0), 0.03); for (const y of [0.05, 0.5]) block(b, d, 0.96, 0.07, 0.96, move(0, y, 0), 0.015); }
   return b.done();
 });
-export const bit = (x, out) => out.push([furnish(x.kind), to(...x.at).multiply(ry(x.turn)), 0.4]);
+export const bit = (x, out) => {
+  if (x.kind !== "door") return void out.push([furnish(x.kind), to(...x.at).multiply(ry(x.turn)), 0.4]);
+  const m = to(...x.at).multiply(ry(x.turn)); out.push([doorway(), m, 0.3], [leaf(!!x.taped), m.clone().multiply(to(0.46, 0, 0.06)).multiply(ry(1.75 * (x.open ?? 0))), 0.4]);
+};
 export function lone(x, out) {
   const h = heldShape(x.thing), size = h.size * x.size * (h.table ? 1 : x.thing === "stone" ? 1.3 : x.size > 0.8 && x.thing !== "letter" ? 1.9 : x.size > 0.3 ? 1 : 0.5), lift = h.table || x.thing === "stone" ? 0 : x.tilt && x.thing === "letter" ? 0.01 : h.long && x.thing !== "lantern" && x.thing !== "broom" && x.thing !== "pen" ? 0.12 * size : x.thing === "broom" ? 0.8 * size : x.thing === "lantern" ? 0.4 * size : 0.16 * size;
   out.push([h.shape, to(x.at[0], x.at[1] + lift, x.at[2]).multiply(ry(x.turn)).multiply(rx(x.tilt)).multiply(M().makeScale(size, size, size)), 1]);

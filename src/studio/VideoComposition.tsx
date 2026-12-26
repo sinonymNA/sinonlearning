@@ -137,7 +137,7 @@ export function SceneContent({ scene, previous }: { scene: Scene; previous: Scen
       {scene.type === "econ" && <EconScene scene={scene} previous={previous?.type === "econ" ? previous : null} />}
       {scene.type === "play" && <PlayScene scene={scene} />}
       {scene.type === "tabletop" && <TabletopScene scene={scene} />}
-      {scene.type === "question" && <QuestionScene scene={scene} />}
+      {scene.type === "question" && <QuestionScene scene={scene} previous={previous} />}
       <Layers layers={scene.layers} said={said} />
     </AbsoluteFill>
   );
@@ -205,7 +205,7 @@ export function VideoComposition({ storyboard }: VideoProps) {
             <StyleProvider meta={meta} length={length} story={storyAt(storyboard, i)}>
               <Travel arrive={arrive[i]} leave={leave} length={length} span={span} leaveSpan={stay}>
                 <Freeze frame={length - 1} active={(f) => f >= length}>
-                  <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === scene.type ? before : null} />
+                  <SceneContent scene={scene} previous={arrive[i] === "flow" && before?.type === scene.type ? before : scene.type === "question" && before?.type === "play" ? before : null} />
                 </Freeze>
                 {meta.captions !== "off" && !own && scene.narrationText.trim() && <Captions text={scene.narrationText} seconds={scene.voiceUrl ? scene.voiceSeconds : undefined} speech={scene.speech} style={meta.captions} />}
               </Travel>

@@ -7,19 +7,19 @@ import { thingIds } from "../table/things.ts";
 
 export const places = ["street", "market", "harbor", "ship", "palace", "home", "school", "office", "shop", "factory", "farm", "field", "forest", "desert", "mine", "prison", "court", "temple", "bank", "camp"] as const;
 export type PlaceId = (typeof places)[number];
-export const builds = ["european", "chinese", "japanese", "indian", "islamic", "african", "roman", "medieval", "american", "mesoamerican", "pacific", "modern"] as const;
+export const builds = ["european", "chinese", "japanese", "indian", "islamic", "african", "roman", "medieval", "american", "mesoamerican", "pacific", "modern", "city"] as const;
 export type BuildId = (typeof builds)[number];
 export const hours = ["day", "morning", "evening", "night"] as const;
 export const skies = ["clear", "rain", "snow", "fog"] as const;
 export const moods = ["calm", "happy", "sad", "angry", "scared", "shocked", "sly", "tired"] as const;
 export type Mood = (typeof moods)[number];
-export const deeds = ["stand", "talk", "shout", "whisper", "teach", "point", "show", "give", "take", "read", "write", "think", "shrug", "wave", "bow", "kneel", "sit", "sleep", "eat", "drink", "count", "hammer", "weave", "dig", "sweep", "carry", "push", "grab", "shake", "refuse", "nod", "fall", "walk", "enter", "leave", "run", "chase", "sneak", "hide", "look", "cry", "laugh", "cheer", "jump", "dance", "gasp", "tremble", "stomp", "salute", "march", "throw", "drop", "trade", "fight", "fly", "spin", "grow", "shrink", "flat"] as const;
+export const deeds = ["stand", "talk", "shout", "whisper", "teach", "point", "show", "give", "take", "read", "write", "think", "shrug", "wave", "bow", "kneel", "sit", "sleep", "eat", "drink", "count", "hammer", "weave", "dig", "sweep", "carry", "push", "grab", "shake", "refuse", "nod", "fall", "walk", "enter", "leave", "run", "chase", "sneak", "hide", "look", "cry", "laugh", "cheer", "jump", "dance", "gasp", "tremble", "stomp", "salute", "march", "throw", "drop", "trade", "fight", "fly", "spin", "grow", "shrink", "flat", "open", "shut", "tape", "peel", "phone", "surrender"] as const;
 export type Deed = (typeof deeds)[number];
 export const frames = ["auto", "close", "two", "wide", "low", "high", "top", "over", "thing"] as const;
 export type FrameId = (typeof frames)[number];
-export const tools = ["pen", "hammer", "hoe", "broom", "sword", "lantern", "letter", "flag", "sign", "cloth", "stone", "teacup", "key", "note", "flower", "musket", "picture", "vase", "bottle", "jewel", "hat", "laptop", "basket", "plate", "rope", "brick", "trophy", "stick", "microphone", "camera", "wheel", "fish", "bag", "torch"] as const;
+export const tools = ["pen", "hammer", "hoe", "broom", "sword", "lantern", "letter", "flag", "sign", "cloth", "stone", "teacup", "key", "note", "flower", "musket", "picture", "vase", "bottle", "jewel", "hat", "laptop", "basket", "plate", "rope", "brick", "trophy", "stick", "microphone", "camera", "wheel", "fish", "bag", "torch", "door", "tape", "telephone", "recorder", "flashlight"] as const;
 export const heldIds = [...thingIds, ...tools] as [string, ...string[]];
-export const hats = ["none", "cap", "top", "bowler", "straw", "cone", "turban", "crown", "helmet", "skull", "scarf", "tricorn", "hard", "chef", "official"] as const;
+export const hats = ["none", "cap", "top", "bowler", "straw", "cone", "turban", "crown", "helmet", "skull", "scarf", "tricorn", "hard", "chef", "official", "police", "steel", "beanie"] as const;
 export const cuts = ["short", "long", "bun", "curly", "queue", "bald"] as const;
 export type HatId = (typeof hats)[number];
 
@@ -32,6 +32,7 @@ export const personSchema = z.object({
   hat: z.enum(hats).default("none"), hatColor: color.default("#30353F"),
   top: color.default("#4E7FC4"), bottom: color.default("#3A4152"),
   robe: z.boolean().default(false), beard: z.boolean().default(false), glasses: z.boolean().default(false), apron: z.boolean().default(false),
+  suit: z.boolean().default(false), badge: z.boolean().default(false), // a jacket with a shirt and tie; a badge on the chest
   joke: z.string().max(60).default(""), // what the name card says under the name
   size: z.number().min(0.6).max(1.2).default(1), // a child is 0.72
 });
@@ -41,6 +42,7 @@ export const actSchema = z.object({
   does: z.enum(deeds).default("stand"),
   to: z.string().max(40).optional(), // whom it is done to
   thing: z.enum(heldIds).optional().catch(undefined), // what is in the hand
+  near: z.enum(heldIds).optional().catch(undefined), // what it stands next to, points at or looks into
   mood: z.enum(moods).optional(),
   says: z.string().max(48).optional(), // a speech bubble
 });

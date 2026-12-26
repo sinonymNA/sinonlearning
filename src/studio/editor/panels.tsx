@@ -166,9 +166,9 @@ export async function readScript(text: string): Promise<{ board?: Storyboard; ti
       if (Object.keys(places).length) res = readAnswer(text, { ...world, places });
     }
     if (!res.ok) return { title: "", scenes: [], error: res.error };
-    const { lost } = res;
+    const { lost, missed = [] } = res;
     const { storyboard: board, mended } = res, links = linksOf(board), looks = links.filter((l) => searchIn(l)).length;
-    const word = [links.length > 0 && `${looks ? "Looking for" : "Fetching"} ${links.length} picture${links.length > 1 ? "s" : ""}…`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`, lost.length > 0 && `Movy does not know where ${lost.slice(0, 4).join(", ")}${lost.length > 4 ? ` and ${lost.length - 4} more` : ""} ${lost.length > 1 ? "are, so they are" : "is, so it is"} not on the map. Open that scene to put ${lost.length > 1 ? "them" : "it"} there.`].filter(Boolean).join(" ");
+    const word = [links.length > 0 && `${looks ? "Looking for" : "Fetching"} ${links.length} picture${links.length > 1 ? "s" : ""}…`, mended && `${mended} small mistake${mended > 1 ? "s" : ""} in the chatbot's file ${mended > 1 ? "were" : "was"} put right.`, missed.length > 0 && `Movy could not act out ${missed.length > 1 ? `${missed.length} lines` : "a line"}: “${missed.slice(0, 2).join("”, “")}”${missed.length > 2 ? " and more" : ""}. Click that scene to say it another way.`, lost.length > 0 && `Movy does not know where ${lost.slice(0, 4).join(", ")}${lost.length > 4 ? ` and ${lost.length - 4} more` : ""} ${lost.length > 1 ? "are, so they are" : "is, so it is"} not on the map. Open that scene to put ${lost.length > 1 ? "them" : "it"} there.`].filter(Boolean).join(" ");
     return { board, title: board.meta.title, scenes: board.scenes, word: word || undefined };
   }
   const { title, scenes } = scriptToScenes(text, countryList());

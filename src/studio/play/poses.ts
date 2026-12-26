@@ -67,6 +67,10 @@ export function poseFor(does: Deed, t: number, seed: number, held: boolean, movi
     case "gasp": { const g = spring(t, 14); p.waist = -0.16 * g; p.head = [-0.1 * g, 0, 0]; L([1.2, 0.5, 1.55], g); R([1.2, 0.5, 1.55], g); p.up = 0.07 * max(0, sin(clamp(t / 0.32) * PI)); p.mouth = 2; p.on = -1; break; }
     case "tremble": { const s = 0.02 * sin(t * 46); p.waist = 0.16; p.roll = s; p.head = [0.12, s * 2 + 0.2 * sin(t * 1.8), s * 2]; R([1.15, -0.28, 1.95]); L([1.15, -0.28, 1.95]); break; }
     case "stomp": { const c = (t * 2.3) % 1, k = c < 0.5 ? ease(c / 0.5) : 1 - ease((c - 0.5) / 0.14); p.legR = [0.85 * k, 1.1 * k]; L([0.2, 0.42, 1.2 + 0.1 * sin(t * 20)]); R([0.2, 0.42, 1.2 - 0.1 * sin(t * 20)]); p.waist = 0.15; p.head = [0.1, 0.05 * sin(t * 24), 0]; break; }
+    case "open": case "shut": { const c = ease((t - 0.15) / 0.4); L([1.2 + 0.15 * c, 0.3, 0.35 + 0.5 * c]); R([0.2, 0.2, 0.5]); p.waist = 0.12 - 0.14 * c; p.legL = [0.2, 0.12]; p.legR = [-0.2, 0]; break; }
+    case "tape": case "peel": { const w = sin(t * 7); L([1.18 + 0.05 * w, 0.08, 0.55]); R([1.1 - 0.05 * w, -0.12, 0.8]); p.waist = 0.24 * soft; p.head = [0.14, 0.05 * w, 0]; break; }
+    case "phone": p.mouth = talk(t, seed); R([1.5, 0.34, 2.15]); L([0.4 + 0.2 * sin(t * 4), 0.25, 1.1]); p.head = [0.02, 0.12 * sin(t * 1.7), -0.1]; break;
+    case "surrender": L([2.55 + 0.04 * sin(t * 17), 0.42, 0.55]); R([2.55 - 0.04 * sin(t * 17), 0.42, 0.55]); p.waist = -0.05; p.head = [0, 0.18 * sin(t * 2.2), 0]; break;
     case "salute": R([1.7, 0.55, 2.1], spring(t, 13)); p.waist = -0.06; break;
     case "throw": { const c = clamp(t / 0.75), a = c < 0.55 ? ease(c / 0.55) : 1 - ease((c - 0.55) / 0.2); R([0.9 + 1.9 * a, 0.18, 0.4 + 1.1 * a]); L([1.0 * a, 0.2, 0.4]); p.waist = -0.22 * a + 0.2 * (c > 0.55 ? 1 : 0); p.legL = [0.4, 0.2]; p.legR = [-0.3, 0]; break; }
     case "drop": L([0.8, 0.35, 0.8], spring(t, 12)); R([0.8, 0.35, 0.8], spring(t, 12)); p.head[0] = 0.3; p.mouth = 2; break;
@@ -81,4 +85,4 @@ export function poseFor(does: Deed, t: number, seed: number, held: boolean, movi
   return p;
 }
 // A deed says how somebody feels, unless the script says it.
-export const feels: Partial<Record<Deed, Mood>> = { fly: "shocked", flat: "shocked", shrink: "scared", spin: "happy", grow: "sly", shout: "angry", stomp: "angry", refuse: "angry", grab: "angry", fight: "angry", push: "angry", gasp: "shocked", drop: "shocked", fall: "shocked", tremble: "scared", hide: "scared", cry: "sad", kneel: "sad", sneak: "sly", whisper: "sly", laugh: "happy", cheer: "happy", dance: "happy", jump: "happy", shake: "happy", wave: "happy", drink: "happy", eat: "happy", sleep: "tired" };
+export const feels: Partial<Record<Deed, Mood>> = { surrender: "scared", tape: "sly", fly: "shocked", flat: "shocked", shrink: "scared", spin: "happy", grow: "sly", shout: "angry", stomp: "angry", refuse: "angry", grab: "angry", fight: "angry", push: "angry", gasp: "shocked", drop: "shocked", fall: "shocked", tremble: "scared", hide: "scared", cry: "sad", kneel: "sad", sneak: "sly", whisper: "sly", laugh: "happy", cheer: "happy", dance: "happy", jump: "happy", shake: "happy", wave: "happy", drink: "happy", eat: "happy", sleep: "tired" };

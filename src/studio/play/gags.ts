@@ -51,5 +51,7 @@ export function geese(scenes: { sad: boolean }[], mild: boolean): boolean[] {
   if (scenes.length > 20) { const n = Math.round(scenes.length / 12), size = scenes.length / n; const picks = Array.from({ length: n }, (_, k) => free.findIndex((ok, i) => ok && i >= Math.floor((k + 0.5) * size) && i < Math.floor((k + 1) * size))); return free.map((_, i) => picks.includes(i)); }
   const one = free.map((ok, i) => (ok && i ? i : -1)).filter((i) => i > 0).sort((a, b) => abs(a - mid) - abs(b - mid))[0]; return free.map((_, i) => i === one);
 }
+// A film about real injustice is told straight from first to last, whichever tone was picked: no goose, no steam, no jokes on the name cards.
+export const heavy = /\b(segregat\w*|jim crow|civil rights|lynch\w*|colou?r of (your|his|her|their|people.s) skin|rosa parks|emmett till|martin luther king|bus boycott|apartheid|trail of tears|internment|concentration camps?|holocaust|assassinat\w*|terroris[tm]\w*|9\/11)\b/i;
 // The same film told quietly.
 export const calmed = <T extends { meta: object; scenes: object[] }>(sb: T): T => ({ ...sb, meta: { ...sb.meta, captions: "pop", score: "curious" }, scenes: sb.scenes.map((s) => ("cuts" in s ? { ...s, wild: false, goose: false, cuts: (s.cuts as PlayShot[]).map((c) => ({ ...c, tag: undefined })) } : s)) });

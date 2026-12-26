@@ -1,14 +1,31 @@
 // Stop and think: a question on the board, a clock that runs down, and then
 // the answer.
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import type { SceneOf } from "../schema";
+import { AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig } from "remotion";
+import { useMemo } from "react";
+import type { Scene, SceneOf } from "../schema";
 import { questionTimes } from "../sound";
 import { FLOOR, heading } from "../upright";
-import { ContourBackdrop, displayType, inkOn, Lines, MovingType, progress, smooth, Strip, usePop, useStyle, Vignette } from "./shared";
+import { PlayScene } from "./PlayScene";
+import { ContourBackdrop, displayType, Dressed, inkOn, Lines, MovingType, progress, smooth, Strip, usePop, useStyle, Vignette } from "./shared";
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function QuestionScene({ scene }: { scene: SceneOf<"question"> }) {
+// After an acted scene the question stands in front of its last picture, held still and dimmed, so the story does not stop for a slide.
+const onDark = { ink: "#FFFFFF", muted: "#D9DCE6", contour: "#4A4F63", card: "#FFFFFF", onCard: "#141414", accent: "#FFE14A", onAccent: "#141414", bright: "#FFE14A", world: undefined };
+export function QuestionScene({ scene, previous }: { scene: SceneOf<"question">; previous?: Scene | null }) {
+  const { fps } = useVideoConfig(), before = previous?.type === "play" ? previous : null;
+  const still = useMemo(() => before && { ...before, sign: "", chapter: "", word: undefined, steps: [], cuts: before.cuts.map((c) => ({ ...c, big: "", tag: undefined, acts: c.acts.map((a) => ({ ...a, says: "" })) })) }, [before]);
+  if (!still) return <Asked scene={scene} />;
+  return (
+    <AbsoluteFill>
+      <Freeze frame={Math.max(0, Math.round(still.durationInSeconds * fps) - 3)}><PlayScene scene={still} /></Freeze>
+      <AbsoluteFill style={{ backgroundColor: "#0E1120", opacity: 0.76 }} />
+      <Dressed colors={onDark}><Asked scene={scene} over /></Dressed>
+    </AbsoluteFill>
+  );
+}
+
+function Asked({ scene, over }: { scene: SceneOf<"question">; over?: boolean }) {
   const { t, f } = useStyle();
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
@@ -25,8 +42,8 @@ export function QuestionScene({ scene }: { scene: SceneOf<"question"> }) {
   const bar = tall || square ? 920 : 1560;
   return (
     <AbsoluteFill>
-      <ContourBackdrop />
-      <Vignette />
+      {!over && <ContourBackdrop />}
+      {!over && <Vignette />}
       <AbsoluteFill style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: tall ? 60 : square ? 26 : 44, padding: tall ? `110px 80px ${H - FLOOR}px` : square ? "50px 80px 80px" : "80px 180px 130px" }}>
         <div style={{ display: "flex", flexDirection: side ? "row" : "column", alignItems: side ? "center" : "flex-start", gap: side ? 60 : tall ? 60 : 26, width: bar }}>
           <div style={{ width: side ? 700 : w }}>

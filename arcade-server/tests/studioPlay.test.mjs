@@ -8,7 +8,7 @@ import { camOf, framing, roomOf } from '../../src/studio/play/camera.ts'
 import { playNotes } from '../../src/studio/play/check.ts'
 import { isStoryList, screenplayOf, storyPrompt, storyShapes, reviewPrompt } from '../../src/studio/play/prompt.ts'
 import { builds, deeds, heldIds, places } from '../../src/studio/play/schema.ts'
-import { Company, isScreenplay, readShot } from '../../src/studio/play/script.ts'
+import { Company, isScreenplay, readScreenplay, readShot } from '../../src/studio/play/script.ts'
 import { toned } from '../../src/studio/play/tone.ts'
 import { clockOf, gooseAt, gooseIn } from '../../src/studio/play/gags.ts'
 import { castAt, cutTimes, endOf, headAt, shotAt, solemn } from '../../src/studio/play/stage.ts'
@@ -159,4 +159,59 @@ test('sounds, moments and notes know acted scenes', () => {
 
 test('no film opens on its title any more', () => {
   for (const ex of [promptExample, moneyExample]) assert.notEqual(ex.scenes[0].type, 'title'); assert.match(filmPrompt('x', 4, 'history'), /Never open on a title scene/)
+})
+
+// The first real script of the author that came out as strangers in helmets on a street of the old west.
+const watergate = `TITLE: The Tape That Took Down a President
+
+CAST
+Frank Wills = 24, security guard, blue uniform, black hair, “takes doors very seriously”
+James McCord = 48, burglar, gray suit, brown hair, “should have brought a key”
+Richard Nixon = 61, president, black suit, dark brown hair, “having a difficult week”
+
+PLACE: street outside the Watergate building in Washington DC, United States, 1972, night
+SAY: In this city, a piece of tape helped bring down a president.
+
+* Frank pulls tape from a door
+* Frank investigates the door | close
+* a giant roll of tape falls on Richard
+
+SAY: He figured a worker had left it there, so he removed it.
+
+* Frank points at the latch
+* Frank pulls the door open
+* James tapes the latch
+
+PLACE: office inside the Watergate building in Washington DC, United States, 1972, night
+SAY: So Frank called the police, who caught five burglars inside the headquarters.
+
+* Frank grabs a phone
+* Police officers run in
+* James raises his hands | BIG: 5 BURGLARS
+* Wills points at a microphone`
+
+test('a cast with full names acts when the shots use one of them', () => {
+  const sb = film(watergate), p = plays(sb), cuts = p.flatMap((s) => s.cuts.filter((c) => !c.carry)), did = (line) => cuts.find((c) => c.line.startsWith(line)).acts[0]
+  assert.deepEqual(readScreenplay(watergate).missed, []); assert.ok(cuts.every((c) => c.acts.length))
+  assert.deepEqual(new Set(p.flatMap((s) => s.cast.map((x) => x.name))), new Set(['Frank Wills', 'James McCord', 'Richard Nixon', 'Police Officer', 'Police Officer 2']))
+  assert.equal(did('Frank pulls tape').does, 'peel'); assert.equal(did('James tapes').does, 'tape'); assert.equal(did('Frank pulls the door').does, 'open'); assert.equal(did('James raises').does, 'surrender')
+  assert.equal(did('Frank grabs').thing, 'telephone'); assert.equal(did('Wills points').near, 'microphone'); assert.equal(did('Wills points').thing, undefined)
+  // Dressed for 1972, on a street of 1972.
+  const who = (n) => p.flatMap((s) => s.cast).find((x) => x.name === n); assert.equal(who('Frank Wills').hat, 'police'); assert.equal(who('Police Officer').hat, 'police'); assert.ok(who('James McCord').suit && who('Richard Nixon').suit); assert.equal(who('Richard Nixon').hat, 'none'); assert.ok(who('Frank Wills').skin > 4 && who('Richard Nixon').skin < 2)
+  assert.ok(p.every((s) => s.build === 'modern')); assert.equal(p[0].sign, 'Watergate building, Washington DC, 1972'); assert.equal(sb.meta.grain, false)
+  // The tape is on the latch once it has been put there, and the door stays where it is.
+  const s = p[1], last = s.cuts.findIndex((c) => c.line.startsWith('James tapes')), door = (t) => castAt(s, t).bits.find((b) => b.kind === 'door'); assert.equal(door(cutTimes(s)[last] + 0.8).taped, true); assert.equal(door(0.1).at[0], door(cutTimes(s)[last] + 0.8).at[0])
+})
+
+test('part of a name is enough only when it can be one person, and strangers with a name come in', () => {
+  const who = new Company(); who.place = 'home in Boston, 1950'; who.add('Will Hays', 'lawyer'); who.add('Mary Hays', 'teacher')
+  const names = (line) => readShot(line, who, []).shot.acts.map((a) => a.who)
+  assert.deepEqual(names('Will laughs'), ['Will Hays']); assert.deepEqual(names('Mary cries'), ['Mary Hays']); assert.deepEqual(names('Martha runs in'), ['Martha'])
+  assert.deepEqual(names('Smoke rises'), []); assert.deepEqual(readScreenplay('SAY: One.\n- blorp the zib').missed, ['blorp the zib'])
+})
+
+test('a story about injustice has no goose and no steam in it, whatever was picked', () => {
+  const sb = film('TITLE: The Bus Seat\nCAST\nRosa Parks = 42, seamstress, gray coat, "not moving"\nPLACE: street in Montgomery, Alabama, 1955\nSAY: In this city, the color of your skin decided which seat was yours.\n- Rosa refuses\nSAY: So two officers took her away.\n- Rosa leaves\nSAY: And the whole city stopped riding the bus.\n- Rosa walks')
+  for (const t of ['fun', 'wild']) for (const s of plays(toned(sb, t))) { assert.ok(!s.wild && !s.goose); assert.ok(s.cuts.every((c) => !c.tag)) }
+  assert.ok(plays(sb).every((s) => !s.wild && !s.goose))
 })

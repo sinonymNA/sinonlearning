@@ -237,6 +237,12 @@ What the author does, and nothing more: type a topic and press Start (the prompt
 
 **Class lessons.** "Class lesson with characters" on the front page (`shape: "lesson"`, 2 to 12 minutes, wide) asks for one idea told as a longer story (`lessonPrompt`): somebody has the problem before the class hears its name, each chapter ends with a question, and the last lines tell the idea again. Four extra lines in the script: `CHAPTER:`, `WORD: term = meaning` (a card), `STEPS: a > b > c` (cause and effect, lit up one by one) and `PAUSE: question | A: | B: | C: | ANSWER: B`. They are `chapter`, `word` and `steps` on a play scene, drawn by `Board` in `PlayScene.tsx`; the camera steps back under a card, and nothing else is written over it (tested). A script that has any of them is read as a lesson: longer shots, a slower narrator, questions for everybody who watches. The example is `fed` in `stories.ts` (what the Federal Reserve is for).
 
+**When a script does not fit.** A chatbot never writes quite what the prompt asks, so `script.ts` has to understand what was meant: one word of a full name is enough when it can only be one person (`partsOf`), somebody with a name who is in no cast list comes in anyway, "a giant tape squashes Richard" is a giant thing, a latch means a door. The place says what is built: a year before a town ("Washington DC, 1972" is modern, `regionFor` and `yearIn` in `words.ts`), and clothes follow the year too (a guard has a police cap after 1900, never a spiked helmet). A door with a latch stays in every shot of its scene and remembers being opened or taped (`doorAt`). A line that could still not be acted is told to the author (`missed`), never dropped in silence. The first real script that went wrong is a test (`watergate` in `studioPlay.test.mjs`): put the next one there as well.
+
+**Told straight.** `heavy` in `gags.ts`: a film about segregation, civil rights and other real injustice has no goose, steam or name-card jokes, whichever tone was picked.
+
+**The question** after an acted scene stands in front of its last picture, held still and dimmed (`QuestionScene`). Acted films have no film grain: on smooth figures it looks like dirt.
+
 **Music of one's own.** `editor/MyMusic.tsx` keeps one sound file for every new film, on this device only (`movy:music` points into the media library). Songs that belong to somebody are never put in this repository.
 
 | File | What it does |
