@@ -39,8 +39,8 @@ SAY: The emperor read it, and he fired the official who took the money.
 - Emperor points at Wen, "Out!" | low
 - Wen kneels, Wen is shocked
 SAY: Then he locked James up for three years, and he had the teacher put to death.
-- Two guards grab James
-- Liu kneels, Liu is sad | BIG: 3 years
+- Two guards grab James | BIG: 3 years
+- Liu kneels, Liu is sad
 SAY: Because a foreigner who can write can go around your officials, and that scared him more than any ship.
 - Emperor thinks | close
 - Emperor refuses the letter | low
