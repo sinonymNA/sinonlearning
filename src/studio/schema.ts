@@ -499,7 +499,7 @@ export const metaSchema = z.object({
   duckMusic: z.boolean().default(true), // quieter while someone speaks
   watermark: z.string().optional(),
   host: hostSchema.optional(), // the author as a cartoon; left out, nobody stands in the picture
-  captions: z.enum(["pop", "bar", "off"]).default("pop"),
+  captions: z.enum(["pop", "loud", "bar", "off"]).default("pop"),
   showCaptions: z.boolean().default(true), // older episodes; false turns captions off
 });
 

@@ -24,8 +24,8 @@ async function make(page, name = '', quiet = true) {
   // Start has copied the prompt already.
   await page.getByText('Your prompt is copied').waitFor(); if (name) await page.screenshot({ path: join(dir, `${name}-easy.png`), fullPage: true })
   assert.match(await page.evaluate(() => window.__copied), /YOUR FIRST MESSAGE/)
-  await page.getByText('More choices').click(); await button(page, 'In this town').click(); await button(page, 'Copy the prompt').click()
-  const asked = await page.evaluate(() => window.__copied); assert.match(asked, /The Canton system/); assert.match(asked, /45 seconds/); assert.match(asked, /one strange but true rule/)
+  await page.getByText('More choices').click(); assert.match(await page.evaluate(() => window.__copied), /one strange but true rule/); await button(page, 'You are').click(); await button(page, 'Copy the prompt').click()
+  const asked = await page.evaluate(() => window.__copied); assert.match(asked, /The Canton system/); assert.match(asked, /45 seconds/); assert.match(asked, /the viewer is the main character/)
   if (name) await page.screenshot({ path: join(dir, `${name}-ask.png`), fullPage: true })
   if (quiet) await page.getByLabel('Have the narrator read it out loud').uncheck()
   // The list of stories is not a script, and nothing is lost by pasting it.
@@ -57,6 +57,13 @@ const tests = {
           async generate(text, { speed }) { return this.generate_from_ids(this.tokenizer(text).input_ids, { speed }) } }
       } }` }))
     await make(page, '', false); await page.getByText(/\d+ scenes read\./).waitFor({ timeout: 90000 }); assert.equal(await page.getByRole('dialog', { name: 'Narrator' }).count(), 0); await close()
+  },
+  // Music chosen once is under every film made after that, on this device.
+  async music() {
+    const { page, close } = await open(); await page.getByLabel('Topic', { exact: true }).fill('Salt'); await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByText('More choices').click()
+    const n = 44100, b = Buffer.alloc(44 + n * 2); b.write('RIFF'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(n, 24); b.writeUInt32LE(n * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40)
+    await page.getByLabel('Choose my music').setInputFiles({ name: 'my song.wav', mimeType: 'audio/wav', buffer: b }); await page.getByText('my song.wav plays under every new film').waitFor(); await page.waitForTimeout(500)
+    await page.reload(); await page.getByText('Your films').waitFor(); await make(page); await button(page, 'Code').click(); const sb = JSON.parse(await page.getByLabel('Storyboard JSON').inputValue()); assert.equal(sb.meta.musicName, 'my song.wav'); assert.match(sb.meta.musicUrl, /^media:/); assert.equal(sb.meta.captions, 'loud'); await close()
   },
   async sheet() {
     const { page, close } = await open(); await make(page); await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Script' }).click()

@@ -9,7 +9,8 @@ import { playNotes } from '../../src/studio/play/check.ts'
 import { isStoryList, screenplayOf, storyPrompt, storyShapes, reviewPrompt } from '../../src/studio/play/prompt.ts'
 import { builds, deeds, heldIds, places } from '../../src/studio/play/schema.ts'
 import { Company, isScreenplay, readShot } from '../../src/studio/play/script.ts'
-import { castAt, cutTimes, endOf, headAt } from '../../src/studio/play/stage.ts'
+import { calmed, clockOf, gooseAt, gooseIn } from '../../src/studio/play/gags.ts'
+import { castAt, cutTimes, endOf, headAt, shotAt, solemn } from '../../src/studio/play/stage.ts'
 import { stories } from '../../src/studio/play/stories.ts'
 import { deedFor, dressedAs, heldFor, placeFor } from '../../src/studio/play/words.ts'
 import { blankScene, parseStoryboard } from '../../src/studio/schema.ts'
@@ -86,14 +87,14 @@ test('every line of the prompt’s promises is understood', () => {
   assert.ok(!/title (scene|card)/i.test(ask)); assert.match(ask, /45 seconds/); assert.match(ask, /slavery, massacres, genocide or famine/)
   for (const id of Object.keys(storyShapes)) if (id !== 'auto') assert.ok(storyPrompt('x', 1, id).includes(storyShapes[id].ask))
   const again = storyPrompt('x', 1, 'auto', 'my joke', [{ title: 'Old one', first: 'In this town', places: ['Canton'] }]); assert.match(again, /Old one/); assert.match(again, /my joke/)
-  assert.ok(ask.split(/\s+/).length < 1300)
+  assert.ok(ask.split(/\s+/).length < 1600)
   const held = /looked at: ([^.]+)\./.exec(ask)[1].split(', '), got = held.map(heldFor); assert.ok(got.every((x) => heldIds.includes(x)), held.filter((_, i) => !got[i]).join()); assert.ok(new Set(got).size > held.length - 3, 'two words draw the same thing')
 })
 
 test('faces stay in the picture, tall and wide, in every shot', () => {
   for (const x of stories) for (const s of plays(film(x.text))) for (const aspect of [9 / 16, 16 / 9]) s.cuts.forEach((c, i) => {
     const from = cutTimes(s)[i], t = from + (endOf(s, i) - from) * 0.5, f = framing(s)[i], cam = camOf(s, t, aspect), room = roomOf(aspect)
-    for (const a of castAt(s, t).actors) { if (!f.on.includes(a.name)) continue; const [u, v, deep] = seen(cam, headAt(a)); assert.ok(deep > 0 && u > 0 && u < 1 && v > 0.02 && v < room.b + 0.06, `${x.id} “${c.line}” ${a.name} ${u.toFixed(2)} ${v.toFixed(2)} at ${aspect.toFixed(2)}`) }
+    for (const a of castAt(s, t).actors) { if (!f.on.includes(a.name) || a.does === 'fly') continue; const [u, v, deep] = seen(cam, headAt(a)); assert.ok(deep > 0 && u > 0 && u < 1 && v > 0.02 && v < room.b + 0.06, `${x.id} “${c.line}” ${a.name} ${u.toFixed(2)} ${v.toFixed(2)} at ${aspect.toFixed(2)}`) }
     // Whoever speaks can be seen speaking.
     const by = c.acts.find((a) => a.says); if (by) assert.ok(f.on.includes(by.who), c.line)
   })
@@ -101,6 +102,22 @@ test('faces stay in the picture, tall and wide, in every shot', () => {
 
 test('the same moment is always the same picture', () => {
   const s = plays(film(stories[0].text))[2]; for (const t of [0, 1.3, 2.9]) assert.deepEqual(castAt(s, t), castAt(structuredClone(s), t))
+})
+
+test('a story is told loudly, except where somebody dies', () => {
+  const sb = film(stories[1].text), s = plays(sb); assert.equal(sb.meta.captions, 'loud'); assert.equal(sb.meta.score, 'bonkers'); assert.ok(s.every((x) => x.wild)); assert.ok(s.some((x) => gooseIn(x)))
+  const one = (line, last = ['Ada', 'Tom']) => { const c = new Company(); c.add('Ada', 'old queen'); c.add('Tom', 'boy'); return readShot(line, c, last).shot }
+  assert.equal(one('A giant letter falls on Tom').giant, 'letter'); assert.equal(one('A giant letter falls on Tom').acts[0].who, 'Tom'); assert.equal(one('a giant stone falls from the sky on Ada').giant, 'stone'); assert.equal(one('it rains fish').rain, 'fish'); assert.equal(one('coins rain from the sky').rain, 'coin'); assert.equal(one('Tom laughs | RAIN: fish').rain, 'fish'); assert.equal(one('Tom falls').giant, undefined); assert.equal(one('Tom pushes a giant stone').giant, undefined)
+  for (const [w, d] of [['Tom is launched into the sky', 'fly'], ['Ada grows huge', 'grow'], ['Tom shrinks', 'shrink'], ['Tom spins around', 'spin'], ['Tom is squashed', 'flat'], ['Ada spins thread', 'weave']]) assert.equal(one(w).acts[0].does, d, w)
+  // Nobody jokes about a death: no goose, no popping eyes, no joke on a card, nothing out of true.
+  const sad = film(stories[0].text).scenes.filter((x) => x.type === 'play' && solemn(x)); assert.ok(sad.length); for (const x of sad) { assert.equal(gooseIn({ ...x, goose: true }), null); x.cuts.forEach((c, i) => { assert.equal(c.tag, undefined); const t = cutTimes(x)[i] + 0.6; assert.ok(!camOf(x, t, 9 / 16).roll); for (const a of castAt(x, t).actors) assert.ok(!a.fun.eyes && !a.fun.steam && a.fun.head === 1) }) }
+  // Everybody is introduced once, with the joke of the cast list, and the picture stops for it without losing time.
+  const cards = s.flatMap((x) => x.cuts.flatMap((c) => (c.tag ? [c.tag] : []))); assert.deepEqual(cards.map((c) => c.who).sort(), ['Falu', 'Tamag']); assert.equal(cards.find((c) => c.who === 'Falu').text, 'owns one (1) rock')
+  for (const x of s) for (let t = 0, was = 0; t < x.durationInSeconds; t += 0.05) { const i = shotAt(x, t), now = clockOf(x, t, i); assert.ok(now <= t + 1e-9 && now >= was - 1e-9 && shotAt(x, now) === i); was = now }
+  // The goose stands where it can be seen, and never in front of a face on its own.
+  for (const x of stories) for (const p of plays(film(x.text))) { const g = gooseIn(p); if (g && g.mode !== 'dash') { const [u, , deep] = seen(camOf(p, cutTimes(p)[g.shot] + 0.7, 9 / 16), gooseAt(p, cutTimes(p)[g.shot] + 0.7, g.shot).at); assert.ok(deep > 0 && u > 0 && u < 1, `${x.id} ${u}`) } }
+  const quiet = calmed(sb); assert.ok(plays(quiet).every((x) => !x.wild && !gooseIn(x) && !camOf(x, 1, 1).roll)); assert.equal(quiet.meta.captions, 'pop')
+  assert.ok(playNotes(blankScene('play', { narrationText: 'What the f*** , shit.' })).some((n) => /classroom/.test(n.text)))
 })
 
 test('the chatbot offers five stories first, and the list is never taken for a script', () => {

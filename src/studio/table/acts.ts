@@ -24,7 +24,7 @@ export type Kit = { drop: (key: string, thing: ThingId, at: V3, size: number, wh
 export type Label = { key: string; at: V3; text: string; sub: string; show: number; strong: boolean };
 export type Standee = { x: number; foot: number; tall: number; flip: boolean; acting: Acting }; // the author, drawn flat in front of the table
 export type Stage = { pieces: Piece[]; people: Person[]; piles: Pile[]; planks: Plank[]; labels: Label[]; props: Prop[]; beads: Bead[]; board?: Board; me?: Standee; own?: Own[] };
-export type Cam = { target: V3; dist: number; el: number; az: number; shift: [number, number]; aspect: number };
+export type Cam = { target: V3; dist: number; el: number; az: number; shift: [number, number]; aspect: number; roll?: number };
 export type Room = { l: number; r: number; t: number; b: number }; // where the picture may be, from 0 to 1
 
 const clamp = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
@@ -219,7 +219,8 @@ export function stageAt(s: Table, time: number, aspect: number): Stage {
 export function seen(c: Cam, [x, y, z]: V3): [number, number, number] {
   const [ce, se, ca, sa] = [Math.cos(c.el), Math.sin(c.el), Math.cos(c.az), Math.sin(c.az)], f: V3 = [-ce * sa, -se, -ce * ca], eye = c.target.map((v, i) => v - f[i] * c.dist) as V3, p = [x - eye[0], y - eye[1], z - eye[2]], right: V3 = [ca, 0, -sa], up: V3 = [-se * sa, ce, -se * ca];
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], deep = dot(p, f), k = 1 / (Math.tan(FOV / 2) * Math.max(0.01, deep));
-  return [0.5 + ((dot(p, right) * k) / c.aspect + c.shift[0]) / 2, 0.5 - (dot(p, up) * k + c.shift[1]) / 2, deep];
+  const R = dot(p, right), U = dot(p, up), cr = Math.cos(c.roll ?? 0), sr = Math.sin(c.roll ?? 0);
+  return [0.5 + (((R * cr - U * sr) * k) / c.aspect + c.shift[0]) / 2, 0.5 - ((U * cr + R * sr) * k + c.shift[1]) / 2, deep];
 }
 export const FOV = (27 * Math.PI) / 180;
 const plainRoom = (s: Table, aspect: number): Room => { const words = s.headline.trim() || (s.act === "show" && s.number.trim()), tall = aspect < 0.9, big = s.act === "show" && !!s.number.trim(); if (aspect > 1.2 && s.act === "split" && thingOf(s, s.thing).cut === "pie") return { l: words ? 0.36 : 0.12, r: words ? 0.93 : 0.88, t: 0.19, b: 0.855 }; return aspect > 1.2 && big ? { l: 0.46, r: 0.94, t: 0.13, b: 0.87 } : { l: tall ? 0.105 : 0.07, r: tall ? 0.895 : 0.93, t: (words ? (tall ? (big ? 0.4 : 0.27) : aspect > 1.2 ? 0.275 : 0.315) : 0.12) + (s.act === "show" && !s.parts.length ? 0 : 0.045), b: s.act === "crowd" ? 0.76 : tall ? 0.8 : 0.85 }; };

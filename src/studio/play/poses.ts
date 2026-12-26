@@ -71,9 +71,14 @@ export function poseFor(does: Deed, t: number, seed: number, held: boolean, movi
     case "throw": { const c = clamp(t / 0.75), a = c < 0.55 ? ease(c / 0.55) : 1 - ease((c - 0.55) / 0.2); R([0.9 + 1.9 * a, 0.18, 0.4 + 1.1 * a]); L([1.0 * a, 0.2, 0.4]); p.waist = -0.22 * a + 0.2 * (c > 0.55 ? 1 : 0); p.legL = [0.4, 0.2]; p.legR = [-0.3, 0]; break; }
     case "drop": L([0.8, 0.35, 0.8], spring(t, 12)); R([0.8, 0.35, 0.8], spring(t, 12)); p.head[0] = 0.3; p.mouth = 2; break;
     case "fight": { const c = sin(t * 9 + seed); R([1.35, 0, 1.4 - 1.3 * max(0, c)]); L([1.35, 0, 1.4 - 1.3 * max(0, -c)]); p.waist = 0.14; p.twist = 0.3 * c; p.legL = [0.35, 0.25]; p.legR = [-0.35, 0.05]; p.up = 0.03 * abs(c); break; }
+    case "fly": { const u = max(0, t - 0.4); p.up = u > 0 ? min(14, 1.6 * u + 6 * u * u) : -0.2 * sin(clamp(t / 0.4) * PI); p.spin = u * 9; p.roll = 0.5 * sin(u * 8); L([2.6 + 0.4 * sin(t * 24), 0.6, 0.2]); R([2.6 - 0.4 * sin(t * 24), 0.6, 0.2]); p.legL = [0.6 * sin(t * 20), 0.5]; p.legR = [-0.6 * sin(t * 20), 0.5]; p.mouth = 2; break; }
+    case "spin": p.spin = t * 11; L([0.3, 1.5, 0.1]); R([0.3, 1.5, 0.1]); p.up = abs(sin(t * 11)) * 0.05; p.mouth = 2; break;
+    case "grow": L([0.5, 0.9, 1.5]); R([0.5, 0.9, 1.5]); p.waist = -0.1; p.mouth = 2; break;
+    case "shrink": L([0.3, 0.2, 0.5]); R([0.3, 0.2, 0.5]); p.head = [-0.3 * go, 0.1 * sin(t * 5), 0]; break;
+    case "flat": L([0.05, 0.16, 0.1], 1); R([0.05, 0.16, 0.1], 1); p.head = [-0.2, 0, 0.1 * sin(t * 3)]; p.mouth = 2; break;
     default: if (held) { R([0.95, -0.02, 1.05]); }
   }
   return p;
 }
 // A deed says how somebody feels, unless the script says it.
-export const feels: Partial<Record<Deed, Mood>> = { shout: "angry", stomp: "angry", refuse: "angry", grab: "angry", fight: "angry", push: "angry", gasp: "shocked", drop: "shocked", fall: "shocked", tremble: "scared", hide: "scared", cry: "sad", kneel: "sad", sneak: "sly", whisper: "sly", laugh: "happy", cheer: "happy", dance: "happy", jump: "happy", shake: "happy", wave: "happy", drink: "happy", eat: "happy", sleep: "tired" };
+export const feels: Partial<Record<Deed, Mood>> = { fly: "shocked", flat: "shocked", shrink: "scared", spin: "happy", grow: "sly", shout: "angry", stomp: "angry", refuse: "angry", grab: "angry", fight: "angry", push: "angry", gasp: "shocked", drop: "shocked", fall: "shocked", tremble: "scared", hide: "scared", cry: "sad", kneel: "sad", sneak: "sly", whisper: "sly", laugh: "happy", cheer: "happy", dance: "happy", jump: "happy", shake: "happy", wave: "happy", drink: "happy", eat: "happy", sleep: "tired" };

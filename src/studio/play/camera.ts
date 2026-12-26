@@ -3,7 +3,7 @@
 // never the same picture twice in a row. Pure.
 import { FOV, seen, type Cam } from "../table/acts.ts";
 import type { FrameId, PlayShot } from "./schema.ts";
-import { beganAt, castAt, cutTimes, endOf, handAt, handOf, headAt, indoors, shotAt, travels, type Actor, type Play, type V3 } from "./stage.ts";
+import { LAND, POP, solemn, beganAt, castAt, cutTimes, endOf, handAt, handOf, headAt, indoors, shotAt, travels, type Actor, type Play, type V3 } from "./stage.ts";
 
 export type Framed = { frame: Exclude<FrameId, "auto">; on: string[]; az: number; el: number };
 const { max, min, abs } = Math;
@@ -16,8 +16,8 @@ export function framing(s: Play): Framed[] {
   const had = kept.get(s); if (had) return had;
   const out: Framed[] = [], most = swing[s.place] ?? 0.62;
   s.cuts.forEach((c: PlayShot, i) => {
-    const lead = s.cuts[beganAt(s, i).first], acts = lead.acts, doers = acts.filter((a) => a.does !== "stand"), all = acts.map((a) => a.who), main = acts.find((a) => a.says) ?? doers[0] ?? acts[0], before = out[i - 1], held = main && handOf(main);
-    const last = i === s.cuts.length - 1, natural = (): Framed["frame"] => (!acts.length ? (c.thing ? "thing" : "wide") : acts.some((a) => travels.has(a.does)) || acts.length > 3 || main.does === "cheer" || main.does === "fall" || main.does === "sleep" || main.does === "dance" || main.does === "jump" ? "wide" : acts.length === 1 && s.sign && !i ? "wide" : big.has(main.does) ? "low" : between.has(main.does) && acts.length > 1 ? "two" : feeling.has(main.does) ? "close" : acts.length > 1 ? "two" : "two");
+    const lead = s.cuts[beganAt(s, i).first], acts = lead.acts, doers = acts.filter((a) => a.does !== "stand"), all = acts.map((a) => a.who), main = acts.find((a) => a.says) ?? (c.frame === "close" ? acts.find((a) => a.does === "gasp") : undefined) ?? doers[0] ?? acts[0], before = out[i - 1], held = main && handOf(main);
+    const last = i === s.cuts.length - 1, natural = (): Framed["frame"] => (!acts.length ? (c.thing ? "thing" : "wide") : acts.some((a) => travels.has(a.does)) || acts.length > 3 || main.does === "cheer" || main.does === "fall" || main.does === "sleep" || main.does === "dance" || main.does === "jump" || main.does === "fly" || main.does === "grow" || main.does === "shrink" || lead.giant ? "wide" : acts.length === 1 && s.sign && !i ? "wide" : big.has(main.does) ? "low" : between.has(main.does) && acts.length > 1 ? "two" : feeling.has(main.does) ? "close" : acts.length > 1 ? "two" : "two");
     const both = (main?.to && between.has(main.does)) || (main?.does === "whisper" && main.to); // something done to somebody needs them both in the picture
     let frame: Framed["frame"] = c.frame === "auto" ? natural() : c.frame === "close" && both ? "two" : c.frame, on = frame === "close" || frame === "thing" ? [main?.who].filter(Boolean) as string[] : all;
     if (c.carry && c.frame === "auto") {
@@ -26,6 +26,7 @@ export function framing(s: Play): Framed[] {
       const ways: Framed[] = [...(other && !moving ? [{ frame: "close" as const, on: [other.who], az: 0, el: 0 }] : []), ...(main && !moving ? [{ frame: "close" as const, on: [main.who], az: 0, el: 0 }] : []), ...(held && !moving ? [{ frame: "thing" as const, on: [main.who], az: 0, el: 0 }] : []), { frame: "wide", on: all, az: 0, el: 0 }, { frame: "high", on: all, az: 0, el: 0 }];
       const fresh = ways.filter((w) => !out.slice(i - round).some((o) => o.frame === w.frame && o.on.join() === w.on.join())), pick = fresh[(round - 1) % Math.max(1, fresh.length)] ?? ways[0];
       frame = pick.frame; on = pick.on;
+      if (!acts.length && lead.thing) { frame = "thing"; on = []; }
     } else if (c.frame === "auto" && before && before.frame === frame && before.on.join() === on.join() && (!last || frame === "close")) { frame = frame === "two" ? (big.has(main?.does ?? "") ? "low" : "over") : frame === "close" ? (i % 2 ? "wide" : "low") : frame === "wide" ? "high" : "two"; on = all; }
     if (frame === "over" && acts.length < 2) frame = "two";
     // From the other side than last time.
@@ -48,7 +49,7 @@ function boxOf(f: Framed, actors: Actor[], loose: { at: V3; size: number }[], ta
     else if (f.frame === "two" || f.frame === "over" || f.frame === "low") { put(h, 0.36 * k, -0.62 * k, top * k); if (f.frame === "low" || !tall) put([a.at[0], a.pose.up, a.at[2]], 0.34 * k, 0.42 * k, 1); }
     else { put(h, 0.4, 0, top * k); put(a.at, 0.42, 0, 1); }
   }
-  for (const l of loose) if (l.size > 1) put([l.at[0], 0, l.at[2]], Math.max(0.62, l.size * 0.5), 0, 1.25);
+  for (const l of loose) if (l.size > 1) put([l.at[0], 0, l.at[2]], min(1, Math.max(0.62, l.size * 0.5)), 0, l.at[1] > 0.3 ? 2.1 : 1.25);
   if (f.frame === "wide" && who.length === 1) pts.push([who[0].at[0] - 1.0, 0, 0], [who[0].at[0] + 1.0, 2.1, 0]);
   if (!pts.length) pts.push([-2.2, 0, 0], [2.2, 2.7, 0]);
   return pts;
@@ -59,11 +60,11 @@ export const roomOf = (aspect: number) => (aspect < 0.9 ? { l: 0.07, r: 0.93, t:
 export function camOf(s: Play, time: number, aspect: number): Cam {
   const i = shotAt(s, time), f = framing(s)[i], from = cutTimes(s)[i] ?? 0, d = max(0.5, endOf(s, i) - from), t = max(0, time - from), u = min(1, t / d), room = roomOf(aspect), tall = aspect < 0.9;
   if (!f) return { target: [0, 1, 0], dist: 9, el: 0.15, az: 0, shift: [0, 0], aspect };
-  const lead = s.cuts[beganAt(s, i).first], going = lead.acts.some((a) => ["walk", "run", "chase", "sneak", "march"].includes(a.does) && !(a.does === "walk" && a.to)), settle = lead.acts.some((a) => a.does === "enter" || a.does === "walk") && !going;
+  const lead = s.cuts[beganAt(s, i).first], c0 = s.cuts[i], going = lead.acts.some((a) => ["walk", "run", "chase", "sneak", "march"].includes(a.does) && !(a.does === "walk" && a.to)), settle = lead.acts.some((a) => a.does === "enter" || a.does === "walk") && !going;
   // Framed on where people will be; somebody on the move is followed.
-  const when = going ? time : settle ? Math.max(from + 1.2, from + d * 0.8) : from + min(0.8, d * 0.5), here = castAt(s, min(when, endOf(s, i) - 0.02)), away0 = f.frame !== "wide" && lead.acts.some((a) => a.does === "leave"), pts = boxOf(f, away0 ? castAt(s, from).actors : here.actors, here.loose, tall);
+  const when = going ? time : settle ? Math.max(from + 1.2, from + d * 0.8) : from + min(0.8, d * 0.5), here = castAt(s, min(when, endOf(s, i) - 0.02)), away0 = f.frame !== "wide" && (lead.acts.some((a) => a.does === "leave")), sky = lead.acts.some((a) => a.does === "fly"), pts = boxOf(f, away0 || sky ? castAt(s, from).actors : here.actors, sky || c0.rain ? [] : here.loose, tall);
   // Somebody who bends or kneels stays in the picture from first to last.
-  if (!going && !settle && !away0 && f.frame !== "thing") for (const x of [0.05, 0.95]) pts.push(...boxOf(f, castAt(s, from + d * x).actors, [], tall));
+  if (!going && !settle && !away0 && !sky && f.frame !== "thing") for (const x of [0.05, 0.95]) pts.push(...boxOf(f, castAt(s, from + d * x).actors, [], tall));
   const lo = [0, 1, 2].map((k) => min(...pts.map((p) => p[k]))), hi = [0, 1, 2].map((k) => max(...pts.map((p) => p[k])));
   const drift = i % 3 === 1 ? 0.05 * (u - 0.5) : 0, cam: Cam = { target: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], dist: 40, el: f.el, az: f.az + drift * 1.6, shift: [0, 0], aspect };
   const spread = () => { const q = pts.map((p) => seen(cam, p)); return { l: min(...q.map((p) => p[0])), r: max(...q.map((p) => p[0])), t: min(...q.map((p) => p[1])), b: max(...q.map((p) => p[1])) }; };
@@ -77,6 +78,14 @@ export function camOf(s: Play, time: number, aspect: number): Cam {
   const shut = lead.acts.some((a) => a.does === "gasp" || a.does === "stomp"), push = f.frame === "close" ? 0.12 : i % 4 === 2 ? -0.06 : 0.07; cam.dist *= 1 + push * (0.5 - u); if (shut && t < 0.5) cam.dist *= 1 + 0.09 * Math.exp(-t * 9);
   // A hard knock shakes the hand that holds it.
   if (lead.acts.some((a) => a.does === "stomp" || a.does === "shout" || a.does === "fight")) { const k = 0.006; cam.shift = [cam.shift[0] + k * Math.sin(time * 43), cam.shift[1] + k * Math.sin(time * 37)]; }
+  if (s.wild) {
+    // Every shot snaps into place, a shock is jumped at, and trouble hangs crooked.
+    const w = lead.acts, soft = solemn(s), shock = !soft && !c0.carry && w.some((a) => a.does === "gasp" || a.mood === "shocked" || a.mood === "scared"), land = !soft && lead.giant, one = f.frame === "close" || (f.on.length === 1 && f.frame !== "wide");
+    cam.dist *= 1 + 0.2 * Math.exp(-t * 15);
+    if (shock) { const z = max(0, t - POP); cam.dist *= 1 - (one ? 0.24 : 0.09) * min(1, z / 0.1); if (z) { const k = 0.02 * Math.exp(-z * 9); cam.shift = [cam.shift[0] + k * Math.sin(z * 90), cam.shift[1] + k * Math.sin(z * 71)]; } }
+    if (land && t > LAND) { const z = t - LAND, k = 0.06 * Math.exp(-z * 7); cam.shift = [cam.shift[0], cam.shift[1] + k * Math.sin(z * 60)]; }
+    if (!soft && f.frame !== "top" && f.frame !== "thing") cam.roll = (shock ? 0.1 : w.some((a) => ["shout", "stomp", "chase", "run", "fight", "sneak"].includes(a.does)) ? 0.075 : i % 3 === 1 ? 0.035 : 0) * (i % 2 ? 1 : -1);
+  }
   return cam;
 }
 export { FOV };

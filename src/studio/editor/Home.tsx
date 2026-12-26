@@ -105,7 +105,7 @@ function Asking({ subject: first, again, onStart }: { subject: Subject; again: b
   // A story with characters is a short one, so it is counted in seconds.
   const unit = acted ? "s" : "m", minutes = length[unit], n = Number(minutes) / (acted ? 60 : 1), ok = n >= 0.25 && n <= (acted ? 3 : 30);
   // For a story the prompt is on the clipboard by the time the next screen opens.
-  const go = () => { if (!topic.trim()) return box.current?.focus(); if (!ok) return; if (acted) void copyPrompt(storyPrompt(topic, n, "auto", "", recent())); onStart(topic, n, subject, acted); };
+  const go = () => { if (!topic.trim()) return box.current?.focus(); if (!ok) return; if (acted) void copyPrompt(storyPrompt(topic, n, "rule", "", recent())); onStart(topic, n, subject, acted); };
   // The objects round the question. The page is whole without them.
   const hero = useRef<HTMLElement>(null), show = useRef<((kind: Subject) => void) | null>(null);
   useEffect(() => {

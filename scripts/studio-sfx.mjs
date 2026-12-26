@@ -34,6 +34,12 @@ const sounds = {
   beep: make(0.16, (t, p) => Math.sin(TAU * 1000 * t) * Math.min(1, p * 30) * Math.min(1, (1 - p) * 12)),
   crackle: (() => { const air = sweep(0.9, () => 1100, 0.8, (p) => 0.3 * bell(p)); let snap = 0; return make(0.9, (t, p) => { if (rnd() > 0.9985) snap = 1; snap *= 0.985; return air[Math.round(t * RATE)] + snap * rnd() * bell(p) }) })(),
   shutter: mix(sweep(0.05, () => 4200, 1.2, (p) => (1 - p) ** 3), Float64Array.from([...new Float64Array(Math.round(0.07 * RATE)), ...sweep(0.07, () => 2600, 1.2, (p) => 0.8 * (1 - p) ** 3)])),
+  // For stories told loudly: a deep hit, a spring, a goose, a slide whistle, and a pan on a head.
+  boom: mix(chirp(1.3, 120, 34, 3.2), sweep(0.3, () => 260, 1, (p) => 0.9 * (1 - p) ** 2)),
+  boing: (() => { let ph = 0; return make(0.6, (t, p) => { ph += TAU * (170 + 150 * p + 70 * Math.sin(TAU * 13 * t) * (1 - p)) / RATE; return (Math.sin(ph) + 0.4 * Math.sin(2 * ph)) * Math.exp(-t * 6) }) })(),
+  honk: (() => { let ph = 0; const one = (t, p) => { ph += TAU * (330 - 60 * p + 14 * Math.sin(TAU * 38 * t)) / RATE; let v = 0; for (let n = 1; n < 9; n++) v += Math.sin(n * ph) * (n === 3 || n === 4 ? 1 : 0.4) / n; return v * bell(Math.min(1, p * 1.02)) ** 0.4 }; return make(0.42, (t) => (t < 0.17 ? one(t, t / 0.17) : t < 0.21 ? 0 : one(t, (t - 0.21) / 0.21))) })(),
+  zip: (() => { let ph = 0; return make(0.5, (t, p) => { ph += TAU * (380 + 1500 * p * p + 12 * Math.sin(TAU * 9 * t)) / RATE; return Math.sin(ph) * Math.min(1, p * 20) * (1 - p) ** 0.6 }) })(),
+  bonk: mix(make(0.5, (t) => [[1, 1], [2.76, 0.6], [5.4, 0.3]].reduce((n, [r, a]) => n + a * Math.sin(TAU * 420 * r * t) * Math.exp(-t * (9 + r * 4)), 0)), chirp(0.2, 210, 70, 20)),
   // Two unhurried steps on a wooden floor.
   steps: (() => { const heel = mix(chirp(0.16, 190, 70, 30), sweep(0.07, () => 900, 1.1, (p) => 0.55 * (1 - p) ** 4)), toe = mix(chirp(0.1, 260, 110, 46), sweep(0.05, () => 1500, 1.2, (p) => 0.35 * (1 - p) ** 4)); const at = (s, x, k) => Float64Array.from([...new Float64Array(Math.round(s * RATE)), ...x.map((v) => v * k)]); return mix(at(0.02, heel, 1), at(0.11, toe, 0.5), at(0.58, heel, 0.85), at(0.67, toe, 0.42), at(1.0, new Float64Array(900), 0)) })(),
 }

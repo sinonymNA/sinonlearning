@@ -10,7 +10,9 @@ import { hash } from "./words.ts";
 
 export type Play = SceneOf<"play">;
 export type V3 = [number, number, number];
-export type Actor = { name: string; look: Player; at: V3; turn: number; pose: Pose; mood: Mood; blink: boolean; held?: string; acting: boolean; says?: string; does: Deed };
+export type Actor = { name: string; look: Player; at: V3; turn: number; pose: Pose; mood: Mood; blink: boolean; held?: string; acting: boolean; says?: string; does: Deed; fun?: Fun };
+// How far a body is from its right shape in a film told loudly, and what comes out of it.
+export type Fun = { sx: number; sy: number; head: number; eyes: number; steam?: number; tears?: number };
 export type Extra = { at: V3; turn: number; size: number; look: Player; arms: 0 | 1; hop: number };
 export type Bit = { kind: "chair" | "desk" | "loom" | "bench" | "block" | "crate"; at: V3; turn: number };
 export type Lone = { thing: string; at: V3; turn: number; size: number; tilt: number };
@@ -21,6 +23,9 @@ const clamp = (n: number, a = 0, b = 1) => min(b, max(a, n)), ease = (t: number)
 
 // When each shot begins. Left alone, they share the sentence out, and a cut
 // falls between two words, at a comma where there is one near.
+export const deadly = /\b(kill(s|ed|ing)?|dead|deaths?|die[sd]?|dying|execut\w+|hang(ed|s)|behead\w*|suicides?|murder\w*|funerals?|graves?|buried|corpses?|wounded|tortur\w+|enslav\w+|slaves?|massacre\w*|starv\w+|famine|plague)\b/i, serious = new WeakMap<Play, boolean>();
+// Somebody is really hurt here: it is told straight.
+export function solemn(s: Play): boolean { let v = serious.get(s); if (v === undefined) serious.set(s, (v = deadly.test(`${s.narrationText} ${s.cuts.map((c) => c.line).join(" ")}`))); return v; }
 const kept = new WeakMap<Play, number[]>();
 export function cutTimes(s: Play): number[] {
   const had = kept.get(s); if (had) return had;
@@ -49,10 +54,12 @@ const usual: Partial<Record<Deed, string>> = { write: "pen", read: "letter", ham
 const huge: Record<string, number> = { stone: 1.05, car: 2.3, truck: 2.6, horse: 1.9, camel: 1.9, wagon: 2.2, train: 2.8, cannon: 1.5, ship: 2.4, sailship: 2.4, junk: 2.4, steamship: 2.6, chest: 0.9, barrel: 0.8, house: 2.2, shop: 2.2, factory: 2.6, bank: 2.4, castle: 2.6, gas: 1.2 };
 // Too small for two arms, and in front of the face it would hide it.
 const slight = new Set<string>(tools.filter((x) => !["cloth", "bag", "stone", "basket", "laptop", "rope", "brick", "picture"].includes(x)));
-const empty = new Set<Deed>(["grab", "shake", "push", "cheer", "sleep", "fall", "kneel", "weave", "count", "fight", "hide", "cry", "laugh", "jump", "dance", "gasp", "tremble"]);
+const empty = new Set<Deed>(["grab", "shake", "push", "cheer", "sleep", "fall", "kneel", "weave", "count", "fight", "hide", "cry", "laugh", "jump", "dance", "gasp", "tremble", "fly", "spin", "grow", "shrink", "flat"]);
 export const handOf = (a: Act1): string | undefined => (empty.has(a.does) ? (a.does === "fight" ? a.thing : undefined) : a.does === "write" ? "pen" : a.does === "hammer" ? "hammer" : a.thing ?? usual[a.does]);
 const inside = new Set<PlaceId>(["palace", "home", "school", "office", "shop", "factory", "bank", "prison", "court", "temple"]);
 export const indoors = (p: PlaceId) => inside.has(p);
+
+export const LAND = 0.42, POP = 0.38; // when the enormous thing arrives, and when the eyes jump out
 
 type Mark = { x: number; z: number };
 // The places people take in one shot. They keep to the side they first came
@@ -79,7 +86,7 @@ export function castAt(s: Play, time: number): Cast {
     let { x } = m; const { z } = m; let turn: number, moving = false;
     const toward = (q: Mark, face: number) => { const full = atan2(q.x - x, q.z - z); return full * face; };
     if (travels.has(a.does)) {
-      const fast = a.does === "run" || a.does === "chase" ? 3.6 : a.does === "sneak" ? 0.9 : a.does === "march" ? 1.3 : a.does === "enter" ? 2.6 : a.does === "leave" ? 1.9 : 1.35, far = a.does === "enter" ? 2.7 : 0;
+      const fast = a.does === "run" || a.does === "chase" ? 3.6 : a.does === "sneak" ? 0.9 : a.does === "march" ? 1.3 : a.does === "enter" ? (s.wild ? 5.4 : 2.6) : a.does === "leave" ? 1.9 : 1.35, far = a.does === "enter" ? 2.7 : 0;
       if (a.does === "enter") { const left = far - fast * b; moving = left > 0; x += side * max(0, left); }
       else if (a.does === "leave") { const go = max(0, b - 0.25); moving = go > 0; x += side * fast * go; }
       else if (to && a.does === "walk") { const left = 1.5 - fast * b; moving = left > 0; x += side * max(0, left); }
@@ -114,6 +121,27 @@ export function castAt(s: Play, time: number): Cast {
   }
   // Only a thing: it stands on a crate and turns towards whoever is watching.
   if (!actors.length && shot.thing) { bits.push({ kind: "crate", at: [0, 0, 0], turn: 0.25 }); loose.push({ thing: shot.thing, at: [0, 0.55, 0], turn: -0.5 + since * 0.55, size: 0.95, tilt: 0 }); }
+  const funny = s.wild && !solemn(s);
+  // Far too much money, tea or fish.
+  if (shot.rain) for (let k = 0; k < 32; k++) { const r = (n: number) => (hash(`${s.seed}:r${k}:${n}`) % 1000) / 1000, fall = 3 + r(3) * 1.4, high = 5.4; loose.push({ thing: shot.rain, at: [(r(1) - 0.5) * 5.4, max(0, high - (((since + 0.5) * fall + r(4) * high) % high)), -1.7 + r(2) * 2.5], turn: since * 3 + k, size: (tools as readonly string[]).includes(shot.rain) ? 0.95 : 0.46, tilt: since * 4 + k }); }
+  // One enormous thing out of the sky, and whoever stood there is flat.
+  if (lead.giant) {
+    const under = actors[0], down = clamp(since / LAND), hit = max(0, since - LAND), hop = hit > 0 ? 0.16 * abs(sin(hit * 11)) * Math.exp(-hit * 5) : 0, on = under ? 0.5 * under.look.size : 0;
+    loose.push({ thing: lead.giant, at: [under?.at[0] ?? 0, on + 6.5 * (1 - down * down) + hop, (under?.at[2] ?? 0) + 0.02], turn: 0.35, size: lead.giant === "stone" || !(tools as readonly string[]).includes(lead.giant) ? 1.5 : lead.giant === "letter" ? 5 : 2.6, tilt: 0 });
+    if (under && funny) { if (hit > 0) { under.mood = "shocked"; under.does = "flat"; under.pose = poseFor("flat", hit, 1, false, false); under.held = undefined; } else under.pose.head = [-0.45, 0, 0]; }
+  }
+  if (s.wild) for (const a of actors) {
+    const b = since, wob = a.acting ? 0.16 * Math.exp(-b * 6.5) * Math.cos(b * 21) : 0, f: Fun = { sx: 1 - wob * 0.55, sy: 1 + wob, head: 1, eyes: 0 };
+    if (funny) {
+      if (a.does === "grow" || a.does === "shrink") { const u = clamp((b - 0.25) / 0.35), k = u ? 1 + (1 - Math.exp(-u * 7) * Math.cos(u * 14)) * (a.does === "grow" ? 0.85 : -0.62) : 1; a.look = { ...a.look, size: a.look.size * k }; }
+      if (a.does === "flat") { const u = lead.giant ? 1 : clamp((b - 0.2) / 0.12), j = 1 + 0.12 * sin((b - LAND) * 24) * Math.exp(-max(0, b - LAND) * 5); f.sy = 1 - 0.72 * u * j; f.sx = 1 + 0.5 * u * j; }
+      if (a.acting && (a.mood === "shocked" || (a.mood === "scared" && a.does !== "hide"))) f.eyes = ease((b - POP) / 0.09) * (1 + 0.12 * sin(b * 26) * Math.exp(-max(0, b - POP) * 4));
+      if (a.acting && a.mood === "angry" && !(a.pose.tip < -0.5)) f.steam = b;
+      if (a.does === "cry") f.tears = b;
+      if (a.does === "shout" || a.does === "laugh") f.head = 1 + 0.26 * ease(b / 0.2) + 0.05 * sin(b * 16);
+    }
+    a.fun = f;
+  }
   return { actors, extras: crowdOf(s, t, lead), bits, loose, shot: i, since };
 }
 
@@ -125,7 +153,7 @@ export function crowdOf(s: Play, t: number, lead: PlayShot): Extra[] {
   const loud = lead.acts.some((a) => a.does === "cheer" || a.does === "shout") || /\b(crowd|everyone|everybody|people|town)\b.*\b(cheer|shout|protest|celebrat|clap|scream)/i.test(lead.line), list: Extra[] = [];
   for (let k = 0; k < s.crowd; k++) {
     const r = (n: number) => (hash(`${s.seed}:${k}:${n}`) % 1000) / 1000, side = k % 2 ? 1 : -1, x = side * (lead.acts.length ? 1.75 + r(1) * 2.1 : 0.15 + r(1) * 1.7), z = lead.acts.length ? -1.7 - r(2) * 2.4 : -0.2 - r(2) * 2.2, [lo, hi] = skinOf[s.build], arms = loud ? 1 : 0;
-    list.push({ at: [x + (loud ? 0 : 0.12 * sin(t * 0.7 + k)), 0, z], turn: atan2(-x, 3.4) * 0.8 + 0.2 * sin(t * 0.9 + k * 2), size: 0.9 + 0.14 * r(3), arms, hop: loud ? abs(sin(t * 6 + k)) * 0.12 : 0, look: { name: "", about: "", skin: lo + Math.floor(r(4) * (hi - lo + 0.99)), hair: lo >= 1 && s.build !== "modern" ? "#231A17" : ["#231A17", "#5E3B22", "#8A5A2C"][k % 3], cut: k % 3 === 1 ? "long" : lo >= 5 ? "curly" : "short", hat: caps[s.build][k % caps[s.build].length], hatColor: ["#3A3F4A", "#D9BE77", "#7A4B3A"][k % 3], top: pale[coats[k % 6] % pale.length], bottom: "#4A4650", robe: s.build !== "modern" && s.build !== "american" && k % 2 === 0, beard: false, glasses: false, apron: false, size: 1 } });
+    list.push({ at: [x + (loud ? 0 : 0.12 * sin(t * 0.7 + k)), 0, z], turn: atan2(-x, 3.4) * 0.8 + 0.2 * sin(t * 0.9 + k * 2), size: 0.9 + 0.14 * r(3), arms, hop: loud ? abs(sin(t * 6 + k)) * 0.12 : 0, look: { name: "", about: "", joke: "", skin: lo + Math.floor(r(4) * (hi - lo + 0.99)), hair: lo >= 1 && s.build !== "modern" ? "#231A17" : ["#231A17", "#5E3B22", "#8A5A2C"][k % 3], cut: k % 3 === 1 ? "long" : lo >= 5 ? "curly" : "short", hat: caps[s.build][k % caps[s.build].length], hatColor: ["#3A3F4A", "#D9BE77", "#7A4B3A"][k % 3], top: pale[coats[k % 6] % pale.length], bottom: "#4A4650", robe: s.build !== "modern" && s.build !== "american" && k % 2 === 0, beard: false, glasses: false, apron: false, size: 1 } });
   }
   return list;
 }

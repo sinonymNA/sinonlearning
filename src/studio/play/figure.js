@@ -137,17 +137,39 @@ export function heldShape(id) {
 const M = () => new THREE.Matrix4(), rx = (a) => M().makeRotationX(a), ry = (a) => M().makeRotationY(a), rz = (a) => M().makeRotationZ(a), to = (x, y, z) => M().makeTranslation(x, y, z);
 const two = new Set(["carry", "read", "bow"]);
 
+const popped = () => keep("eye:out", () => { const b = new Bench(); ball(b, "#FFFFFF", move(0, 0, 0, 0.115, 0.13, 0.1), 20, 14); ball(b, "#201713", move(0, 0, 0.086, 0.036, 0.04, 0.022), 14, 10); return b.done(); });
+const puff = () => keep("puff", () => { const b = new Bench(); for (const [x, y, r] of [[0, 0, 0.1], [0.08, 0.03, 0.07], [-0.07, 0.04, 0.075], [0.01, 0.09, 0.07]]) ball(b, "#FFFFFF", move(x, y, 0, r), 12, 8); return b.done(); });
+const tear = () => keep("tear", () => { const b = new Bench(); ball(b, "#4FB4EE", move(0, 0, 0, 0.042, 0.052, 0.042), 12, 8); return b.done(); });
+// The goose. Nobody knows why it is here. It wears yellow boots.
+const bird = () => keep("goose:body", () => {
+  const b = new Bench(), w = "#FBFAF5";
+  ball(b, w, move(0, 0.42, 0, 0.21, 0.19, 0.3), 24, 16); b.geometry(new THREE.ConeGeometry(0.11, 0.24, 14), w, move(0, 0.5, -0.32, 1, 1, 0.6, -1.15)); tube(b, w, 0.068, 0.1, 0.44, move(0, 0.72, 0.21, 1, 1, 1, 0.12), 18); ball(b, w, move(0, 0.98, 0.25, 0.115, 0.11, 0.13), 20, 14);
+  b.geometry(new THREE.ConeGeometry(0.068, 0.2, 16), "#F28A1C", move(0, 0.955, 0.43, 1.15, 1, 0.75, Math.PI / 2)); for (const x of [-1, 1]) { ball(b, "#201713", move(x * 0.085, 1.015, 0.325, 0.024, 0.03, 0.016), 12, 8); ball(b, "#FFFFFF", move(x * 0.092, 1.026, 0.338, 0.008), 8, 6); block(b, "#2A2320", 0.075, 0.018, 0.02, move(x * 0.075, 1.062, 0.33, 1, 1, 1, 0, 0, x * 0.42), 0.007); }
+  return b.done();
+});
+const wing = () => keep("goose:wing", () => { const b = new Bench(); ball(b, "#EDEAE0", move(0, -0.1, -0.03, 0.045, 0.15, 0.22), 16, 12); return b.done(); });
+const boot = () => keep("goose:boot", () => { const b = new Bench(); tube(b, "#F28A1C", 0.022, 0.022, 0.16, move(0, 0.2, 0), 10); tube(b, "#FFC928", 0.062, 0.06, 0.14, move(0, 0.09, 0), 16); block(b, "#FFC928", 0.12, 0.075, 0.2, move(0, 0.04, 0.045), 0.034); return b.done(); });
+export function goose(g, out) {
+  const root = to(...g.at).multiply(ry(g.turn)).multiply(rz(g.tilt)), add = (s, m) => out.push([s, m, 0.12]); add(bird(), root);
+  for (const x of [-1, 1]) { add(wing(), root.clone().multiply(to(x * 0.2, 0.5, 0)).multiply(rz(x * (0.12 + 1.35 * g.flap)))); const w = Math.sin(g.step) * x; add(boot(), root.clone().multiply(to(x * 0.09, Math.max(0, w) * 0.09, w * 0.12)).multiply(rx(-w * 0.5))); }
+}
+
 // Everything one person is made of, as [shape, where it stands, what kind].
 export function figure(a, out) {
   const p = a.look, k = p.size, pose = a.pose, add = (shape, m, tag = 0.1) => out.push([shape, m, tag]);
-  const root = to(...a.at).multiply(ry(a.turn + pose.spin)).multiply(M().makeScale(k, k, k)).multiply(to(0, pose.up, 0)).multiply(rx(pose.tip)).multiply(rz(pose.roll)), hips = root.clone().multiply(to(0, HIP, 0));
+  const root = to(...a.at).multiply(ry(a.turn + pose.spin)).multiply(M().makeScale(k * (a.fun?.sx ?? 1), k * (a.fun?.sy ?? 1), k * (a.fun?.sx ?? 1))).multiply(to(0, pose.up, 0)).multiply(rx(pose.tip)).multiply(rz(pose.roll)), hips = root.clone().multiply(to(0, HIP, 0));
   const bent = Math.max(Math.abs(pose.legL[0]), Math.abs(pose.legR[0])) > 0.8 || pose.legL[1] > 1.1 || pose.legR[1] > 1.1, leg = p.robe ? p.top : p.bottom;
   for (const [s, [swing, bend]] of [[1, pose.legL], [-1, pose.legR]]) { const calm = p.robe && !bent ? 0.6 : 1, t = hips.clone().multiply(to(s * 0.115, -0.01, 0)).multiply(rx(-swing * calm)); add(thigh(leg), t); add(shin(p.robe && !bent ? SKIN[p.skin] : leg, p.robe), t.clone().multiply(to(0, -THIGH, 0)).multiply(rx(bend * calm))); }
   if (p.robe && !bent) add(skirt(p), hips.clone().multiply(rx(-(pose.legL[0] + pose.legR[0]) * 0.2)).multiply(rz(pose.legL[0] * 0.08)));
   const chest = hips.clone().multiply(rx(pose.waist)).multiply(ry(pose.twist)); add(torso(p), chest);
   let hand = null; const grips = [];
   for (const [s, [swing, wide, bend]] of [[1, pose.l], [-1, pose.r]]) { const t = chest.clone().multiply(to(s * 0.275, SHOULDER, 0)).multiply(rx(-swing)).multiply(rz(s * wide)); add(upper(p.top), t); const f = t.clone().multiply(to(0, -UPPER, 0)).multiply(rx(-bend)); add(lower(p.robe || p.top !== "#F1EFE8" ? p.top : p.top, p.skin, p.robe), f); hand = f.clone().multiply(to(0, -0.27, 0)); grips.push(new THREE.Vector3().setFromMatrixPosition(hand)); }
-  const skull = chest.clone().multiply(to(0, NECK, 0)).multiply(rx(pose.head[0])).multiply(ry(pose.head[1])).multiply(rz(pose.head[2])); add(head(p), skull, 0.12); add(face(p, a.mood, pose.mouth, a.blink), skull, 0.12);
+  const skull = chest.clone().multiply(to(0, NECK, 0)).multiply(rx(pose.head[0])).multiply(ry(pose.head[1])).multiply(rz(pose.head[2])); if (a.fun && a.fun.head !== 1) skull.multiply(M().makeScale(a.fun.head, a.fun.head, a.fun.head));
+  if (a.fun?.eyes > 0.02) { const e = a.fun.eyes; for (const x of [-1, 1]) add(popped(), skull.clone().multiply(to(x * 0.112, 0.285, 0.2 + 0.09 * e)).multiply(M().makeScale(0.6 + 0.62 * e, 0.6 + 0.62 * e, 0.6 + 0.9 * e)), 0.12); }
+  // Steam out of both ears, and tears by the bucket.
+  if (a.fun?.steam !== undefined) for (const x of [-1, 1]) for (let i = 0; i < 4; i++) { const u = (a.fun.steam * 1.7 + i / 4) % 1, z = 0.35 + u * 0.9; add(puff(), skull.clone().multiply(to(x * (0.27 + u * 0.42), 0.27 + u * u * 0.3, 0)).multiply(M().makeScale(z, z, z)), 0.12); }
+  if (a.fun?.tears !== undefined) for (const x of [-1, 1]) for (let i = 0; i < 6; i++) { const u = (a.fun.tears * 1.6 + i / 6) % 1; add(tear(), skull.clone().multiply(to(x * (0.13 + u * 0.42), 0.26 + u * 0.75 - u * u * 1.5, 0.23 + u * 0.12)), 0.12); }
+  add(head(p), skull, 0.12); add(face(p, a.mood, pose.mouth, a.blink), skull, 0.12);
   if (a.held) {
     const h = heldShape(a.held);
     if (h.long && a.does !== "carry") { const down = a.held === "lantern" || a.held === "broom" || a.held === "pen"; add(h.shape, down ? to(...grips[1].toArray()).multiply(ry(a.turn)).multiply(a.held === "pen" ? rx(0.5) : M()).multiply(M().makeScale(k, k, k)) : hand.clone().multiply(rx(Math.PI / 2 - 0.25)), 0.6); }

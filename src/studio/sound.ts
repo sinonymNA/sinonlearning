@@ -11,7 +11,7 @@ import type { Scene, SceneOf } from "./schema.ts";
 
 export { areaAt, frontTimes, HIDDEN, highlightAt, mapArrival, pinAt, readYear, routeAt, stepSpan, stepTimes, yearAt, yearName };
 
-export const soundNames = ["whoosh", "pop", "tick", "ding", "thud", "scratch", "paper", "rise", "static", "switch", "dive", "beep", "crackle", "shutter", "steps"] as const;
+export const soundNames = ["whoosh", "pop", "tick", "ding", "thud", "scratch", "paper", "rise", "static", "switch", "dive", "beep", "crackle", "shutter", "steps", "boom", "boing", "honk", "zip", "bonk"] as const;
 export type SoundName = (typeof soundNames)[number];
 export type Cue = { sound: SoundName; at: number; volume: number };
 

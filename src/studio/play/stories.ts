@@ -7,27 +7,30 @@ export const stories: { id: string; name: string; about: string; text: string }[
 
 CAST
 Liu = old man, Chinese teacher, gray beard, dark blue robe, small black cap
-James = British trader, red hair, green coat, black tricorn hat
-Wen = Chinese official, purple robe, official's hat
+James = British trader, red hair, green coat, black tricorn hat, "just wanted tea"
+Wen = Chinese official, purple robe, official's hat, "makes up the prices"
 Emperor = Chinese emperor, yellow robe, official's hat
 
 PLACE: school in Canton, China, 1759, evening
-SAY: In this town, teaching a foreigner Chinese can get you killed.
+SAY: In this town, teaching somebody Chinese is a crime.
 - Liu secretly teaches James | close
-- A guard runs in, Liu is shocked
+- A guard runs in, Liu is shocked | close
 PLACE: harbor in Canton, China, 1759, day
 SAY: James came for the tea, because back in Britain everybody was hooked on it.
 - James holds up a teacup | close
 - James drinks tea happily
+- it rains tea
 SAY: And this was the only port in all of China where his ships could buy it.
 MAP: London to Guangzhou by ship
 SAY: So Chinese officials could make up any fee they liked, and nobody could go anywhere else.
+- Wen grows huge | low
 - Wen points at James, "Pay again!"
 - James gives Wen a bag of coins, James looks angry | BIG: One port
 - Wen counts money and laughs | close
 PLACE: school in Canton, China, 1759, night
 SAY: He wanted to complain to the emperor, but a letter in English would never get there.
 - James thinks | close
+- a giant letter falls on James
 - James writes a letter, Liu helps James
 SAY: So he had it written in Chinese, and he sailed it north himself.
 - James carries a letter, James runs | wide
@@ -56,13 +59,14 @@ CHECK THESE:
   { id: "marks", name: "Rich by lunch, broke by dinner", about: "You are paid in Berlin, and you have to run", text: `TITLE: You Get Paid Twice a Day and You're Still Broke
 
 CAST
-Karl = factory worker, brown cap, gray jacket
+Karl = factory worker, brown cap, gray jacket, "millionaire, cannot afford lunch"
 Greta = Karl's wife, blond bun, red dress
-Baker = baker, white apron, chef hat
+Baker = baker, white apron, chef hat, "also confused"
 
 PLACE: street in Berlin, Germany, 1923, day
 SAY: You just got paid, and you've got about an hour before it's worthless.
 - Karl runs with a bag of money | low
+- it rains money
 - Karl throws a bag of money to Greta
 - Greta runs, Greta is scared
 SAY: In January, a loaf of bread in Berlin costs 250 marks.
@@ -71,6 +75,7 @@ SAY: In January, a loaf of bread in Berlin costs 250 marks.
 PLACE: shop in Berlin, Germany, 1923, evening
 SAY: But by November that same loaf costs two hundred billion.
 - Greta is shocked | BIG: 200 billion
+- a giant loaf of bread falls on Greta
 - Baker shrugs, Greta shouts, "For bread?!"
 PLACE: factory in Berlin, Germany, 1923, day
 SAY: So your boss pays you twice a day, and your wife waits at the gate to run to the shops.
@@ -88,6 +93,7 @@ SAY: And here's why: France had marched in to take coal, and Germany told its wo
 - Karl refuses, "No coal!"
 SAY: The government kept paying them anyway, and it got the money by printing it.
 - The boss counts money
+- it rains money
 - the money | BIG: Print more
 SAY: There was more and more paper and not one loaf more to buy with it, so every price ran away.
 - Karl carries money, Greta carries bread | wide

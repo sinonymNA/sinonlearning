@@ -14,6 +14,7 @@ import { pack, packGroups, packUrl } from "../pack";
 import { notesFor } from "../notes";
 import { tidyBoard } from "../tidy";
 import { hasMusic } from "../music";
+import { keepMusic, myMusic } from "./MyMusic";
 import { trackIds, tracks, type TrackId } from "../tracks";
 import { layoutPrompt, partnerPrompt, picturesFor, planFor, type Subject } from "../prompt";
 import { linkIn, linksOf, picturesIn } from "../links";
@@ -448,7 +449,7 @@ export function StylePanel() {
           <SelectField label="Frames a second" value={String(meta.fps)} options={[...new Set([24, 25, 30, 60, meta.fps])].sort((x, y) => x - y).map((n) => [String(n), n === 30 ? "30, as most videos" : n === 24 ? "24, like cinema" : n === 60 ? "60, smoother and twice the wait" : String(n)] as const)} onChange={(v) => setMeta({ fps: Number(v) })} />
           {meta.fps !== 30 && sb.scenes.some((x) => x.type !== "econ" && x.type !== "credits") && <p className={warn}>Story scenes are timed for 30 frames a second. At {meta.fps} they move {meta.fps > 30 ? "faster" : "slower"} than you see them planned.</p>}
         </>}
-        <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
+        <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["loud", "Huge and bouncing"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
         <SelectField label="Between scenes" value={meta.transition} options={transitions.map((t) => [t, transitionNames[t]] as const)} onChange={(transition) => setMeta({ transition })} />
         <TextField label="Corner name" value={meta.watermark ?? ""} placeholder="@yourchannel" onChange={(v) => setMeta({ watermark: v || undefined })} />
         <CheckField label="Film grain" checked={meta.grain} onChange={(grain) => setMeta({ grain })} />
@@ -496,7 +497,7 @@ export function SoundPanel() {
   const { meta } = sb;
   const seconds = sb.scenes.reduce((n, s) => n + s.durationInSeconds, 0);
   const voice = itemOf(meta.voiceoverUrl);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(false), [always, setAlways] = useState(() => myMusic()?.url);
   async function take(f: File, use: "voiceover" | "music") {
     try {
       const m = await addMedia(f, f.name);
@@ -535,6 +536,7 @@ export function SoundPanel() {
           {meta.musicUrl && <button type="button" className={iconButton} aria-label="Remove music" onClick={() => setMeta({ musicUrl: undefined, musicName: undefined })}><Trash2 size={15} /></button>}
         </div>
         {meta.musicUrl && <p className={isMissing(meta.musicUrl) ? warn : note}>{isMissing(meta.musicUrl) ? `${meta.musicName ?? "The music"} is not in this browser. Add it again.` : meta.musicName}</p>}
+        {meta.musicUrl && !isMissing(meta.musicUrl) && <CheckField label="Use this in every new film" checked={always === meta.musicUrl} onChange={(on) => { const m = on ? { url: meta.musicUrl!, name: meta.musicName ?? "Your music" } : null; keepMusic(m); setAlways(m?.url); }} />}
         {hasMusic(sb) && (
           <>
             <SliderField label="Volume" min={0} max={1} step={0.05} value={meta.musicVolume} show={(v) => `${Math.round(v * 100)}%`} onChange={(musicVolume) => setMeta({ musicVolume })} />

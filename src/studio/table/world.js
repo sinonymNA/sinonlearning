@@ -216,7 +216,7 @@ export function draw(to, stage, cam, lookId, how) {
   const aim = (jx, jy, lx, ly) => {
     camera.near = Math.max(0.5, cam.dist - 14); camera.far = cam.dist + (set ? 90 : 60); camera.updateProjectionMatrix(); const e = camera.projectionMatrix.elements;
     // A lens has a width: what lies nearer or further than the table's middle blurs a little.
-    const off = right.clone().multiplyScalar(lx).addScaledVector(up, ly); camera.position.copy(eye).add(off); camera.up.set(0, 1, 0); camera.lookAt(eye.clone().sub(T).multiplyScalar(-1).add(eye)); camera.updateMatrixWorld();
+    const off = right.clone().multiplyScalar(lx).addScaledVector(up, ly); camera.position.copy(eye).add(off); if (cam.roll) camera.up.copy(up).multiplyScalar(Math.cos(cam.roll)).addScaledVector(right, Math.sin(cam.roll)); else camera.up.set(0, 1, 0); camera.lookAt(eye.clone().sub(T).multiplyScalar(-1).add(eye)); camera.updateMatrixWorld();
     e[8] = -cam.shift[0] + (jx * 2) / w + (lx / cam.dist) * e[0]; e[9] = -cam.shift[1] + (jy * 2) / h + (ly / cam.dist) * e[5]; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };
   const reach = Math.min(9.5, Math.max(3.4, cam.dist * 0.45)), middle = new THREE.Vector3(cam.target[0], 0.4, cam.target[2]), S = new THREE.Vector3(...look.sun).normalize(), s1 = new THREE.Vector3(0, 1, 0).cross(S).normalize(), s2 = S.clone().cross(s1);

@@ -13,7 +13,7 @@ export const hours = ["day", "morning", "evening", "night"] as const;
 export const skies = ["clear", "rain", "snow", "fog"] as const;
 export const moods = ["calm", "happy", "sad", "angry", "scared", "shocked", "sly", "tired"] as const;
 export type Mood = (typeof moods)[number];
-export const deeds = ["stand", "talk", "shout", "whisper", "teach", "point", "show", "give", "take", "read", "write", "think", "shrug", "wave", "bow", "kneel", "sit", "sleep", "eat", "drink", "count", "hammer", "weave", "dig", "sweep", "carry", "push", "grab", "shake", "refuse", "nod", "fall", "walk", "enter", "leave", "run", "chase", "sneak", "hide", "look", "cry", "laugh", "cheer", "jump", "dance", "gasp", "tremble", "stomp", "salute", "march", "throw", "drop", "trade", "fight"] as const;
+export const deeds = ["stand", "talk", "shout", "whisper", "teach", "point", "show", "give", "take", "read", "write", "think", "shrug", "wave", "bow", "kneel", "sit", "sleep", "eat", "drink", "count", "hammer", "weave", "dig", "sweep", "carry", "push", "grab", "shake", "refuse", "nod", "fall", "walk", "enter", "leave", "run", "chase", "sneak", "hide", "look", "cry", "laugh", "cheer", "jump", "dance", "gasp", "tremble", "stomp", "salute", "march", "throw", "drop", "trade", "fight", "fly", "spin", "grow", "shrink", "flat"] as const;
 export type Deed = (typeof deeds)[number];
 export const frames = ["auto", "close", "two", "wide", "low", "high", "top", "over", "thing"] as const;
 export type FrameId = (typeof frames)[number];
@@ -32,6 +32,7 @@ export const personSchema = z.object({
   hat: z.enum(hats).default("none"), hatColor: color.default("#30353F"),
   top: color.default("#4E7FC4"), bottom: color.default("#3A4152"),
   robe: z.boolean().default(false), beard: z.boolean().default(false), glasses: z.boolean().default(false), apron: z.boolean().default(false),
+  joke: z.string().max(60).default(""), // what the name card says under the name
   size: z.number().min(0.6).max(1.2).default(1), // a child is 0.72
 });
 export type Player = z.infer<typeof personSchema>;
@@ -50,6 +51,9 @@ export const shotSchema = z.object({
   acts: z.array(actSchema).max(8).default([]),
   thing: z.enum(heldIds).optional().catch(undefined), // a close look at one thing
   big: z.string().max(28).default(""), // a number or a word set large
+  rain: z.enum(heldIds).optional().catch(undefined), // these come down from the sky
+  giant: z.enum(heldIds).optional().catch(undefined), // one of these, far too large, lands on the first one in the shot
+  tag: z.object({ who: z.string().max(40), text: z.string().max(60) }).optional(), // the card that says who this is
   line: z.string().max(240).default(""), // the words it was read from, if somebody wrote it
   carry: z.boolean().default(false), // the same moment goes on, seen from somewhere else
 });
@@ -63,6 +67,8 @@ export const playFields = {
   look: z.enum(["auto", ...lookIds]).default("auto"),
   where: z.string().max(160).default(""), // the place as it was written
   sign: z.string().max(60).default(""), // where and when, on the first shot
+  wild: z.boolean().default(false), // told loudly: gags.ts
+  goose: z.boolean().default(false), // the goose drops by
   cast: z.array(personSchema).max(12).default([]),
   crowd: z.number().int().min(0).max(14).default(0), // people in the background
   cuts: z.array(shotSchema).max(16).default([]), // "shots" is the name of the camera's close-ups on any scene

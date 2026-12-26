@@ -3,7 +3,8 @@
 import * as THREE from "three";
 import { draw } from "../table/world.js";
 import { looks } from "../table/looks.ts";
-import { bit, figure, lone, passer } from "./figure.js";
+import { bit, figure, goose, lone, passer } from "./figure.js";
+import { gooseAt } from "./gags.ts";
 import { castAt } from "./stage.ts";
 import { groundSlab, lightOf, setShape, weather } from "./sets.js";
 
@@ -15,6 +16,7 @@ export function drawPlay(to, s, seconds, cam, look, how) {
   for (const e of cast.extras) passer(e, solids);
   for (const b of cast.bits) bit(b, solids);
   for (const l of cast.loose) lone(l, solids);
+  const g = gooseAt(s, seconds, cast.shot); if (g) goose(g, solids);
   weather(s, seconds, solids);
   draw(to, { ...nothing, solids, set }, cam, look, { ...how, seconds });
 }

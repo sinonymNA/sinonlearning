@@ -238,6 +238,27 @@ const songs = {
     s.line(64, 'A5/2 G5/1 F5/1 F5/3 E5/1 D5/2 E5/1 G5/1', (a, m, d) => s.piano(a, m, d + 0.6, 0.8, 0.25))
     s.finish('wistful')
   },
+  // Everything at once: a slapped bass, a mallet tune that trips over itself, and claps.
+  bonkers() {
+    const s = studio(150, 28, { room: 0.62, wet: 0.14 }), form = 'D D F G D D C A D D F G Bb C D D G G D D Bb Bb A A D F G A'.split(' ')
+    form.forEach((name, bar) => {
+      const at = bar * 4, low = rootAt(name, 36), c = chord(name, name === 'D' ? 'm' : 'M', 57)
+      if (bar === 27) { s.boom(at, 0.9); s.crash(at, 0.8); s.line(at, 'A4/.5 C#5/.5 E5/.5 G5/.5 A5/.5 G5/.5 E5/.5 C#5/.5', (a, m) => { s.marimba(a, m, 1); s.brass(a, m, 0.35, 0.5) }); return }
+      const stop = bar % 8 === 7
+      for (const b of stop ? [0, 1] : [0, 1, 2, 3]) s.kick(at + b, 0.85)
+      for (const b of stop ? [1] : [1, 3]) { s.clap(at + b, 0.9); s.snare(at + b, 0.45) }
+      for (let i = 0; i < (stop ? 4 : 8); i++) { s.hat(at + i / 2 + 0.25, 0.5); s.shaker(at + i / 2, i % 2 ? 0.8 : 0.4) }
+      ;[[0, 0], [0.75, 12], [1.5, 0], [2, 7], [2.75, 12], [3.5, 10]].forEach(([b, up]) => { if (!stop || b < 2) s.bass(at + b, low + up, 0.4, 1) })
+      if (stop) { s.line(at + 2, 'D6/.25 C6/.25 A5/.25 G5/.25 F5/.25 D5/.25 C5/.25 A4/.25', (a, m) => s.banjo(a, m, 1)); s.swell(at + 2, 2, 1) }
+      if (bar >= 8) for (const b of [0.5, 1.5, 2.5, 3.5]) if (!stop || b < 2) c.forEach((m, i) => s.brass(at + b, m, 0.22, 0.36, i * 0.5 - 0.5))
+      if (bar % 8 === 0) s.crash(at, 0.7)
+    })
+    const tune = 'D5/.5 D5/.5 F5/.5 D5/.5 A5/1 G#5/.5 A5/.5 -/.5 F5/.5 D5/.5 F5/.5 C5/1 -/1 F5/.5 F5/.5 A5/.5 F5/.5 C6/1 B5/.5 C6/.5 B5/.5 G5/.5 D5/.5 G5/.5 B5/1 -/1', wrong = 'D5/.5 D5/.5 F5/.5 D5/.5 A5/1 G#5/.5 A5/.5 D6/.5 A5/.5 F5/.5 A5/.5 D5/1 -/1 E5/.5 G5/.5 C6/.5 G5/.5 E5/1 Eb5/.5 E5/.5'
+    for (const at of [0, 32]) s.line(at, `${tune} ${wrong}`, (a, m) => { s.marimba(a, m, 1); if (at) s.reed(a, m, 0.35, 0.8) })
+    s.line(64, 'G5/.5 B5/.5 D6/.5 B5/.5 G5/1 D5/1 B5/.5 A5/.5 G5/.5 A5/.5 B5/1 -/1 A5/.5 F5/.5 D5/.5 F5/.5 A5/1 D6/1 C6/.5 A5/.5 F5/.5 A5/.5 D5/1 -/1 Bb5/.5 Bb5/.5 D6/.5 Bb5/.5 F5/1 D5/1 Bb5/.5 A5/.5 G5/.5 F5/.5 D5/1 -/1 E5/.5 G5/.5 A5/.5 C#6/.5 E6/1 C#6/1', (a, m) => { s.reed(a, m, 0.4, 0.9); s.marimba(a, m, 0.7) })
+    s.line(96, 'D5/.5 F5/.5 A5/.5 D6/.5 A5/1 F5/1 F5/.5 A5/.5 C6/.5 F6/.5 C6/1 A5/1 G5/.5 B5/.5 D6/.5 G6/.5 D6/1 B5/1', (a, m) => { s.marimba(a, m, 1); s.reed(a, m, 0.4, 0.9); s.bell(a, m, 0.4) })
+    s.finish('bonkers')
+  },
   // Drums, brass, and the crowd on its feet.
   triumph() {
     const s = studio(100, 28, { room: 0.86, wet: 0.3 }), form = 'D D G D Bm G A A D D G D Bm G A D G A F#m Bm G A D A D G A D'.split(' ')

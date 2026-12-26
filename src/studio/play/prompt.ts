@@ -8,7 +8,7 @@ import type { PlayShot } from "./schema.ts";
 
 export const storyShapes = {
   auto: { name: "Whatever fits", about: "The chatbot picks the shape", ask: "" },
-  rule: { name: "In this town", about: "One strange rule, and somebody who runs into it", ask: `Shape: one strange but true rule. The first line says it as if it were normal ("In this town, ..."). Then somebody ordinary runs into it, it gets worse for them step by step, and the last lines give the reason for the rule. The reason is the lesson.` },
+  rule: { name: "In this town", about: "One strange rule, and somebody who runs into it", ask: `Shape: one strange but true rule. The first line says it as if it were normal, and it begins with the words "In this town," (or city, or country, or on this island). Then somebody ordinary runs into it, it gets worse for them step by step, and the last lines give the reason for the rule. The reason is the lesson.` },
   you: { name: "You are", about: "A day in somebody’s life, told to you", ask: `Shape: the viewer is the main character ("You are a ... in ..., and today ..."). Begin at the worst moment of their day, not in the morning. Every step costs them something they can count. The end shows why the system worked like that.` },
   inside: { name: "What really happened", about: "A thing everybody knows, seen from inside", ask: `Shape: a thing everybody has heard of, seen by the people it happened to. Open in the middle of the moment, go back only one step to say why, then follow what happened next until it reaches the viewer's own life.` },
   follow: { name: "Follow the thing", about: "One coin, one shirt, one letter, from hand to hand", ask: `Shape: follow one thing from hand to hand. Each new owner wants something from it and changes what it is worth. It ends with somebody the viewer did not expect, and that shows how the whole system works.` },
@@ -21,29 +21,35 @@ export const wordsFor = (minutes: number) => Math.round((minutes * 60 * PACE * 0
 export const storyExample = `TITLE: The Island With Money Too Big to Move
 
 CAST
-Falu = old island chief, gray beard, orange wrap robe
-Tamag = young fisherman, green shirt, straw hat
+Falu = old island chief, gray beard, orange wrap robe, "owns one (1) rock"
+Tamag = young fisherman, green shirt, straw hat, "has to carry it"
 
 PLACE: village on Yap island, 1880, morning
-SAY: On this island, you could buy a house with a rock you never touch.
+SAY: On this island, you could buy a house with a rock you never even touch.
 - Falu points at a giant stone | wide
-- Tamag is shocked
-SAY: The money here is a stone disk, and some of them weigh as much as a car.
+- Tamag is shocked | close
+- a giant stone falls from the sky on Tamag
+SAY: The money here is a stone disk, and the big ones weigh as much as a car, so good luck with a wallet.
 - Tamag pushes a giant stone, looks tired | low
 - the giant stone | BIG: 2,000 pounds
 PLACE: ship at sea, 1880, storm
 SAY: One day a crew was bringing a new one home, and it fell to the bottom of the sea.
 - Tamag carries a giant stone, looks scared
-- Tamag falls | high
+- Tamag is launched into the sky
+- Falu is shocked | close
 PLACE: village on Yap island, 1880, day
-SAY: But everybody agreed it was still good money, so the family it belonged to stayed rich.
-- Falu points at the sea
+SAY: But everybody just agreed that it still counted, so the family stayed rich with a rock that fish were living on.
+- Falu shrugs | close
+- it rains fish
 - Falu shakes hands with Tamag
 SAY: Nobody has to see it or touch it, as long as the whole island remembers whose it is.
+- Falu grows huge | low
 - the crowd cheers | wide
 - Tamag laughs | close
-SAY: And that's how the number in your bank account works too.
-- Tamag shows Falu a bill, Falu nods
+SAY: And the number in your bank account works exactly the same way, except that your rock is a computer.
+- Tamag shows Falu a phone
+- Falu is shocked | close
+- Tamag laughs
 
 SOURCES:
 - Stone money of Yap, in museum and radio stories about the sunken stone
@@ -55,7 +61,7 @@ CHECK THESE:
 const HELD = "letter, map, book, coins, a bill, ticket, card, box, sack, bag, basket, bread, plate, teacup, bottle, vase, flower, cloth, hat, shirt, shoe, jewel, crown, trophy, picture, key, rope, hammer, shovel, broom, stick, brick, wheel, giant stone, sword, musket, torch, lantern, flag, sign, phone, laptop, camera, microphone, clock, gift, fish, car, truck, horse, train, chest";
 export function storyPrompt(topic: string, minutes: number, shape: StoryShape = "auto", know = "", told: Told[] = []): string {
   const words = wordsFor(minutes), says = Math.max(5, Math.round(words / 13)), first = told.slice(0, 6);
-  return `Write a short true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
+  return `Write a short, completely unhinged and completely true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
 My app acts it out with little 3D characters from the plain lines you write. It is about ${Math.round(minutes * 60)} seconds long: ${words - 10} to ${words + 10} spoken words, in ${says - 1} to ${says + 2} SAY lines.
 
 We do this in two messages.
@@ -68,22 +74,27 @@ WHAT MAKES A GOOD STORY
 ${storyShapes[shape].ask ? `- ${storyShapes[shape].ask}\n` : `- Pick the shape that fits: one strange rule and somebody who runs into it, "You are ..." through one bad day, a famous moment seen from inside, or one thing followed from hand to hand.\n`}- One main character with a name wants one simple thing. Everything that happens is because of what happened before: "so" and "but", never "and then".
 - About one third in, a "but" makes it worse. Put one number in it that people can picture.
 - The last two lines give the reason behind it all. That reason is what I am teaching, so it has to be the surprise and not a moral at the end. If the last line makes people want to hear the first line again, even better.
-- Speak like a funny teacher talking to one friend: short everyday words, contractions, no jargon. A new word is explained where it stands. Sentences flow into each other. Never write a sentence and then a short punchy one for effect, never "it was not X, it was Y", never "little did they know".
+- It moves like the craziest video in their feed. Something new and ridiculous happens in every line, each worse than the last, and the narrator stays completely calm about it, as if all of this were normal. Compare old things with something from a student's own life ("that is like your phone costing a house").
+- The craziness is in the pictures and the comparisons. The facts stay exactly right, and a comparison has to help them understand the idea.
+- It has to be fine to show in class: no swearing, nothing sexual, no drugs or drinking as a joke, no gore, no slurs, no jokes about anybody's looks, religion, race or country, no real person alive today. Where somebody dies or is badly hurt, that line is told straight, without a joke, and so is the name card of anybody who dies.
+- Speak like a funny teacher talking to one friend: short everyday words, contractions, no jargon. At most one slang word in the whole video. A new word is explained where it stands. Sentences flow into each other. Never write a sentence and then a short punchy one for effect, never "it was not X, it was Y", never "little did they know".
 - Everything is true. Real people keep their real names, and an ordinary person you made up to stand for many is called by a job ("a merchant"), or gets a first name and goes on the CHECK list. Never invent a quotation, a law or a number.
 - Never make light of slavery, massacres, genocide or famine. If the topic is one of these, say so and stop.
-${first.length ? `\nMy last videos, so make this one different from them, with another kind of opening and other places:\n${first.map((t) => `- ${t.title}. It opened with "${t.first}" and was set in: ${t.places.join(", ")}.`).join("\n")}\n` : ""}
+${first.length ? `\nMy last videos, so make this one different from them, ${shape === "rule" ? "with another rule and other places" : "with another kind of opening and other places"}:\n${first.map((t) => `- ${t.title}. It opened with "${t.first}" and was set in: ${t.places.join(", ")}.`).join("\n")}\n` : ""}
 WRITE THE SCRIPT LIKE THIS (an example about something else)
 
 ${storyExample}
 
 HOW THE LINES WORK
-- CAST: 2 to 4 people, one line each: name = age, job, then clothes and hair with colors. Everybody looks clearly different.
+- CAST: 2 to 4 people, one line each: name = age, job, then clothes and hair with colors. Everybody looks clearly different. End the line with a joke in quotes, at most 6 words, that is shown on their name card: "about to regret everything".
 - PLACE: what kind of place, in which town and country, year, time of day. Kinds: street, market, harbor, ship, palace, home, school, office, shop, factory, farm, field, forest, desert, mine, prison, court, temple, bank, camp. Add rain, snow or fog if it was so. Change the place 2 to 4 times.
 - SAY: what the narrator says. One sentence, two at most, 8 to 18 words.
-- Under every SAY line come 2 or 3 lines that begin with "- ". Each one is one shot of about two seconds: who does what, to whom, with what. Use names and simple verbs people can act out: teaches, whispers, gives, steals, hides, runs in, reads, counts, writes, points at, refuses, bows, kneels, hammers, carries, drops, throws, falls, shakes hands, grabs, chases, laughs, cries, is shocked, is scared, is angry.
+- Under every SAY line come 3 lines that begin with "- ". Each one is one shot of a second or two: who does what, to whom, with what. Use names and simple verbs people can act out: teaches, whispers, gives, steals, hides, runs in, reads, counts, writes, points at, refuses, bows, kneels, hammers, carries, drops, throws, falls, shakes hands, grabs, chases, laughs, cries, is shocked, is scared, is angry.
+- At least one shot under every second SAY line is a cartoon that shows the idea as something impossible: "a giant letter falls on James" (he goes flat), "coins rain from the sky", "James is launched into the sky", "Wen grows huge", "Wen shrinks", "James spins around", "James is squashed". Big means power or a high price, small means losing it, rain means far too much of something. Never in a line where somebody dies.
 - Every shot line has somebody doing something, never only "a man in a hat". Things that can be held or looked at: ${HELD}. Anything else is better pointed at than held.
 - Show what the words mean, not only somebody talking. The first shot of the video already has something going on.
 - After a shot you may add | and one of: close, wide, low, high, top. Or | BIG: a number or up to three words, at most three times in the video. Something said out loud goes in quotes and has at most 5 words: Wen points, "Out!"
+- A goose in yellow boots walks through some shots by itself. Do not write it and do not explain it.
 - When somebody travels far, use one line in place of shots: MAP: London to Guangzhou by ship. At most once or twice.
 - Before the twist, one line for my class version only: PAUSE: a question they can guess at.
 - At the end: SOURCES: with where each fact can be found, then CHECK THESE: with every date, number, name and made-up character I should look up.
@@ -95,12 +106,13 @@ Now send your first message: the five stories and "Which number?". After my answ
 export const lineOf = (c: PlayShot) => {
   if (c.line.trim()) return c.line.trim();
   const said = c.acts.filter((a) => a.does !== "stand" || a.mood || !c.acts.some((b) => b.to === a.who)).map((a) => { const x = a.thing ? ` ${/^(coin|bill)$/.test(a.thing) ? "money" : `a ${a.thing}`}` : "", [verb, plus] = says[a.does] ?? [`${a.does}s`, ""]; return `${a.who} ${verb}${/^(give|show|trade|throw|carry|read|write|hold|take|drop)$/.test(a.does) ? x : ""}${a.to ? `${plus} ${a.to}` : ""}${a.mood && a.mood !== "calm" ? ` and is ${a.mood === "sly" ? "smug" : a.mood}` : ""}${a.says ? `, "${a.says}"` : ""}`; }).join(", ");
-  return [said || (c.thing ? `the ${c.thing}` : "wide view"), c.frame !== "auto" && c.frame !== "thing" ? c.frame : "", c.big ? `BIG: ${c.big}` : ""].filter(Boolean).join(" | ");
+  return [said || (c.thing ? `the ${c.thing}` : "wide view"), c.frame !== "auto" && c.frame !== "thing" ? c.frame : "", c.big ? `BIG: ${c.big}` : "", c.rain ? `RAIN: ${c.rain}` : ""].filter(Boolean).join(" | ");
 };
 const says: Partial<Record<PlayShot["acts"][number]["does"], [string, string]>> = { teach: ["teaches", ""], stand: ["stands", " with"], talk: ["talks", " to"], shout: ["shouts", " at"], whisper: ["whispers", " to"], point: ["points", " at"], show: ["shows", " to"], give: ["gives", " to"], take: ["takes", " from"], shake: ["shakes hands", " with"], refuse: ["refuses", ""], nod: ["nods", " at"], gasp: ["is shocked", ""], cry: ["cries", ""], enter: ["walks in", " to"], leave: ["leaves", ""], chase: ["chases", ""], walk: ["walks", " to"], run: ["runs", " to"], look: ["looks", " at"], bow: ["bows", " to"], push: ["pushes", ""], grab: ["grabs", ""], trade: ["trades", " with"], carry: ["carries", ""], hammer: ["hammers", ""], sleep: ["sleeps", ""], stomp: ["stomps", ""], tremble: ["trembles", ""], wave: ["waves", " at"], fight: ["fights", ""] };
 export function screenplayOf(sb: Storyboard): string {
   const out = [`TITLE: ${sb.meta.title}`, "", "CAST"], cast = new Map(sb.scenes.flatMap((s) => (s.type === "play" ? s.cast : [])).map((p) => [p.name, p.about]));
-  for (const [name, about] of cast) out.push(`${name} = ${about || name.toLowerCase()}`);
+  const jokes = new Map(sb.scenes.flatMap((s) => (s.type === "play" ? s.cast : [])).map((p) => [p.name, p.joke]));
+  for (const [name, about] of cast) out.push(`${name} = ${about || name.toLowerCase()}${jokes.get(name) ? `, "${jokes.get(name)}"` : ""}`);
   let place = "", n = 0;
   for (const s of sb.scenes) {
     if (s.type === "play") { const at = s.where || `${s.place}, ${s.hour}`; if (at !== place) out.push("", `PLACE: ${at}`); place = at; }
@@ -135,5 +147,5 @@ export function remember(sb: Storyboard) { const t = toldBy(sb); if (!t) return;
 export const isStoryList = (text: string) => !/^\W*SAY\W*:/im.test(text) && (/which (number|one)/i.test(text) || (text.match(/^\W*[1-5][.):]/gm) ?? []).length >= 3);
 
 // Puts words on the clipboard. Says whether it worked, and lets the next screen know what is there.
-export const clip = { has: "" };
-export const copyPrompt = (text: string) => { const done = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard")); return done.then(() => { clip.has = text; return true; }, () => false); };
+export const clip = { has: "", done: Promise.resolve(false) };
+export const copyPrompt = (text: string) => (clip.done = (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => { clip.has = text; return true; }, () => false));

@@ -8,6 +8,7 @@ export const tracks = {
   rush: { name: "Rush", about: "Gold, trains, a market gone mad" },
   frontier: { name: "Frontier", about: "Stomps, strings and open land" },
   wistful: { name: "Wistful", about: "Quiet piano, what was lost" },
+  bonkers: { name: "Bonkers", about: "Fast, silly and not sorry" },
   triumph: { name: "Triumph", about: "Drums, brass and a big finish" },
 } as const;
 export type TrackId = keyof typeof tracks;

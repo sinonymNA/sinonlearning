@@ -9,7 +9,7 @@ import { lineOf } from "../play/prompt";
 import { builds, cuts as hairs, frames, hats, hours, places, skies, type FrameId, type Player, type PlayShot } from "../play/schema";
 import { Company, readShot } from "../play/script";
 import { SKIN } from "../play/figure.js";
-import { cutTimes } from "../play/stage";
+import { cutTimes, solemn } from "../play/stage";
 import { dressedAs } from "../play/words";
 import { CheckField, ColorField, Section, SelectField, SliderField, TextField } from "./fields";
 import { useStudio } from "./store";
@@ -52,6 +52,11 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
         </ol>
         <button type="button" className={small} disabled={scene.cuts.length >= 16} onClick={() => { const n = scene.cast[0]?.name ?? "The merchant", who = new Company(); who.list = [...scene.cast]; const { shot } = readShot(`${n} thinks`, who, []); shots([...scene.cuts.map((c) => ({ ...c, at: undefined })), shot], who.list.slice(0, 12)); }}><Plus size={14} /> Add a shot</button>
       </Section>
+      <Section title="How it is told">
+        <CheckField label="Wild: crash zooms, popping eyes, name cards" checked={scene.wild} onChange={(wild) => sb.scenes.forEach((s) => s.type === "play" && set({ wild }, undefined, s.id))} />
+        {scene.wild && <CheckField label="The goose drops by in this scene" checked={scene.goose} onChange={(goose) => set({ goose })} />}
+        {scene.wild && solemn(scene) && <p className={note}>Somebody dies or is badly hurt here, so this scene is told straight.</p>}
+      </Section>
       <Section title="The place">
         <SelectField label="Where" value={scene.place} options={named(places)} onChange={(place) => set({ place })} />
         <SelectField label="How it is built" value={scene.build} options={named(builds, { mesoamerican: "Aztec and Maya", islamic: "Middle Eastern" })} onChange={(build) => set({ build })} />
@@ -66,7 +71,7 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
       <Section title="The people" open={false}>
         {scene.cast.map((p, i) => (
           <div key={p.name} className="space-y-2 rounded-xl border border-[var(--line)] p-2">
-            <TextField label={p.name} value={p.about} placeholder="old merchant, green robe, gray beard" onChange={(about) => dress(i, { ...dressedAs(p.name, about, scene.where), about }, "about")} />
+            <TextField label={p.name} value={p.about} placeholder="old merchant, green robe, gray beard" onChange={(about) => dress(i, { ...dressedAs(p.name, about, scene.where), about, joke: p.joke }, "about")} />
             <div className="grid grid-cols-2 gap-2">
               <ColorField label="Top" value={p.top} fallback={p.top} onChange={(top) => top && dress(i, { top }, "top")} />
               <ColorField label="Trousers" value={p.bottom} fallback={p.bottom} onChange={(bottom) => bottom && dress(i, { bottom }, "bottom")} />

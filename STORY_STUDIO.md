@@ -231,8 +231,13 @@ The short films: 30 to 60 seconds, tall, little block people who act out one tru
 
 What the author does, and nothing more: type a topic and press Start (the prompt is on the clipboard already), paste it into a chatbot, answer its list of five stories with a number, copy the script, press "Paste and make my film" (`Easy` in `editor/Path.tsx`). The voice is fetched and reads by itself (`readScenes(ids, true)`; the page says so beforehand). Every setting has a good default and waits under "More choices". Do not add a step or a visible setting here. Pasting the list instead of the script is answered in plain words (`isStoryList`).
 
+**Told loudly (the default).** `wild` on a play scene turns on everything in `play/gags.ts`: every cut snaps in, shocks are jumped at, eyes pop out, anger steams, a name card stops the picture (`tag`, `joke` from the cast list, clock in `clockOf`), marks and lines are drawn over it, and captions are `loud`. The chatbot asks for impossible pictures in plain words: "a giant letter falls on James" (`giant`), "it rains fish" (`rain`), launched, grows, shrinks, spins around, squashed. The wildness is the engine's, so a dull script is still a wild film. Rules that stay: the facts are never bent; where somebody dies or is badly hurt (`solemn`) there are no jokes at all; nothing flashes (the lines change at most 2.5 times a second); a goose in yellow boots (`goose`, `gooseIn`) turns up in every second scene, is never explained, never covers a lone face and stays away after a death. "Go wild" under More choices switches it off (`calmed`). The usual shape is "In this town".
+
+**Music of one's own.** `editor/MyMusic.tsx` keeps one sound file for every new film, on this device only (`movy:music` points into the media library). Songs that belong to somebody are never put in this repository.
+
 | File | What it does |
 | --- | --- |
+| `play/gags.ts` | what goes comically wrong in each shot, the goose, the name card's clock; `calmed` |
 | `play/prompt.ts` | The prompt (`storyPrompt`, five shapes in `storyShapes`), the second prompt that shows a chatbot every shot (`reviewPrompt`), the film back as plain lines (`screenplayOf`), and what was made lately so the next one is different (`recent`, on the device only). |
 | `play/script.ts` | Reads the answer (`readScreenplay`). It forgives bold type, numbering, chat around it, people nobody introduced and sentences without shots. `paceShots` never holds a shot longer than about three seconds. |
 | `play/words.ts` | What words mean: places, building styles, verbs, things, moods, clothes. **To teach Movy a new word, add it here.** |

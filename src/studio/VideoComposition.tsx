@@ -33,7 +33,7 @@ import { QuestionScene } from "./scenes/QuestionScene";
 import { Layers } from "./scenes/Layers";
 import { Effects, useJolt } from "./scenes/Effects";
 import { spanOf, stays, Travel, type Arrival } from "./scenes/Travel";
-import { BehindWords, Grain, progress, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
+import { BehindWords, displayType, fitLine, Grain, progress, StyleProvider, usePortrait, useStyle } from "./scenes/shared";
 
 export type VideoProps = { storyboard: Storyboard };
 
@@ -59,7 +59,8 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   const { fps } = useVideoConfig();
   const portrait = usePortrait();
   const pop = style === "pop";
-  const groups = useMemo(() => captionWords(text, pop ? (portrait ? 20 : 30) : portrait ? 44 : 70, seconds, seconds ? speech : undefined), [text, pop, portrait, seconds, speech]);
+  const huge = style === "loud";
+  const groups = useMemo(() => captionWords(text, huge ? 13 : pop ? (portrait ? 20 : 30) : portrait ? 44 : 70, seconds, seconds ? speech : undefined), [text, huge, pop, portrait, seconds, speech]);
   // With a recording, words follow the voice; otherwise they fill the scene.
   const span = seconds ? Math.min(length, seconds * fps) : length * 0.96;
   const now = frame / span;
@@ -69,6 +70,17 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   if (!group || frame >= length) return null; // gone before the next scene arrives
   const size = pop ? (portrait ? 74 : 60) : portrait ? 44 : 38;
   const land = progress(frame, group[0].from * span, group[0].from * span + 5), said = readableOn(t.accent, t.landSide);
+  if (huge) {
+    // Two or three words at a time, as large as they fit, each group in another colour and at another angle.
+    const words = group.map((w) => w.text).join(" "), px = fitLine(words, { ...f, upper: true }, portrait ? 800 : 1200, portrait ? 138 : 112), bright = ["#FFE14A", "#6DF08A", "#5CD6FF", "#FF8AC2"][at % 4], lift = progress(frame, group[0].from * span, group[0].from * span + 4);
+    return (
+      <div data-captions style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 250 : 56, display: "flex", justifyContent: "center" }}>
+        <div style={{ ...displayType(f, px), textTransform: "uppercase", lineHeight: 1.1, whiteSpace: "nowrap", WebkitTextStroke: `${px * 0.17}px #141414`, paintOrder: "stroke fill", transform: `scale(${1.28 - 0.28 * lift}) rotate(${[-2.5, 2, -1, 3][at % 4]}deg)` }}>
+          {group.map((w, i) => <span key={i} style={{ color: now >= w.from ? bright : "#FFFFFF" }}>{w.text + (i < group.length - 1 ? " " : "")}</span>)}
+        </div>
+      </div>
+    );
+  }
   return (
     <div data-captions style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 210 : 42, display: "flex", justifyContent: "center" }}>
       <div

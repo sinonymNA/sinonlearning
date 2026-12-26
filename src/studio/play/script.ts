@@ -3,11 +3,12 @@
 // everything that is missing is filled in here: people who were never
 // introduced, sentences without shots, shots that are held for too long. Pure.
 import type { Act1, Deed, Mood, Player, PlayShot } from "./schema.ts";
+import { deadly, travels } from "./stage.ts";
 import { buildFor, deedFor, dressedAs, extras, frameFor, hash, heldFor, hourFor, moodFor, placeFor, skyFor } from "./words.ts";
 
 type Raw = Record<string, unknown>;
 export const PACE = 2.75; // words a second, a little quicker than a long film
-const LONGEST = 2.9, SHORTEST = 1.05;
+const LONGEST = 2.0, SHORTEST = 0.85; // a cut before anybody looks away
 const clean = (l: string) => l.replace(/\*\*|__|`/g, "").replace(/^[\s>#]+/, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim();
 const HEAD = /^(TITLE|CAST|CHARACTERS|PLACE|SETTING|SCENE|SAY|NARRATOR|NARRATION|VO|VOICEOVER|MAP|PHOTO|PICTURE|BIG|NUMBER|PAUSE|CLASS QUESTION|QUESTION|SOURCES?|CHECK THESE|CHECK|MUSIC|MOOD|LOOK|THE END|END)\b\s*(?:\d+|\([^)]*\))?\s*(?:[:：]\s*(.*)|)$/i;
 export const isScreenplay = (text: string) => text.split(/\r?\n/).filter((l) => /^\s*[-•*]*\s*(SAY|NARRATOR|NARRATION|VO|VOICEOVER)\s*(\d+|\([^)]*\))?\s*[:：]/i.test(clean(l))).length > 0;
@@ -48,6 +49,9 @@ export class Company {
 // Dollar bills are only for where people had dollars.
 const paperOf = (place: string) => (/^(american|modern)$/.test(buildFor(place) ?? "") ? "bill" : "note");
 
+// "a giant letter falls on James", "coins rain from the sky", "| RAIN: fish"
+const ENORMOUS = /\b(?:an?|the|one)\s+(?:giant|huge|enormous|gigantic|massive)\s+([a-z][a-z ]{1,22}?)\s+(?:falls?|drops?|crashes?|lands?|comes? down)\b(?=[^.;]*\b(?:on|onto|sky|top|down)\b)[^,;.]*?(?:\bfrom the sky\b)?/i;
+const POURING = /\b(?:it(?:'s| is)? (?:rains|raining|starts raining)|raining)\s+([a-z ]{2,24})|\b([a-z]+)\s+(?:rain|rains|pour|pours|fall|falls|shower)\s+(?:down\s+)?(?:from the sky|from above|down|everywhere|on (?:everyone|everybody|them))/i;
 type Read = { shot: PlayShot; crowd: number };
 // Two people it takes: whoever is not named is found among those who are there.
 const needs: Partial<Record<Deed, true>> = { teach: true, whisper: true, give: true, take: true, trade: true, grab: true, push: true, shake: true, chase: true, fight: true };
@@ -58,6 +62,8 @@ export function readShot(line: string, who: Company, last: string[]): Read {
   const words = /\b(?:big(?: words?| text)?|text|number|on screen)\s*[:=]\s*"?([^"|]+)"?/i, loud = words.exec(`${tags.join(" | ")}`) ?? words.exec(text);
   if (loud) { big = loud[1].trim().slice(0, 28); text = text.replace(loud[0], ""); }
   text = text.replace(/"([^"]+)"/g, (_, q: string) => { says ||= q.trim().split(/\s+/).slice(0, 6).join(" ").slice(0, 48); return " "; });
+  const money = (x: string | null) => (x === "bill" ? paperOf(who.place) : (x ?? undefined)) as PlayShot["rain"], fell = ENORMOUS.exec(text), giant = fell ? money(heldFor(`giant ${fell[1]}`)) : undefined, sky = /\brain(?:s|ing)?\s*[:=]\s*([a-z ]+)/i.exec(tags.join(" | ")) ?? (giant ? null : POURING.exec(text)), rain = sky ? money(heldFor(sky[1] ?? sky[2])) : undefined;
+  if (rain) text = text.replace(POURING, " "); if (giant) { const on = who.named(text.slice(fell!.index)).flatMap((h) => h.names)[0]; text = text.replace(ENORMOUS, on ? "" : " ").replace(/\s{2,}/g, " "); if (on && !deedFor(blank(text, who.named(text)))) text = `${on} looks up`; }
   const frame = tags.map(frameFor).find(Boolean) ?? (/^\s*(?:close[- ]?up (?:of|on)|zoom in on)\b/i.test(text) ? "close" : null), mood0 = moodFor(tags.join(" "));
   if (CROWD.test(text)) crowd = 9;
   const parts = text.split(/\s*(?:;|,|\.(?=\s|$)|\bwhile\b|\bthen\b|\bas\b(?=\s+(?:the\s+)?[a-z]+\s+\w+)|\bbut\b|\band\b)\s*/i).filter((s) => s.trim()), acts: Act1[] = [];
@@ -84,8 +90,8 @@ export function readShot(line: string, who: Company, last: string[]): Read {
   if (says) { const by = acts.find((a) => /talk|shout|whisper|teach|refuse/.test(a.does)) ?? acts[0]; if (by) by.says = says; }
   // Whoever something is done to is in the picture as well.
   for (const a of [...acts]) if (a.to && !acts.some((b) => b.who === a.to)) acts.push({ who: a.to, does: "stand" });
-  const held0 = !acts.length ? (heldFor(text) ?? undefined) : undefined, held = held0 === "bill" ? paperOf(who.place) : held0, thing = held === "coin" && !/\b(coins?|silver|gold)\b/i.test(text) && /\b(1[89]|20)\d\d\b/.test(who.place) ? paperOf(who.place) : held;
-  return { shot: { frame: frame ?? (thing ? "thing" : "auto"), acts: acts.slice(0, 6), ...(thing ? { thing } : {}), big, line: clean(line).replace(/^(?:[-•*–]|\d+[.)]|shot\s*\d*\s*:)\s*/i, "").slice(0, 240), carry: false }, crowd };
+  const held0 = !acts.length && !giant && !rain ? (heldFor(text) ?? undefined) : undefined, held = held0 === "bill" ? paperOf(who.place) : held0, thing = held === "coin" && !/\b(coins?|silver|gold)\b/i.test(text) && /\b(1[89]|20)\d\d\b/.test(who.place) ? paperOf(who.place) : held;
+  return { shot: { frame: frame ?? (thing ? "thing" : "auto"), acts: acts.slice(0, 6), ...(rain ? { rain } : {}), ...(giant ? { giant } : {}), ...(thing ? { thing } : {}), big, line: clean(line).replace(/^(?:[-•*–]|\d+[.)]|shot\s*\d*\s*:)\s*/i, "").slice(0, 240), carry: false }, crowd };
 }
 const blank = (s: string, hits: { at: number; end: number }[]) => hits.reduce((t, h) => t.slice(0, Math.max(0, h.at)) + "_".repeat(Math.max(0, Math.min(t.length, h.end) - Math.max(0, h.at))) + t.slice(Math.max(0, h.end)), s);
 
@@ -97,7 +103,7 @@ export function paceShots(shots: PlayShot[], seconds: number): PlayShot[] {
     // The shot with the most to see is looked at twice.
     const runs = list.map((s, i) => ({ i, n: s.carry ? -1 : 1 + list.slice(i + 1).findIndex((x) => !x.carry) })).filter((r) => r.n >= 0), held = (i: number) => { let n = 1; while (list[i + n]?.carry) n++; return n; };
     const at = runs.reduce((b, r) => (held(r.i) < held(b) || (held(r.i) === held(b) && list[r.i].acts.length > list[b].acts.length) ? r.i : b), runs[0].i), end = at + held(at);
-    list = [...list.slice(0, end), { ...list[at], frame: "auto", big: "", line: "", carry: true, acts: list[at].acts.map(({ says: _, ...a }) => a) }, ...list.slice(end)];
+    list = [...list.slice(0, end), { ...list[at], frame: "auto", big: "", line: "", giant: undefined, carry: true, acts: list[at].acts.map(({ says: _, ...a }) => a) }, ...list.slice(end)];
   }
   return list;
 }
@@ -116,6 +122,8 @@ function signOf(text: string): string {
   return /^(sea|ocean|town|city|village|\d+)$/i.test(bits[0] ?? "") && bits.length < 3 ? bits.slice(1).filter((x) => /[a-z]/i.test(x)).join(", ") : sign[0] ? sign[0].toUpperCase() + sign.slice(1) : "";
 }
 
+// "old man, Chinese teacher, gray beard, blue robe": the part that says what somebody is.
+const roleOf = (about: string) => { const bits = about.split(/\s*,\s*/).filter((x) => x && !/\b(hair|beard|bald|robe|coat|hat|cap|shirt|dress|suit|jacket|pants|trousers|skirt|apron|glasses|uniform|crown|turban|helmet|scarf|vest|tunic|wrap|mustache|tall|short|thin|fat)\b/i.test(x)), best = bits.find((x) => !/^(an? )?(very )?(old|young|middle-aged|\d+)( ?-?(man|woman|boy|girl|years?|old|year-old))*$/i.test(x)) ?? ""; return best.length > 2 && best.length < 40 ? best : ""; };
 export type Screenplay = { meta: Raw; scenes: Raw[] };
 export function readScreenplay(text: string): Screenplay {
   const who = new Company(), scenes: { say: string; shots: Read[]; special?: Raw; place: string; question?: string }[] = [], sources: string[] = [];
@@ -149,13 +157,13 @@ export function readScreenplay(text: string): Screenplay {
     }
     if (part === "skip") continue;
     if (part === "sources") { sources.push(line.replace(/^[-•*\d.)\s]+/, "")); continue; }
-    if (part === "cast") { const m = /^(?:[-•*]\s*|\d+[.)]\s*)?([^:=(–—]{2,40}?)\s*(?:[:=–—]|\s-\s|\()\s*(.+?)\)?$/.exec(line); if (m && who.list.length < 12) { who.add(m[1].trim(), m[2].trim()); known.push(m[1].trim()); } continue; }
+    if (part === "cast") { const m = /^(?:[-•*]\s*|\d+[.)]\s*)?([^:=(–—]{2,40}?)\s*(?:[:=–—]|\s-\s|\()\s*(.+?)\)?$/.exec(line); if (m && who.list.length < 12) { const joke = /["]([^"]{3,60})["]/.exec(m[2])?.[1]?.trim() ?? "", p = who.add(m[1].trim(), m[2].replace(/,?\s*"[^"]*"/g, "").trim()); if (joke) p.joke = joke; known.push(m[1].trim()); } continue; }
     // Anything else under a sentence is something to see.
     const s = scenes[open]; if (!s) continue;
     who.place = place;
-    const got = readShot(line, who, last); if (got.shot.acts.length || got.shot.thing || got.shot.big || got.crowd) { s.shots.push(got); if (got.shot.acts.length) last = [...new Set([...got.shot.acts.map((a) => a.who), ...last])].slice(0, 5); }
+    const got = readShot(line, who, last); if (!got.shot.acts.length && (got.shot.rain || got.shot.giant)) got.shot.acts = last.slice(0, got.shot.giant ? 1 : 2).map((n) => ({ who: n, does: "gasp" as const })); if (got.shot.rain || got.shot.giant || got.shot.acts.length || got.shot.thing || got.shot.big || got.crowd) { s.shots.push(got); if (got.shot.acts.length) last = [...new Set([...got.shot.acts.map((a) => a.who), ...last])].slice(0, 5); }
   }
-  const signed = new Set<string>(); let before: Read | null = null;
+  const signed = new Set<string>(), met = new Set<string>(); let turn = 0, after = false; let  before: Read | null = null;
   const made = scenes.map((s): Raw => {
     if (s.question !== undefined) return { type: "question", audience: "class", durationInSeconds: 12, question: s.question, narrationText: "" };
     const seconds = lengthOf(s.say);
@@ -166,10 +174,15 @@ export function readScreenplay(text: string): Screenplay {
     before = s.shots[s.shots.length - 1];
     const cuts = paceShots(s.shots.map((x) => x.shot), seconds), names = [...new Set(cuts.flatMap((c) => c.acts.flatMap((a) => (a.to ? [a.who, a.to] : [a.who]))))], sign = signOf(s.place), id = placeFor(s.place) ?? "street", all = `${s.place} ${title}`;
     const fresh = sign && !signed.has(s.place); if (fresh) signed.add(s.place);
-    return { type: "play", narrationText: s.say, durationInSeconds: seconds, where: s.place, place: id, build: buildFor(s.place) ?? buildFor(all) ?? "european", hour: hourFor(s.place) ?? "day", sky: skyFor(s.place) ?? "clear", seed: hash(s.place.toLowerCase()) % 10000, sign: fresh ? sign : "", crowd: Math.max(0, ...s.shots.map((x) => x.crowd), /\b(busy|crowded|market|festival)\b/i.test(s.place) ? 6 : 0), cast: who.list.filter((p) => names.includes(p.name)), cuts };
+    // Everybody gets a card once: the first time they do something, and never two at a time.
+    const sad = deadly.test(`${s.say} ${cuts.map((c) => c.line).join(" ")}`), each = seconds / cuts.length;
+    let carded = sad || each < 1.35;
+    cuts.forEach((c, i) => { if (carded || c.carry || c.big || c.giant || c.rain || !c.acts.length) return; const a = c.acts.find((x) => x.does !== "stand" && !travels.has(x.does) && !met.has(x.who)), p = a && who.list.find((x) => x.name === a.who), text = p && (p.joke || roleOf(p.about)); if (!p || !text || PLAIN.test(p.name)) return; met.add(p.name); cuts[i] = { ...c, tag: { who: p.name, text }, ...(c.frame === "auto" && c.acts.filter((x) => x.does !== "stand").length === 1 && !c.acts.some((x) => x.to) ? { frame: "close" as const } : {}) }; carded = true; });
+    const hush = after; after = sad; turn++;
+    return { type: "play", wild: true, goose: !sad && !hush && turn % 2 === 0, narrationText: s.say, durationInSeconds: seconds, where: s.place, place: id, build: buildFor(s.place) ?? buildFor(all) ?? "european", hour: hourFor(s.place) ?? "day", sky: skyFor(s.place) ?? "clear", seed: hash(s.place.toLowerCase()) % 10000, sign: fresh ? sign : "", crowd: Math.max(0, ...s.shots.map((x) => x.crowd), /\b(busy|crowded|market|festival)\b/i.test(s.place) ? 6 : 0), cast: who.list.filter((p) => names.includes(p.name)), cuts };
   });
   if (sources.length) made.push({ type: "credits", audience: "class", durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }], sources: sources.slice(0, 20), narrationText: "" });
   const table = ["toys", "clay", "comic", "studio", "banknote", "collage"].find((l) => look.includes(l.replace(/s$/, "")));
-  return { meta: { title: title || "Untitled story", transition: "cut", score: score || "curious", narrator: { pace: 1.12, rest: 0.55 }, ...(table ? { table } : {}) }, scenes: made };
+  return { meta: { title: title || "Untitled story", transition: "cut", captions: "loud", score: score || "bonkers", narrator: { pace: 1.2, rest: 0.45 }, ...(table ? { table } : {}) }, scenes: made };
 }
 export const moodOf = (a: Act1): Mood | undefined => a.mood;
