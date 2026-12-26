@@ -5,12 +5,13 @@ import { nameOf, sizeOf, unitOf } from "../../lib/materials/catalog.mjs";
 import { openWith } from "../../lib/materials/seal.mjs";
 import { hand } from "../apworld/Bits";
 
-type Key = { secret: string; decks: Record<string, string> };
+type Key = { secret: string; decks: Record<string, string | [string, string][]> }; // one deck for the unit, or one for each lesson: [name, id]
 const PASS = "apworld:pass", TYPE: Record<string, string> = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }; // the same teacher words as the AP World print room, and kept in the same place
 const keep = (v: string | null) => { try { if (v === null) localStorage.removeItem(PASS); else localStorage.setItem(PASS, v); } catch { /* private windows */ } };
 const fetchKey = async (words: string) => { const r = await fetch("/materials/key.enc"); if (!r.ok) throw new Error(String(r.status)); return (await unlock(new Uint8Array(await r.arrayBuffer()), words)) as Key | null; };
 const ROWS: [string, string, string, string[]][] = [
   ["teacher", "Teacher copy", "The packet with every answer filled in, and the plan for ten days", ["docx", "pdf"]],
+  ["plan", "Ten-day plan", "Slides, pages and practice questions for each day", ["pdf"]],
   ["answers", "Answer slides", "The answers to every Check Yourself, to show in class", ["pdf"]],
   ["notes", "Speaker notes", "What to say on each slide, next to a small picture of it", ["pdf"]],
 ];
@@ -25,10 +26,11 @@ export default function Teacher({ unit, sizes }: { unit: string; sizes: Record<s
       <label className="tick"><input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} /><span>Remember them on this device</span></label>
       {no && <p className="no" role="alert">{no}</p>}<button type="submit" disabled={busy || !words.trim()}>{busy ? "Opening" : "Open"}</button></form>
   );
+  const own = key.decks[unit], decks: [string, string][] = typeof own === "string" ? [["Open", own]] : own ?? [];
   return (
     <div className="files"><div className="row"><h2>For teachers</h2><button type="button" className="plain" onClick={() => { keep(null); setKey(null); }}>Lock again</button></div>
-      <ul>{ROWS.map(([kind, title, what, exts]) => <li key={kind}><div><strong>{title}</strong><span>{what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
-        <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get"><a className="btn" href={`https://claude.ai/artifact/${key.decks[unit]}`} target="_blank" rel="noreferrer">Open</a></div></li></ul></div>
+      <ul>{ROWS.filter(([kind]) => sizes[`${kind}.pdf`]).map(([kind, title, what, exts]) => <li key={kind}><div><strong>{title}</strong><span>{kind === "teacher" && sizes["plan.pdf"] ? "The packet with every answer filled in" : what}</span></div><div className="get">{exts.map((ext) => <Get key={ext} k={key} file={`${unit}-${kind}.${ext}`} name={`${nameOf(u, kind)}.${ext}`} ext={ext} size={sizes[`${kind}.${ext}`]} />)}</div></li>)}
+        <li><div><strong>Slides you can edit</strong><span>Opens in the author’s own Claude account only</span></div><div className="get">{decks.map(([name, id]) => <a className="btn" key={id} href={`https://claude.ai/artifact/${id}`} target="_blank" rel="noreferrer">{name}</a>)}</div></li></ul></div>
   );
 }
 /** Fetches a locked file, opens it here in the browser and hands it over. A phone's share sheet needs a fresh tap, so after a slow download the button asks for one more. */

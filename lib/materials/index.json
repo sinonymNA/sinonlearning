@@ -458,55 +458,51 @@
   }
  },
  "apwh-6": {
-  "slides": 97,
+  "slides": 113,
   "lessons": [
    {
-    "title": "The Cloth Everybody Wanted",
-    "page": 3
+    "title": "6.1 Rationales for Imperialism",
+    "page": 1
    },
    {
-    "title": "The Tea Problem",
-    "page": 14
+    "title": "6.2 State Expansion",
+    "page": 16
    },
    {
-    "title": "The Company Goes Too Far",
-    "page": 26
+    "title": "6.3 Indigenous Responses to State Expansion",
+    "page": 31
    },
    {
-    "title": "The War That Stopped the Mills",
-    "page": 36
+    "title": "6.4 Global Economic Development",
+    "page": 46
    },
    {
-    "title": "The Race for Africa",
-    "page": 47
+    "title": "6.5 Economic Imperialism",
+    "page": 60
    },
    {
-    "title": "What They Told Themselves",
-    "page": 58
+    "title": "6.6 Causes of Migration in an Interconnected World",
+    "page": 74
    },
    {
-    "title": "Nobody Just Watched",
-    "page": 68
+    "title": "6.7 Effects of Migration",
+    "page": 88
    },
    {
-    "title": "Everybody Moves",
-    "page": 78
-   },
-   {
-    "title": "The Wheel",
-    "page": 89
+    "title": "6.8 Causation in the Imperial Age",
+    "page": 101
    }
   ],
   "files": {
-   "slides.pdf": 8401963,
-   "packet.pdf": 1768208,
-   "packet.docx": 934203
+   "slides.pdf": 12653245,
+   "packet.pdf": 3276986,
+   "packet.docx": 3603348
   },
   "teach": {
-   "teacher.docx": 951711,
-   "teacher.pdf": 1817622,
-   "notes.pdf": 2041779,
-   "answers.pdf": 119788
+   "teacher.docx": 3609608,
+   "teacher.pdf": 3299429,
+   "notes.pdf": 2641442,
+   "plan.pdf": 24306
   }
  }
 }

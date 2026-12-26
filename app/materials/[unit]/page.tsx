@@ -23,9 +23,9 @@ export default async function Page({ params }: Props) {
   return (
     <div className="study"><header className="bar"><Link className="btn plain" href="/materials">All materials</Link></header>
       <section className="head"><p className="over">{c.name} · Unit {u.n}</p><h1>{u.name}</h1><p className="lead">{u.ask}</p></section>
-      <Slides src={`/materials/${u.id}-slides.pdf`} poster={`/materials/${u.id}.webp`} name={u.name} count={k.slides} lessons={k.lessons} part={c.part} keep={`materials:at:${u.id}`} />
+      <Slides src={`/materials/${u.id}-slides.pdf`} poster={`/materials/${u.id}.webp`} name={u.name} count={k.slides} lessons={k.lessons} part={u.part ?? c.part} keep={`materials:at:${u.id}`} />
       <div className="both"><div className="files"><h2>To print or save</h2><ul>{ROWS.filter(([kind]) => k.files[`${kind}.pdf`]).map(([kind, title, what, exts]) => (
-        <li key={kind}><div><strong>{title}</strong><span>{what}</span></div><div className="get">{exts.map((ext) => <a className="btn" key={ext} href={`/materials/${u.id}-${kind}.${ext}`} {...(ext === "pdf" ? { target: "_blank" } : { download: `${nameOf(u, kind)}.${ext}` })}>{ext === "pdf" ? "PDF" : "Word"} <small>{sizeOf(k.files[`${kind}.${ext}`])}</small></a>)}</div></li>))}</ul>
+        <li key={kind}><div><strong>{title}</strong><span>{kind === "packet" && u.packet ? u.packet : what}</span></div><div className="get">{exts.map((ext) => <a className="btn" key={ext} href={`/materials/${u.id}-${kind}.${ext}`} {...(ext === "pdf" ? { target: "_blank" } : { download: `${nameOf(u, kind)}.${ext}` })}>{ext === "pdf" ? "PDF" : "Word"} <small>{sizeOf(k.files[`${kind}.${ext}`])}</small></a>)}</div></li>))}</ul>
         <p className="tip">For Google Docs, get the Word file, put it in Drive and open it there.</p></div>
         <Teacher unit={u.id} sizes={k.teach} /></div>
       <nav className="turn" aria-label="Other units">{before ? <Link href={`/materials/${before.id}`}><small>{courseOf(before)!.name} · Unit {before.n}</small>{before.name}</Link> : <span />}{after ? <Link href={`/materials/${after.id}`}><small>{courseOf(after)!.name} · Unit {after.n}</small>{after.name}</Link> : <span />}</nav></div>

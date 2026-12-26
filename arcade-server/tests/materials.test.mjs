@@ -7,9 +7,9 @@ const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/material
 
 test("every unit has its files, and the sizes shown are the real ones", () => {
   assert.deepEqual(Object.keys(index), UNITS.map((u) => u.id));
-  for (const u of UNITS) { assert.ok(courseOf(u) && nameOf(u, "packet")); assert.ok(fs.existsSync(`${DIR}/${u.id}.webp`)); const k = index[u.id]; for (const need of ["slides.pdf", "packet.pdf", "packet.docx"]) assert.ok(k.files[need], `${u.id} ${need}`);
+  for (const u of UNITS) { assert.ok(courseOf(u) && nameOf(u, "packet")); assert.ok(fs.existsSync(`${DIR}/${u.id}.webp`)); const k = index[u.id]; for (const need of ["teacher.pdf", "teacher.docx", "notes.pdf"]) assert.ok(k.teach[need], `${u.id} ${need}`); for (const need of ["slides.pdf", "packet.pdf", "packet.docx"]) assert.ok(k.files[need], `${u.id} ${need}`);
     for (const [f, size] of Object.entries(k.files)) assert.equal(fs.statSync(`${DIR}/${u.id}-${f}`).size, size); for (const [f, size] of Object.entries(k.teach)) assert.equal(fs.statSync(`${DIR}/t/${u.id}-${f}.enc`).size, size + 28);
-    assert.ok(k.lessons.length >= 9 && k.lessons.every((l, i) => l.title && l.page <= k.slides && (!i || l.page > k.lessons[i - 1].page))); }
+    assert.ok(k.lessons.length >= 8 && k.lessons.every((l, i) => l.title && l.page <= k.slides && (!i || l.page > k.lessons[i - 1].page))); }
 });
 test("nothing for teachers lies open", () => {
   for (const f of fs.readdirSync(DIR)) if (/\.(pdf|docx)$/.test(f)) assert.match(f, /-(slides|packet|extra)\.(pdf|docx)$/, f);
