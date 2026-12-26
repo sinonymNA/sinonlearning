@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Clapperboard, ExternalLink, Plus } from "lucide-react";
 import { CUT_OFF } from "../mend";
 import { filled, steps, walk, type StepId } from "../path";
-import { calmed } from "../play/gags";
+import { toned, tones, type Tone } from "../play/tone";
 import { clip, copyPrompt, isStoryList, recent, remember, storyPrompt, storyShapes, type StoryShape } from "../play/prompt";
 import { goesWith } from "../table/labels";
 import { looks } from "../table/looks";
@@ -54,8 +54,8 @@ const Made = ({ value, onPick }: { value: LookId; onPick: (id: LookId) => void }
 type QuickWay = { plan: Plan; set: (p: Partial<Plan>, key?: string) => void; text: string; setText: (t: string) => void; problem: string; make: (words: string) => Promise<void>; shape: Meta["aspectRatio"]; setShape: (a: Meta["aspectRatio"]) => void; look: ThemeId; setLook: (id: ThemeId) => void; wide: boolean; saved: boolean; table: LookId; setTable: (id: LookId) => void; read: boolean; setRead: (on: boolean) => void };
 // A story with characters, as short as it can be: the prompt is already copied,
 // the chatbot is answered with a number, and one press makes the film.
-function Easy({ plan, set, text, setText, problem, make, shape, setShape, wide, table, setTable, read, setRead, wild, setWild }: QuickWay & { wild: boolean; setWild: (v: boolean) => void }) {
-  const [before] = useState(recent), prompt = storyPrompt(plan.topic, plan.minutes, plan.shape, plan.know, before), [copied, setCopied] = useState(clip.has), [byHand, setByHand] = useState(false), [busy, setBusy] = useState(false), [shut, setShut] = useState(false), [open, setOpen] = useState(false), voice = useNarrator();
+function Easy({ plan, set, text, setText, problem, make, shape, setShape, wide, table, setTable, read, setRead, tone, setTone }: QuickWay & { tone: Tone; setTone: (t: Tone) => void }) {
+  const [before] = useState(recent), prompt = storyPrompt(plan.topic, plan.minutes, plan.shape, plan.know, before, tone), [copied, setCopied] = useState(clip.has), [byHand, setByHand] = useState(false), [busy, setBusy] = useState(false), [shut, setShut] = useState(false), [open, setOpen] = useState(false), voice = useNarrator();
   // The copy that Start began may still be under way.
   useEffect(() => { void lookForVoice(); void clip.done.then((ok) => { if (ok) setCopied(clip.has); }); }, []);
   const has = copied === prompt, cut = problem === CUT_OFF, list = isStoryList(text), typed = open || shut || !!problem || !!text.trim();
@@ -97,7 +97,7 @@ function Easy({ plan, set, text, setText, problem, make, shape, setShape, wide, 
           <div><p className="text-[15px] font-semibold">Tell it what you already know</p><textarea aria-label="What I know" rows={4} value={plan.know} onChange={(e) => set({ know: e.target.value }, "know")} placeholder="The parts you love, the joke you always make, what your class gets wrong." className={wordsBox} /></div>
           <div><p className="mb-2 text-[15px] font-semibold">Look</p><Made value={table} onPick={setTable} /></div>
           <div><p className="mb-2 text-[15px] font-semibold">Shape</p><ShapePicker value={shape} onPick={setShape} /></div>
-          <CheckField label="Go wild: crash zooms, popping eyes, name cards, loud captions and a goose" checked={wild} onChange={setWild} />
+          <div><p className="mb-2 text-[15px] font-semibold">How crazy it gets</p><div role="group" aria-label="How crazy it gets" className="flex flex-wrap gap-2">{(Object.keys(tones) as Tone[]).map((id) => <button key={id} type="button" aria-pressed={tone === id} onClick={() => setTone(id)} className={`min-h-11 cursor-pointer rounded-full px-4 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--act)] ${tone === id ? "bg-[var(--strong)] text-white" : "bg-[var(--sunk)]"}`}>{tones[id].name}</button>)}</div><p className="mt-2 text-[14px] text-[var(--ink-2)]">{tones[tone].about}</p></div>
           <MyMusic />
           <CheckField label="Have the narrator read it out loud" checked={read} onChange={setRead} />
           {!typed && <button type="button" className="min-h-11 cursor-pointer text-[15px] font-bold underline underline-offset-4" onClick={() => setOpen(true)}>Paste the script by hand</button>}
@@ -156,7 +156,7 @@ function Quick({ plan, set, text, setText, problem, make, shape, setShape, look,
 
 export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; onHome: () => void; onFilm: (step: StepId) => void }) {
   const { sb, update, saved } = useStudio(), wide = useWide(), [lights, flip] = useLights("home"), plan: Plan = sb.plan ?? { topic: sb.meta.title, minutes: 4, subject: "history", at: "learn", way: "quick", acted: false, shape: "auto", know: "", telling: "" }, quick = plan.way === "quick" && !start;
-  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(start && start !== "voice" && start !== "publish" ? start : plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio), [table, setTable] = useState<LookId>("toys"), [read, setRead] = useState(true), [wild, setWild] = useState(true);
+  const w = walk(sb), [at, setAt] = useState<Plan["at"]>(start && start !== "voice" && start !== "publish" ? start : plan.at), [text, setText] = useState(""), [problem, setProblem] = useState(""), [look, setLook] = useState<ThemeId>(lastLook), [shape, setShape] = useState<Meta["aspectRatio"]>(sb.meta.aspectRatio), [table, setTable] = useState<LookId>("toys"), [read, setRead] = useState(true), [tone, setTone] = useState<Tone>("fun");
   const set = (p: Partial<Plan>, key?: string) => update((x) => ({ ...x, plan: { ...plan, ...x.plan, ...p }, ...(p.topic !== undefined && x.scenes.length <= 1 ? { meta: { ...x.meta, title: p.topic.trim() || "Untitled film" } } : {}) }), key && `plan${key}`);
   const order = ["learn", "tell", "choose", "build"] as const;
   // Going back to look at an earlier step does not undo the later ones.
@@ -167,7 +167,7 @@ export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; on
     const got = await readScript(words);
     if (got.error) return setProblem(got.error);
     if (plan.acted && got.board?.scenes.some((s) => s.type === "play")) {
-      const theme = goesWith[table], story = withAspect(got.board, shape), film = withMyMusic(withLook({ ...(wild ? story : calmed(story)), meta: { ...(wild ? story : calmed(story)).meta, table } }, theme));
+      const theme = goesWith[table], story = withAspect(got.board, shape), film = withMyMusic(withLook(toned({ ...story, meta: { ...story.meta, table } }, tone), theme));
       remember(film); update((x) => filled(x, film)); onFilm("build");
       // The narrator sits in the next room, which has to open first.
       if (read) setTimeout(() => readScenes(film.scenes.filter((s) => s.narrationText.trim()).map((s) => s.id), true), 900);
@@ -186,7 +186,7 @@ export function PathScreen({ start, onHome, onFilm }: { start: StepId | null; on
           <label className="flex min-h-11 items-center gap-1 rounded-full bg-[var(--sunk-2)] px-4 text-[14px] font-bold"><input aria-label={`Length of the video, in ${plan.acted ? "seconds" : "minutes"}`} type="number" inputMode="decimal" min={plan.acted ? 15 : 0.25} max={plan.acted ? 180 : 30} step={plan.acted ? 5 : 0.25} value={plan.acted ? Math.round(plan.minutes * 60) : plan.minutes} onChange={(e) => { const n = Number(e.target.value) / (plan.acted ? 60 : 1); if (n >= 0.25 && n <= 30) set({ minutes: n }, "minutes"); }} className="w-11 bg-transparent text-right focus:outline-none" />{plan.acted ? "s" : "min"}</label>
           <Lamp lights={lights} onClick={flip} />
         </header>
-        {quick && plan.acted ? <Easy plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} table={table} setTable={setTable} read={read} setRead={setRead} wild={wild} setWild={setWild} /> : quick ? <Quick plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} table={table} setTable={setTable} read={read} setRead={setRead} /> : <>
+        {quick && plan.acted ? <Easy plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} table={table} setTable={setTable} read={read} setRead={setRead} tone={tone} setTone={setTone} /> : quick ? <Quick plan={plan} set={set} text={text} setText={(t) => { setText(t); setProblem(""); }} problem={problem} make={make} shape={shape} setShape={setShape} look={look} setLook={(id) => { setLook(id); keepLook(id); }} wide={wide} saved={saved} table={table} setTable={setTable} read={read} setRead={setRead} /> : <>
         <div className="mx-auto mt-4 max-w-[1040px] lg:mt-6"><Track walk={w} at={at} onGo={step} host={sb.meta.host} wide={wide} locked={(id) => (id === "voice" || id === "publish") && !made} /></div>
         <div className="mt-5 lg:mt-8" key={at}>
           {at === "learn" && (

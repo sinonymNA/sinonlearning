@@ -1,0 +1,21 @@
+// How far a story is allowed to go: told straight, for fun, or completely wild.
+// A film is read "for fun"; the other two are made from that. Pure.
+import type { Storyboard } from "../schema.ts";
+import { calmed, geese } from "./gags.ts";
+import { paceShots } from "./script.ts";
+import { solemn } from "./stage.ts";
+
+export const tones = {
+  calm: { name: "Calm", about: "Acted out, with no cartoon tricks" },
+  fun: { name: "Fun", about: "Name cards, a few cartoon moments, one goose" },
+  wild: { name: "Wild", about: "Everything, all the time" },
+} as const;
+export type Tone = keyof typeof tones;
+export function toned(sb: Storyboard, tone: Tone): Storyboard {
+  if (tone === "calm") return calmed(sb);
+  const mild = tone === "fun", plays = sb.scenes.filter((s) => s.type === "play"), visits = geese(plays.map((s) => ({ sad: solemn(s) })), mild);
+  return {
+    ...sb, meta: { ...sb.meta, captions: mild ? "bold" : "loud", score: mild ? "curious" : "bonkers", narrator: { ...sb.meta.narrator, ...(mild ? { pace: 1.14, rest: 0.55 } : { pace: 1.2, rest: 0.45 }) } },
+    scenes: sb.scenes.map((s) => (s.type === "play" ? { ...s, wild: true, mild, goose: visits[plays.indexOf(s)], cuts: mild ? s.cuts : paceShots(s.cuts, s.durationInSeconds, 2) } : s)),
+  };
+}

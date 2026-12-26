@@ -449,7 +449,7 @@ export function StylePanel() {
           <SelectField label="Frames a second" value={String(meta.fps)} options={[...new Set([24, 25, 30, 60, meta.fps])].sort((x, y) => x - y).map((n) => [String(n), n === 30 ? "30, as most videos" : n === 24 ? "24, like cinema" : n === 60 ? "60, smoother and twice the wait" : String(n)] as const)} onChange={(v) => setMeta({ fps: Number(v) })} />
           {meta.fps !== 30 && sb.scenes.some((x) => x.type !== "econ" && x.type !== "credits") && <p className={warn}>Story scenes are timed for 30 frames a second. At {meta.fps} they move {meta.fps > 30 ? "faster" : "slower"} than you see them planned.</p>}
         </>}
-        <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["loud", "Huge and bouncing"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
+        <ChoiceField label="Captions" value={meta.captions} options={[["pop", "Word by word"], ["bold", "Big"], ["loud", "Huge and bouncing"], ["bar", "Subtitles"], ["off", "Off"]]} onChange={(captions) => setMeta({ captions })} />
         <SelectField label="Between scenes" value={meta.transition} options={transitions.map((t) => [t, transitionNames[t]] as const)} onChange={(transition) => setMeta({ transition })} />
         <TextField label="Corner name" value={meta.watermark ?? ""} placeholder="@yourchannel" onChange={(v) => setMeta({ watermark: v || undefined })} />
         <CheckField label="Film grain" checked={meta.grain} onChange={(grain) => setMeta({ grain })} />

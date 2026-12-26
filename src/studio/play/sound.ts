@@ -10,14 +10,14 @@ const loud: typeof heard = { gasp: ["boom", POP, 0.5], jump: ["boing", 0.1, 0.4]
 export function playSounds(s: Play): { sound: SoundName; at: number; volume: number }[] {
   const at = cutTimes(s), out: ReturnType<typeof playSounds> = [], funny = s.wild && !solemn(s), goose = gooseIn(s);
   s.cuts.forEach((c, i) => {
-    if (s.wild && i) out.push({ sound: "whoosh", at: at[i] - 0.05, volume: 0.14 });
-    if (c.big) out.push({ sound: s.wild ? "boom" : "pop", at: at[i] + 0.12, volume: 0.5 });
-    if (funny && frozen(s, i)) out.push({ sound: "shutter", at: at[i] + stopAt, volume: 0.45 });
+    if (s.wild && !s.mild && i) out.push({ sound: "whoosh", at: at[i] - 0.05, volume: 0.14 });
+    if (c.big) out.push({ sound: s.wild && !s.mild ? "boom" : "pop", at: at[i] + 0.12, volume: 0.5 });
+    if (funny && frozen(s, i)) out.push({ sound: "shutter", at: at[i] + stopAt, volume: s.mild ? 0.3 : 0.45 });
     if (goose?.shot === i) out.push({ sound: "honk", at: at[i] + 0.3, volume: 0.45 });
     if (c.carry && beganAt(s, i).first !== i) return;
     if (c.giant) return void out.push({ sound: "bonk", at: at[i] + LAND, volume: 0.6 }, { sound: "boom", at: at[i] + LAND, volume: 0.5 });
     if (c.rain) out.push({ sound: "ding", at: at[i] + 0.15, volume: 0.25 });
-    const one = c.acts.map((a) => (funny ? loud[a.does] : undefined) ?? heard[a.does]).filter((x) => x !== undefined)[0];
+    const one = c.acts.map((a) => (funny && !s.mild ? loud[a.does] : undefined) ?? heard[a.does]).filter((x) => x !== undefined)[0];
     if (one) out.push({ sound: one[0], at: at[i] + one[1], volume: one[2] });
   });
   return out;

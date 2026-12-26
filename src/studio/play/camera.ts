@@ -81,10 +81,10 @@ export function camOf(s: Play, time: number, aspect: number): Cam {
   if (s.wild) {
     // Every shot snaps into place, a shock is jumped at, and trouble hangs crooked.
     const w = lead.acts, soft = solemn(s), shock = !soft && !c0.carry && w.some((a) => a.does === "gasp" || a.mood === "shocked" || a.mood === "scared"), land = !soft && lead.giant, one = f.frame === "close" || (f.on.length === 1 && f.frame !== "wide");
-    cam.dist *= 1 + 0.2 * Math.exp(-t * 15);
-    if (shock) { const z = max(0, t - POP); cam.dist *= 1 - (one ? 0.24 : 0.09) * min(1, z / 0.1); if (z) { const k = 0.02 * Math.exp(-z * 9); cam.shift = [cam.shift[0] + k * Math.sin(z * 90), cam.shift[1] + k * Math.sin(z * 71)]; } }
-    if (land && t > LAND) { const z = t - LAND, k = 0.06 * Math.exp(-z * 7); cam.shift = [cam.shift[0], cam.shift[1] + k * Math.sin(z * 60)]; }
-    if (!soft && f.frame !== "top" && f.frame !== "thing") cam.roll = (shock ? 0.1 : w.some((a) => ["shout", "stomp", "chase", "run", "fight", "sneak"].includes(a.does)) ? 0.075 : i % 3 === 1 ? 0.035 : 0) * (i % 2 ? 1 : -1);
+    const much = s.mild ? 0.5 : 1; cam.dist *= 1 + 0.2 * much * Math.exp(-t * 15);
+    if (shock) { const z = max(0, t - POP); cam.dist *= 1 - much * (one ? 0.24 : 0.09) * min(1, z / (s.mild ? 0.18 : 0.1)); if (z && !s.mild) { const k = 0.02 * Math.exp(-z * 9); cam.shift = [cam.shift[0] + k * Math.sin(z * 90), cam.shift[1] + k * Math.sin(z * 71)]; } }
+    if (land && t > LAND) { const z = t - LAND, k = 0.06 * much * Math.exp(-z * 7); cam.shift = [cam.shift[0], cam.shift[1] + k * Math.sin(z * 60)]; }
+    if (!soft && f.frame !== "top" && f.frame !== "thing") cam.roll = (shock ? 0.1 : w.some((a) => ["shout", "stomp", "chase", "run", "fight", "sneak"].includes(a.does)) ? 0.075 : i % 3 === 1 ? 0.035 : 0) * (i % 2 ? 1 : -1) * (s.mild ? 0.3 : 1);
   }
   return cam;
 }

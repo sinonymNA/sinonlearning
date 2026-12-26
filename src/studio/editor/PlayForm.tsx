@@ -10,6 +10,7 @@ import { builds, cuts as hairs, frames, hats, hours, places, skies, type FrameId
 import { Company, readShot } from "../play/script";
 import { SKIN } from "../play/figure.js";
 import { cutTimes, solemn } from "../play/stage";
+import { tones, type Tone } from "../play/tone";
 import { dressedAs } from "../play/words";
 import { CheckField, ColorField, Section, SelectField, SliderField, TextField } from "./fields";
 import { useStudio } from "./store";
@@ -53,7 +54,7 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
         <button type="button" className={small} disabled={scene.cuts.length >= 16} onClick={() => { const n = scene.cast[0]?.name ?? "The merchant", who = new Company(); who.list = [...scene.cast]; const { shot } = readShot(`${n} thinks`, who, []); shots([...scene.cuts.map((c) => ({ ...c, at: undefined })), shot], who.list.slice(0, 12)); }}><Plus size={14} /> Add a shot</button>
       </Section>
       <Section title="How it is told">
-        <CheckField label="Wild: crash zooms, popping eyes, name cards" checked={scene.wild} onChange={(wild) => sb.scenes.forEach((s) => s.type === "play" && set({ wild }, undefined, s.id))} />
+        <SelectField label="How crazy the whole film is" value={!scene.wild ? "calm" : scene.mild ? "fun" : "wild"} options={(Object.keys(tones) as Tone[]).map((id) => [id, `${tones[id].name}: ${tones[id].about.toLowerCase()}`] as const)} onChange={(to) => sb.scenes.forEach((s) => s.type === "play" && set({ wild: to !== "calm", mild: to === "fun" }, "tone", s.id))} />
         {scene.wild && <CheckField label="The goose drops by in this scene" checked={scene.goose} onChange={(goose) => set({ goose })} />}
         {scene.wild && solemn(scene) && <p className={note}>Somebody dies or is badly hurt here, so this scene is told straight.</p>}
       </Section>

@@ -41,7 +41,14 @@ export function gooseAt(s: Play, t: number, i: number): Goose | null {
 const marks: Partial<Record<Deed, string>> = { gasp: "?!", think: "???", sleep: "zZz", shrug: "???", count: "$ $ $" };
 const loud = new Set<Deed>(["gasp", "shout", "run", "chase", "fly", "grow", "stomp", "fight"]);
 export const markOf = (s: Play, c: PlayShot) => { if (!s.wild || solemn(s) || c.big || c.tag || c.rain) return null; const a = c.acts.find((x) => marks[x.does] && !x.says); return a ? { who: a.who, text: marks[a.does]! } : null; };
-export const linesIn = (s: Play, c: PlayShot) => s.wild && !solemn(s) && (!!c.tag || !!c.giant || c.acts.some((a) => loud.has(a.does)));
+export const linesIn = (s: Play, c: PlayShot) => s.wild && !solemn(s) && (!!c.giant || (!s.mild && (!!c.tag || c.acts.some((a) => loud.has(a.does)))));
 
+// Which scenes the goose drops by in: one in the middle of the film, or every
+// second one. Never where somebody dies, and never straight after.
+export function geese(scenes: { sad: boolean }[], mild: boolean): boolean[] {
+  const free = scenes.map((s, i) => !s.sad && !scenes[i - 1]?.sad), mid = Math.floor(scenes.length / 2);
+  if (!mild) return free.map((ok, i) => ok && i % 2 === 1);
+  const one = free.map((ok, i) => (ok && i ? i : -1)).filter((i) => i > 0).sort((a, b) => abs(a - mid) - abs(b - mid))[0]; return free.map((_, i) => i === one);
+}
 // The same film told quietly.
 export const calmed = <T extends { meta: object; scenes: object[] }>(sb: T): T => ({ ...sb, meta: { ...sb.meta, captions: "pop", score: "curious" }, scenes: sb.scenes.map((s) => ("cuts" in s ? { ...s, wild: false, goose: false, cuts: (s.cuts as PlayShot[]).map((c) => ({ ...c, tag: undefined })) } : s)) });

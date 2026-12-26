@@ -131,14 +131,14 @@ export function castAt(s: Play, time: number): Cast {
     if (under && funny) { if (hit > 0) { under.mood = "shocked"; under.does = "flat"; under.pose = poseFor("flat", hit, 1, false, false); under.held = undefined; } else under.pose.head = [-0.45, 0, 0]; }
   }
   if (s.wild) for (const a of actors) {
-    const b = since, wob = a.acting ? 0.16 * Math.exp(-b * 6.5) * Math.cos(b * 21) : 0, f: Fun = { sx: 1 - wob * 0.55, sy: 1 + wob, head: 1, eyes: 0 };
+    const b = since, much = s.mild ? 0.5 : 1, wob = a.acting ? 0.16 * much * Math.exp(-b * 6.5) * Math.cos(b * 21) : 0, f: Fun = { sx: 1 - wob * 0.55, sy: 1 + wob, head: 1, eyes: 0 };
     if (funny) {
       if (a.does === "grow" || a.does === "shrink") { const u = clamp((b - 0.25) / 0.35), k = u ? 1 + (1 - Math.exp(-u * 7) * Math.cos(u * 14)) * (a.does === "grow" ? 0.85 : -0.62) : 1; a.look = { ...a.look, size: a.look.size * k }; }
       if (a.does === "flat") { const u = lead.giant ? 1 : clamp((b - 0.2) / 0.12), j = 1 + 0.12 * sin((b - LAND) * 24) * Math.exp(-max(0, b - LAND) * 5); f.sy = 1 - 0.72 * u * j; f.sx = 1 + 0.5 * u * j; }
-      if (a.acting && (a.mood === "shocked" || (a.mood === "scared" && a.does !== "hide"))) f.eyes = ease((b - POP) / 0.09) * (1 + 0.12 * sin(b * 26) * Math.exp(-max(0, b - POP) * 4));
+      if (a.acting && (a.mood === "shocked" || (a.mood === "scared" && a.does !== "hide"))) f.eyes = much * ease((b - POP) / 0.09) * (1 + 0.12 * sin(b * 26) * Math.exp(-max(0, b - POP) * 4));
       if (a.acting && a.mood === "angry" && !(a.pose.tip < -0.5)) f.steam = b;
       if (a.does === "cry") f.tears = b;
-      if (a.does === "shout" || a.does === "laugh") f.head = 1 + 0.26 * ease(b / 0.2) + 0.05 * sin(b * 16);
+      if (a.does === "shout" || a.does === "laugh") f.head = 1 + much * (0.26 * ease(b / 0.2) + 0.05 * sin(b * 16));
     }
     a.fun = f;
   }

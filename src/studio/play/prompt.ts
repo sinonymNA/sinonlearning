@@ -4,6 +4,7 @@
 // chatbot is enough. The story itself is asked for much more strictly.
 import type { Storyboard } from "../schema.ts";
 import { PACE } from "./script.ts";
+import type { Tone } from "./tone.ts";
 import type { PlayShot } from "./schema.ts";
 
 export const storyShapes = {
@@ -35,7 +36,7 @@ SAY: The money here is a stone disk, and the big ones weigh as much as a car, so
 PLACE: ship at sea, 1880, storm
 SAY: One day a crew was bringing a new one home, and it fell to the bottom of the sea.
 - Tamag carries a giant stone, looks scared
-- Tamag is launched into the sky
+- Tamag falls | high
 - Falu is shocked | close
 PLACE: village on Yap island, 1880, day
 SAY: But everybody just agreed that it still counted, so the family stayed rich with a rock that fish were living on.
@@ -43,7 +44,6 @@ SAY: But everybody just agreed that it still counted, so the family stayed rich 
 - it rains fish
 - Falu shakes hands with Tamag
 SAY: Nobody has to see it or touch it, as long as the whole island remembers whose it is.
-- Falu grows huge | low
 - the crowd cheers | wide
 - Tamag laughs | close
 SAY: And the number in your bank account works exactly the same way, except that your rock is a computer.
@@ -59,9 +59,9 @@ CHECK THESE:
 
 // Words for things Movy can really draw (tested), so the chatbot reaches for these first.
 const HELD = "letter, map, book, coins, a bill, ticket, card, box, sack, bag, basket, bread, plate, teacup, bottle, vase, flower, cloth, hat, shirt, shoe, jewel, crown, trophy, picture, key, rope, hammer, shovel, broom, stick, brick, wheel, giant stone, sword, musket, torch, lantern, flag, sign, phone, laptop, camera, microphone, clock, gift, fish, car, truck, horse, train, chest";
-export function storyPrompt(topic: string, minutes: number, shape: StoryShape = "auto", know = "", told: Told[] = []): string {
+export function storyPrompt(topic: string, minutes: number, shape: StoryShape = "auto", know = "", told: Told[] = [], tone: Tone = "fun"): string {
   const words = wordsFor(minutes), says = Math.max(5, Math.round(words / 13)), first = told.slice(0, 6);
-  return `Write a short, completely unhinged and completely true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
+  return `Write a short, strange, funny and completely true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
 My app acts it out with little 3D characters from the plain lines you write. It is about ${Math.round(minutes * 60)} seconds long: ${words - 10} to ${words + 10} spoken words, in ${says - 1} to ${says + 2} SAY lines.
 
 We do this in two messages.
@@ -74,7 +74,7 @@ WHAT MAKES A GOOD STORY
 ${storyShapes[shape].ask ? `- ${storyShapes[shape].ask}\n` : `- Pick the shape that fits: one strange rule and somebody who runs into it, "You are ..." through one bad day, a famous moment seen from inside, or one thing followed from hand to hand.\n`}- One main character with a name wants one simple thing. Everything that happens is because of what happened before: "so" and "but", never "and then".
 - About one third in, a "but" makes it worse. Put one number in it that people can picture.
 - The last two lines give the reason behind it all. That reason is what I am teaching, so it has to be the surprise and not a moral at the end. If the last line makes people want to hear the first line again, even better.
-- It moves like the craziest video in their feed. Something new and ridiculous happens in every line, each worse than the last, and the narrator stays completely calm about it, as if all of this were normal. Compare old things with something from a student's own life ("that is like your phone costing a house").
+${tone === "wild" ? `- It moves like the craziest video in their feed. Something new and ridiculous happens in every line, each worse than the last.\n` : `- It is funny because it is true and strange, not because it is loud. Two or three moments in the whole video are really ridiculous, and the lines between them let people follow the idea.\n`}- The narrator stays completely calm about all of it, as if it were normal. Compare old things with something from a student's own life ("that is like your phone costing a house").
 - The craziness is in the pictures and the comparisons. The facts stay exactly right, and a comparison has to help them understand the idea.
 - It has to be fine to show in class: no swearing, nothing sexual, no drugs or drinking as a joke, no gore, no slurs, no jokes about anybody's looks, religion, race or country, no real person alive today. Where somebody dies or is badly hurt, that line is told straight, without a joke, and so is the name card of anybody who dies.
 - Speak like a funny teacher talking to one friend: short everyday words, contractions, no jargon. At most one slang word in the whole video. A new word is explained where it stands. Sentences flow into each other. Never write a sentence and then a short punchy one for effect, never "it was not X, it was Y", never "little did they know".
@@ -90,7 +90,7 @@ HOW THE LINES WORK
 - PLACE: what kind of place, in which town and country, year, time of day. Kinds: street, market, harbor, ship, palace, home, school, office, shop, factory, farm, field, forest, desert, mine, prison, court, temple, bank, camp. Add rain, snow or fog if it was so. Change the place 2 to 4 times.
 - SAY: what the narrator says. One sentence, two at most, 8 to 18 words.
 - Under every SAY line come 3 lines that begin with "- ". Each one is one shot of a second or two: who does what, to whom, with what. Use names and simple verbs people can act out: teaches, whispers, gives, steals, hides, runs in, reads, counts, writes, points at, refuses, bows, kneels, hammers, carries, drops, throws, falls, shakes hands, grabs, chases, laughs, cries, is shocked, is scared, is angry.
-- At least one shot under every second SAY line is a cartoon that shows the idea as something impossible: "a giant letter falls on James" (he goes flat), "coins rain from the sky", "James is launched into the sky", "Wen grows huge", "Wen shrinks", "James spins around", "James is squashed". Big means power or a high price, small means losing it, rain means far too much of something. Never in a line where somebody dies.
+- ${tone === "wild" ? "At least one shot under every second SAY line" : "Two or three shots in the whole video, at the moments that matter most, and never two in a row,"} ${tone === "wild" ? "is a cartoon" : "are a cartoon"} that shows the idea as something impossible: "a giant letter falls on James" (he goes flat), "coins rain from the sky", "James is launched into the sky", "Wen grows huge", "Wen shrinks", "James spins around", "James is squashed". Big means power or a high price, small means losing it, rain means far too much of something. Never in a line where somebody dies.
 - Every shot line has somebody doing something, never only "a man in a hat". Things that can be held or looked at: ${HELD}. Anything else is better pointed at than held.
 - Show what the words mean, not only somebody talking. The first shot of the video already has something going on.
 - After a shot you may add | and one of: close, wide, low, high, top. Or | BIG: a number or up to three words, at most three times in the video. Something said out loud goes in quotes and has at most 5 words: Wen points, "Out!"

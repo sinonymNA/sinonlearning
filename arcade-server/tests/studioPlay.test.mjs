@@ -9,7 +9,8 @@ import { playNotes } from '../../src/studio/play/check.ts'
 import { isStoryList, screenplayOf, storyPrompt, storyShapes, reviewPrompt } from '../../src/studio/play/prompt.ts'
 import { builds, deeds, heldIds, places } from '../../src/studio/play/schema.ts'
 import { Company, isScreenplay, readShot } from '../../src/studio/play/script.ts'
-import { calmed, clockOf, gooseAt, gooseIn } from '../../src/studio/play/gags.ts'
+import { toned } from '../../src/studio/play/tone.ts'
+import { clockOf, gooseAt, gooseIn } from '../../src/studio/play/gags.ts'
 import { castAt, cutTimes, endOf, headAt, shotAt, solemn } from '../../src/studio/play/stage.ts'
 import { stories } from '../../src/studio/play/stories.ts'
 import { deedFor, dressedAs, heldFor, placeFor } from '../../src/studio/play/words.ts'
@@ -105,7 +106,7 @@ test('the same moment is always the same picture', () => {
 })
 
 test('a story is told loudly, except where somebody dies', () => {
-  const sb = film(stories[1].text), s = plays(sb); assert.equal(sb.meta.captions, 'loud'); assert.equal(sb.meta.score, 'bonkers'); assert.ok(s.every((x) => x.wild)); assert.ok(s.some((x) => gooseIn(x)))
+  const fun = film(stories[1].text), sb = toned(fun, 'wild'), s = plays(sb); assert.equal(sb.meta.captions, 'loud'); assert.equal(sb.meta.score, 'bonkers'); assert.ok(s.every((x) => x.wild)); assert.ok(s.some((x) => gooseIn(x)))
   const one = (line, last = ['Ada', 'Tom']) => { const c = new Company(); c.add('Ada', 'old queen'); c.add('Tom', 'boy'); return readShot(line, c, last).shot }
   assert.equal(one('A giant letter falls on Tom').giant, 'letter'); assert.equal(one('A giant letter falls on Tom').acts[0].who, 'Tom'); assert.equal(one('a giant stone falls from the sky on Ada').giant, 'stone'); assert.equal(one('it rains fish').rain, 'fish'); assert.equal(one('coins rain from the sky').rain, 'coin'); assert.equal(one('Tom laughs | RAIN: fish').rain, 'fish'); assert.equal(one('Tom falls').giant, undefined); assert.equal(one('Tom pushes a giant stone').giant, undefined)
   for (const [w, d] of [['Tom is launched into the sky', 'fly'], ['Ada grows huge', 'grow'], ['Tom shrinks', 'shrink'], ['Tom spins around', 'spin'], ['Tom is squashed', 'flat'], ['Ada spins thread', 'weave']]) assert.equal(one(w).acts[0].does, d, w)
@@ -116,7 +117,11 @@ test('a story is told loudly, except where somebody dies', () => {
   for (const x of s) for (let t = 0, was = 0; t < x.durationInSeconds; t += 0.05) { const i = shotAt(x, t), now = clockOf(x, t, i); assert.ok(now <= t + 1e-9 && now >= was - 1e-9 && shotAt(x, now) === i); was = now }
   // The goose stands where it can be seen, and never in front of a face on its own.
   for (const x of stories) for (const p of plays(film(x.text))) { const g = gooseIn(p); if (g && g.mode !== 'dash') { const [u, , deep] = seen(camOf(p, cutTimes(p)[g.shot] + 0.7, 9 / 16), gooseAt(p, cutTimes(p)[g.shot] + 0.7, g.shot).at); assert.ok(deep > 0 && u > 0 && u < 1, `${x.id} ${u}`) } }
-  const quiet = calmed(sb); assert.ok(plays(quiet).every((x) => !x.wild && !gooseIn(x) && !camOf(x, 1, 1).roll)); assert.equal(quiet.meta.captions, 'pop')
+  // In between is how it comes: the same jokes, half as far, longer looks and a goose that comes once.
+  assert.equal(fun.meta.captions, 'bold'); for (const x of stories) { const f = film(x.text), w = toned(f, 'wild'); assert.deepEqual(toned(f, 'fun'), f); assert.ok(plays(f).every((p) => p.wild && p.mild)); assert.equal(plays(f).filter((p) => p.goose).length, 1, x.id); assert.ok(plays(w).filter((p) => p.goose).length > 1); assert.ok(plays(f).reduce((n, p) => n + p.cuts.length, 0) < plays(w).reduce((n, p) => n + p.cuts.length, 0)) }
+  const jolt = (p) => { let far = 0; p.cuts.forEach((c, i) => { for (const a of castAt(p, cutTimes(p)[i] + 0.7).actors) far = Math.max(far, a.fun.eyes) }); return far }; assert.ok(jolt(plays(fun)[0]) > 0.3 && jolt(plays(fun)[0]) < 0.7 * jolt(s[0]))
+  assert.notEqual(storyPrompt('x', 1, 'rule', '', [], 'wild'), storyPrompt('x', 1, 'rule', '', [], 'fun'))
+  const quiet = toned(sb, 'calm'); assert.ok(plays(quiet).every((x) => !x.wild && !gooseIn(x) && !camOf(x, 1, 1).roll)); assert.equal(quiet.meta.captions, 'pop')
   assert.ok(playNotes(blankScene('play', { narrationText: 'What the f*** , shit.' })).some((n) => /classroom/.test(n.text)))
 })
 

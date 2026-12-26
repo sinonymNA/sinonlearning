@@ -68,6 +68,7 @@ export const playFields = {
   where: z.string().max(160).default(""), // the place as it was written
   sign: z.string().max(60).default(""), // where and when, on the first shot
   wild: z.boolean().default(false), // told loudly: gags.ts
+  mild: z.boolean().default(false), // loudly, but only half as much
   goose: z.boolean().default(false), // the goose drops by
   cast: z.array(personSchema).max(12).default([]),
   crowd: z.number().int().min(0).max(14).default(0), // people in the background

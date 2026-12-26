@@ -59,8 +59,8 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   const { fps } = useVideoConfig();
   const portrait = usePortrait();
   const pop = style === "pop";
-  const huge = style === "loud";
-  const groups = useMemo(() => captionWords(text, huge ? 13 : pop ? (portrait ? 20 : 30) : portrait ? 44 : 70, seconds, seconds ? speech : undefined), [text, huge, pop, portrait, seconds, speech]);
+  const huge = style === "loud", bold = style === "bold";
+  const groups = useMemo(() => captionWords(text, huge ? 13 : bold ? (portrait ? 17 : 26) : pop ? (portrait ? 20 : 30) : portrait ? 44 : 70, seconds, seconds ? speech : undefined), [text, huge, bold, pop, portrait, seconds, speech]);
   // With a recording, words follow the voice; otherwise they fill the scene.
   const span = seconds ? Math.min(length, seconds * fps) : length * 0.96;
   const now = frame / span;
@@ -70,6 +70,17 @@ function Captions({ text, seconds, speech, style }: { text: string; seconds?: nu
   if (!group || frame >= length) return null; // gone before the next scene arrives
   const size = pop ? (portrait ? 74 : 60) : portrait ? 44 : 38;
   const land = progress(frame, group[0].from * span, group[0].from * span + 5), said = readableOn(t.accent, t.landSide);
+  if (bold) {
+    // Large and still: only the word being said has a colour.
+    const px = fitLine(group.map((w) => w.text).join(" "), f, portrait ? 880 : 1400, portrait ? 104 : 84), lift = progress(frame, group[0].from * span, group[0].from * span + 4);
+    return (
+      <div data-captions style={{ position: "absolute", left: 0, right: 0, bottom: portrait ? 260 : 56, display: "flex", justifyContent: "center" }}>
+        <div style={{ ...displayType(f, px), lineHeight: 1.1, whiteSpace: "nowrap", WebkitTextStroke: `${px * 0.17}px #141414`, paintOrder: "stroke fill", transform: `scale(${1.07 - 0.07 * lift})` }}>
+          {group.map((w, i) => <span key={i} style={{ color: now >= w.from && now < w.to ? "#FFE14A" : "#FFFFFF" }}>{w.text + (i < group.length - 1 ? " " : "")}</span>)}
+        </div>
+      </div>
+    );
+  }
   if (huge) {
     // Two or three words at a time, as large as they fit, each group in another colour and at another angle.
     const words = group.map((w) => w.text).join(" "), px = fitLine(words, { ...f, upper: true }, portrait ? 800 : 1200, portrait ? 138 : 112), bright = ["#FFE14A", "#6DF08A", "#5CD6FF", "#FF8AC2"][at % 4], lift = progress(frame, group[0].from * span, group[0].from * span + 4);
