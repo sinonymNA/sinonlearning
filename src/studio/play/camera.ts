@@ -78,6 +78,9 @@ export function camOf(s: Play, time: number, aspect: number): Cam {
   const shut = lead.acts.some((a) => a.does === "gasp" || a.does === "stomp"), push = f.frame === "close" ? 0.12 : i % 4 === 2 ? -0.06 : 0.07; cam.dist *= 1 + push * (0.5 - u); if (shut && t < 0.5) cam.dist *= 1 + 0.09 * Math.exp(-t * 9);
   // A hard knock shakes the hand that holds it.
   if (lead.acts.some((a) => a.does === "stomp" || a.does === "shout" || a.does === "fight")) { const k = 0.006; cam.shift = [cam.shift[0] + k * Math.sin(time * 43), cam.shift[1] + k * Math.sin(time * 37)]; }
+  // Under a card the people stand a little lower, so that nobody loses a face.
+  if (s.word || s.steps.length) { cam.dist *= 1.26; cam.shift = [cam.shift[0], cam.shift[1] + 0.1]; }
+  else if (c0.big && aspect > 1.2) { cam.dist *= 1.15; cam.shift = [cam.shift[0], cam.shift[1] + 0.07]; }
   if (s.wild) {
     // Every shot snaps into place, a shock is jumped at, and trouble hangs crooked.
     const w = lead.acts, soft = solemn(s), shock = !soft && !c0.carry && w.some((a) => a.does === "gasp" || a.mood === "shocked" || a.mood === "scared"), land = !soft && lead.giant, one = f.frame === "close" || (f.on.length === 1 && f.frame !== "wide");

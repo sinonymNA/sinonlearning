@@ -67,6 +67,10 @@ export function PlayForm({ scene }: { scene: SceneOf<"play"> }) {
         </div>
         <SliderField label="People in the background" value={scene.crowd} min={0} max={14} step={1} onChange={(crowd) => set({ crowd }, "crowd")} />
         <button type="button" className={small} onClick={() => set({ seed: (scene.seed * 7 + 131) % 10000 })}><Dices size={14} /> Another one like it</button>
+        <TextField label="A new chapter begins here" value={scene.chapter} placeholder="2. One Man With a Key" onChange={(v) => set({ chapter: v.slice(0, 60) }, "chapter")} />
+        <TextField label="New word on a card" value={scene.word?.term ?? ""} placeholder="reserves" onChange={(v) => set({ word: v ? { term: v.slice(0, 40), means: scene.word?.means ?? "" } : undefined }, "word")} />
+        {scene.word && <TextField label="What it means" value={scene.word.means} placeholder="the money a bank keeps ready" onChange={(v) => set({ word: { term: scene.word!.term, means: v.slice(0, 140) } }, "word")} />}
+        <TextField label="What leads to what, with > between" value={scene.steps.join(" > ")} placeholder="rates go up > loans cost more > prices slow down" onChange={(v) => set({ steps: v ? v.split(/\s?>\s?/).slice(0, 5).map((x) => x.slice(0, 40)) : [] }, "steps")} />
         <TextField label="Place and year on the picture" value={scene.sign} placeholder="Canton, 1800" onChange={(v) => set({ sign: v.slice(0, 60) }, "sign")} />
       </Section>
       <Section title="The people" open={false}>

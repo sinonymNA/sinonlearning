@@ -48,6 +48,7 @@ export const linesIn = (s: Play, c: PlayShot) => s.wild && !solemn(s) && (!!c.gi
 export function geese(scenes: { sad: boolean }[], mild: boolean): boolean[] {
   const free = scenes.map((s, i) => !s.sad && !scenes[i - 1]?.sad), mid = Math.floor(scenes.length / 2);
   if (!mild) return free.map((ok, i) => ok && i % 2 === 1);
+  if (scenes.length > 20) { const n = Math.round(scenes.length / 12), size = scenes.length / n; const picks = Array.from({ length: n }, (_, k) => free.findIndex((ok, i) => ok && i >= Math.floor((k + 0.5) * size) && i < Math.floor((k + 1) * size))); return free.map((_, i) => picks.includes(i)); }
   const one = free.map((ok, i) => (ok && i ? i : -1)).filter((i) => i > 0).sort((a, b) => abs(a - mid) - abs(b - mid))[0]; return free.map((_, i) => i === one);
 }
 // The same film told quietly.

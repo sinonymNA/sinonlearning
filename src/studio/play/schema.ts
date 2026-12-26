@@ -67,6 +67,9 @@ export const playFields = {
   look: z.enum(["auto", ...lookIds]).default("auto"),
   where: z.string().max(160).default(""), // the place as it was written
   sign: z.string().max(60).default(""), // where and when, on the first shot
+  chapter: z.string().max(60).default(""), // a new part of a lesson begins here
+  word: z.object({ term: z.string().max(40), means: z.string().max(140) }).optional(), // a new word, on a card
+  steps: z.array(z.string().max(40)).max(5).default([]), // what leads to what, one after another
   wild: z.boolean().default(false), // told loudly: gags.ts
   mild: z.boolean().default(false), // loudly, but only half as much
   goose: z.boolean().default(false), // the goose drops by

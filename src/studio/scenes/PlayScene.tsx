@@ -42,13 +42,40 @@ function halves(text: string): string[] {
   return [w.slice(0, cut).join(" "), w.slice(cut).join(" ")];
 }
 
+// What a lesson puts on the board: the name of a part, a new word, or what leads to what.
+const CHAPTER = 2.6;
+function Board({ scene, W, H, k, tall, top, edge }: { scene: Play; W: number; H: number; k: number; tall: boolean; top: number; edge: number }) {
+  const { f } = useStyle(), frame = useCurrentFrame(), { fps } = useVideoConfig(), dark = "#141414", light = "#FFFFFF", sun = "#FFE14A", wide = W - 2 * edge;
+  const box = { borderRadius: 18 * k, boxShadow: `0 ${8 * k}px ${22 * k}px rgba(10,6,2,0.28)` };
+  if (scene.word) {
+    const { term, means } = scene.word, up = progress(frame, 0.2 * fps, 0.2 * fps + 8), a = fitLine(term, f, wide * (tall ? 0.8 : 0.4), (tall ? 84 : 72) * k), w = Math.min(wide, (tall ? 940 : 1300) * k), rows = means.length > (tall ? 34 : 52) ? 2 : 1, parts = rows > 1 ? halves(means) : [means], b = Math.min(...parts.map((x) => fitLine(x, f, w - 70 * k, (tall ? 56 : 50) * k)));
+    return <div data-board="word" style={{ position: "absolute", left: 0, top, width: W, display: "flex", flexDirection: "column", alignItems: "center", opacity: Math.min(1, up * 2), transform: `translateY(${(1 - up) * -40 * k}px)` }}>
+      <div style={{ ...displayType(f, a), lineHeight: 1.1, whiteSpace: "nowrap", backgroundColor: sun, color: dark, padding: `${4 * k}px ${34 * k}px ${10 * k}px`, borderRadius: 18 * k, zIndex: 1 }}>{term}</div>
+      <div style={{ ...box, marginTop: -8 * k, backgroundColor: light, color: dark, padding: `${18 * k}px ${35 * k}px ${16 * k}px`, textAlign: "center" }}>{parts.map((x, i) => <div key={i} style={{ ...displayType(f, b), lineHeight: 1.18, whiteSpace: "nowrap" }}>{x}</div>)}</div>
+    </div>;
+  }
+  if (scene.steps.length) {
+    // Each step arrives while it is being said, and the newest one is the bright one.
+    const n = scene.steps.length, each = (scene.durationInSeconds * 0.86) / n, gap = 72 * k, w = tall ? wide * 0.86 : (Math.min(wide, 1760 * k) - gap * (n - 1)) / n, now = Math.min(n - 1, Math.floor(frame / fps / each)), parts = scene.steps.map((x) => (tall ? [x] : halves(x))), size = Math.min(...parts.flatMap((p) => p.map((x) => fitLine(x, f, w - 44 * k, (tall ? 58 : 50) * k)))), h = tall ? size * 1.7 : size * 2.9;
+    return <div data-board="steps" style={{ position: "absolute", left: 0, top, width: W, display: "flex", flexDirection: tall ? "column" : "row", alignItems: "center", justifyContent: "center", gap: tall ? 34 * k : gap }}>
+      {parts.map((p, i) => { const up = progress(frame, (i * each + 0.1) * fps, (i * each + 0.1) * fps + 7), lit = i === now; return (
+        <div key={i} style={{ ...box, position: "relative", flexShrink: 0, width: w, height: h, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", backgroundColor: lit ? sun : light, color: dark, opacity: Math.min(1, up * 2), transform: `scale(${0.7 + 0.3 * up})` }}>
+          {p.map((x, j) => <div key={j} style={{ ...displayType(f, size), lineHeight: 1.14, whiteSpace: "nowrap" }}>{x}</div>)}
+          {i > 0 && <svg width={56 * k} height={56 * k} viewBox="0 0 44 44" style={{ position: "absolute", ...(tall ? { left: w / 2 - 28 * k, top: -45 * k } : { left: -64 * k, top: h / 2 - 28 * k }) }}><path d={tall ? "M6 12L22 34L38 12Z" : "M12 6L34 22L12 38Z"} fill={light} stroke={dark} strokeWidth={4} strokeLinejoin="round" /></svg>}
+        </div>); })}
+    </div>;
+  }
+  const up = progress(frame, 2, 10) * (1 - progress(frame, CHAPTER * fps - 7, CHAPTER * fps)), size = fitLine(scene.chapter, f, wide - 100 * k, (tall ? 84 : 92) * k);
+  return up > 0 ? <div data-board="chapter" style={{ position: "absolute", left: 0, top: tall ? H * 0.2 : H * 0.12, width: W, display: "flex", justifyContent: "center" }}><div style={{ ...box, ...displayType(f, size), lineHeight: 1.15, whiteSpace: "nowrap", backgroundColor: dark, color: sun, padding: `${16 * k}px ${50 * k}px ${22 * k}px`, opacity: Math.min(1, up * 2), transform: `scale(${0.8 + 0.2 * up})` }}>{scene.chapter}</div></div> : null;
+}
+
 export function PlayScene({ scene }: { scene: SceneOf<"play"> }) {
   const ready = useActors(), { f, told } = useStyle(), { width: W, height: H, fps } = useVideoConfig(), frame = useCurrentFrame(), k = Math.min(W, H) / 1080, tall = H > W * 1.1;
   const look = lookOfTable(scene, told), l = looks[look], now0 = l.steps ? Math.floor((frame / fps) * l.steps + 1e-6) / l.steps : frame / fps;
   const seconds = clockOf(scene, now0, shotAt(scene, now0)), cast = castAt(scene, seconds), cam = camOf(scene, seconds, W / H), times = cutTimes(scene), i = cast.shot, shot = scene.cuts[i], from = (times[i] ?? 0) * fps;
   // Words stay clear of the edges, where a phone puts its own buttons.
-  const edge = (tall ? 64 : 70) * k, top = (tall ? 190 : 60) * k, big = shot?.big.trim() ?? "", pop = progress(frame, from + 2, from + 9);
-  const size = big ? fitLine(big, f, W - 2 * edge - 90 * k, (tall ? 210 : 180) * k) : 0, tag = scene.sign.trim(), shown = tag ? progress(frame, 3, 12) * (1 - progress(frame, Math.min(2.4, endOf(scene, scene.cuts[0]?.carry ? 1 : Math.min(1, Math.max(0, scene.cuts.length - 1)))) * fps - 6, Math.min(2.4, scene.durationInSeconds) * fps)) : 0, tagSize = tag ? fitLine(tag, f, W - 2 * edge - 50 * k, 46 * k) : 0;
+  const edge = (tall ? 64 : 70) * k, top = (tall ? 190 : 60) * k, big = (scene.word || scene.steps.length ? "" : shot?.big.trim()) ?? "", pop = progress(frame, from + 2, from + 9);
+  const size = big ? fitLine(big, f, W - 2 * edge - 90 * k, (tall ? 210 : W > H * 1.2 ? 140 : 180) * k) : 0, tag = scene.word || scene.steps.length ? "" : scene.sign.trim(), shown = tag ? progress(frame, 3, 12) * (1 - progress(frame, Math.min(2.4, endOf(scene, scene.cuts[0]?.carry ? 1 : Math.min(1, Math.max(0, scene.cuts.length - 1)))) * fps - 6, Math.min(2.4, scene.durationInSeconds) * fps)) : 0, tagSize = tag ? fitLine(tag, f, W - 2 * edge - 50 * k, 46 * k) : 0;
   const said = cast.actors.find((a) => a.says && a.acting), at = said && seen(cam, headAt(said)), lines = said ? halves(said.says!) : [], start = from + 0.25 * fps, open = progress(frame, start, start + 6);
   const talk = said ? Math.min(...lines.map((x) => fitLine(x, f, W * (tall ? 0.72 : 0.36), 74 * k))) : 0;
   let bubble = null;
@@ -67,8 +94,8 @@ export function PlayScene({ scene }: { scene: SceneOf<"play"> }) {
     );
   }
   // The card that says who this is, while the picture stands still.
-  const tag2 = scene.wild && !big ? shot?.tag : undefined, up = tag2 ? progress(frame, from + stopAt * fps - 1, from + stopAt * fps + 5) : 0, nameSize = tag2 ? fitLine(tag2.who, f, W - 2 * edge - 120 * k, (tall ? 124 : 104) * k) : 0, jokeSize = tag2 ? fitLine(tag2.text, f, W - 2 * edge - 90 * k, (tall ? 62 : 52) * k) : 0;
-  const mark = shot && markOf(scene, scene.cuts[beganAt(scene, i).first]), whose = mark && cast.actors.find((a) => a.name === mark.who), over = whose && seen(cam, headAt(whose)), rise = progress(frame, from + 0.42 * fps, from + 0.42 * fps + 5);
+  const board = !!(scene.chapter || scene.word || scene.steps.length), tag2 = scene.wild && !big && !board ? shot?.tag : undefined, up = tag2 ? progress(frame, from + stopAt * fps - 1, from + stopAt * fps + 5) : 0, nameSize = tag2 ? fitLine(tag2.who, f, W - 2 * edge - 120 * k, (tall ? 124 : 104) * k) : 0, jokeSize = tag2 ? fitLine(tag2.text, f, W - 2 * edge - 90 * k, (tall ? 62 : 52) * k) : 0;
+  const mark = shot && !board && markOf(scene, scene.cuts[beganAt(scene, i).first]), whose = mark && cast.actors.find((a) => a.name === mark.who), over = whose && seen(cam, headAt(whose)), rise = progress(frame, from + 0.42 * fps, from + 0.42 * fps + 5);
   const rays = shot && linesIn(scene, scene.cuts[beganAt(scene, i).first]);
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${l.back[0]}, ${l.floor ?? l.back[1]})`, overflow: "hidden" }}>
@@ -88,6 +115,7 @@ export function PlayScene({ scene }: { scene: SceneOf<"play"> }) {
         </div>
       )}
       {bubble}
+      {board && <Board scene={scene} W={W} H={H} k={k} tall={tall} top={top} edge={edge} />}
     </AbsoluteFill>
   );
 }

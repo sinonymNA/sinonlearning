@@ -13,9 +13,9 @@ export const tones = {
 export type Tone = keyof typeof tones;
 export function toned(sb: Storyboard, tone: Tone): Storyboard {
   if (tone === "calm") return calmed(sb);
-  const mild = tone === "fun", plays = sb.scenes.filter((s) => s.type === "play"), visits = geese(plays.map((s) => ({ sad: solemn(s) })), mild);
+  const mild = tone === "fun", lesson = sb.scenes.some((s) => s.type === "play" && (s.chapter || s.word || s.steps.length)), plays = sb.scenes.filter((s) => s.type === "play"), visits = geese(plays.map((s) => ({ sad: solemn(s) })), mild);
   return {
-    ...sb, meta: { ...sb.meta, captions: mild ? "bold" : "loud", score: mild ? "curious" : "bonkers", narrator: { ...sb.meta.narrator, ...(mild ? { pace: 1.14, rest: 0.55 } : { pace: 1.2, rest: 0.45 }) } },
-    scenes: sb.scenes.map((s) => (s.type === "play" ? { ...s, wild: true, mild, goose: visits[plays.indexOf(s)], cuts: mild ? s.cuts : paceShots(s.cuts, s.durationInSeconds, 2) } : s)),
+    ...sb, meta: { ...sb.meta, captions: mild ? "bold" : "loud", score: mild ? "curious" : "bonkers", narrator: { ...sb.meta.narrator, ...(lesson ? { pace: 1.05, rest: 0.7 } : mild ? { pace: 1.14, rest: 0.55 } : { pace: 1.2, rest: 0.45 }) } },
+    scenes: sb.scenes.map((s) => (s.type === "play" ? { ...s, wild: true, mild, goose: visits[plays.indexOf(s)], cuts: mild ? s.cuts : paceShots(s.cuts, s.durationInSeconds, lesson ? 2.6 : 2) } : s)),
   };
 }

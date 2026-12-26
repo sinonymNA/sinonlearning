@@ -13,6 +13,7 @@ export const storyShapes = {
   you: { name: "You are", about: "A day in somebody’s life, told to you", ask: `Shape: the viewer is the main character ("You are a ... in ..., and today ..."). Begin at the worst moment of their day, not in the morning. Every step costs them something they can count. The end shows why the system worked like that.` },
   inside: { name: "What really happened", about: "A thing everybody knows, seen from inside", ask: `Shape: a thing everybody has heard of, seen by the people it happened to. Open in the middle of the moment, go back only one step to say why, then follow what happened next until it reaches the viewer's own life.` },
   follow: { name: "Follow the thing", about: "One coin, one shirt, one letter, from hand to hand", ask: `Shape: follow one thing from hand to hand. Each new owner wants something from it and changes what it is worth. It ends with somebody the viewer did not expect, and that shows how the whole system works.` },
+  lesson: { name: "Class lesson", about: "A longer story that teaches one idea, with chapters and questions", ask: "" },
 } as const;
 export type StoryShape = keyof typeof storyShapes;
 
@@ -59,7 +60,20 @@ CHECK THESE:
 
 // Words for things Movy can really draw (tested), so the chatbot reaches for these first.
 const HELD = "letter, map, book, coins, a bill, ticket, card, box, sack, bag, basket, bread, plate, teacup, bottle, vase, flower, cloth, hat, shirt, shoe, jewel, crown, trophy, picture, key, rope, hammer, shovel, broom, stick, brick, wheel, giant stone, sword, musket, torch, lantern, flag, sign, phone, laptop, camera, microphone, clock, gift, fish, car, truck, horse, train, chest";
+// How a shot is written, the same for a short story and for a lesson.
+const howLines = (tone: Tone) => `HOW THE LINES WORK
+- CAST: 2 to 4 people, one line each: name = age, job, then clothes and hair with colors. Everybody looks clearly different. End the line with a joke in quotes, at most 6 words, that is shown on their name card: "about to regret everything".
+- PLACE: what kind of place, in which town and country, year, time of day. Kinds: street, market, harbor, ship, palace, home, school, office, shop, factory, farm, field, forest, desert, mine, prison, court, temple, bank, camp. Add rain, snow or fog if it was so. Change the place 2 to 4 times.
+- SAY: what the narrator says. One sentence, two at most, 8 to 18 words.
+- Under every SAY line come 3 lines that begin with "- ". Each one is one shot of a second or two: who does what, to whom, with what. Use names and simple verbs people can act out: teaches, whispers, gives, steals, hides, runs in, reads, counts, writes, points at, refuses, bows, kneels, hammers, carries, drops, throws, falls, shakes hands, grabs, chases, laughs, cries, is shocked, is scared, is angry.
+- ${tone === "wild" ? "At least one shot under every second SAY line" : "Two or three shots in the whole video, at the moments that matter most, and never two in a row,"} ${tone === "wild" ? "is a cartoon" : "are a cartoon"} that shows the idea as something impossible: "a giant letter falls on James" (he goes flat), "coins rain from the sky", "James is launched into the sky", "Wen grows huge", "Wen shrinks", "James spins around", "James is squashed". Big means power or a high price, small means losing it, rain means far too much of something. Never in a line where somebody dies.
+- Every shot line has somebody doing something, never only "a man in a hat". Things that can be held or looked at: ${HELD}. Anything else is better pointed at than held.
+- Show what the words mean, not only somebody talking. The first shot of the video already has something going on.
+- After a shot you may add | and one of: close, wide, low, high, top. Or | BIG: a number or up to three words, at most three times in the video. Something said out loud goes in quotes and has at most 5 words: Wen points, "Out!"
+- A goose in yellow boots walks through some shots by itself. Do not write it and do not explain it.
+- When somebody travels far, use one line in place of shots: MAP: London to Guangzhou by ship. At most once or twice.`;
 export function storyPrompt(topic: string, minutes: number, shape: StoryShape = "auto", know = "", told: Told[] = [], tone: Tone = "fun"): string {
+  if (shape === "lesson") return lessonPrompt(topic, minutes, know, told, tone);
   const words = wordsFor(minutes), says = Math.max(5, Math.round(words / 13)), first = told.slice(0, 6);
   return `Write a short, strange, funny and completely true story for a 3D animated video about: ${topic.trim() || "[write your topic here]"}
 My app acts it out with little 3D characters from the plain lines you write. It is about ${Math.round(minutes * 60)} seconds long: ${words - 10} to ${words + 10} spoken words, in ${says - 1} to ${says + 2} SAY lines.
@@ -85,21 +99,77 @@ WRITE THE SCRIPT LIKE THIS (an example about something else)
 
 ${storyExample}
 
-HOW THE LINES WORK
-- CAST: 2 to 4 people, one line each: name = age, job, then clothes and hair with colors. Everybody looks clearly different. End the line with a joke in quotes, at most 6 words, that is shown on their name card: "about to regret everything".
-- PLACE: what kind of place, in which town and country, year, time of day. Kinds: street, market, harbor, ship, palace, home, school, office, shop, factory, farm, field, forest, desert, mine, prison, court, temple, bank, camp. Add rain, snow or fog if it was so. Change the place 2 to 4 times.
-- SAY: what the narrator says. One sentence, two at most, 8 to 18 words.
-- Under every SAY line come 3 lines that begin with "- ". Each one is one shot of a second or two: who does what, to whom, with what. Use names and simple verbs people can act out: teaches, whispers, gives, steals, hides, runs in, reads, counts, writes, points at, refuses, bows, kneels, hammers, carries, drops, throws, falls, shakes hands, grabs, chases, laughs, cries, is shocked, is scared, is angry.
-- ${tone === "wild" ? "At least one shot under every second SAY line" : "Two or three shots in the whole video, at the moments that matter most, and never two in a row,"} ${tone === "wild" ? "is a cartoon" : "are a cartoon"} that shows the idea as something impossible: "a giant letter falls on James" (he goes flat), "coins rain from the sky", "James is launched into the sky", "Wen grows huge", "Wen shrinks", "James spins around", "James is squashed". Big means power or a high price, small means losing it, rain means far too much of something. Never in a line where somebody dies.
-- Every shot line has somebody doing something, never only "a man in a hat". Things that can be held or looked at: ${HELD}. Anything else is better pointed at than held.
-- Show what the words mean, not only somebody talking. The first shot of the video already has something going on.
-- After a shot you may add | and one of: close, wide, low, high, top. Or | BIG: a number or up to three words, at most three times in the video. Something said out loud goes in quotes and has at most 5 words: Wen points, "Out!"
-- A goose in yellow boots walks through some shots by itself. Do not write it and do not explain it.
-- When somebody travels far, use one line in place of shots: MAP: London to Guangzhou by ship. At most once or twice.
+${howLines(tone)}
 - Before the twist, one line for my class version only: PAUSE: a question they can guess at.
 - At the end: SOURCES: with where each fact can be found, then CHECK THESE: with every date, number, name and made-up character I should look up.
 
 Now send your first message: the five stories and "Which number?". After my answer, send only the finished script, from TITLE to CHECK THESE, without the rules above. No comments, no table, no code.`;
+}
+
+// A lesson is a longer story with one idea in it. It is asked for back to
+// front: first what the class has to be able to explain, then the story.
+export const lessonWords = (minutes: number) => Math.round((minutes * 60 * PACE * 0.72) / 10) * 10; // the rest is time to think
+const lessonLines = `CHAPTER: The Day the Money Ran Out
+PLACE: street outside a bank in New York, 1907, day
+SAY: Rosa thinks her money is sitting in the bank with her name on it, but the bank has lent most of it out.
+- Rosa gives a bag of coins to a banker
+- the banker gives money to a man in a bowler hat
+SAY: The bit it keeps ready is called its reserves, and on a normal day that's plenty.
+WORD: reserves = the money a bank keeps ready
+- the banker counts money | close
+- Rosa takes money and is happy
+SAY: But one rumor is enough, because everybody comes at once, the bank runs out, and then people get scared about the next bank too.
+STEPS: a rumor > everybody wants cash > the bank runs out > the next bank panics
+- the crowd runs | wide
+- the banker is scared
+- Rosa is shocked | close
+PAUSE: Rosa's bank did nothing wrong. Why can it still run out of money? | A: Somebody stole it | B: Most of it is lent out | C: Money goes bad | ANSWER: B`;
+function lessonPrompt(topic: string, minutes: number, know: string, told: Told[], tone: Tone): string {
+  const words = lessonWords(minutes), parts = Math.max(2, Math.min(5, Math.round(minutes * 0.7))), says = Math.round(words / 15);
+  return `Write a funny, true story that teaches my high school class one idea: ${topic.trim() || "[write your topic here]"}
+My app acts it out with little 3D characters from the plain lines you write. It is a lesson of about ${minutes} minutes: ${words - 40} to ${words + 40} spoken words, in ${says - 3} to ${says + 3} SAY lines, in ${parts} chapters. My students know nothing about this yet.
+
+We do this in two messages.
+YOUR FIRST MESSAGE: write the three things a student should be able to explain afterwards, one short line each and without numbers. Then give me three stories that could teach them, numbered 1 to 3, the best one first. Each is two short lines: who it is about and what goes wrong, then how that shows the idea. Then ask "Which number?" and stop. Do not write the script yet.
+YOUR SECOND MESSAGE: when I answer with a number, write that one as the finished script and nothing else. If I answer in words, do what I say.
+${know.trim() ? `\nThis is what I already know and want in it, in my own way of telling it. Put right what is wrong:\n${know.trim()}\n` : ""}
+HOW THE STORY TEACHES
+- Somebody has the problem before the class hears the name for it. First we see it go wrong for a person with a name, then the narrator says what it is called, then we see it work. Never begin with a definition.
+- One main character wants one simple thing, and the idea is what stands in the way or what helps. The same person comes back in every chapter, or somebody from their family does, so that the class has one example to hold on to.
+- Every chapter answers one question and ends with the next one. Everything happens because of what happened before: "so" and "but", never "and then".
+- One new idea in a SAY line. At most ${Math.max(4, Math.round(minutes * 1.2))} new words in the whole lesson. Each is explained in the same sentence in everyday words, and gets a WORD line.
+- Where one thing leads to another, say the whole chain in one sentence and add a STEPS line. That is the part they will be tested on, so there is at least one.
+- After each chapter comes a PAUSE question about why, not about a name or a date. Its wrong answers are what students really get wrong, and one of them may be silly.
+- Say what usually confuses people about this, and put it right through something that happens.
+- The last chapter shows where the idea touches a student's own life this year. The last three SAY lines tell the whole idea again in plain words, through the character, and come back to the first scene.
+
+HOW THE STORY SOUNDS
+- The first SAY line drops us into the strangest true moment, in at most 18 words. No greeting, no "today we will learn", no "did you know".
+- It is funny because it is true and strange. ${tone === "wild" ? "Something ridiculous happens in every line." : "One or two moments in each chapter are really ridiculous, and the lines between them let people follow the idea."} A joke never stands where the explanation should be, and the funniest picture is the one that shows the idea.
+- Speak like a funny teacher talking to one friend: short everyday words, contractions, no jargon. The narrator stays calm about all of it. Sentences flow into each other. Never write a sentence and then a short punchy one for effect, never "it was not X, it was Y", never "little did they know".
+- It has to be fine to show in class: no swearing, nothing sexual, no drugs or drinking as a joke, no gore, no slurs, no jokes about anybody's looks, religion, race or country, no real person alive today, and no side taken on politics people argue about now. Where somebody dies or is badly hurt, that line is told straight.
+- Everything is true. Real people keep their real names. A person you made up goes on the CHECK list. Never invent a quotation, a law or a number, and leave out numbers that change every month.
+- Never make light of slavery, massacres, genocide or famine. If the topic is one of these, say so and stop.
+${told.length ? `\nMy last videos, so use other people and places: ${told.slice(0, 6).map((t) => t.title).join("; ")}.\n` : ""}
+WRITE THE SCRIPT LIKE THIS (only one chapter of an example)
+
+TITLE: The Secret Duck Hunt That Runs Your Money
+
+CAST
+Rosa = bakery owner, black bun, red dress, white apron, "trusts her bank (mistake)"
+
+${lessonLines}
+
+${howLines(tone)}
+- In a lesson a SAY line may have up to 25 words, and it has 2 or 3 shots.
+- CHAPTER: the name of a part, at most 6 words. The first lines of the lesson come before the first CHAPTER.
+- WORD: under the SAY line that explains it: the word = what it means, in at most 12 words.
+- STEPS: under the SAY line that says it: 3 or 4 steps with > between them, at most 4 words each.
+- PAUSE: the question | A: | B: | C: | ANSWER: the letter. The very last PAUSE has no answers and is something to argue about.
+- At the end: SOURCES: with where each fact can be found, then CHECK THESE: with every date, number, name and made-up character I should look up.
+- If the script does not fit in one message, stop after a whole chapter, and go on when I say "go on".
+
+Now send your first message: the three things to explain, the three stories and "Which number?". After my answer, send only the finished script, from TITLE to CHECK THESE, without the rules above. No comments, no table, no code.`;
 }
 
 // The film as the plain lines it was made from, so that a chatbot can mend it.
@@ -115,10 +185,13 @@ export function screenplayOf(sb: Storyboard): string {
   for (const [name, about] of cast) out.push(`${name} = ${about || name.toLowerCase()}${jokes.get(name) ? `, "${jokes.get(name)}"` : ""}`);
   let place = "", n = 0;
   for (const s of sb.scenes) {
+    if (s.type === "play" && s.chapter) out.push("", `CHAPTER: ${s.chapter.replace(/^\d+\. /, "")}`);
     if (s.type === "play") { const at = s.where || `${s.place}, ${s.hour}`; if (at !== place) out.push("", `PLACE: ${at}`); place = at; }
-    if (s.type === "question") { out.push(`PAUSE: ${s.question}`); continue; }
+    if (s.type === "question") { out.push(`PAUSE: ${[s.question, ...s.choices.map((c, i) => `${"ABCD"[i]}: ${c}`), ...(s.answer ? [`ANSWER: ${s.answer}`] : [])].join(" | ")}`); continue; }
     if (s.type === "credits") { if (s.sources.length) out.push("", "SOURCES:", ...s.sources.filter((x) => !/^Maps:/.test(x)).map((x) => `- ${x}`)); continue; }
     if (s.narrationText.trim()) out.push(`SAY: ${s.narrationText.trim()}`);
+    if (s.type === "play" && s.word) out.push(`WORD: ${s.word.term} = ${s.word.means}`);
+    if (s.type === "play" && s.steps.length) out.push(`STEPS: ${s.steps.join(" > ")}`);
     if (s.type === "map") { const r = s.routes[0]; out.push(`MAP: ${r && s.pins.length > 1 ? `${s.pins[0].label} to ${s.pins.at(-1)!.label} by ${r.traveller === "none" ? "land" : r.traveller}` : s.pins.map((p) => p.label).join(", ") || s.headline}`); }
     if (s.type === "play") for (const c of s.cuts) { n++; if (!c.carry) out.push(`- ${lineOf(c)}`); }
   }

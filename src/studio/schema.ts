@@ -510,7 +510,7 @@ export const planSchema = z.object({
   subject: z.enum(["history", "money"]).default("history"),
   at: z.enum(["learn", "tell", "choose", "build"]).default("learn"), // the last of these that the author has reached
   acted: z.boolean().default(false), // a short story played by characters, instead of a film of maps and pictures
-  shape: z.enum(["auto", "rule", "you", "inside", "follow"]).default("auto"), // how such a story is told
+  shape: z.enum(["auto", "rule", "you", "inside", "follow", "lesson"]).default("auto"), // how such a story is told
   way: z.enum(["quick", "tell"]).default("tell"), // quick: a chatbot writes the whole film; tell: the author does, step by step
   know: z.string().max(20000).default(""), // what they knew before they read anything
   telling: z.string().max(60000).default(""), // the story in their own words, before there were scenes

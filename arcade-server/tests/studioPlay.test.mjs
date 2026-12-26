@@ -23,16 +23,16 @@ import { promptExample, moneyExample, filmPrompt } from '../../src/studio/prompt
 const film = (text) => { const r = readAnswer(text); assert.ok(r.ok, r.error); return r.storyboard }
 const plays = (sb) => sb.scenes.filter((s) => s.type === 'play')
 
-test('the three stories open, are short, and start in the middle of things', () => {
+test('the stories open, are as long as they should be, and start in the middle of things', () => {
   for (const x of stories) {
     assert.ok(isScreenplay(x.text)); const sb = film(x.text), first = sb.scenes[0]
-    assert.equal(first.type, 'play', x.id); assert.ok(first.cuts[0].acts.length, x.id); assert.ok(first.narrationText.split(/\s+/).length <= 15, x.id)
+    assert.equal(first.type, 'play', x.id); assert.ok(first.cuts[0].acts.length, x.id); assert.ok(first.narrationText.split(/\s+/).length <= (x.id === 'fed' ? 18 : 15), x.id)
     assert.ok(!sb.scenes.some((s) => s.type === 'title')); assert.ok(parseStoryboard(JSON.parse(JSON.stringify(sb))).ok)
-    const long = sb.scenes.filter((s) => s.audience !== 'class').reduce((n, s) => n + s.durationInSeconds, 0); assert.ok(long > 30 && long < 60, `${x.id} ${long}`)
+    const long = sb.scenes.filter((s) => s.audience !== 'class').reduce((n, s) => n + s.durationInSeconds, 0); assert.ok(x.id === 'fed' ? long > 300 && long < 420 : long > 30 && long < 60, `${x.id} ${long}`)
     for (const s of sb.scenes) assert.equal(choppy(s.narrationText), null, s.narrationText)
     // Nothing said is lost, and nothing is held until it is dull.
     const said = [...x.text.matchAll(/^SAY: (.+)$/gm)].map((m) => m[1]); assert.deepEqual(sb.scenes.map((s) => s.narrationText).filter(Boolean), said)
-    for (const s of plays(sb)) { const t = cutTimes(s); t.forEach((at, i) => { const d = endOf(s, i) - at; assert.ok(d >= 0.9 && d <= 3.6, `${s.narrationText} shot ${i + 1}: ${d}`) }) }
+    for (const s of plays(sb)) { const t = cutTimes(s); t.forEach((at, i) => { const d = endOf(s, i) - at; assert.ok(d >= 0.9 && d <= (x.id === 'fed' ? 4.2 : 3.6), `${s.narrationText} shot ${i + 1}: ${d}`) }) }
     assert.equal(notesFor(sb).filter((n) => /Little figures/.test(n.text)).length, 0)
   }
 })
@@ -118,11 +118,24 @@ test('a story is told loudly, except where somebody dies', () => {
   // The goose stands where it can be seen, and never in front of a face on its own.
   for (const x of stories) for (const p of plays(film(x.text))) { const g = gooseIn(p); if (g && g.mode !== 'dash') { const [u, , deep] = seen(camOf(p, cutTimes(p)[g.shot] + 0.7, 9 / 16), gooseAt(p, cutTimes(p)[g.shot] + 0.7, g.shot).at); assert.ok(deep > 0 && u > 0 && u < 1, `${x.id} ${u}`) } }
   // In between is how it comes: the same jokes, half as far, longer looks and a goose that comes once.
-  assert.equal(fun.meta.captions, 'bold'); for (const x of stories) { const f = film(x.text), w = toned(f, 'wild'); assert.deepEqual(toned(f, 'fun'), f); assert.ok(plays(f).every((p) => p.wild && p.mild)); assert.equal(plays(f).filter((p) => p.goose).length, 1, x.id); assert.ok(plays(w).filter((p) => p.goose).length > 1); assert.ok(plays(f).reduce((n, p) => n + p.cuts.length, 0) < plays(w).reduce((n, p) => n + p.cuts.length, 0)) }
+  assert.equal(fun.meta.captions, 'bold'); for (const x of stories) { const f = film(x.text), w = toned(f, 'wild'); assert.deepEqual(toned(f, 'fun'), f); assert.ok(plays(f).every((p) => p.wild && p.mild)); if (x.id !== 'fed') assert.equal(plays(f).filter((p) => p.goose).length, 1, x.id); assert.ok(plays(w).filter((p) => p.goose).length > 1); assert.ok(plays(f).reduce((n, p) => n + p.cuts.length, 0) < plays(w).reduce((n, p) => n + p.cuts.length, 0)) }
   const jolt = (p) => { let far = 0; p.cuts.forEach((c, i) => { for (const a of castAt(p, cutTimes(p)[i] + 0.7).actors) far = Math.max(far, a.fun.eyes) }); return far }; assert.ok(jolt(plays(fun)[0]) > 0.3 && jolt(plays(fun)[0]) < 0.7 * jolt(s[0]))
   assert.notEqual(storyPrompt('x', 1, 'rule', '', [], 'wild'), storyPrompt('x', 1, 'rule', '', [], 'fun'))
   const quiet = toned(sb, 'calm'); assert.ok(plays(quiet).every((x) => !x.wild && !gooseIn(x) && !camOf(x, 1, 1).roll)); assert.equal(quiet.meta.captions, 'pop')
   assert.ok(playNotes(blankScene('play', { narrationText: 'What the f*** , shit.' })).some((n) => /classroom/.test(n.text)))
+})
+
+test('a class lesson has parts, words, steps and questions with answers', () => {
+  const text = stories.find((x) => x.id === 'fed').text, sb = film(text), s = plays(sb), asks = sb.scenes.filter((x) => x.type === 'question')
+  assert.deepEqual(s.filter((x) => x.chapter).map((x) => x.chapter[0]), ['1', '2', '3', '4']); assert.deepEqual(s.filter((x) => x.word).map((x) => x.word.term), ['reserves', 'bank run', 'Federal Reserve', 'interest']); assert.deepEqual(s.filter((x) => x.steps.length).map((x) => x.steps.length), [4, 4, 4, 4])
+  assert.equal(asks.length, 5); for (const q of asks.slice(0, 4)) { assert.equal(q.audience, 'all'); assert.equal(q.choices.length, 3); assert.ok(q.choices.includes(q.answer)) } assert.equal(asks[4].answer, '')
+  // Every word is on its card while the narrator says it, and nothing else is written over it.
+  for (const x of s) { if (x.word) assert.ok(x.narrationText.toLowerCase().includes(x.word.term.toLowerCase()), x.word.term); if (x.word || x.steps.length) assert.ok(x.cuts.every((c) => !c.big && !c.tag)); assert.ok(x.cuts.every((c) => !(c.big && c.acts.some((a) => a.says)))) }
+  // The people are dressed for where they are.
+  const all = new Map(s.flatMap((x) => x.cast).map((p) => [p.name, p])); assert.equal(all.get('Rosa').hat, 'none'); assert.equal(all.get('Rosa').top, '#C93A32'); assert.notEqual(all.get('Official').hat, 'official'); assert.equal(all.get('Dana').apron, false)
+  const geese = s.filter((x) => x.goose).length; assert.ok(geese >= 2 && geese <= 5)
+  assert.deepEqual(plays(film(screenplayOf(sb))).map((x) => [x.chapter, x.word, x.steps]), s.map((x) => [x.chapter, x.word, x.steps]))
+  const ask = storyPrompt('The Fed', 5, 'lesson'); for (const w of ['CHAPTER:', 'WORD:', 'STEPS:', 'ANSWER:', 'Which number?', 'go on']) assert.ok(ask.includes(w), w); assert.ok(ask.split(/\s+/).length < 1700); assert.ok(isStoryList('1. A\n2. B\n3. C\nWhich number?'))
 })
 
 test('the chatbot offers five stories first, and the list is never taken for a script', () => {

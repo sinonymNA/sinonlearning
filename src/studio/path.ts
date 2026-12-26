@@ -39,9 +39,9 @@ export function nextUp(sb: Storyboard): string {
 }
 
 // A topic becomes a film straight away, so that nothing typed on the way is lost.
-export function planFilm(plan: Pick<Plan, "topic" | "minutes" | "subject"> & { acted?: boolean }, more: { shape: Meta["aspectRatio"]; host?: Host }): Storyboard {
+export function planFilm(plan: Pick<Plan, "topic" | "minutes" | "subject"> & { acted?: boolean; lesson?: boolean }, more: { shape: Meta["aspectRatio"]; host?: Host }): Storyboard {
   const topic = plan.topic.trim(), sb = withAspect(boardFrom(topic || "Untitled film", [blankScene("title", { title: topic || "Untitled film", kicker: "" })]), more.shape);
-  return { ...sb, meta: { ...sb.meta, ...(more.host ? { host: more.host } : {}) }, plan: { topic, minutes: plan.minutes, subject: plan.subject, at: "learn", way: "quick", acted: !!plan.acted, shape: "rule", know: "", telling: "" } };
+  return { ...sb, meta: { ...sb.meta, ...(more.host ? { host: more.host } : {}) }, plan: { topic, minutes: plan.minutes, subject: plan.subject, at: "learn", way: "quick", acted: !!plan.acted, shape: plan.lesson ? "lesson" : "rule", know: "", telling: "" } };
 }
 // The finished file takes the plan's place, and keeps the author's own words from it.
 export function filled(plan: Storyboard, film: Storyboard): Storyboard {

@@ -10,8 +10,9 @@ import { buildFor, deedFor, dressedAs, extras, frameFor, hash, heldFor, hourFor,
 type Raw = Record<string, unknown>;
 export const PACE = 2.75; // words a second, a little quicker than a long film
 const LONGEST = 2.6, SHORTEST = 0.85; // a cut before anybody looks away
+const CALMER = 3.6; // a lesson gives people time to look and think
 const clean = (l: string) => l.replace(/\*\*|__|`/g, "").replace(/^[\s>#]+/, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim();
-const HEAD = /^(TITLE|CAST|CHARACTERS|PLACE|SETTING|SCENE|SAY|NARRATOR|NARRATION|VO|VOICEOVER|MAP|PHOTO|PICTURE|BIG|NUMBER|PAUSE|CLASS QUESTION|QUESTION|SOURCES?|CHECK THESE|CHECK|MUSIC|MOOD|LOOK|THE END|END)\b\s*(?:\d+|\([^)]*\))?\s*(?:[:：]\s*(.*)|)$/i;
+const HEAD = /^(TITLE|CAST|CHARACTERS|PLACE|SETTING|SCENE|SAY|NARRATOR|NARRATION|VO|VOICEOVER|MAP|PHOTO|PICTURE|BIG|NUMBER|PAUSE|CHAPTER|PART|WORD|NEW WORD|STEPS|CLASS QUESTION|QUESTION|SOURCES?|CHECK THESE|CHECK|MUSIC|MOOD|LOOK|THE END|END)\b\s*(?:\d+|\([^)]*\))?\s*(?:[:：]\s*(.*)|)$/i;
 export const isScreenplay = (text: string) => text.split(/\r?\n/).filter((l) => /^\s*[-•*]*\s*(SAY|NARRATOR|NARRATION|VO|VOICEOVER)\s*(\d+|\([^)]*\))?\s*[:：]/i.test(clean(l))).length > 0;
 
 const cap = (s: string) => s.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
@@ -75,7 +76,7 @@ export function readShot(line: string, who: Company, last: string[]): Read {
     if (!verb) { if (all.length) waiting.push(...after); continue; }
     if (before.length || waiting.length) subjects = [...new Set([...waiting, ...before])]; else if (group) subjects = last.length ? [...last] : subjects; else if (!subjects.length) subjects = after.length && verb.at < 4 ? [] : last.slice(0, 1);
     waiting = [];
-    const rest = raw.slice(verb.end), found0 = heldFor(blank(rest, all.map((h) => ({ ...h, at: h.at - verb.end, end: h.end - verb.end })))) ?? undefined, found = found0 === "bill" ? paperOf(who.place) : found0, thing = found === "coin" && !/\b(coins?|silver|gold)\b/i.test(rest) && /\b(1[89]|20)\d\d\b/.test(who.place) ? paperOf(who.place) : found, mood = moodFor(raw) ?? mood0 ?? undefined;
+    const rest = raw.slice(verb.end), found0 = heldFor(blank(rest, all.map((h) => ({ ...h, at: h.at - verb.end, end: h.end - verb.end })))) ?? undefined, found = found0 === "bill" ? paperOf(who.place) : found0, thing = found === "coin" && !/\b(coins?|silver|gold)\b/i.test(rest) && /\b((1[89]|20)\d\d|today|modern)\b/i.test(who.place) ? paperOf(who.place) : found, mood = moodFor(raw) ?? mood0 ?? undefined;
     // What the whole town does, nobody of the cast does alone.
     if (!before.length && CROWD.test(raw.slice(0, verb.at))) { subjects = []; continue; }
     if (!subjects.length) { if (CROWD.test(raw)) continue; subjects = last.slice(0, 1); }
@@ -91,7 +92,7 @@ export function readShot(line: string, who: Company, last: string[]): Read {
   if (says) { const by = acts.find((a) => /talk|shout|whisper|teach|refuse/.test(a.does)) ?? acts[0]; if (by) by.says = says; }
   // Whoever something is done to is in the picture as well.
   for (const a of [...acts]) if (a.to && !acts.some((b) => b.who === a.to)) acts.push({ who: a.to, does: "stand" });
-  const held0 = !acts.length && !giant && !rain ? (heldFor(text) ?? undefined) : undefined, held = held0 === "bill" ? paperOf(who.place) : held0, thing = held === "coin" && !/\b(coins?|silver|gold)\b/i.test(text) && /\b(1[89]|20)\d\d\b/.test(who.place) ? paperOf(who.place) : held;
+  const held0 = !acts.length && !giant && !rain ? (heldFor(text) ?? undefined) : undefined, held = held0 === "bill" ? paperOf(who.place) : held0, thing = held === "coin" && !/\b(coins?|silver|gold)\b/i.test(text) && /\b((1[89]|20)\d\d|today|modern)\b/i.test(who.place) ? paperOf(who.place) : held;
   return { shot: { frame: frame ?? (thing ? "thing" : "auto"), acts: acts.slice(0, 6), ...(rain ? { rain } : {}), ...(giant ? { giant } : {}), ...(thing ? { thing } : {}), big, line: clean(line).replace(/^(?:[-•*–]|\d+[.)]|shot\s*\d*\s*:)\s*/i, "").slice(0, 240), carry: false }, crowd };
 }
 const blank = (s: string, hits: { at: number; end: number }[]) => hits.reduce((t, h) => t.slice(0, Math.max(0, h.at)) + "_".repeat(Math.max(0, Math.min(t.length, h.end) - Math.max(0, h.at))) + t.slice(Math.max(0, h.end)), s);
@@ -125,10 +126,20 @@ function signOf(text: string): string {
 
 // "old man, Chinese teacher, gray beard, blue robe": the part that says what somebody is.
 const roleOf = (about: string) => { const bits = about.split(/\s*,\s*/).filter((x) => x && !/\b(hair|beard|bald|robe|coat|hat|cap|shirt|dress|suit|jacket|pants|trousers|skirt|apron|glasses|uniform|crown|turban|helmet|scarf|vest|tunic|wrap|mustache|tall|short|thin|fat)\b/i.test(x)), best = bits.find((x) => !/^(an? )?(very )?(old|young|middle-aged|\d+)( ?-?(man|woman|boy|girl|years?|old|year-old))*$/i.test(x)) ?? ""; return best.length > 2 && best.length < 40 ? best : ""; };
+// "reserves = the money a bank keeps ready"
+function wordOf(text: string): Raw | null { const m = /^"?([^=:–—]{2,40}?)"?\s*(?:=|:|–|—|\s-\s|\bmeans\b)\s*(.+)$/.exec(text); return m ? { word: { term: m[1].trim(), means: m[2].trim().replace(/\.$/, "").slice(0, 140) } } : null; }
+// "rates go up > loans cost more > prices slow down"
+function stepsOf(text: string): Raw | null { const steps = text.split(/\s*(?:→|->|=>|>)\s*/).map((x) => x.trim().replace(/[.,]$/, "").slice(0, 40)).filter(Boolean).slice(0, 5); return steps.length > 1 ? { steps } : null; }
+// "Why? | A: ... | B: ... | ANSWER: B". In a lesson the question is for everybody who watches.
+function questionOf(text: string, lesson: boolean): Raw {
+  const [question, ...rest] = text.split("|").map((x) => x.trim()), said = rest.find((x) => /^answer\s*[:=]/i.test(x))?.replace(/^answer\s*[:=]\s*/i, "") ?? "", choices = rest.filter((x) => x && !/^answer\s*[:=]/i.test(x)).map((x) => x.replace(/^\(?[A-D]\s*[.:)]\s*/i, "")).slice(0, 4);
+  const letter = /^\(?([A-D])\b(?:[.:)]|$)/i.exec(said)?.[1], answer = (letter && choices["ABCD".indexOf(letter.toUpperCase())]) || said;
+  return { type: "question", audience: lesson ? "all" : "class", durationInSeconds: choices.length ? 18 : lesson ? 15 : 12, question, ...(choices.length > 1 ? { choices } : {}), ...(answer ? { answer } : {}), narrationText: "" };
+}
 export type Screenplay = { meta: Raw; scenes: Raw[] };
 export function readScreenplay(text: string): Screenplay {
-  const who = new Company(), scenes: { say: string; shots: Read[]; special?: Raw; place: string; question?: string }[] = [], sources: string[] = [];
-  let title = "", part: "cast" | "sources" | "skip" | "" = "", place = "", score = "", look = "", open = -1, waiting: Raw | undefined, last: string[] = [];
+  const who = new Company(), scenes: { say: string; shots: Read[]; special?: Raw; place: string; question?: string; board?: Raw }[] = [], sources: string[] = [];
+  let title = "", part: "cast" | "sources" | "skip" | "" = "", place = "", score = "", look = "", open = -1, waiting: Raw | undefined, board: Raw | undefined, chapters = 0, last: string[] = [];
   const known: string[] = [];
   const lines = text.split(/\r?\n/).map(clean).filter((l) => l && !/^(-{3,}|={3,}|json|text|plaintext)$/i.test(l));
   // The place is known before anybody gets dressed.
@@ -147,8 +158,13 @@ export function readScreenplay(text: string): Screenplay {
       else if (/^(PLACE|SETTING|SCENE)$/.test(key)) { if (rest) { place = rest; last = []; open = -1; } }
       else if (key === "MUSIC" || key === "MOOD") score = rest.toLowerCase();
       else if (key === "LOOK") look = rest.toLowerCase();
-      else if (/^(SAY|NARRATOR|NARRATION|VO|VOICEOVER)$/.test(key)) { const say = rest.replace(/^"|"$/g, "").trim(); if (say) { scenes.push({ say, shots: [], place, ...(waiting ? { special: waiting } : {}) }); open = scenes.length - 1; waiting = undefined; } }
+      else if (/^(SAY|NARRATOR|NARRATION|VO|VOICEOVER)$/.test(key)) { const say = rest.replace(/^"|"$/g, "").trim(); if (say) { scenes.push({ say, shots: [], place, ...(waiting ? { special: waiting } : {}), ...(board ? { board } : {}) }); open = scenes.length - 1; waiting = undefined; board = undefined; } }
       else if (/^(PAUSE|CLASS QUESTION|QUESTION)$/.test(key)) { if (rest) { scenes.push({ say: "", shots: [], place, question: rest }); open = -1; } }
+      else if (/^(CHAPTER|PART)$/.test(key)) { if (rest) { chapters++; board = { ...board, chapter: `${chapters}. ${rest.replace(/^\d+\s*[.:)-]\s*/, "")}`.slice(0, 60) }; open = -1; } }
+      else if (/^(NEW )?WORD$/.test(key) || key === "STEPS") {
+        // It belongs to the sentence above it, or to the next one when nothing has been said yet.
+        const x = key === "STEPS" ? stepsOf(rest) : wordOf(rest), s = scenes[open]; if (x && s) s.board = { ...s.board, ...x }; else if (x) board = { ...board, ...x };
+      }
       else if (key === "BIG" || key === "NUMBER") { const s = scenes[open]; if (s) { const x = s.shots[s.shots.length - 1]; if (x) x.shot.big ||= rest.slice(0, 28); else s.shots.push({ shot: { frame: "auto", acts: [], big: rest.slice(0, 28), line: "", carry: false }, crowd: 0 }); } }
       else { // MAP or PHOTO, under its sentence or just above it
         const x = key === "MAP" ? mapOf(rest) : { type: "framedClip", frameStyle: "fullBleed", find: rest.split("|")[0].trim(), article: rest.split("|")[1]?.trim(), caption: "" }, s = scenes[open];
@@ -165,26 +181,30 @@ export function readScreenplay(text: string): Screenplay {
     const got = readShot(line, who, last); if (!got.shot.acts.length && (got.shot.rain || got.shot.giant)) got.shot.acts = last.slice(0, got.shot.giant ? 1 : 2).map((n) => ({ who: n, does: "gasp" as const })); if (got.shot.rain || got.shot.giant || got.shot.acts.length || got.shot.thing || got.shot.big || got.crowd) { s.shots.push(got); if (got.shot.acts.length) last = [...new Set([...got.shot.acts.map((a) => a.who), ...last])].slice(0, 5); }
   }
   const signed = new Set<string>(), met = new Set<string>();  let  before: Read | null = null;
+  const lesson = scenes.some((s) => s.board);
   const made = scenes.map((s): Raw => {
-    if (s.question !== undefined) return { type: "question", audience: "class", durationInSeconds: 12, question: s.question, narrationText: "" };
+    if (s.question !== undefined) return questionOf(s.question, lesson);
     const seconds = lengthOf(s.say);
     if (s.special) return { ...s.special, narrationText: s.say, durationInSeconds: Math.max(3, seconds) };
     who.place = s.place;
     // A sentence that came without pictures is acted out as it stands.
     if (!s.shots.length) { const got = readShot(s.say, who, []); s.shots.push(got.shot.acts.length || got.shot.thing ? got : before ? { ...before, shot: { ...before.shot, frame: "auto", big: "" } } : { shot: { frame: "wide", acts: known.slice(0, 2).map((n) => ({ who: n, does: "look" as const })), big: "", line: "", carry: false }, crowd: 6 }); }
     before = s.shots[s.shots.length - 1];
-    const cuts = paceShots(s.shots.map((x) => x.shot), seconds), names = [...new Set(cuts.flatMap((c) => c.acts.flatMap((a) => (a.to ? [a.who, a.to] : [a.who]))))], sign = signOf(s.place), id = placeFor(s.place) ?? "street", all = `${s.place} ${title}`;
+    const cuts = paceShots(s.shots.map((x) => x.shot), seconds, lesson ? CALMER : LONGEST), names = [...new Set(cuts.flatMap((c) => c.acts.flatMap((a) => (a.to ? [a.who, a.to] : [a.who]))))], sign = signOf(s.place), id = placeFor(s.place) ?? "street", all = `${s.place} ${title}`;
     const fresh = sign && !signed.has(s.place); if (fresh) signed.add(s.place);
     // Everybody gets a card once: the first time they do something, and never two at a time.
     const sad = deadly.test(`${s.say} ${cuts.map((c) => c.line).join(" ")}`), each = seconds / cuts.length;
-    let carded = sad || each < 1.35;
+    // One thing to read at a time.
+    cuts.forEach((c, i) => { if (!c.big || !c.acts.some((a) => a.says)) return; const to = cuts.findIndex((x, n) => n !== i && !x.big && !x.acts.some((a) => a.says)); if (to >= 0) { cuts[to] = { ...cuts[to], big: c.big }; cuts[i] = { ...c, big: "" }; } });
+    const full = !!(s.board?.word || s.board?.steps); if (full) cuts.forEach((c, i) => { cuts[i] = { ...c, big: "" }; });
+    let carded = sad || !!s.board || each < 1.35;
     cuts.forEach((c, i) => { if (carded || c.carry || c.big || c.giant || c.rain || !c.acts.length) return; const a = c.acts.find((x) => x.does !== "stand" && !travels.has(x.does) && !met.has(x.who)), p = a && who.list.find((x) => x.name === a.who), text = p && (p.joke || roleOf(p.about)); if (!p || !text || PLAIN.test(p.name)) return; met.add(p.name); cuts[i] = { ...c, tag: { who: p.name, text }, ...(c.frame === "auto" && c.acts.filter((x) => x.does !== "stand").length === 1 && !c.acts.some((x) => x.to) ? { frame: "close" as const } : {}) }; carded = true; });
-    return { type: "play", wild: true, mild: true, goose: sad, narrationText: s.say, durationInSeconds: seconds, where: s.place, place: id, build: buildFor(s.place) ?? buildFor(all) ?? "european", hour: hourFor(s.place) ?? "day", sky: skyFor(s.place) ?? "clear", seed: hash(s.place.toLowerCase()) % 10000, sign: fresh ? sign : "", crowd: Math.max(0, ...s.shots.map((x) => x.crowd), /\b(busy|crowded|market|festival)\b/i.test(s.place) ? 6 : 0), cast: who.list.filter((p) => names.includes(p.name)), cuts };
+    return { type: "play", ...s.board, wild: true, mild: true, goose: sad, narrationText: s.say, durationInSeconds: seconds, where: s.place, place: id, build: buildFor(s.place) ?? buildFor(all) ?? "european", hour: hourFor(s.place) ?? "day", sky: skyFor(s.place) ?? "clear", seed: hash(s.place.toLowerCase()) % 10000, sign: fresh ? sign : "", crowd: Math.max(0, ...s.shots.map((x) => x.crowd), /\b(busy|crowded|market|festival)\b/i.test(s.place) ? 6 : 0), cast: who.list.filter((p) => names.includes(p.name)), cuts };
   });
   // The goose drops by once ("goose" said until here whether somebody dies).
   const acted = made.filter((s) => s.type === "play"), visits = geese(acted.map((s) => ({ sad: !!s.goose })), true); acted.forEach((s, i) => { s.goose = visits[i]; });
   if (sources.length) made.push({ type: "credits", audience: "class", durationInSeconds: 5, people: [{ role: "Researched, written and told by", name: "" }], sources: sources.slice(0, 20), narrationText: "" });
   const table = ["toys", "clay", "comic", "studio", "banknote", "collage"].find((l) => look.includes(l.replace(/s$/, "")));
-  return { meta: { title: title || "Untitled story", transition: "cut", captions: "bold", score: score || "curious", narrator: { pace: 1.14, rest: 0.55 }, ...(table ? { table } : {}) }, scenes: made };
+  return { meta: { title: title || "Untitled story", transition: "cut", captions: "bold", score: score || "curious", narrator: lesson ? { pace: 1.05, rest: 0.7 } : { pace: 1.14, rest: 0.55 }, ...(table ? { table } : {}) }, scenes: made };
 }
 export const moodOf = (a: Act1): Mood | undefined => a.mood;

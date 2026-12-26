@@ -65,6 +65,14 @@ const tests = {
     await page.getByLabel('Choose my music').setInputFiles({ name: 'my song.wav', mimeType: 'audio/wav', buffer: b }); await page.getByText('my song.wav plays under every new film').waitFor(); await page.waitForTimeout(500)
     await page.reload(); await page.getByText('Your films').waitFor(); await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t }; navigator.clipboard.readText = async () => window.__copied }); await make(page); await button(page, 'Code').click(); const sb = JSON.parse(await page.getByLabel('Storyboard JSON').inputValue()); assert.equal(sb.meta.musicName, 'my song.wav'); assert.match(sb.meta.musicUrl, /^media:/); assert.equal(sb.meta.captions, 'bold'); await close()
   },
+  // A lesson: asked for in minutes, answered with chapters and questions, wide for the board.
+  async lesson() {
+    const { page, close } = await open(); await page.getByLabel('What kind of video').selectOption('lesson'); await page.getByLabel('Length of the video, in minutes').fill('6'); await page.getByLabel('Topic', { exact: true }).fill('What the Federal Reserve does'); await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await page.getByText('Your prompt is copied').waitFor(); await page.getByText('It offers three stories').waitFor(); const asked = await page.evaluate(() => window.__copied); assert.match(asked, /about 6 minutes/); assert.match(asked, /ANSWER:/)
+    await page.getByText('More choices').click(); await page.getByLabel('Have the narrator read it out loud').uncheck(); await page.evaluate((t) => { window.__copied = t }, stories.find((x) => x.id === 'fed').text); await button(page, 'Paste and make my film').click()
+    await page.getByTestId('stage').waitFor(); await button(page, 'Code').click(); const sb = JSON.parse(await page.getByLabel('Storyboard JSON').inputValue()); assert.equal(sb.meta.aspectRatio, '16:9'); assert.equal(sb.scenes.filter((x) => x.type === 'question').length, 5)
+    await page.getByText(/^The bit it keeps ready/).first().click(); await page.locator('[data-board=word]').first().waitFor(); await close()
+  },
   async sheet() {
     const { page, close } = await open(); await make(page); await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Script' }).click()
     const t = Date.now(), [file] = await Promise.all([page.waitForEvent('download', { timeout: 240000 }), page.getByRole('button', { name: '1. Save the picture of every shot' }).click()])
