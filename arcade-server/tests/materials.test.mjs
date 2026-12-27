@@ -32,7 +32,7 @@ test("every set has its files and nothing else, and what is for teachers is lock
   assert.deepEqual(fs.readdirSync(`${DIR}/x`).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.open).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.teach).sort(), [...teach].sort());
   for (const f of open) { assert.doesNotMatch(f, /teacher|answer/); assert.equal(fs.statSync(`${DIR}/x/${f}`).size, sets.open[f]); } for (const f of teach) assert.equal(fs.statSync(`${DIR}/t/x-${f}.enc`).size, sets.teach[f] + 28);
   for (const s of SETS) { assert.ok(courseOf(s) && fs.existsSync(`${DIR}/${s.id}.webp`)); if (s.slides) assert.ok(sets.lessons[s.id].every((l, i, a) => l.page <= s.count && (!i || l.page > a[i - 1].page))); const names = s.open.flatMap((r) => r.files.map(([f]) => saveAs(s, r, f))); assert.equal(new Set(names).size, names.length); }
-  assert.equal(extrasOf("apwh-7").length, 2); assert.ok(!fs.readFileSync("content/starters.enc").includes("Listen")); assert.ok(!fs.existsSync("lib/materials/starters"));
+  assert.equal(extrasOf("apwh-7").length, 6); assert.ok(!fs.readFileSync("content/starters.enc").includes("Listen")); assert.ok(!fs.existsSync("lib/materials/starters"));
 });
 test("the timeline: every event stands on its own sheet, and never more than three rulers at once", () => {
   for (const [i, [from, to, head, line, pic, cap, lanes]] of SHEETS.entries()) { assert.ok(head && line && cap && PICTURES[pic]?.credit); if (i) assert.equal(from, SHEETS[i - 1][1]); assert.equal(lanes.length, LANES.length); for (const l of lanes) { assert.ok(l.length > 0 && l.length < 5); for (const [y, t] of l) { const n = +String(y).replace("c", ""); assert.ok(n >= from && n <= to, `${y} ${t}`); assert.ok(t.length < 95, t); } } }
