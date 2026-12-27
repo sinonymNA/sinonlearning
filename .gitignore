@@ -67,3 +67,4 @@ public/studio-voice/
 
 # AP World question bank in plain text: this repository is public, so only the locked copy is committed
 /.apworld/
+/.econprint/

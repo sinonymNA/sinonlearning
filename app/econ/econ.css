@@ -1,0 +1,41 @@
+/* Economics wears the house look too, with the rules of the AP World print room and the donut orange of its slides. */
+.ap.ec{--field:#c2410c;--onfield:#fff;--turf:#c2410c;--tape:#ffb27a;--coral:#c2410c;--deep:#a8360a;--link:#b03a0a;--good:#fdeee4}
+@media(prefers-color-scheme:dark){.ap.ec{--field:#7a2a08;--turf:#7a2a08;--tape:#ff9d5c;--coral:#ff9d5c;--deep:#ffb27a;--link:#ffb27a;--good:#33200f}}
+.ec .chips.seven{grid-template-columns:repeat(7,1fr)}.ec .chips.three{grid-template-columns:repeat(3,1fr)}.ec .chips.three button{font-size:16px}
+.ec .kinds8{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-bottom:8px}
+/* what is in the test, beside what the final has */
+.ec .sum{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}.ec .sum>p{font-size:21px;font-weight:600}
+.ec .sum ul{list-style:none;padding:0;margin:8px 0 0}.ec .sum li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:9px;font-weight:500}.ec .sum li b{font-weight:600;font-variant-numeric:tabular-nums}
+.ec .sum i{grid-column:1/-1;position:relative;height:10px;border-radius:999px;background:var(--chip)}.ec .sum i::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:999px;background:var(--coral)}.ec .sum i::after{content:"";position:absolute;left:var(--at);top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.ec .sum small{display:block;margin-top:10px;color:var(--soft);font-size:14.5px;line-height:1.35}
+
+/* The Economics sheets: what they have besides the rules in app/apworld/paper.css. The same rules hold here: sizes only as calc(N*var(--p)), and classes start with p-. */
+.paper .p-set.p-flow{break-inside:auto;border:0}
+.paper .p-flow .p-qs>li{margin-bottom:calc(13*var(--p))}.paper.tight .p-flow .p-qs>li{margin-bottom:calc(9*var(--p))}
+.paper .p-box{border:calc(.75*var(--p)) solid var(--rule);padding:calc(5*var(--p)) calc(8*var(--p));margin:0 0 calc(5*var(--p))}
+.paper .p-graph{width:calc(214*var(--p));max-width:100%;margin:calc(2*var(--p)) 0 calc(6*var(--p))}.paper .p-graph svg{display:block;width:100%;height:auto}
+.paper .p-data{margin:calc(1*var(--p)) 0 calc(6*var(--p));border:calc(.75*var(--p)) solid var(--rule)}
+.paper .p-data th,.paper .p-data td{border:calc(.5*var(--p)) solid var(--rule);padding:calc(3*var(--p)) calc(6*var(--p))}.paper .p-data thead th{background:var(--wash);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper .p-data .p-let{width:calc(30*var(--p));text-align:center}
+.paper .p-ring{display:inline-grid;place-items:center;width:calc(15*var(--p));height:calc(15*var(--p));border:calc(1*var(--p)) solid var(--rule);border-radius:50%;font-weight:700;font-size:calc(8.5*var(--p));line-height:1}
+.paper .p-tei{padding:calc(12*var(--p)) 0 calc(4*var(--p));border-top:calc(.5*var(--p)) solid var(--thin);margin:0 0 calc(8*var(--p))}.paper .p-note+.p-tei{border-top:0;padding-top:0}
+.paper .p-tei .p-lead{padding-left:calc(20*var(--p));text-indent:calc(-20*var(--p));margin-bottom:calc(6*var(--p))}.paper .p-tei .p-lead em{font:650 .92em/1.4 "AP Sans",sans-serif;font-style:normal}.paper .p-tei .p-lead small{color:var(--lo);white-space:nowrap}
+.paper .p-tei .p-no{display:inline-block;width:calc(20*var(--p));text-indent:0;font-family:"AP Sans",sans-serif;font-weight:650}
+.paper .p-tei>*:not(.p-lead){margin-left:calc(20*var(--p))}.paper .p-tei>.p-graph{width:calc(250*var(--p))}.paper .p-tei>table{width:auto;min-width:40%}.paper .p-tei>.p-boxes{width:calc(100% - 20*var(--p))}.paper .p-begin{break-inside:avoid}
+.paper .p-gap{display:inline-block;width:calc(26*var(--p));height:1.05em;border-bottom:calc(.9*var(--p)) solid var(--rule);flex:none;vertical-align:baseline}
+.paper .p-fill{line-height:2}.paper .p-fill .p-gap{width:calc(34*var(--p));margin:0 calc(2*var(--p))}
+.paper .p-menu{display:inline-flex;border:calc(.75*var(--p)) solid var(--rule);line-height:1.3;margin:0 calc(2*var(--p));vertical-align:middle;max-width:100%}.paper .p-menu i{font-style:normal;padding:calc(2.5*var(--p)) calc(7*var(--p));border-left:calc(.5*var(--p)) solid var(--rule)}.paper .p-menu i:first-child{border-left:0}
+.paper .p-bank{border:calc(.75*var(--p)) solid var(--rule);padding:calc(5*var(--p)) calc(8*var(--p));display:flex;flex-wrap:wrap;gap:calc(3*var(--p)) calc(18*var(--p))}.paper .p-bank b,.paper .p-pairs b,.paper .p-things b,.paper .p-checks b{font-family:"AP Sans",sans-serif;font-weight:650}
+.paper .p-pairs{display:grid;grid-template-columns:1.15fr 1fr;gap:0 calc(22*var(--p))}.paper .p-pairs ul,.paper .p-things,.paper .p-steps{list-style:none;padding:0}
+.paper .p-pairs li,.paper .p-things li,.paper .p-steps li{display:flex;gap:calc(6*var(--p));margin-top:calc(5*var(--p));line-height:1.3;break-inside:avoid}.paper .p-things b,.paper .p-pairs b{flex:none;width:calc(10*var(--p))}
+.paper .p-things{display:grid;grid-template-columns:1fr 1fr;gap:0 calc(18*var(--p));margin-bottom:calc(6*var(--p))}.paper .p-things li{margin-top:calc(3*var(--p))}
+.paper .p-boxes{table-layout:fixed;border:calc(.75*var(--p)) solid var(--rule)}.paper .p-boxes th,.paper .p-boxes td{border:calc(.5*var(--p)) solid var(--rule);padding:calc(4*var(--p)) calc(6*var(--p));text-align:center}.paper .p-boxes td{height:calc(40*var(--p))}
+.paper .p-checks li{margin-top:calc(4*var(--p))}.paper .p-sq{width:calc(10*var(--p));height:calc(10*var(--p));border:calc(1*var(--p)) solid var(--rule);flex:none;margin-top:calc(2*var(--p))}
+.paper .p-halves{display:grid;grid-template-columns:1fr 1fr;gap:0 calc(20*var(--p))}
+.paper .p-sums{width:calc(300*var(--p));margin-bottom:calc(12*var(--p))}
+.paper .p-key .p-reasons{columns:2;column-gap:calc(22*var(--p));margin-bottom:calc(12*var(--p))}
+.paper.p-big .p-halves,.paper.p-big .p-pairs,.paper.p-big .p-things{grid-template-columns:1fr}.paper.p-big .p-tei>*:not(.p-lead){margin-left:0}.paper.p-big .p-tei>table{width:100%}.paper.p-big .p-tei .p-lead,.paper.p-big .p-tei .p-no{--k:1.715}.paper.p-big .p-tei .p-no{width:calc(32*var(--p))}.paper.p-big .p-graph{width:calc(330*var(--p))}.paper.p-big .p-gap{width:calc(40*var(--p))}.paper.p-big .p-key .p-reasons{columns:1}.paper.p-big .p-things b,.paper.p-big .p-pairs b{width:calc(17*var(--p))}
+@media screen and (max-width:640px){.paper .p-halves,.paper .p-pairs{grid-template-columns:1fr}.paper .p-key .p-reasons{columns:1}.paper .p-tei>*:not(.p-lead){margin-left:0}.paper .p-tei>table{width:100%}.paper .p-menu{flex-wrap:wrap}}
+@supports (font:-apple-system-body) or (-webkit-touch-callout:none){@media print{
+.paper .p-set.p-flow{display:block}.paper .p-tei,.paper .p-begin{display:inline-block;width:100%;vertical-align:top}.paper .p-key .p-reasons{columns:auto}
+}}

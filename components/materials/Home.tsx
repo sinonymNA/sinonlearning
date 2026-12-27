@@ -22,7 +22,8 @@ export default function Home() {
         <div className="slot disc" data-o="binder" data-r="6,-20,-3" role="img" aria-label="A ring binder" /><div className="slot watch" data-o="donut" data-r="-24,20,0" /><div className="slot tape" data-o="globe" data-r="6,0,0" /><div className="slot phone" data-o="coins" data-r="8,-16,0" /><div className="slot cone" data-o="pencil" data-r="6,20,0" /></section>
 
       <section className="shelf" id="econ"><div className="top"><h2 className="up">Economics</h2><div className="slot" data-o="donut" data-r="-28,-24,8" /><div className="slot" data-o="coins" data-r="8,14,0" /></div>
-        <ul className="covers up">{of("econ").map(card)}{sets("econ")}</ul></section>
+        <ul className="covers up">{of("econ").map(card)}{sets("econ")}
+          <li><Link href="/econ/print"><img src="/materials/econ-room.webp" width={960} height={540} alt="" loading="lazy" /><small>560 questions</small><strong>Print room</strong><span>Make a quiz or a practice final, with matching, sorting and graphs.</span></Link></li></ul></section>
 
       <section className="shelf sea" id="apwh"><div className="top"><h2 className="up">AP World History</h2><div className="slot" data-o="globe" data-r="6,0,0" /><div className="slot" data-o="pencil" data-r="4,-16,0" /></div>
         <ul className="covers up">{of("apwh").map(card)}</ul>

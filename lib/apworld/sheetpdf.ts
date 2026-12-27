@@ -40,7 +40,7 @@ function rules(): string {
 const EXTRA = `html,body{margin:0;background:#fff;-webkit-text-size-adjust:none;text-size-adjust:none}.paper.paper{--p:${S}px;width:${WIDE * S}px;overflow:visible}
 .paper .p-set .p-qs{columns:auto}.paper .p-set .p-qs>li{display:inline-block;width:calc(50% - 10*var(--p));vertical-align:top}.paper .p-set .p-qs>li:nth-child(odd){margin-right:calc(20*var(--p))}
 .paper.p-big .p-set .p-qs>li:nth-child(n){width:100%;margin-right:0}.paper .p-set .p-two{display:grid;grid-template-columns:1fr 1fr;gap:0 calc(20*var(--p));break-inside:avoid}.paper .p-set .p-two .p-qs>li:nth-child(n){display:block;width:auto;margin-right:0}
-.paper .p-letters>div{columns:auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--r),auto)}.paper .p-rubric .p-row{columns:auto}
+.paper .p-key .p-reasons{columns:auto}.paper .p-letters>div{columns:auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--r),auto)}.paper .p-rubric .p-row{columns:auto}
 .paper .p-qs>li::before{content:none}.paper .p-qs .num{position:absolute;left:0;font:650 calc(10*var(--p)*var(--k))/1.42 "AP Sans",sans-serif}`;
 
 const rgb = (c: string) => { const m = c.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0]; return m.length > 3 && m[3] === 0 ? null : m.slice(0, 3).map((v) => f(v / 255)).join(" "); };
@@ -60,10 +60,10 @@ function fill(paper: HTMLElement) {
   const tall = TALL * S, d = paper.ownerDocument, tight = paper.classList.contains("tight");
   for (const part of paper.querySelectorAll(".p-mcq")) {
     const sets = [...part.querySelectorAll<HTMLElement>(":scope>.p-set")]; if (!sets.length) continue; const from = part.getBoundingClientRect().top;
-    const seen = sets.map((e, i) => { const list = e.querySelector<HTMLElement>(":scope>.p-qs")!, a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), next = sets[i + 1]?.getBoundingClientRect().top ?? a.bottom, lis = [...list.children] as HTMLElement[]; return { e, list, lis, top: a.top - from, head: b.top - a.top, tail: next - b.bottom, high: lis.map((l) => l.getBoundingClientRect().height + (tight ? 6 : 9) * S) }; });
+    const seen = sets.map((e, i) => { const list = e.querySelector<HTMLElement>(":scope>.p-qs")!, a = e.getBoundingClientRect(), b = list.getBoundingClientRect(), next = sets[i + 1]?.getBoundingClientRect().top ?? a.bottom, lis = [...list.children] as HTMLElement[]; return { e, list, lis, top: a.top - from, head: b.top - a.top, tail: next - b.bottom, high: lis.map((l) => l.getBoundingClientRect().height + (e.classList.contains("p-flow") ? (tight ? 9 : 13) : tight ? 6 : 9) * S) }; });
     let y = seen[0].top;
     for (const s of seen) {
-      let left = s.high, k = 0, cut = false; const whole = columns(s.high, tall - y - s.head), least = tight ? Math.min(2, s.high.length) : s.high.length;
+      let left = s.high, k = 0, cut = false; const whole = columns(s.high, tall - y - s.head), least = tight || s.e.classList.contains("p-flow") ? Math.min(2, s.high.length) : s.high.length;
       if (y > 0 && whole.n < least) { s.e.style.breakBefore = "page"; y = 0; } y += s.head;
       while (left.length) {
         let c = columns(left, tall - y); if (!c.n) { if (y > s.head || k) c = { n: 1, left: 1 }; else c = columns(left, Infinity); }
