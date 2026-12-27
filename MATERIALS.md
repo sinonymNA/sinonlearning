@@ -22,7 +22,7 @@ Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0, 1, 
 
 ## What must stay locked
 
-This repository is public. Answer slides, speaker notes, day-by-day plans and teacher copies are only ever saved locked, in `public/materials/t/*.enc`. The files are locked with 32 random bytes, and those bytes are inside `public/materials/key.enc`, which opens with the AP World teacher words (`lib/apworld/lock.mjs`). A browser that remembers the words for the print room opens these too. The open slides have no answer slides, and their check pages say that the teacher has the answers.
+This repository is public. Answer slides, speaker notes, day-by-day plans and teacher copies are only ever saved locked, in `public/materials/t/*.enc`. The files are locked with 32 random bytes, and those bytes are inside `public/materials/key.enc`, which opens with the AP World teacher words (`lib/apworld/lock.mjs`). A browser that remembers the words for the print room opens these too. The open slides have no answer slides, and their check pages say that the teacher has the answers. A unit with `whole: true` in `catalog.mjs` (Economics Unit 1) keeps its answer slides right after each check, so its locked `-answers.pdf` is the whole deck, and slide numbers in its teacher copy and speaker notes follow that deck. Its story slides are written for a teacher who has never taught it: who, where, what happened and why it matters, one story on a slide, every number with a label, and one question to ask out loud.
 
 ## Adding or changing a unit
 
