@@ -5,6 +5,7 @@ import { SETS, UNITS, courseOf, extrasOf, nameOf, saveAs } from "../../lib/mater
 import { STATES, COLONIES } from "../../lib/materials/states.mjs";
 import { REGIONS, WORLD } from "../../lib/materials/mapwords.mjs";
 import { BARS, LANES, SHEETS } from "../../lib/materials/timeline.mjs";
+import { PAGES, owed, saved, taxOn } from "../../scripts/materials-simple.mjs";
 import { PORTRAITS, grown } from "../../lib/materials/portraits.mjs";
 import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { openWith, sealWith } from "../../lib/materials/seal.mjs";
@@ -49,4 +50,9 @@ test("the data portraits: twenty, sourced, and their parts add up", () => {
   for (const r of of("makers").rows) assert.ok(r.slice(1).reduce((a, b) => a + b) < 100);
   // $100 at the end of each month for 47 years at 7%: 100 * ((1 + .07/12)^564 - 1) / (.07/12)
   assert.ok(Math.abs(grown(18, 65, 0.07) - (100 * ((1 + 0.07 / 12) ** 564 - 1)) / (0.07 / 12)) < 0.01);
+});
+test("explain it simply: ten whole pages, and the numbers in the pictures are right", () => {
+  assert.equal(PAGES.length, 10); for (const p of PAGES) { assert.equal(p.words.length, 4, p.id); assert.ok(p.q.endsWith("?") && p.a && p.note, p.id); for (const s of p.what.split(/[.:]/)) assert.ok(s.trim().split(/\s+/).length <= 24, `${p.id}: long sentence: ${s}`); }
+  assert.deepEqual([10000, 11000, 15000].map(taxOn), [1000, 1200, 2000]); assert.deepEqual([1, 10, 20, 40].map((y) => Math.round(saved(y))), [1070, 1967, 3870, 14974]); assert.equal(Math.round(owed(3)), 2040);
+  assert.equal(Math.floor(103 / 5.25), 19); assert.equal(103 - 19 * 5.25, 3.25); assert.equal(20 * 5.25, 105); assert.deepEqual([300 / 15, 300 / 20, 60 * 15, 60 * 20], [20, 15, 900, 1200]);
 });
