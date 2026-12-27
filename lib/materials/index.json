@@ -1,0 +1,628 @@
+{
+ "econ-1": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "Scarcity and Resources",
+    "page": 4
+   },
+   {
+    "title": "Who Gets What?",
+    "page": 13
+   },
+   {
+    "title": "Opportunity Cost and One More",
+    "page": 19
+   },
+   {
+    "title": "Incentives",
+    "page": 29
+   },
+   {
+    "title": "Economic Systems",
+    "page": 36
+   },
+   {
+    "title": "Goals",
+    "page": 43
+   },
+   {
+    "title": "Government’s Job",
+    "page": 49
+   },
+   {
+    "title": "Better Workers, Better Tools",
+    "page": 56
+   },
+   {
+    "title": "Do One Thing Well",
+    "page": 67
+   },
+   {
+    "title": "The PPC",
+    "page": 74
+   }
+  ],
+  "files": {
+   "slides.pdf": 4411989,
+   "packet.pdf": 1762585,
+   "packet.docx": 2236790,
+   "extra.pdf": 347761,
+   "extra.docx": 434802
+  },
+  "teach": {
+   "teacher.docx": 2687853,
+   "teacher.pdf": 2303239,
+   "notes.pdf": 1823268,
+   "answers.pdf": 455733
+  }
+ },
+ "econ-2": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "After High School",
+    "page": 3
+   },
+   {
+    "title": "What School Really Costs",
+    "page": 11
+   },
+   {
+    "title": "Free Money First",
+    "page": 19
+   },
+   {
+    "title": "Borrowing for School",
+    "page": 26
+   },
+   {
+    "title": "FAFSA and Aid Offers",
+    "page": 33
+   },
+   {
+    "title": "Which Job?",
+    "page": 42
+   },
+   {
+    "title": "Rent or Buy?",
+    "page": 48
+   },
+   {
+    "title": "Getting a Car",
+    "page": 56
+   },
+   {
+    "title": "Keep the Job, Watch Your Posts",
+    "page": 63
+   },
+   {
+    "title": "What Will It Pay?",
+    "page": 73
+   }
+  ],
+  "files": {
+   "slides.pdf": 2641761,
+   "packet.pdf": 1304107,
+   "packet.docx": 1247627,
+   "extra.pdf": 195959,
+   "extra.docx": 101823
+  },
+  "teach": {
+   "teacher.docx": 1376308,
+   "teacher.pdf": 1606471,
+   "notes.pdf": 1910643,
+   "answers.pdf": 137785
+  }
+ },
+ "econ-3": {
+  "slides": 84,
+  "lessons": [
+   {
+    "title": "How You Get Paid",
+    "page": 3
+   },
+   {
+    "title": "Read Your Pay Stub",
+    "page": 13
+   },
+   {
+    "title": "How Tax Brackets Work",
+    "page": 20
+   },
+   {
+    "title": "Fill Out a Form 1040",
+    "page": 27
+   },
+   {
+    "title": "Refund or Owe?",
+    "page": 35
+   },
+   {
+    "title": "Budget It, Then Save First",
+    "page": 41
+   },
+   {
+    "title": "Your Checking Account",
+    "page": 51
+   },
+   {
+    "title": "Do the Numbers Match?",
+    "page": 57
+   },
+   {
+    "title": "Net Worth",
+    "page": 63
+   },
+   {
+    "title": "Taxes and Who Pays Them",
+    "page": 70
+   }
+  ],
+  "files": {
+   "slides.pdf": 2551547,
+   "packet.pdf": 1072515,
+   "packet.docx": 1064464,
+   "extra.pdf": 405971,
+   "extra.docx": 189917
+  },
+  "teach": {
+   "teacher.docx": 1299596,
+   "teacher.pdf": 1618761,
+   "notes.pdf": 1906705,
+   "answers.pdf": 130743
+  }
+ },
+ "econ-4": {
+  "slides": 80,
+  "lessons": [
+   {
+    "title": "Money and Banks",
+    "page": 3
+   },
+   {
+    "title": "Ways to Pay",
+    "page": 12
+   },
+   {
+    "title": "Money That Grows",
+    "page": 18
+   },
+   {
+    "title": "Stocks, Bonds and Funds",
+    "page": 27
+   },
+   {
+    "title": "Build a Portfolio",
+    "page": 33
+   },
+   {
+    "title": "Bets and Bubbles",
+    "page": 41
+   },
+   {
+    "title": "What a Loan Really Costs",
+    "page": 48
+   },
+   {
+    "title": "Credit Cards and Credit Scores",
+    "page": 56
+   },
+   {
+    "title": "Would You Lend to Them?",
+    "page": 64
+   },
+   {
+    "title": "When Debt Wins",
+    "page": 71
+   }
+  ],
+  "files": {
+   "slides.pdf": 3738675,
+   "packet.pdf": 1485024,
+   "packet.docx": 1819481,
+   "extra.pdf": 931567,
+   "extra.docx": 790544
+  },
+  "teach": {
+   "teacher.docx": 2576808,
+   "teacher.pdf": 2480698,
+   "notes.pdf": 1881657,
+   "answers.pdf": 129294
+  }
+ },
+ "econ-5": {
+  "slides": 83,
+  "lessons": [
+   {
+    "title": "Wealth That Outlives You",
+    "page": 3
+   },
+   {
+    "title": "Risk and the Right Insurance",
+    "page": 11
+   },
+   {
+    "title": "Reading a Policy",
+    "page": 21
+   },
+   {
+    "title": "Why Does It Cost That Much?",
+    "page": 28
+   },
+   {
+    "title": "Who’s on Your Side?",
+    "page": 36
+   },
+   {
+    "title": "When a Business Rips You Off",
+    "page": 42
+   },
+   {
+    "title": "Laws That Have Your Back",
+    "page": 49
+   },
+   {
+    "title": "Stop a Thief",
+    "page": 56
+   },
+   {
+    "title": "It Happened. Now What?",
+    "page": 65
+   },
+   {
+    "title": "Too Good to Be True",
+    "page": 71
+   }
+  ],
+  "files": {
+   "slides.pdf": 3464188,
+   "packet.pdf": 854681,
+   "packet.docx": 819424,
+   "extra.pdf": 880734,
+   "extra.docx": 924480
+  },
+  "teach": {
+   "teacher.docx": 1670727,
+   "teacher.pdf": 1744911,
+   "notes.pdf": 1932122,
+   "answers.pdf": 129447
+  }
+ },
+ "econ-6": {
+  "slides": 85,
+  "lessons": [
+   {
+    "title": "What Would You Pay?",
+    "page": 3
+   },
+   {
+    "title": "Would You Bother for a Dollar?",
+    "page": 10
+   },
+   {
+    "title": "Where They Meet",
+    "page": 17
+   },
+   {
+    "title": "What Moves Supply?",
+    "page": 24
+   },
+   {
+    "title": "What Moves Demand?",
+    "page": 31
+   },
+   {
+    "title": "How Much Does It Move?",
+    "page": 39
+   },
+   {
+    "title": "When the Government Sets the Price",
+    "page": 48
+   },
+   {
+    "title": "Who Owns the Business?",
+    "page": 57
+   },
+   {
+    "title": "Lots of Sellers",
+    "page": 66
+   },
+   {
+    "title": "A Few, or Only One",
+    "page": 73
+   }
+  ],
+  "files": {
+   "slides.pdf": 4246059,
+   "packet.pdf": 2063544,
+   "packet.docx": 1616080,
+   "extra.pdf": 588317,
+   "extra.docx": 401067
+  },
+  "teach": {
+   "teacher.docx": 2109843,
+   "teacher.pdf": 3133740,
+   "notes.pdf": 1869303,
+   "answers.pdf": 127560
+  }
+ },
+ "econ-7": {
+  "slides": 87,
+  "lessons": [
+   {
+    "title": "Follow the Money",
+    "page": 3
+   },
+   {
+    "title": "Prices and Jobs",
+    "page": 11
+   },
+   {
+    "title": "Boom and Bust",
+    "page": 20
+   },
+   {
+    "title": "Who Runs the Money?",
+    "page": 28
+   },
+   {
+    "title": "The Gas and the Brake",
+    "page": 36
+   },
+   {
+    "title": "The Checkbook",
+    "page": 44
+   },
+   {
+    "title": "Why We Trade",
+    "page": 53
+   },
+   {
+    "title": "Walls and Tolls",
+    "page": 61
+   },
+   {
+    "title": "Georgia and the World",
+    "page": 69
+   },
+   {
+    "title": "What’s a Dollar Worth?",
+    "page": 76
+   }
+  ],
+  "files": {
+   "slides.pdf": 4072492,
+   "packet.pdf": 1829000,
+   "packet.docx": 1675467,
+   "extra.pdf": 287741,
+   "extra.docx": 140897
+  },
+  "teach": {
+   "teacher.docx": 1830506,
+   "teacher.pdf": 2251407,
+   "notes.pdf": 1879085,
+   "answers.pdf": 128637
+  }
+ },
+ "apwh-0": {
+  "slides": 54,
+  "lessons": [
+   {
+    "title": "0.1 How Do We Know?",
+    "page": 1
+   },
+   {
+    "title": "0.2 Why Do Empires Fall Apart?",
+    "page": 14
+   },
+   {
+    "title": "0.3 Why Do Beliefs Travel?",
+    "page": 27
+   },
+   {
+    "title": "0.4 The World in 1200",
+    "page": 41
+   }
+  ],
+  "files": {
+   "slides.pdf": 3893676,
+   "packet.pdf": 582641,
+   "packet.docx": 535344
+  },
+  "teach": {
+   "teacher.docx": 538773,
+   "teacher.pdf": 593460,
+   "notes.pdf": 1140597,
+   "plan.pdf": 21248
+  }
+ },
+ "apwh-1": {
+  "slides": 102,
+  "lessons": [
+   {
+    "title": "1.1 China Runs on a Test",
+    "page": 1
+   },
+   {
+    "title": "1.2 One Faith, Many Rulers",
+    "page": 16
+   },
+   {
+    "title": "1.3 Kings, Temples and Tolls",
+    "page": 31
+   },
+   {
+    "title": "1.4 Empires on Their Own",
+    "page": 46
+   },
+   {
+    "title": "1.5 Gold, Salt and Stone",
+    "page": 61
+   },
+   {
+    "title": "1.6 Land for Loyalty",
+    "page": 75
+   },
+   {
+    "title": "1.7 Why Do People Obey?",
+    "page": 90
+   }
+  ],
+  "files": {
+   "slides.pdf": 8299795,
+   "packet.pdf": 1557810,
+   "packet.docx": 2045202
+  },
+  "teach": {
+   "teacher.docx": 2052637,
+   "teacher.pdf": 1585171,
+   "notes.pdf": 2215876,
+   "plan.pdf": 24330
+  }
+ },
+ "apwh-2": {
+  "slides": 94,
+  "lessons": [
+   {
+    "title": "2.1 The Longest Relay",
+    "page": 1
+   },
+   {
+    "title": "2.2 The Largest Land Empire Ever",
+    "page": 16
+   },
+   {
+    "title": "2.3 The Wind Keeps a Schedule",
+    "page": 31
+   },
+   {
+    "title": "2.4 A Town Made of Salt",
+    "page": 45
+   },
+   {
+    "title": "2.5 What Travelers Left Behind",
+    "page": 58
+   },
+   {
+    "title": "2.6 A Passenger Nobody Saw",
+    "page": 70
+   },
+   {
+    "title": "2.7 Three Roads, One World",
+    "page": 84
+   }
+  ],
+  "files": {
+   "slides.pdf": 5368880,
+   "packet.pdf": 1407807,
+   "packet.docx": 1623908
+  },
+  "teach": {
+   "teacher.docx": 1631160,
+   "teacher.pdf": 1435623,
+   "notes.pdf": 2088408,
+   "plan.pdf": 24796
+  }
+ },
+ "apwh-6": {
+  "slides": 113,
+  "lessons": [
+   {
+    "title": "6.1 Rationales for Imperialism",
+    "page": 1
+   },
+   {
+    "title": "6.2 State Expansion",
+    "page": 16
+   },
+   {
+    "title": "6.3 Indigenous Responses to State Expansion",
+    "page": 31
+   },
+   {
+    "title": "6.4 Global Economic Development",
+    "page": 46
+   },
+   {
+    "title": "6.5 Economic Imperialism",
+    "page": 60
+   },
+   {
+    "title": "6.6 Causes of Migration in an Interconnected World",
+    "page": 74
+   },
+   {
+    "title": "6.7 Effects of Migration",
+    "page": 88
+   },
+   {
+    "title": "6.8 Causation in the Imperial Age",
+    "page": 101
+   }
+  ],
+  "files": {
+   "slides.pdf": 12653245,
+   "packet.pdf": 3276986,
+   "packet.docx": 3603348
+  },
+  "teach": {
+   "teacher.docx": 3609608,
+   "teacher.pdf": 3299429,
+   "notes.pdf": 2641442,
+   "plan.pdf": 24306
+  }
+ },
+ "apwh-7": {
+  "slides": 127,
+  "lessons": [
+   {
+    "title": "7.1 When the Old Empires Fell",
+    "page": 1
+   },
+   {
+    "title": "7.2 One Wrong Turn",
+    "page": 15
+   },
+   {
+    "title": "7.3 The Gun Turns Around",
+    "page": 28
+   },
+   {
+    "title": "7.4 When the Money Stopped",
+    "page": 41
+   },
+   {
+    "title": "7.5 The Empires Keep Their Land",
+    "page": 55
+   },
+   {
+    "title": "7.6 Back to Adwa",
+    "page": 70
+   },
+   {
+    "title": "7.7 Rubber, Oil and a Sunday Morning",
+    "page": 85
+   },
+   {
+    "title": "7.8 A Crime without a Name",
+    "page": 100
+   },
+   {
+    "title": "7.9 The Empires Come Home",
+    "page": 115
+   }
+  ],
+  "files": {
+   "slides.pdf": 8861098,
+   "packet.pdf": 2105622,
+   "packet.docx": 4201710
+  },
+  "teach": {
+   "teacher.docx": 4210983,
+   "teacher.pdf": 2154632,
+   "notes.pdf": 2944771,
+   "plan.pdf": 53085
+  }
+ }
+}

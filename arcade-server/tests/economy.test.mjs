@@ -60,7 +60,12 @@ test("a room never pays more than 150 coins per player in one session; tiny room
   assert.ok(!awards.some((a) => a.small));
 });
 
-test("pack opening: needs 100 coins, charges once, adds to the collection, and is duplicate-request safe", async () => {
+/** Noon on the first day of 2026 whose deal fits. */
+const dayWhen = (fits) => { for (let i = 0; i < 365; i++) { const at = Date.UTC(2026, 0, 1 + i, 12); if (fits(dailyShop(new Date(at).toISOString().slice(0, 10)).deal)) return at; } throw new Error("no such day"); };
+
+test("pack opening: needs 100 coins, charges once, adds to the collection, and is duplicate-request safe", async (t) => {
+  // The shop puts a different pack on sale each UTC day, so the full price is only right on a day the basic pack is not the deal.
+  t.mock.timers.enable({ apis: ["Date"], now: dayWhen((deal) => deal.packId !== "basic") });
   const store = new MemoryStore();
   const ctx = studentCtx(store, "kid-1");
   await assert.rejects(() => handleEconomy(ctx, { type: "open_pack", requestId: "req-aaaa1111" }), /need 100/);
@@ -80,6 +85,14 @@ test("pack opening: needs 100 coins, charges once, adds to the collection, and i
   assert.equal(col.reduce((n, c) => n + c.count, 0), 2);
   await assert.rejects(() => handleEconomy(ctx, { type: "open_pack", requestId: "req-cccc3333" }), /need 100/);
   await assert.rejects(() => handleEconomy(ctx, { type: "open_pack", requestId: "x" }), /request id/);
+});
+
+test("on its deal day the basic pack charges the sale price", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: dayWhen((deal) => deal.packId === "basic") });
+  const { price } = dailyShop().deal; assert.ok(price < 100);
+  const store = new MemoryStore(), ctx = studentCtx(store, "kid-2");
+  await store.award({ userId: "kid-2", coins: 100, key: "seed" });
+  assert.equal((await handleEconomy(ctx, { type: "open_pack", requestId: "req-deal00001" })).coins, 100 - price);
 });
 
 test("guests cannot open packs or keep a collection; delete-my-data wipes everything", async () => {

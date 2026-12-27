@@ -13,10 +13,12 @@ const columns = [
     title: "Teachers",
     links: [
       { label: "Teacher Apps", href: "/teachers" },
+      { label: "Class Materials — Slides and Notes", href: "/materials" },
       { label: "Margins — Essay Grading", href: "/margins" },
       { label: "Slider — Slideshow Builder", href: "/slider" },
       { label: "Reel — Explainer Videos", href: "/reel" },
       { label: "Dash — Classroom Display", href: "/dash" },
+      { label: "Out Loud — Write a Book by Talking", href: "/outloud" },
       { label: "Scaffold — Notes Generator", href: "/notesheet" },
       { label: "Classroom Tools", href: "/tools" },
       { label: "Classroom Arcade", href: "/arcade" },
@@ -27,6 +29,9 @@ const columns = [
     title: "Students",
     links: [
       { label: "Explore Student Resources", href: "/students" },
+      { label: "Open Courses — Money: A World History", href: "/courses" },
+      { label: "Slides and Notes — Economics and AP World", href: "/materials" },
+      { label: "AP World History — Study Guides", href: "/apworld" },
       { label: "Join a Classroom Arcade game", href: "/arcade/join" },
       { label: "Bracketology — Class Warm-Up Game", href: "/bracket" },
       { label: "Econ & Personal Finance Final Review", href: "/final-review" },

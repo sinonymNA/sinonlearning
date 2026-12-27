@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { SETS, UNITS, courseOf, extrasOf, nameOf, saveAs } from "../../lib/materials/catalog.mjs";
+import { STATES, COLONIES } from "../../lib/materials/states.mjs";
+import { REGIONS, WORLD } from "../../lib/materials/mapwords.mjs";
+import { BARS, LANES, SHEETS } from "../../lib/materials/timeline.mjs";
+import { PAGES, owed, saved, taxOn } from "../../scripts/materials-simple.mjs";
+import { PORTRAITS, grown } from "../../lib/materials/portraits.mjs";
+import { PICTURES } from "../../lib/apworld/pictures.mjs";
+import { openWith, sealWith } from "../../lib/materials/seal.mjs";
+const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8")), sets = JSON.parse(fs.readFileSync("lib/materials/sets.json", "utf8"));
+
+test("every unit has its files, and the sizes shown are the real ones", () => {
+  assert.deepEqual(Object.keys(index), UNITS.map((u) => u.id));
+  for (const u of UNITS) { assert.ok(courseOf(u) && nameOf(u, "packet")); assert.ok(fs.existsSync(`${DIR}/${u.id}.webp`)); const k = index[u.id]; for (const need of ["teacher.pdf", "teacher.docx", "notes.pdf"]) assert.ok(k.teach[need], `${u.id} ${need}`); for (const need of ["slides.pdf", "packet.pdf", "packet.docx"]) assert.ok(k.files[need], `${u.id} ${need}`);
+    for (const [f, size] of Object.entries(k.files)) assert.equal(fs.statSync(`${DIR}/${u.id}-${f}`).size, size); for (const [f, size] of Object.entries(k.teach)) assert.equal(fs.statSync(`${DIR}/t/${u.id}-${f}.enc`).size, size + 28);
+    assert.ok(k.lessons.length >= (u.days ? 4 : 7) && k.lessons.every((l, i) => l.title && l.page <= k.slides && (!i || l.page > k.lessons[i - 1].page))); }
+});
+test("nothing for teachers lies open", () => {
+  for (const f of fs.readdirSync(DIR)) if (/\.(pdf|docx)$/.test(f)) assert.match(f, /-(slides|packet|extra)\.(pdf|docx)$/, f);
+  for (const f of fs.readdirSync(`${DIR}/t`)) { assert.match(f, /\.enc$/); const head = fs.readFileSync(`${DIR}/t/${f}`).subarray(0, 4).toString("latin1"); assert.ok(!head.startsWith("%PDF") && !head.startsWith("PK"), f); }
+  assert.ok(!/claude\.ai|secret/.test(JSON.stringify(index)));
+});
+test("a sealed file opens with its key and with no other", async () => {
+  const a = crypto.getRandomValues(new Uint8Array(32)), b = crypto.getRandomValues(new Uint8Array(32)), shut = await sealWith(a, new TextEncoder().encode("answers")); assert.equal(new TextDecoder().decode(await openWith(a, shut)), "answers"); await assert.rejects(openWith(b, shut));
+});
+
+test("every set has its files and nothing else, and what is for teachers is locked", () => {
+  const files = (side) => SETS.flatMap((s) => (s[side] ?? []).flatMap((r) => r.files.map(([f]) => f))), open = files("open"), teach = files("teach");
+  assert.equal(new Set(SETS.map((s) => s.id).concat(UNITS.map((u) => u.id))).size, SETS.length + UNITS.length);
+  assert.deepEqual(fs.readdirSync(`${DIR}/x`).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.open).sort(), [...new Set(open)].sort()); assert.deepEqual(Object.keys(sets.teach).sort(), [...teach].sort());
+  for (const f of open) { assert.doesNotMatch(f, /teacher|answer/); assert.equal(fs.statSync(`${DIR}/x/${f}`).size, sets.open[f]); } for (const f of teach) assert.equal(fs.statSync(`${DIR}/t/x-${f}.enc`).size, sets.teach[f] + 28);
+  for (const s of SETS) { assert.ok(courseOf(s) && fs.existsSync(`${DIR}/${s.id}.webp`)); if (s.slides) assert.ok(sets.lessons[s.id].every((l, i, a) => l.page <= s.count && (!i || l.page > a[i - 1].page))); const names = s.open.flatMap((r) => r.files.map(([f]) => saveAs(s, r, f))); assert.equal(new Set(names).size, names.length); }
+  assert.equal(extrasOf("apwh-7").length, 6); assert.ok(!fs.readFileSync("content/starters.enc").includes("Listen")); assert.ok(!fs.existsSync("lib/materials/starters"));
+});
+test("the timeline: every event stands on its own sheet, and never more than three rulers at once", () => {
+  for (const [i, [from, to, head, line, pic, cap, lanes]] of SHEETS.entries()) { assert.ok(head && line && cap && PICTURES[pic]?.credit); if (i) assert.equal(from, SHEETS[i - 1][1]); assert.equal(lanes.length, LANES.length); for (const l of lanes) { assert.ok(l.length > 0 && l.length < 5); for (const [y, t] of l) { const n = +String(y).replace("c", ""); assert.ok(n >= from && n <= to, `${y} ${t}`); assert.ok(t.length < 95, t); } } }
+  for (let y = 1200; y <= 2001; y++) for (let k = 0; k < LANES.length; k++) assert.ok(BARS.filter((b) => b[0] === k && y >= b[2] && y < b[3]).length <= 3, `${LANES[k][0]} ${y}`);
+});
+test("the maps: every year has its words, and no state holds two shapes at once", () => {
+  for (const [y, head, l] of [...WORLD, ...REGIONS.flatMap((r) => r.sheets)]) { assert.ok(y >= 1200 && y <= 2001 && head && l.length === 3); assert.ok(STATES.some(([, , s]) => s.some(([a, b]) => y >= a && y < b))); }
+  for (const r of REGIONS) assert.ok(r.sheets.every((s, i) => !i || s[0] > r.sheets[i - 1][0]), r.id);
+  for (const [name, , s] of [...STATES, ...COLONIES]) for (const [a, b] of s) assert.ok(a < b, name);
+});
+test("the data portraits: twenty, sourced, and their parts add up", () => {
+  const of = (id) => [...PORTRAITS.econ, ...PORTRAITS.apwh].find((p) => p.id === id), sum = (id) => of(id).rows.reduce((n, r) => n + r[1], 0);
+  assert.equal(PORTRAITS.econ.length, 10); assert.equal(PORTRAITS.apwh.length, 10); for (const p of [...PORTRAITS.econ, ...PORTRAITS.apwh]) assert.ok(p.source.length > 40 && p.after && p.fact && p.ask.includes("?") && p.sub, p.id);
+  assert.ok(Math.abs(sum("budget") - 100) < 0.01); assert.ok(Math.abs(sum("debt") - 19.105) < 0.01); assert.ok(Math.abs(sum("trade") - 10702656) < 3); assert.equal(of("war").parts.reduce((n, r) => n + r[1], 0), 60);
+  for (const r of of("makers").rows) assert.ok(r.slice(1).reduce((a, b) => a + b) < 100);
+  // $100 at the end of each month for 47 years at 7%: 100 * ((1 + .07/12)^564 - 1) / (.07/12)
+  assert.ok(Math.abs(grown(18, 65, 0.07) - (100 * ((1 + 0.07 / 12) ** 564 - 1)) / (0.07 / 12)) < 0.01);
+});
+test("explain it simply: ten whole pages, and the numbers in the pictures are right", () => {
+  assert.equal(PAGES.length, 10); for (const p of PAGES) { assert.equal(p.words.length, 4, p.id); assert.ok(p.q.endsWith("?") && p.a && p.note, p.id); for (const s of p.what.split(/[.:]/)) assert.ok(s.trim().split(/\s+/).length <= 24, `${p.id}: long sentence: ${s}`); }
+  assert.deepEqual([10000, 11000, 15000].map(taxOn), [1000, 1200, 2000]); assert.deepEqual([1, 10, 20, 40].map((y) => Math.round(saved(y))), [1070, 1967, 3870, 14974]); assert.equal(Math.round(owed(3)), 2040);
+  assert.equal(Math.floor(103 / 5.25), 19); assert.equal(103 - 19 * 5.25, 3.25); assert.equal(20 * 5.25, 105); assert.deepEqual([300 / 15, 300 / 20, 60 * 15, 60 * 20], [20, 15, 900, 1200]);
+});

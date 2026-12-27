@@ -1,0 +1,72 @@
+# The pictures of the study guides, one for each topic: topic | museum:file | part of the picture (left top width height, 0 to 1) or - | description | title and date
+1.1 | met:39657 | 0 0 .53 1 | Part of a painted scroll. A scholar in a red robe holds a paper and speaks to a man in a wooden chair, beside a table with an inkstone and boxes of books | Scholars of the Liuli Hall, late 13th century
+1.2 | met:451400 | .05 .12 .88 .72 | A painting inside an Arabic page. A doctor stirs a large pot between arches, with a helper beside him and a row of jars above | Preparing Medicine from Honey, 1224
+1.3 | met:39328 | - | A bronze statue of the god Shiva with four arms, one leg lifted, dancing on a small figure inside a ring of flames | Shiva as Lord of Dance, about 11th century
+1.4 | met:313152 | .08 .08 .84 .9 | A black and red woven tunic with zigzag bands and a white border that rises in steps | Inca tunic, 1450–1550
+1.5 | met:317618 | - | A painted page. Christ sits in a red circle carried by angels, above three rows of standing saints with large eyes | Illuminated Gospel, late 14th to early 15th century
+1.6 | met:468633 | - | A metal figure of a knight in armor and helmet on a walking horse | Water jug in the form of a mounted knight, about 1250
+1.7 | met:38451 | - | A stone carving of the Buddha sitting calmly in front of the raised hoods of a many-headed snake | Buddha sheltered by a naga, late 12th to early 13th century
+2.1 | met:39638 | .1 0 .8 1 | A round white plate painted in blue, with a large fish among water plants in the middle and leaves around the edge | Plate with a fish among water plants, mid-14th century
+2.2 | met:40507 | .38 0 .6 1 | Part of a painted scroll. A groom in a long robe and hat holds the rope of a pale horse, with red seals in the space between them | Zhao Mengfu, Grooms and Horses, 1296
+2.3 | met:39666 | - | A tall white jar painted in blue with a large dragon flying among clouds | Jar with dragon, early 15th century
+2.4 | met:314362 | - | A reddish clay figure of a person who sits bent over with the head resting on one raised knee | Seated Figure, Middle Niger civilization, 13th century
+2.5 | met:44898 | .1 .06 .8 .92 | A dark wooden statue of a monk sitting upright in a wide robe with folded hands | Portrait of a Zen Master, 15th century
+2.6 | met:436332 | .06 .03 .92 .94 | A painting of a man with a staff who shows a sore on his leg, in a green landscape with a holy figure in the sky | Francesco Francia, Saint Roch, 1502
+2.7 | met:444408 | - | A round brass instrument with rings, engraved lines and a pointer, hanging from a decorated handle | Astrolabe of 'Umar ibn Yusuf, 1291
+3.1 | met:339261 | - | A soldier in a tall hat and pink coat with a long gun on his shoulder and a sword at his side, next to a sitting lion | Jacopo Ligozzi, A Janissary "of War" with a Lion, about 1577–80
+3.2 | met:449533 | - | A large sign made of sweeping blue and gold lines: a double loop on the left, three tall strokes in the middle and a long line to the right | Tughra of Sultan Süleiman the Magnificent, about 1555–60
+3.3 | met:358260 | - | A print of a thin man with a monk's haircut and robe, with lines of Latin and the date 1520 in Roman numerals below | Lucas Cranach the Elder, Martin Luther as an Augustinian Monk, 1520
+3.4 | met:451268 | .1 .15 .72 .72 | A man in white with a halo stands on green ground between a lion and a calf, with small angels in the clouds above | Govardhan, Akbar with Lion and Calf, about 1630
+4.1 | met:338713 | .02 .04 .74 .86 | A print of tall sailing ships with full sails leaning in high waves under dark clouds | Frans Huys after Pieter Bruegel the Elder, Three Caravels in a Rising Squall, 1561–65
+4.2 | met:437645 | - | A painting of a man with gray hair in a black hat and dark coat, with one hand on his chest | Sebastiano del Piombo, Portrait of a Man, Said to be Christopher Columbus, 1519
+4.3 | met:4470 | - | A round white jar with blue leaves and flowers and an iron collar at the top | Chocolate jar, Puebla, about 1700
+4.4 | met:316490 | - | A brass plaque with two standing men in hats and European clothes, one taller than the other | Plaque: Two Portuguese Merchants, 16th–17th century
+4.5 | met:361533 | .4 .02 .56 .9 | A print of the back of a huge wooden ship with carved figures, standing on land with tiny people around it | Wenceslaus Hollar, Dutch East Indiaman, 1647
+4.6 | met:447816 | .1 .15 .78 .7 | A bearded man in a turban with a long spear rides a dark red horse | Equestrian Portrait of Aurangzeb, 17th century
+4.7 | met:437869 | - | A painting of a Black man with curly hair and a beard, in a dark coat with a wide white lace collar, looking at us | Diego Velázquez, Juan de Pareja, 1650
+4.8 | met:42619 | - | A closed box with rows of small shining patterns in gold and shell and metal corners | Portable Nanban Box, late 16th century
+5.1 | met:191076 | .1 .17 .8 .66 | A small oval medallion with a black figure of a kneeling man in chains on a white ground | Antislavery Medallion, Josiah Wedgwood and Sons, about 1787
+5.2 | nmaahc:2020_46_001 | .1 .02 .8 .94 | A flag with a blue half above a red half and a small painted coat of arms in the middle | Flag of the First Republic of Haiti, early 19th century
+5.3 | met:337874 | .22 .04 .76 .92 | A dark watercolor of a low building with chimneys and bright yellow fire under a smoky sky, beside water | Foundry at Canon, Herefordshire, 1792
+5.4 | nmah:86-9625 | .08 0 .84 .98 | A wooden machine with a long row of spindles and rollers | Samuel Slater's Spinning Frame, 1790–93
+5.5 | nmah:JN2014-3624 | .1 .02 .8 .96 | A round clear glass bulb with a thin dark loop inside and a glass stem | Edison "New Year's Eve" Lamp, 1879
+5.6 | met:55340 | .668 .02 .325 .96 | A Japanese color print: a red steam engine on a track beside the sea, with people and trees behind it | Illustration of a Steam Locomotive Running on the Takanawa Railroad in Tokyo, about 1873
+5.7 | nmah:2006-7437 | .16 .03 .68 .95 | A black iron sewing machine with gold decoration on a small stand | Sewing Machine Patent Model, Isaac Singer, about 1855
+5.8 | met:210868 | .1 .09 .8 .82 | A round brown medal. A standing woman with a helmet gives a paper to a kneeling woman | The Reform Bill, medal, 1832
+5.9 | met:436095 | .03 .1 .72 .84 | A dark painting of poor travelers on wooden benches: a mother with a baby, an old woman with a basket and a sleeping boy | Honoré Daumier, The Third-Class Carriage, about 1862–64
+5.10 | met:384432 | .3 .02 .68 .94 | A color print of a huge hall of iron and glass with flags, statues, trees and crowds in fine clothes | General View of the Interior, from Recollections of the Great Exhibition, 1851
+6.1 | met:270838 | .06 .04 .88 .92 | An old photograph of a man with dark hair, a moustache and a bow tie, in an oval frame | Dr. Livingstone, 1857
+6.2 | npg:NPG_80_320_inex-000001 | .08 .05 .84 .86 | A photograph of a woman in a dark dress with lace, sitting upright with folded hands | Menzies Dickson, Liliuokalani, about 1891
+6.3 | npg:NPG_77_277_inex | .14 .16 .74 .6 | A color portrait of a man with a large headdress of feathers, with tents behind him | Rommler & Jonas, Sitting Bull, 1885
+6.4 | met:16809 | .03 .1 .94 .76 | A dark comb with long teeth and a top shaped like a chain | Hair Comb, hard rubber, American, about 1851
+6.5 | met:14265 | .3 .3 .5 .62 | A painting of a harbor with a steamship, small boats, flags and white buildings | Canton Waterfront (The Hongs at Canton), 1847–56
+6.6 | met:384015 | .12 .02 .8 .86 | A print of poor travelers, men, women and children, crowded on the deck of a ship | Steerage Emigrants, from The Graphic, March 19, 1870
+6.7 | saam:1994.91.81_1 | - | A photograph of four young people with long hoes bending over a bare field | Lewis W. Hine, Young Russian Immigrants Hoeing Sugar Beets, Colorado, about 1910
+6.8 | met:320053 | .28 .02 .44 .96 | A wooden figure with white eyes, hands on hips and many nails and blades in its chest | Mangaaka Power Figure (Nkisi N'Kondi), Kongo, second half of the 19th century
+7.1 | met:717608 | - | A black and white print of a man with a wide hat and a rifle on a rearing horse, with other riders behind him | José Guadalupe Posada, Emiliano Zapata on Horseback, about 1911
+7.2 | met:188917 | .27 .1 .5 .73 | A metal medal with the side view of a bearded man in uniform and a tall fur hat, with the words Nicolas II | To Commemorate the Visit of Tsar Nicholas II, French medal, 1902
+7.3 | nmah:2011-04087 | .03 .03 .94 .94 | A drawing of a deep trench with walls of heavy timber and earth and an open wooden door | Ernest Peixotto, In the Main German Trenches, October 1918
+7.4 | nmah:2006-12263 | .03 .02 .94 .8 | A photograph of a worried woman who rests her chin on her hand while two children hide their faces on her shoulders | Dorothea Lange, "Migrant Mother," 1936
+7.5 | npg:8400598C_1 | .1 .03 .8 .94 | A photograph of a man with glasses, a high collar and a dark suit, with a signature below | Harris & Ewing, Woodrow Wilson, about 1912
+7.6 | npg:NPG_86_TC82Stalin-000001 | .02 .02 .96 .96 | A painting of a man with a thick moustache and a brown uniform in front of a map with a large red country | Samuel Johnson Woolf, Joseph Stalin, 1937
+7.7 | nmah:AHB538127 | .02 .02 .96 .96 | A poster of a woman and two children with garden tools and a wheelbarrow above the words Plant a Garden for Victory | J. Howard Miller, Plant a Garden for Victory, 1942
+7.8 | saam:1915.11.68_1 | - | A drawing of a woman who covers her face with her hand and holds a small child on an empty road | Georges Antoine Rochegrosse, Refugees, 1915
+7.9 | saam:1995.84.57_1 | .02 .01 .96 .98 | An orange poster of the Statue of Liberty without its head, a burning city and aircraft in the sky | Joseph Pennell, That Liberty Shall Not Perish from the Earth, about 1917
+8.1 | npg:NPG_67_68 | .02 .02 .96 .96 | A painting of five men, two in suits and three in uniform, around a table with flags behind them | Augustus Vincent Tack, Truman and His Military Advisors, 1949
+8.2 | nasm:SI-2000-9403 | .04 .12 .94 .74 | A long, thin, gray aircraft with straight wings hanging in a dark hall | Lockheed U-2C, 1955
+8.3 | nasm:A19900275000-NASM2018-10083-000002 | .02 .0 .9 1 | Two tall missiles, one white and one green and yellow, standing in a dark museum hall | SS-20 "Pioneer" Missile, Soviet Union
+8.4 | npg:NPG_86_TC79Kai_Shek_Chiang-000001 | .02 .02 .96 .96 | A painting of a woman in a dark dress and a man in a brown robe with a hat in his hand | Samuel Johnson Woolf, Chiang Kai-Shek and Madame Chiang, 1937
+8.5 | npm:0_258777_53 | .0935 .1405 .1775 .231 | Four rows of orange stamps with the face of a man with glasses and the words Champion of Liberty | 4c Mahatma Gandhi, Plate Proof, 1960
+8.6 | nmaahc:2009_27_2_001 | .08 .08 .84 .86 | A round dark medal with a ring at the top, crossed swords, an anchor and the word Pakistan | Medal Given to Althea Gibson by the Armed Forces of Pakistan, 1956
+8.7 | nmaahc:2013_68_81_001 | - | A round black button with the words Stop Apartheid in red and green | "Stop Apartheid" Button, between 1948 and 1999
+8.8 | nmah:RWS2012-04341 | .1 .04 .8 .88 | A rough piece of concrete with yellow, red and blue paint | Berlin Wall Fragment, 1961–1989
+8.9 | nmaahc:2013_201_1_30_001 | .04 .02 .92 .96 | A round button with three stripes, red at the top, black in the middle and green at the bottom | Button of the Pan-African Flag, after 1955
+9.1 | nasm:A20030090000-NASM2019-01904 | .06 .03 .86 .95 | A dark metal ball in two halves with crumpled silver foil between them | Communications Satellite, Echo 1, 1960
+9.2 | nmah:2005-2469 | .06 .1 .88 .84 | Three small brown glass bottles with paper labels, a glass syringe and a ball of cotton | Jonas Salk's Syringe, about 1950, and Vaccine Bottles, 1952
+9.3 | nmah:AHB2021q016011 | - | A flag with green and white stripes and a yellow oval sign on green in the corner | Earth Day Flag, 1969–1970
+9.4 | nmaahc:E7BC927FE4272_4001 | .08 .04 .84 .9 | A high white, black and turquoise basketball shoe seen from the side | Shaq Attaq Sneaker, 1992–1993
+9.5 | nmaahc:2015_231_1_1-2_001 | .04 .02 .92 .96 | A dark blue running shirt with USA and the number 307 and white shorts on a stand | Team USA Olympic Uniform Worn by Tommie Smith, 1968
+9.6 | nmaahc:2011_44_2_001 | .08 .02 .84 .92 | An orange basketball with several signatures and the words Barcelona 92 | Basketball Signed by Members of the U.S. "Dream Team," 1992
+9.7 | nmaahc:2014_96_1_001 | - | A flat round basket of coiled yellow grass seen from above | Rice Fanner Basket Made in Senegal, 2010
+9.8 | nmaahc:2015_97_27_30_001 | .02 .02 .96 .96 | A typed page with the sign of the United Nations and the heading Unit on Apartheid | Notes from the United Nations on the Freedom Charter of South Africa, July 1974
+9.9 | nasm:A19700102000-NASM2016-04272 | .03 .02 .94 .96 | A cone-shaped spacecraft with a scorched brown surface and an open hatch | Command Module Columbia, Apollo 11, 1969
