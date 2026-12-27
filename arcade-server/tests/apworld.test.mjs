@@ -9,6 +9,7 @@ import { DISCLAIMER, REASONS, SKILLS, topicIds, topicName, UNITS } from "../../l
 import { faults, parseUnit } from "../../lib/apworld/parse.mjs";
 import { lock, plainPass, unlock } from "../../lib/apworld/lock.mjs";
 import { chooseItems, chooseSets, fillPlan, keyOf, nameOf, readPlan, stock, swapPick, version } from "../../lib/apworld/packet.mjs";
+import { columns, cuts } from "../../lib/apworld/sheetpdf.ts";
 import { bubbles, esc, guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
 import { GUIDES, guideFaults, guideOf, topicOf } from "../../lib/apworld/guide.mjs";
 import { ART } from "../../lib/apworld/art.mjs";
@@ -142,4 +143,14 @@ test("the real bank is whole", { skip: !real && "no teacher words here" }, () =>
   const shown = JSON.stringify(printed); for (const u of real) for (const h of [...u.sets.flatMap((s) => s.questions.flatMap((q) => q.why)), ...u.saq.flatMap((x) => x.full), ...u.leq.map((x) => x.thesis), ...u.dbq.map((x) => x.groups)]) if (h.length > 40) assert.ok(!shown.includes(JSON.stringify(h).slice(1, -1)), `open to all: ${h}`); assert.ok(n < 0.4, `the longest answer is right ${(n * 100).toFixed(0)}% of the time`);
   assert.equal(new Set(qs.map((q) => q.id)).size, 1000); assert.ok(qs.every((q) => SKILLS[q.skill])); assert.ok(real.every((u) => [...u.leq, ...u.dbq].every((x) => REASONS[x.reason]))); assert.ok(!/undefined|NaN|\[object/.test(packetHtml(real, fillPlan(real, ask({ count: stock(real, topicIds) }))).student));
   for (const u of real) for (const s of [...u.sets.map((x) => x.source), ...u.saq.map((x) => x.source).filter(Boolean), ...u.dbq.flatMap((x) => x.docs)]) { assert.ok(s.text?.length || s.rows || s.img || s.svg, `${s.id} has something to look at`); if (s.img) assert.ok(fs.existsSync(path.join(ROOT, "public", s.img.src)) && s.alt, s.id); if (s.kind === "practice") assert.match(s.title, /written for (this|practice)/i, s.id); else assert.ok(s.book || s.kind !== "text", `${s.id} says where it is from`); }
+});
+
+test("Save as PDF: pages end between things, and questions fill two columns", () => {
+  const b = (top, bottom) => ({ top, bottom });
+  assert.deepEqual(cuts(250, 100, [b(0, 60), b(60, 120), b(130, 200), b(200, 250)], []), [b(0, 60), b(60, 130), b(130, 200), b(200, 250)]);
+  assert.deepEqual(cuts(90, 100, [b(0, 30), b(40, 90)], [40]), [b(0, 40), b(40, 90)], "a part starts on a page of its own");
+  const long = cuts(350, 100, [b(0, 350)], []); assert.equal(long.length, 4, "what is taller than a page is cut"); assert.equal(long.at(-1).bottom, 350);
+  assert.deepEqual(columns([10, 10, 10], 100), { n: 3, left: 2 }); assert.deepEqual(columns([10, 10, 10, 10], 100), { n: 4, left: 2 }); assert.deepEqual(columns([30, 10, 10, 10], 100), { n: 4, left: 1 }); assert.deepEqual(columns([10, 10, 10], 10), { n: 2, left: 1 }); assert.equal(columns([50], 10).n, 0);
+  // A letter the font does not have is drawn as a small picture, which can't be searched. Hanken has no ḥ; nothing else may be missing.
+  const faces = JSON.parse(fs.readFileSync(path.join(ROOT, "public/fonts/apworld/pdf/faces.json"), "utf8")), want = [...JSON.stringify(printed).normalize("NFC")].filter((c) => c > " "); for (const [n, f] of Object.entries(faces)) { assert.ok(fs.existsSync(path.join(ROOT, "public/fonts/apworld/pdf", f.file))); for (const c of new Set(want)) assert.ok(f.map[c.codePointAt(0)] !== undefined || (c === "ḥ" && n.startsWith("sans")), `${n} has no ${c}`); }
 });

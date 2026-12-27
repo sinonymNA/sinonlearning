@@ -22,7 +22,7 @@
 .paper .p-top>p{font-family:"AP Sans",sans-serif;font-size:calc(9*var(--p)*var(--k));color:var(--lo);margin-top:calc(3*var(--p))}
 .paper .p-names{display:flex;gap:calc(14*var(--p));margin-top:calc(14*var(--p));font-size:calc(9.5*var(--p)*var(--k));font-weight:600}
 .paper .p-names span{flex:3;border-bottom:calc(.75*var(--p)) solid var(--rule);padding-bottom:calc(2*var(--p))}
-.paper .p-names .p-short{flex:1}
+.paper .p-names .p-short{flex:1;border-top:0;padding-top:0;font-size:inherit;line-height:inherit}
 .paper .p-top .p-legal{font-size:calc(7*var(--p));margin-top:calc(8*var(--p))}
 /* a source */
 .paper .p-source{margin-bottom:calc(8*var(--p));break-inside:avoid}
@@ -66,6 +66,8 @@
 /* a document question fits one sheet, front and back: objects give way, maps made at the time do not */
 .paper.tight .p-docu .p-pic.p-tall{max-height:calc(176*var(--p))}.paper.tight .p-pic.p-atlas{max-height:calc(250*var(--p))}.paper.tight .p-docu{margin-bottom:calc(11*var(--p))}
 .paper.tight .p-qs>li{margin-bottom:calc(6*var(--p))}
+/* large print: 18 points, the size that is usual for readers who need it, with the questions under each other. The class has its p- because another page of the site has a rule for "big", which once made the letters of these sheets enormous. */
+.paper.p-big{--k:1.715}.paper.p-big .p-set{break-inside:auto}.paper.p-big .p-qs{columns:1}.paper.p-big .p-set .p-qs>li{padding-left:calc(30*var(--p))}.paper.p-big .p-ans b{width:calc(17*var(--p))}.paper.p-big .p-abc p{padding-left:calc(24*var(--p));text-indent:calc(-24*var(--p))}.paper.p-big .p-abc b{width:calc(24*var(--p))}.paper.p-big .p-names,.paper.p-big .p-bubbles{--k:1}
 /* writing */
 .paper .p-ask{font-size:calc(12*var(--p)*var(--k));line-height:1.4;font-weight:500;margin-bottom:calc(8*var(--p));text-wrap:pretty}
 .paper .p-one{margin-bottom:calc(12*var(--p));break-inside:avoid}
@@ -121,7 +123,7 @@
 .paper .p-model p{text-indent:calc(14*var(--p));margin:0}
 .paper .p-model h4+p{text-indent:0}
 /* study guides */
-@media print{.paper .p-guide{--k:1}.paper .p-unit{--k:.93}.paper.big .p-guide{--k:1.18}}
+@media print{.paper .p-guide{--k:1}.paper .p-unit{--k:.93}.paper.p-big .p-guide{--k:1.18}}
 .paper .p-topic header{border-bottom:calc(1.5*var(--p)) solid var(--rule);padding-bottom:calc(7*var(--p));margin-bottom:calc(9*var(--p))}
 .paper .p-topic h2{font-size:calc(21*var(--p)*var(--k));margin:calc(1*var(--p)) 0 0}
 .paper .p-over{font-size:calc(9*var(--p)*var(--k));font-weight:600;color:var(--lo)}
@@ -204,8 +206,8 @@ html,body{background:#fff!important;height:auto!important;min-height:0!important
 .paper .p-shot{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
 .paper .p-shot img{flex:0 1 auto;min-height:calc(93.6*var(--p))}
 .paper .p-shot figcaption,.paper .p-look{flex:none}
-.paper.big .p-side{height:auto}
-.paper.big .p-leaf{height:auto;min-height:calc(694.8*var(--p))}
+.paper.p-big .p-side{height:auto}
+.paper.p-big .p-leaf{height:auto;min-height:calc(694.8*var(--p))}
 .paper .p-saq .p-one{break-inside:auto}
 .paper .p-part.p-on{break-before:auto}
 .paper .p-on .p-one{break-inside:avoid;margin-top:calc(20*var(--p))}

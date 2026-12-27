@@ -6,7 +6,9 @@ import { UNITS, topicIds, topicName } from "../../lib/apworld/course.mjs";
 import { unlock } from "../../lib/apworld/lock.mjs";
 import { chooseItems, chooseSets, fillPlan, nameOf, stock, swapPick } from "../../lib/apworld/packet.mjs";
 import { guideHtml, packetHtml } from "../../lib/apworld/paper.mjs";
-import { PdfButton, pictures, printAs } from "./Bits";
+import { guidePdf } from "../../lib/apworld/pdf";
+import { sheetPdf } from "../../lib/apworld/sheetpdf";
+import { SaveButton, pictures, printAs } from "./Bits";
 
 type Source = { title: string; kind: string };
 type Item = { id: string; topics: string[]; ask?: string; source?: Source | null; parts?: { ask: string }[]; reason?: string };
@@ -89,11 +91,15 @@ function Room({ open }: { open: Unit[] }) {
     if (k === "mcq") { const on = p.sets.some((s) => s.id === id), x = units.flatMap((u) => u.sets).find((s) => s.id === id)!, sets = on ? p.sets.filter((s) => s.id !== id) : [...p.sets, { id, qs: x.questions.filter((q) => p.topics.includes(q.topic)).map((q) => q.id) }].sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })); return { ...p, sets, count: { ...p.count, mcq: sets.reduce((a, s) => a + s.qs.length, 0) } }; }
     const now = p[k].includes(id) ? p[k].filter((x) => x !== id) : [...p[k], id]; return { ...p, [k]: now, count: { ...p.count, [k]: now.length } };
   });
+  // What was printed or saved is remembered, so that it can be left out next time.
+  const remember = () => { if (guide || empty) return; const next = [{ at: new Date().toISOString(), plan }, ...load().filter((x) => x.plan.seed !== plan.seed || x.plan.title !== plan.title)].slice(0, 40); keep(PACKETS, JSON.stringify(next)); setKept(next); };
+  const name = guide ? nameOf(plan.topics, "study guide") : view === "key" ? `${plan.title} KEY` : plan.title, look = guide ? "paper" : `paper${plan.tight ? " tight" : ""}${plan.big ? " p-big" : ""}`;
+  const save = async () => { const file = await (guide ? guidePdf(plan.topics, true) : sheetPdf(html, look, name)); remember(); return file; };
   const print = async () => {
     // A phone only opens its print window straight after a tap, so nothing is waited for unless a picture is still on its way.
     if ([...sheet.current!.querySelectorAll("img")].some((i) => !i.complete)) await pictures(sheet.current!);
-    if (!guide && !empty) { const next = [{ at: new Date().toISOString(), plan }, ...load().filter((x) => x.plan.seed !== plan.seed || x.plan.title !== plan.title)].slice(0, 40); keep(PACKETS, JSON.stringify(next)); setKept(next); }
-    setQuiet(!(await printAs(guide ? nameOf(plan.topics, "study guide") : view === "key" ? `${plan.title} KEY` : plan.title)));
+    remember();
+    setQuiet(!(await printAs(name)));
   };
   const drop = (at: string) => { const next = kept.filter((x) => x.at !== at); keep(PACKETS, JSON.stringify(next)); setKept(next); };
   const guidePages = plan.topics.length * 2 + chosen.length, shut = !guide && view === "key" && !key;
@@ -115,10 +121,10 @@ function Room({ open }: { open: Unit[] }) {
           <div className="looks">{LOOKS.map((l) => <label className="tick" key={l.k}><input type="checkbox" checked={plan[l.k]} onChange={(e) => setPlan({ ...plan, [l.k]: e.target.checked, ...(e.target.checked && l.k === "big" ? { tight: false } : e.target.checked && l.k === "tight" ? { big: false } : !e.target.checked && l.k === "big" ? { tight: true } : {}) })} /><span><b>{l.name}</b><small>{l.line}</small></span></label>)}</div></section></>}
         {kept.length > 0 && <section><h2>Printed before</h2><ul className="kept">{kept.map((x) => <li key={x.at}><button type="button" className="plain" onClick={() => { setPlan(x.plan); setNamed(true); setReady("test"); setView("student"); scrollTo({ top: 0 }); }}>{x.plan.title}</button><small>{new Date(x.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small><button type="button" className="plain" aria-label={`Forget ${x.plan.title}`} onClick={() => drop(x.at)}>×</button></li>)}</ul></section>}
       </div>
-      <div className="sheets"><div className="tabs">{guide ? <><strong>Study guide</strong><PdfButton className="second pdf" topics={plan.topics} covers name={nameOf(plan.topics, "study guide")} /></> : <div role="group" aria-label="What to look at">{([["student", "For students"], ["key", "Key"]] as [View, string][]).map(([v, name]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{name}</button>)}</div>}
-        {!shut && <button type="button" className="print" disabled={!guide && empty} onClick={() => void print()}>{guide ? `Print ${guidePages} pages` : view === "key" ? "Print the key" : "Print for students"}</button>}</div>
-        {quiet && <p className="quiet" role="status">Nothing opened? This browser keeps pages from printing. Open this page in Safari or Chrome, or use the browser&rsquo;s own menu: Share, then Print.</p>}
-        {shut ? <KeyDoor give={setKey} /> : !guide && empty ? <p className="lead none">Nothing chosen yet. Say how many questions you want of each kind.</p> : <div ref={sheet} className={guide ? "paper" : `paper${plan.tight ? " tight" : ""}${plan.big ? " big" : ""}`} dangerouslySetInnerHTML={{ __html: html }} />}</div>
+      <div className="sheets"><div className="tabs">{guide ? <strong>Study guide, {guidePages} pages</strong> : <div className="which" role="group" aria-label="What to look at">{([["student", "For students"], ["key", "Key"]] as [View, string][]).map(([v, name]) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{name}</button>)}</div>}
+        {!shut && <div className="getit"><button type="button" className="print" disabled={!guide && empty} onClick={() => void print()}>Print</button><SaveButton className="second pdf" disabled={!guide && empty} name={name} id={guide ? plan.topics.join() : `${look}${name}${html}`} make={save} /></div>}</div>
+        {quiet && <p className="quiet" role="status">Nothing opened? This browser keeps pages from printing. Press Save as PDF and print that file, or open this page in Safari or Chrome.</p>}
+        {shut ? <KeyDoor give={setKey} /> : !guide && empty ? <p className="lead none">Nothing chosen yet. Say how many questions you want of each kind.</p> : <div ref={sheet} className={look} dangerouslySetInnerHTML={{ __html: html }} />}</div>
     </div>
   );
 }

@@ -28,15 +28,16 @@ export async function hand(file: File) {
   if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { return (e as Error).name === "AbortError"; } }
   const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
 }
-/** The guide as a file. Its pages are finished, so it prints the same from every phone and computer. A phone shows its share sheet, which has Print in it, but only while the tap is fresh: when the file took too long, the button asks for a second tap. */
-export function PdfButton({ topics, covers, name, className = "second" }: { topics: string[]; covers: boolean; name: string; className?: string }) {
-  const [now, setNow] = useState<"" | "making" | "ready" | "failed">(""), made = useRef<{ key: string; file: File } | null>(null), key = `${topics.join()}${covers}`;
+/** A finished file at one press. A phone shows its share sheet (Save to Files and Print are in it), but only while the tap is fresh: when making the file took too long, the button asks for a second tap. `id` says when the file has to be made again. */
+export function SaveButton({ make, id, name, className = "second", disabled }: { make: () => Promise<BlobPart>; id: string; name: string; className?: string; disabled?: boolean }) {
+  const [now, setNow] = useState<{ id: string; is: "making" | "ready" | "failed" } | null>(null), made = useRef<{ id: string; file: File } | null>(null), is = now?.id === id ? now.is : "";
   const press = async () => {
-    if (now === "making") return;
-    try { if (made.current?.key !== key) { setNow("making"); made.current = { key, file: new File([await guidePdf(topics, covers)], `${name}.pdf`, { type: "application/pdf" }) }; } setNow((await hand(made.current.file)) ? "" : "ready"); } catch { made.current = null; setNow("failed"); }
+    if (now?.is === "making") return;
+    try { if (made.current?.id !== id) { setNow({ id, is: "making" }); made.current = { id, file: new File([await make()], `${name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Packet"}.pdf`, { type: "application/pdf" }) }; } const given = await hand(made.current.file); setNow(given ? null : { id, is: "ready" }); } catch (e) { console.error(e); made.current = null; setNow({ id, is: "failed" }); }
   };
-  return <button type="button" className={className} aria-live="polite" onClick={() => void press()}>{now === "making" ? "Making the PDF" : now === "ready" ? "PDF ready: open it" : now === "failed" ? "No connection. Try again" : "Save as PDF"}</button>;
+  return <button type="button" className={className} disabled={disabled} aria-live="polite" onClick={() => void press()}>{now?.is === "making" ? "Making the PDF" : is === "ready" ? "PDF ready: open it" : is === "failed" ? "Didn’t work. Try again" : "Save as PDF"}</button>;
 }
+export function PdfButton({ topics, covers, name, className }: { topics: string[]; covers: boolean; name: string; className?: string }) { return <SaveButton className={className} name={name} id={`${topics.join()}${covers}`} make={() => guidePdf(topics, covers)} />; }
 
 /** Key terms. Covered, they turn into a quiz: say the meaning first, then tap to look. */
 export function Terms({ terms }: { terms: Term[] }) {
