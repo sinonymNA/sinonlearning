@@ -185,7 +185,8 @@ test("fish: separate collection + currency from Party; packs charge pearls; stre
   assert.equal((await handleEconomy(ctx, { type: "me" })).owned.length, 0, "Party collection untouched");
   const fish = await handleAbyss(ctx, { type: "fish" });
   assert.equal(fish.owned.length, 1); assert.equal(fish.pearls, 200);
-  await assert.rejects(handleAbyss(ctx, { type: "select_fish", id: "f-sovereign" }), /don't own/);
+  const other = FISH.find((f) => !f.streak && f.id !== r.character.id).id; // the pack is random, so never name a fish it might have given
+  await assert.rejects(handleAbyss(ctx, { type: "select_fish", id: other }), /don't own/);
   assert.equal((await handleAbyss(ctx, { type: "select_fish", id: r.character.id })).selected, r.character.id);
   // streak milestone grants the fish exactly once
   const profile = { ...AB.newProfile(), streak: 4, lastDone: "2032-06-30", best: 4 };

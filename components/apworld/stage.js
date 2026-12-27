@@ -88,6 +88,7 @@ export function stage(root, kit) {
       const id = still ? 0 : 1, near = (o.i + 2) * 7, bob = Math.sin(t * 0.9 + o.i * 1.9) * o.s * (o === main ? 0.008 : 0.025) * id, vis = o.y > -o.s && o.y < H + o.s; o.hold.visible = o.sh.visible = vis; if (!vis) continue;
       o.hold.position.set((o.x - W / 2 - mx * near) / 100, (H / 2 - o.y + bob + my * near) / 100, 0); o.hold.scale.setScalar(Math.max(o.s, 1) / 212);
       o.hold.rotation.set(g.r[0] + my * 0.3 + lean * 0.08, g.r[1] + mx * (o === main ? 0.25 : 0.7) + Math.sin(t * 0.5 + o.i) * 0.14 * id * (o === main ? 0 : 1), g.r[2] - mx * 0.1 - Math.sin(t * 0.6 + o.i * 2) * (o === main ? 0.01 : 0.045) * id);
+      o.g.userData.tick?.(t, dt, spin); // an object may move by itself (components/courses/objects.js)
       const z = o.s / 190, back = 1 + z / cam.position.z; o.sh.position.set(((o.x - W / 2 - mx * near * 0.5) / 100) * back, ((H / 2 - o.y - o.s * 0.58) / 100) * back, -z); o.sh.scale.set((o.s * 1.1) / 100, (o.s * 0.18) / 100, 1);
     }
     R.render(S, cam);
