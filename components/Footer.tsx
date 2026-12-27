@@ -29,6 +29,7 @@ const columns = [
     title: "Students",
     links: [
       { label: "Explore Student Resources", href: "/students" },
+      { label: "Open Courses — Money: A World History", href: "/courses" },
       { label: "Slides and Notes — Economics and AP World", href: "/materials" },
       { label: "AP World History — Study Guides", href: "/apworld" },
       { label: "Join a Classroom Arcade game", href: "/arcade/join" },

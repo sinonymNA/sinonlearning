@@ -13,7 +13,7 @@ Watch (a lecture in three short parts), Read (a short reading with four real doc
 - `public/courses/bubbles/`: the films (720p; the full-size ones go to YouTube), captions, pictures, slides and notes.
 
 ## Making the films
-Paste a storyboard from `lecture.mjs` into Movy (Code), read it with the narrator, export. Things land on the word that names them (`landOnWords`). A person can record over any scene later; the narrator never replaces a person. Captions come from `writeCaptions` on the storyboard after it was read, and the slides are the last moment of each scene.
+Paste a storyboard from `lecture.mjs` into Movy (Code), read it with the narrator, export. Render from `next build` + `next start`, never from the dev server: a file edit reloads the page and the film is lost. Things land on the word that names them (`landOnWords`). A person can record over any scene later; the narrator never replaces a person. Captions come from `writeCaptions` on the storyboard after it was read, and the slides are the last moment of each scene.
 
 ## Facts and where they come from
 Prices are rounded, and sources differ by a few pounds and weeks.

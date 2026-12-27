@@ -33,6 +33,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/final-review",
     "/bracket",
     "/materials",
+    "/courses",
+    "/courses/money/bubbles",
     "/outloud",
     ...MATERIALS.map((u) => `/materials/${u.id}`),
     "/econ/print",
