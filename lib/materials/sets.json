@@ -116,7 +116,9 @@
   "econ-case-24.docx": 154539,
   "econ-case-24.pdf": 136731,
   "econ-case-25.docx": 109610,
-  "econ-case-25.pdf": 135731
+  "econ-case-25.pdf": 135731,
+  "econ-study-guide.docx": 370556,
+  "econ-study-guide.pdf": 869324
  },
  "teach": {
   "econ-starters-teacher.pdf": 71094,
@@ -144,7 +146,9 @@
   "econ-cases-teacher-6.docx": 232504,
   "econ-cases-teacher-6.pdf": 311069,
   "econ-cases-teacher-7.docx": 740266,
-  "econ-cases-teacher-7.pdf": 782454
+  "econ-cases-teacher-7.pdf": 782454,
+  "econ-study-guide-teacher.docx": 426202,
+  "econ-study-guide-teacher.pdf": 1023086
  },
  "lessons": {
   "econ-starters": [
