@@ -676,5 +676,57 @@
    "notes.pdf": 2266177,
    "plan.pdf": 43238
   }
+ },
+ "apwh-9": {
+  "slides": 110,
+  "lessons": [
+   {
+    "title": "9.1 The Box",
+    "page": 1
+   },
+   {
+    "title": "9.2 The Last Case",
+    "page": 14
+   },
+   {
+    "title": "9.3 The Sea That Left",
+    "page": 27
+   },
+   {
+    "title": "9.4 The Secret Contract",
+    "page": 39
+   },
+   {
+    "title": "9.5 One Word",
+    "page": 51
+   },
+   {
+    "title": "9.6 The Song Everybody Knew",
+    "page": 63
+   },
+   {
+    "title": "9.7 The Farmer and the Half-Built McDonald’s",
+    "page": 76
+   },
+   {
+    "title": "9.8 The Empty Chair",
+    "page": 88
+   },
+   {
+    "title": "9.9 Back to 1200",
+    "page": 100
+   }
+  ],
+  "files": {
+   "slides.pdf": 4878315,
+   "packet.pdf": 639042,
+   "packet.docx": 865652
+  },
+  "teach": {
+   "teacher.docx": 866256,
+   "teacher.pdf": 599613,
+   "notes.pdf": 1706420,
+   "plan.pdf": 42882
+  }
  }
 }
