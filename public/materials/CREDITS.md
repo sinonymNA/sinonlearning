@@ -19,3 +19,4 @@
 | Vintage Pocket Watch | [vintage_pocket_watch](https://polyhaven.com/a/vintage_pocket_watch) | Tal Swicegood |
 | Gothic Statue | [gothic_statue](https://polyhaven.com/a/gothic_statue) | Benny Weimer |
 | Vintage Radio Transceiver | [vintage_radio_transceiver](https://polyhaven.com/a/vintage_radio_transceiver) | Mateusz Sadek |
+| Megaphone 01 | [Megaphone_01](https://polyhaven.com/a/Megaphone_01) | Ethan Simon-Law |

@@ -624,5 +624,57 @@
    "notes.pdf": 2944771,
    "plan.pdf": 53085
   }
+ },
+ "apwh-8": {
+  "slides": 123,
+  "lessons": [
+   {
+    "title": "8.1 The Handshake",
+    "page": 1
+   },
+   {
+    "title": "8.2 A Rope with a Knot in It",
+    "page": 16
+   },
+   {
+    "title": "8.3 Whose War Is This?",
+    "page": 31
+   },
+   {
+    "title": "8.4 Who Owns the Land?",
+    "page": 45
+   },
+   {
+    "title": "8.5 At the Stroke of Midnight",
+    "page": 59
+   },
+   {
+    "title": "8.6 The Secret Word Was “de Lesseps”",
+    "page": 72
+   },
+   {
+    "title": "8.7 How Do You Fight Somebody Stronger?",
+    "page": 84
+   },
+   {
+    "title": "8.8 The Wrong Answer",
+    "page": 98
+   },
+   {
+    "title": "8.9 The Giants and the New Countries",
+    "page": 110
+   }
+  ],
+  "files": {
+   "slides.pdf": 4384802,
+   "packet.pdf": 731228,
+   "packet.docx": 1359625
+  },
+  "teach": {
+   "teacher.docx": 1362070,
+   "teacher.pdf": 691537,
+   "notes.pdf": 2266177,
+   "plan.pdf": 43238
+  }
  }
 }
