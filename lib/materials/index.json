@@ -834,7 +834,7 @@
   }
  },
  "apwh-9": {
-  "slides": 110,
+  "slides": 113,
   "lessons": [
    {
     "title": "9.1 The Box",
@@ -842,47 +842,47 @@
    },
    {
     "title": "9.2 The Last Case",
-    "page": 14
+    "page": 15
    },
    {
     "title": "9.3 The Sea That Left",
-    "page": 27
+    "page": 28
    },
    {
     "title": "9.4 The Secret Contract",
-    "page": 39
+    "page": 40
    },
    {
     "title": "9.5 One Word",
-    "page": 51
+    "page": 52
    },
    {
-    "title": "9.6 The Song Everybody Knew",
-    "page": 63
+    "title": "9.6 The Song",
+    "page": 65
    },
    {
-    "title": "9.7 The Farmer and the Half-Built McDonald’s",
-    "page": 76
+    "title": "9.7 Farmer against the Golden Arches",
+    "page": 78
    },
    {
     "title": "9.8 The Empty Chair",
-    "page": 88
+    "page": 91
    },
    {
     "title": "9.9 Back to 1200",
-    "page": 100
+    "page": 103
    }
   ],
   "files": {
-   "slides.pdf": 6890430,
-   "packet.pdf": 639165,
-   "packet.docx": 865619
+   "slides.pdf": 6906068,
+   "packet.pdf": 890021,
+   "packet.docx": 883512
   },
   "teach": {
-   "teacher.docx": 866233,
-   "teacher.pdf": 599483,
-   "notes.pdf": 1706420,
-   "plan.pdf": 42882
+   "teacher.docx": 889529,
+   "teacher.pdf": 898670,
+   "notes.pdf": 2404116,
+   "plan.pdf": 42764
   }
  }
 }
