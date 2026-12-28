@@ -622,7 +622,7 @@
   }
  },
  "apwh-5": {
-  "slides": 130,
+  "slides": 152,
   "lessons": [
    {
     "title": "5.1 Says Who?",
@@ -630,55 +630,55 @@
    },
    {
     "title": "5.2a The Same Words",
-    "page": 14
+    "page": 16
    },
    {
     "title": "5.2b Who Is “We”?",
-    "page": 27
+    "page": 30
    },
    {
-    "title": "5.3 A Hole Full of Water",
-    "page": 40
+    "title": "5.3 A Wet Hole in England",
+    "page": 44
    },
    {
-    "title": "5.4 The Man Who Memorized a Factory",
-    "page": 51
+    "title": "5.4 How Do You Steal a Factory?",
+    "page": 59
    },
    {
-    "title": "5.5 Around the World in 72 Days",
-    "page": 63
+    "title": "5.5 72 Days",
+    "page": 73
    },
    {
-    "title": "5.6 Black Ships",
-    "page": 74
+    "title": "5.6 Who Gets to Catch Up?",
+    "page": 87
    },
    {
-    "title": "5.7 Buy Now, Pay Later",
-    "page": 85
+    "title": "5.7 A Machine in Every House",
+    "page": 101
    },
    {
-    "title": "5.8 Smash the Machine",
-    "page": 97
+    "title": "5.8 What Would You Do About It?",
+    "page": 114
    },
    {
-    "title": "5.9 Elizabeth Starts at Six",
-    "page": 109
+    "title": "5.9 Was It Worth It?",
+    "page": 128
    },
    {
     "title": "5.10 The Glass Palace",
-    "page": 121
+    "page": 141
    }
   ],
   "files": {
-   "slides.pdf": 6027623,
-   "packet.pdf": 686804,
-   "packet.docx": 485494
+   "slides.pdf": 11056617,
+   "packet.pdf": 1762421,
+   "packet.docx": 1515681
   },
   "teach": {
-   "teacher.docx": 486411,
-   "teacher.pdf": 643132,
-   "notes.pdf": 1780160,
-   "plan.pdf": 46335
+   "teacher.docx": 1522581,
+   "teacher.pdf": 1770580,
+   "notes.pdf": 3566526,
+   "plan.pdf": 46324
   }
  },
  "apwh-6": {
