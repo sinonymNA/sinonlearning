@@ -116,7 +116,7 @@
   }
  },
  "econ-3": {
-  "slides": 89,
+  "slides": 90,
   "lessons": [
    {
     "title": "How You Get Paid",
@@ -136,31 +136,31 @@
    },
    {
     "title": "Refund or Owe?",
-    "page": 38
+    "page": 39
    },
    {
     "title": "Budget It, Then Save First",
-    "page": 45
+    "page": 46
    },
    {
     "title": "Your Checking Account",
-    "page": 55
+    "page": 56
    },
    {
     "title": "Do the Numbers Match?",
-    "page": 62
+    "page": 63
    },
    {
     "title": "Net Worth",
-    "page": 69
+    "page": 70
    },
    {
     "title": "Taxes and Who Pays Them",
-    "page": 76
+    "page": 77
    }
   ],
   "files": {
-   "slides.pdf": 5022879,
+   "slides.pdf": 5378127,
    "packet.pdf": 1072515,
    "packet.docx": 1064464,
    "extra.pdf": 405971,
@@ -169,12 +169,12 @@
   "teach": {
    "teacher.docx": 1299700,
    "teacher.pdf": 1618939,
-   "notes.pdf": 2275458,
-   "answers.pdf": 5038398
+   "notes.pdf": 2309124,
+   "answers.pdf": 5393630
   }
  },
  "econ-4": {
-  "slides": 84,
+  "slides": 85,
   "lessons": [
    {
     "title": "Money and Banks",
@@ -202,23 +202,23 @@
    },
    {
     "title": "What a Loan Really Costs",
-    "page": 53
+    "page": 54
    },
    {
     "title": "Credit Cards and Credit Scores",
-    "page": 61
+    "page": 62
    },
    {
     "title": "Would You Lend to Them?",
-    "page": 69
+    "page": 70
    },
    {
     "title": "When Debt Wins",
-    "page": 76
+    "page": 77
    }
   ],
   "files": {
-   "slides.pdf": 5035554,
+   "slides.pdf": 5392413,
    "packet.pdf": 1485024,
    "packet.docx": 1819481,
    "extra.pdf": 931567,
@@ -227,12 +227,12 @@
   "teach": {
    "teacher.docx": 2576917,
    "teacher.pdf": 2480854,
-   "notes.pdf": 2181930,
-   "answers.pdf": 5051370
+   "notes.pdf": 2217223,
+   "answers.pdf": 5408228
   }
  },
  "econ-5": {
-  "slides": 90,
+  "slides": 91,
   "lessons": [
    {
     "title": "Wealth That Outlives You",
@@ -276,7 +276,7 @@
    }
   ],
   "files": {
-   "slides.pdf": 5914357,
+   "slides.pdf": 6145417,
    "packet.pdf": 854681,
    "packet.docx": 819424,
    "extra.pdf": 880734,
@@ -285,12 +285,12 @@
   "teach": {
    "teacher.docx": 1670834,
    "teacher.pdf": 1745070,
-   "notes.pdf": 2328551,
-   "answers.pdf": 5930136
+   "notes.pdf": 2365907,
+   "answers.pdf": 6161173
   }
  },
  "econ-6": {
-  "slides": 90,
+  "slides": 91,
   "lessons": [
    {
     "title": "What Would You Pay?",
@@ -334,7 +334,7 @@
    }
   ],
   "files": {
-   "slides.pdf": 6584808,
+   "slides.pdf": 7025544,
    "packet.pdf": 2063544,
    "packet.docx": 1616080,
    "extra.pdf": 588317,
@@ -343,12 +343,12 @@
   "teach": {
    "teacher.docx": 2109949,
    "teacher.pdf": 3133925,
-   "notes.pdf": 2186148,
-   "answers.pdf": 6527451
+   "notes.pdf": 2223020,
+   "answers.pdf": 6968224
   }
  },
  "econ-7": {
-  "slides": 90,
+  "slides": 92,
   "lessons": [
    {
     "title": "Follow the Money",
@@ -368,31 +368,31 @@
    },
    {
     "title": "The Gas and the Brake",
-    "page": 36
+    "page": 37
    },
    {
     "title": "The Checkbook",
-    "page": 45
+    "page": 46
    },
    {
     "title": "Why We Trade",
-    "page": 55
+    "page": 56
    },
    {
     "title": "Walls and Tolls",
-    "page": 63
+    "page": 64
    },
    {
     "title": "Georgia and the World",
-    "page": 72
+    "page": 74
    },
    {
     "title": "What’s a Dollar Worth?",
-    "page": 79
+    "page": 81
    }
   ],
   "files": {
-   "slides.pdf": 5547225,
+   "slides.pdf": 5895981,
    "packet.pdf": 1829000,
    "packet.docx": 1675467,
    "extra.pdf": 287741,
@@ -401,8 +401,8 @@
   "teach": {
    "teacher.docx": 1830509,
    "teacher.pdf": 2251354,
-   "notes.pdf": 2188897,
-   "answers.pdf": 5561724
+   "notes.pdf": 2253253,
+   "answers.pdf": 5910472
   }
  },
  "apwh-0": {
@@ -682,7 +682,7 @@
   }
  },
  "apwh-6": {
-  "slides": 113,
+  "slides": 129,
   "lessons": [
    {
     "title": "6.1 Rationales for Imperialism",
@@ -690,42 +690,42 @@
    },
    {
     "title": "6.2 State Expansion",
-    "page": 16
+    "page": 20
    },
    {
     "title": "6.3 Indigenous Responses to State Expansion",
-    "page": 31
+    "page": 35
    },
    {
     "title": "6.4 Global Economic Development",
-    "page": 46
+    "page": 52
    },
    {
     "title": "6.5 Economic Imperialism",
-    "page": 60
+    "page": 68
    },
    {
     "title": "6.6 Causes of Migration in an Interconnected World",
-    "page": 74
+    "page": 84
    },
    {
     "title": "6.7 Effects of Migration",
-    "page": 88
+    "page": 98
    },
    {
     "title": "6.8 Causation in the Imperial Age",
-    "page": 101
+    "page": 114
    }
   ],
   "files": {
-   "slides.pdf": 14294334,
+   "slides.pdf": 19296612,
    "packet.pdf": 3276986,
    "packet.docx": 3603348
   },
   "teach": {
    "teacher.docx": 3609608,
    "teacher.pdf": 3299429,
-   "notes.pdf": 2641442,
+   "notes.pdf": 3392888,
    "plan.pdf": 24306
   }
  },
