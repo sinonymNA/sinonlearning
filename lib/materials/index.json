@@ -621,6 +621,66 @@
    "plan.pdf": 42955
   }
  },
+ "apwh-5": {
+  "slides": 130,
+  "lessons": [
+   {
+    "title": "5.1 Says Who?",
+    "page": 1
+   },
+   {
+    "title": "5.2a The Same Words",
+    "page": 14
+   },
+   {
+    "title": "5.2b Who Is “We”?",
+    "page": 27
+   },
+   {
+    "title": "5.3 A Hole Full of Water",
+    "page": 40
+   },
+   {
+    "title": "5.4 The Man Who Memorized a Factory",
+    "page": 51
+   },
+   {
+    "title": "5.5 Around the World in 72 Days",
+    "page": 63
+   },
+   {
+    "title": "5.6 Black Ships",
+    "page": 74
+   },
+   {
+    "title": "5.7 Buy Now, Pay Later",
+    "page": 85
+   },
+   {
+    "title": "5.8 Smash the Machine",
+    "page": 97
+   },
+   {
+    "title": "5.9 Elizabeth Starts at Six",
+    "page": 109
+   },
+   {
+    "title": "5.10 The Glass Palace",
+    "page": 121
+   }
+  ],
+  "files": {
+   "slides.pdf": 4119814,
+   "packet.pdf": 686804,
+   "packet.docx": 485510
+  },
+  "teach": {
+   "teacher.docx": 486437,
+   "teacher.pdf": 643132,
+   "notes.pdf": 1780174,
+   "plan.pdf": 46335
+  }
+ },
  "apwh-6": {
   "slides": 113,
   "lessons": [
