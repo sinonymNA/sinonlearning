@@ -18,6 +18,7 @@
 | Seadogs Compass | [seadogs_compass](https://polyhaven.com/a/seadogs_compass) | Benny Weimer |
 | Vintage Pocket Watch | [vintage_pocket_watch](https://polyhaven.com/a/vintage_pocket_watch) | Tal Swicegood |
 | Gothic Statue | [gothic_statue](https://polyhaven.com/a/gothic_statue) | Benny Weimer |
+| Cannon 01 | [cannon_01](https://polyhaven.com/a/cannon_01) | Yann Kervran, James Ray Cock |
 | Vintage Radio Transceiver | [vintage_radio_transceiver](https://polyhaven.com/a/vintage_radio_transceiver) | Mateusz Sadek |
 | Megaphone 01 | [Megaphone_01](https://polyhaven.com/a/Megaphone_01) | Ethan Simon-Law |
 | Wooden Crate 01 | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | James Ray Cock |

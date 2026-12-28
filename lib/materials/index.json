@@ -525,6 +525,50 @@
    "plan.pdf": 24796
   }
  },
+ "apwh-3": {
+  "slides": 73,
+  "lessons": [
+   {
+    "title": "3.1a The Walls Come Down",
+    "page": 1
+   },
+   {
+    "title": "3.1b Three Ways to Take a Country",
+    "page": 12
+   },
+   {
+    "title": "3.2a The Boys They Took",
+    "page": 23
+   },
+   {
+    "title": "3.2b The Palace Is a Trap",
+    "page": 34
+   },
+   {
+    "title": "3.3a The Letter That Split a Church",
+    "page": 44
+   },
+   {
+    "title": "3.3b One Ruler, Many Faiths",
+    "page": 55
+   },
+   {
+    "title": "3.4 Who Did It Best?",
+    "page": 65
+   }
+  ],
+  "files": {
+   "slides.pdf": 4231640,
+   "packet.pdf": 579305,
+   "packet.docx": 388579
+  },
+  "teach": {
+   "teacher.docx": 390755,
+   "teacher.pdf": 558982,
+   "notes.pdf": 1224125,
+   "plan.pdf": 39182
+  }
+ },
  "apwh-6": {
   "slides": 113,
   "lessons": [

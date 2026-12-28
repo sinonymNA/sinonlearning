@@ -13,7 +13,7 @@ const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - docu
 const door = async () => {
   for (const [n, w, h, dark] of [["wide", 1440, 900], ["phone", 390, 844], ["dark", 1280, 800, true], ["small", 360, 640]]) {
     const p = await open(w, h, { colorScheme: dark ? "dark" : "light" }); await p.goto(`${url}/materials`); const lit = await p.waitForFunction(() => document.querySelectorAll(".stage img.gone").length === 5, null, { timeout: 40000 }).then(() => true, () => false); ok(`door ${n}: all five pieces float in the case`, lit); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, `door-${n}.png`) });
-    ok(`door ${n}: nothing sideways, 32 covers`, (await wide(p)) <= 0 && (await p.locator(".covers a").count()) === 32); for (const id of ["econ", "apwh"]) { await p.evaluate((i) => document.getElementById(i).scrollIntoView(), id); await p.waitForTimeout(1400); await p.screenshot({ path: path.join(out, `door-${n}-${id}.png`) }); }
+    ok(`door ${n}: nothing sideways, 33 covers`, (await wide(p)) <= 0 && (await p.locator(".covers a").count()) === 33); for (const id of ["econ", "apwh"]) { await p.evaluate((i) => document.getElementById(i).scrollIntoView(), id); await p.waitForTimeout(1400); await p.screenshot({ path: path.join(out, `door-${n}-${id}.png`) }); }
     ok(`door ${n}: every cover loads`, await p.evaluate(async () => { for (const i of document.querySelectorAll(".covers img")) { i.loading = "eager"; await i.decode().catch(() => {}); } return [...document.querySelectorAll(".covers img")].every((i) => i.naturalWidth); })); ok(`door ${n}: no errors`, !p.errors.length, p.errors[0]); await p.context().close();
   }
 };
