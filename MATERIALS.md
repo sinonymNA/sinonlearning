@@ -9,6 +9,15 @@ Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0, 1, 
 
 - **Sets** (`SETS` in `catalog.mjs`, the same route): things for any unit, such as starters, the big timeline, maps, snapshots, writing guides and activity sheets. Open files are in `public/materials/x`, locked ones in `public/materials/t/x-*.enc`, and `scripts/materials-sets.mjs <folder>` puts them there with the key that already exists. A row with `for: "apwh-7"` also shows on that unit's page.
 
+## Google Slides
+
+Each unit's page builds a PowerPoint file in the browser (`components/materials/Google.tsx`, `lib/materials/pptx.mjs`), which Google Slides opens and can edit: real text boxes, shapes and tables, pictures cut out of the deck's own PDF, and (for teachers) speaker notes. No PowerPoint files are kept on the site.
+
+- The open deck is `public/materials/<id>-deck.json` (no answer slides, no notes); the teachers' is `public/materials/t/<id>-deck.json.enc`. Background pictures are in `public/materials/deck-bg`, once each.
+- A diagram and its labels stay one picture (`settle` in `scripts/materials-deck.mjs`), or the labels would print twice.
+- To make them: `node scripts/materials-layout.mjs <out>/<id>.json <page.html> [more.html]` for each unit, then `node scripts/materials-deck.mjs <out> <infoDir> [ids]`. Use **the very pages the slides PDF was printed from** (after any enlarging of the words). The script compares every word and letter size with the PDF and refuses a deck that doesn't match.
+- A repack of a unit (`materials-pack.mjs`) needs `layout/<id>.json` in its folder, or that unit loses its button.
+
 ## Maps, timeline and starters
 
 - `lib/materials/states.mjs` is the one dated table of who held which land (whole countries, provinces or cuts of them; a later line wins). `mapwords.mjs` has the words. `node --no-warnings scripts/materials-maps.mjs <outDir> [world,blank,<region>] [letter|a4]` draws ten world maps, the blank ones and eight region posters, and says which names it had to leave out. After a change, look at every page. Borders are rough and every sheet says so.

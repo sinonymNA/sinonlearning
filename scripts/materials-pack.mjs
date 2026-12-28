@@ -4,7 +4,8 @@
 // The folder holds, for each unit id (econ-1, apwh-6):
 //   open/<id>-slides.pdf, -packet.pdf, -packet.docx, -extra.pdf, -extra.docx   for everybody (no answer slides, no speaker notes)
 //   teach/<id>-teacher.pdf, -teacher.docx, -notes.pdf, -answers.pdf, -plan.pdf locked (answers and plan only if there are any)
-//   cover/<id>.webp, info/<id>.json ([{ id, title }] of every slide in order), info/decks.json (id of the author's own deck, or [name, id] for each lesson)
+//   cover/<id>.webp, info/<id>.json ([{ id, title, notes }] of every slide in order), info/decks.json (id of the author's own deck, or [name, id] for each lesson)
+//   layout/<id>.json (scripts/materials-layout.mjs): what "Google Slides" is built from. Without it that unit loses the button.
 // The lock is the AP World one (lib/apworld/lock.mjs) with the same teacher words, from APWORLD_PASS or .apworld/pass.
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { lock, unlock } from "../lib/apworld/lock.mjs";
 import { UNITS } from "../lib/materials/catalog.mjs";
 import { sealWith, openWith } from "../lib/materials/seal.mjs";
+import { writeDeck } from "./materials-deck.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), from = process.argv[2], OUT = path.join(ROOT, "public/materials"), PASS = path.join(ROOT, ".apworld/pass");
 const pass = (process.env.APWORLD_PASS ?? (fs.existsSync(PASS) ? fs.readFileSync(PASS, "utf8") : "")).trim();
@@ -28,7 +30,9 @@ for (const u of UNITS.filter((x) => !was || only.includes(x.id))) {
   for (const [kind, ext] of [["teacher", "docx"], ["teacher", "pdf"], ["notes", "pdf"], ["answers", "pdf"], ["plan", "pdf"]]) { const n = `${u.id}-${kind}.${ext}`; if (["answers", "plan"].includes(kind) && !fs.existsSync(at("teach", n))) continue; const plain = new Uint8Array(fs.readFileSync(at("teach", n))), shut = await sealWith(secret, plain); if (Buffer.compare(Buffer.from(await openWith(secret, shut)), Buffer.from(plain))) throw new Error(n); fs.writeFileSync(path.join(OUT, "t", `${n}.enc`), shut); teach[`${kind}.${ext}`] = plain.length; }
   fs.copyFileSync(at("cover", `${u.id}.webp`), path.join(OUT, `${u.id}.webp`));
   const lessons = slides.flatMap((s, i) => (/^[sd]\d+$/.test(s.id) ? [{ title: s.title.replace(/^\d+\.\s+/, ""), page: i + 1 }] : []));
-  index[u.id] = { slides: slides.length, lessons, files, teach };
+  const deck = fs.existsSync(at("layout", `${u.id}.json`));
+  if (deck) await writeDeck(u.id, json(at("layout", `${u.id}.json`)), json(at("info", `${u.id}.json`)), secret);
+  index[u.id] = { slides: slides.length, lessons, files, teach, ...(deck && { deck }) };
 }
 fs.writeFileSync(INDEX, JSON.stringify(Object.fromEntries(UNITS.filter((u) => index[u.id]).map((u) => [u.id, index[u.id]])), null, 1) + "\n");
 const shut = await lock({ secret: Buffer.from(secret).toString("base64"), decks }, pass); fs.writeFileSync(path.join(OUT, "key.enc"), shut);

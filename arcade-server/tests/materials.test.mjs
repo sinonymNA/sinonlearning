@@ -9,6 +9,9 @@ import { PAGES, owed, saved, taxOn } from "../../scripts/materials-simple.mjs";
 import { PORTRAITS, grown } from "../../lib/materials/portraits.mjs";
 import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { openWith, sealWith } from "../../lib/materials/seal.mjs";
+import { buildDeck, mend } from "../../lib/materials/pptx.mjs";
+import Pptx from "pptxgenjs";
+import JSZip from "jszip";
 const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8")), sets = JSON.parse(fs.readFileSync("lib/materials/sets.json", "utf8"));
 
 test("every unit has its files, and the sizes shown are the real ones", () => {
@@ -55,4 +58,22 @@ test("explain it simply: ten whole pages, and the numbers in the pictures are ri
   assert.equal(PAGES.length, 10); for (const p of PAGES) { assert.equal(p.words.length, 4, p.id); assert.ok(p.q.endsWith("?") && p.a && p.note, p.id); for (const s of p.what.split(/[.:]/)) assert.ok(s.trim().split(/\s+/).length <= 24, `${p.id}: long sentence: ${s}`); }
   assert.deepEqual([10000, 11000, 15000].map(taxOn), [1000, 1200, 2000]); assert.deepEqual([1, 10, 20, 40].map((y) => Math.round(saved(y))), [1070, 1967, 3870, 14974]); assert.equal(Math.round(owed(3)), 2040);
   assert.equal(Math.floor(103 / 5.25), 19); assert.equal(103 - 19 * 5.25, 3.25); assert.equal(20 * 5.25, 105); assert.deepEqual([300 / 15, 300 / 20, 60 * 15, 60 * 20], [20, 15, 900, 1200]);
+});
+test("Google Slides: each deck has one entry for each slide, and the open one gives nothing away", () => {
+  for (const u of UNITS) {
+    const k = index[u.id]; if (!k.deck) continue;
+    const text = fs.readFileSync(`${DIR}/${u.id}-deck.json`, "utf8"), deck = JSON.parse(text);
+    assert.equal(deck.slides.length, k.slides, u.id); assert.ok(deck.slides.every((s) => s.items.length && !("notes" in s)), u.id);
+    assert.doesNotMatch(text, /answers are on the next slide|next slide has the answers/i, u.id);
+    assert.ok(fs.statSync(`${DIR}/t/${u.id}-deck.json.enc`).size > 28, u.id);
+    for (const s of deck.slides) if (s.under) assert.ok(fs.existsSync(`${DIR}/deck-bg/${s.under}`), `${u.id} ${s.under}`);
+  }
+});
+test("Google Slides: a bullet survives a bold word, a background is stored once, and the file has no folder entries", async () => {
+  const dot = "image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+  const run = (t, more) => ({ t, s: 40, c: "000000", f: "Montserrat", ...more }), slide = { bg: "FFFFFF", under: "green", items: [{ k: "text", x: 80, y: 80, w: 800, h: 100, paras: [{ runs: [run("Buy "), run("less", { b: 1 }), run(" today")], size: 40, lh: 50, bullet: "•", indent: 40 }] }], notes: "Say it." };
+  const zip = await mend(JSZip, await (await buildDeck(Pptx, [slide, slide], async () => dot, { behind: { green: dot } })).write({ outputType: "nodebuffer" }));
+  assert.ok(!Object.values(zip.files).some((f) => f.dir)); assert.equal(Object.keys(zip.files).filter((n) => n.startsWith("ppt/media/")).length, 1);
+  const xml = await zip.file("ppt/slides/slide2.xml").async("string"), paras = xml.match(/<a:p>.*?<\/a:p>/gs);
+  assert.equal(paras.length, 1); assert.equal(paras[0].match(/<a:pPr\b/g).length, 1); assert.match(paras[0], /<a:buChar /); assert.doesNotMatch(paras[0], /<a:buNone/); assert.match(paras[0], /today/);
 });

@@ -55,7 +55,8 @@
    "teacher.pdf": 2297004,
    "notes.pdf": 2319372,
    "answers.pdf": 7645857
-  }
+  },
+  "deck": true
  },
  "econ-2": {
   "slides": 90,
@@ -113,7 +114,8 @@
    "teacher.pdf": 1606602,
    "notes.pdf": 2324904,
    "answers.pdf": 4970420
-  }
+  },
+  "deck": true
  },
  "econ-3": {
   "slides": 90,
@@ -171,7 +173,8 @@
    "teacher.pdf": 1618939,
    "notes.pdf": 2309124,
    "answers.pdf": 5393630
-  }
+  },
+  "deck": true
  },
  "econ-4": {
   "slides": 85,
@@ -229,7 +232,8 @@
    "teacher.pdf": 2480854,
    "notes.pdf": 2217223,
    "answers.pdf": 5408228
-  }
+  },
+  "deck": true
  },
  "econ-5": {
   "slides": 91,
@@ -287,7 +291,8 @@
    "teacher.pdf": 1745070,
    "notes.pdf": 2365907,
    "answers.pdf": 6161173
-  }
+  },
+  "deck": true
  },
  "econ-6": {
   "slides": 91,
@@ -345,7 +350,8 @@
    "teacher.pdf": 3133925,
    "notes.pdf": 2223020,
    "answers.pdf": 6968224
-  }
+  },
+  "deck": true
  },
  "econ-7": {
   "slides": 92,
@@ -403,7 +409,8 @@
    "teacher.pdf": 2251354,
    "notes.pdf": 2253253,
    "answers.pdf": 5910472
-  }
+  },
+  "deck": true
  },
  "apwh-0": {
   "slides": 54,
@@ -435,7 +442,8 @@
    "teacher.pdf": 593460,
    "notes.pdf": 1140597,
    "plan.pdf": 21248
-  }
+  },
+  "deck": true
  },
  "apwh-1": {
   "slides": 102,
@@ -479,7 +487,8 @@
    "teacher.pdf": 1585171,
    "notes.pdf": 2215876,
    "plan.pdf": 24330
-  }
+  },
+  "deck": true
  },
  "apwh-2": {
   "slides": 94,
@@ -523,7 +532,8 @@
    "teacher.pdf": 1435623,
    "notes.pdf": 2088408,
    "plan.pdf": 24796
-  }
+  },
+  "deck": true
  },
  "apwh-3": {
   "slides": 100,
@@ -558,16 +568,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 7745893,
+   "slides.pdf": 7818416,
    "packet.pdf": 1083070,
    "packet.docx": 1251510
   },
   "teach": {
    "teacher.docx": 1256381,
    "teacher.pdf": 1094543,
-   "notes.pdf": 2386806,
+   "notes.pdf": 2386645,
    "plan.pdf": 39274
-  }
+  },
+  "deck": true
  },
  "apwh-4": {
   "slides": 110,
@@ -610,16 +621,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 7040274,
+   "slides.pdf": 7122995,
    "packet.pdf": 1066679,
    "packet.docx": 868223
   },
   "teach": {
    "teacher.docx": 873358,
    "teacher.pdf": 1067265,
-   "notes.pdf": 2492153,
+   "notes.pdf": 2491881,
    "plan.pdf": 42858
-  }
+  },
+  "deck": true
  },
  "apwh-5": {
   "slides": 152,
@@ -679,7 +691,8 @@
    "teacher.pdf": 1770580,
    "notes.pdf": 3566526,
    "plan.pdf": 46324
-  }
+  },
+  "deck": true
  },
  "apwh-6": {
   "slides": 129,
@@ -727,7 +740,8 @@
    "teacher.pdf": 3299429,
    "notes.pdf": 3392888,
    "plan.pdf": 24306
-  }
+  },
+  "deck": true
  },
  "apwh-7": {
   "slides": 127,
@@ -779,7 +793,8 @@
    "teacher.pdf": 2154632,
    "notes.pdf": 2944771,
    "plan.pdf": 53085
-  }
+  },
+  "deck": true
  },
  "apwh-8": {
   "slides": 123,
@@ -831,7 +846,8 @@
    "teacher.pdf": 691537,
    "notes.pdf": 2266177,
    "plan.pdf": 43238
-  }
+  },
+  "deck": true
  },
  "apwh-9": {
   "slides": 113,
@@ -883,6 +899,7 @@
    "teacher.pdf": 898670,
    "notes.pdf": 2550377,
    "plan.pdf": 42764
-  }
+  },
+  "deck": true
  }
 }
