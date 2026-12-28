@@ -2,7 +2,8 @@
 
 Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0, 1, 2, 6 and 7), with doors to the study guides and the print room.
 
-- **Front door** (`components/materials/Home.tsx`): the house look. The objects are in `objects.js` and are moved by `components/apworld/stage.js`, which takes a page's own objects as its second argument.
+- **Front door** (`components/materials/Home.tsx`): a **museum** (the author's choice for this page, in place of the soft house objects): a night entrance, dark display cases with wall labels, limestone walls (charcoal in dark), serif type (Cormorant Garamond, OFL), sharp corners and brass hairlines. Nothing rounded, glossy or toy-like.
+- **The pieces** are CC0 3D scans from Poly Haven (`public/materials/CREDITS.md`), listed in `components/materials/pieces.mjs`: one still picture for each unit's case (`public/materials/art`), and five small `.glb` files that float and turn live at the entrance (`gallery.js`, lit by `light.js`, which the stills use too). A new unit needs a line in `ART` there, then `node scripts/materials-gallery.mjs <cache> get`, `art` (and `glb` if the entrance changed). `sheet <png>` shows every scan to choose from. They are modern scans, not historical artifacts, so no label gives one a date or a maker.
 - **A unit** (`app/materials/[unit]`): the slides in the page (`Slides.tsx`, drawn from the PDF with pdf.js, only the pages looked at are fetched), files to print, and the teachers' part.
 - **The list of units** is `lib/materials/catalog.mjs`. Counts, sizes and the slide each lesson starts on are in `lib/materials/index.json`, which the pack script writes. Never edit that by hand.
 
