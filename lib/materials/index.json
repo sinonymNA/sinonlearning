@@ -526,7 +526,7 @@
   }
  },
  "apwh-3": {
-  "slides": 73,
+  "slides": 100,
   "lessons": [
    {
     "title": "3.1a The Walls Come Down",
@@ -534,39 +534,39 @@
    },
    {
     "title": "3.1b Three Ways to Take a Country",
-    "page": 12
+    "page": 15
    },
    {
     "title": "3.2a The Boys They Took",
-    "page": 23
+    "page": 30
    },
    {
     "title": "3.2b The Palace Is a Trap",
-    "page": 34
-   },
-   {
-    "title": "3.3a The Letter That Split a Church",
     "page": 44
    },
    {
+    "title": "3.3a The Letter That Split a Church",
+    "page": 58
+   },
+   {
     "title": "3.3b One Ruler, Many Faiths",
-    "page": 55
+    "page": 72
    },
    {
     "title": "3.4 Who Did It Best?",
-    "page": 65
+    "page": 87
    }
   ],
   "files": {
-   "slides.pdf": 5455828,
-   "packet.pdf": 579305,
-   "packet.docx": 388569
+   "slides.pdf": 7745893,
+   "packet.pdf": 1083070,
+   "packet.docx": 1251510
   },
   "teach": {
-   "teacher.docx": 390731,
-   "teacher.pdf": 558982,
-   "notes.pdf": 1224125,
-   "plan.pdf": 39182
+   "teacher.docx": 1256381,
+   "teacher.pdf": 1094543,
+   "notes.pdf": 2386806,
+   "plan.pdf": 39274
   }
  },
  "apwh-4": {
@@ -610,14 +610,14 @@
    }
   ],
   "files": {
-   "slides.pdf": 7067763,
+   "slides.pdf": 7040274,
    "packet.pdf": 1066679,
    "packet.docx": 868223
   },
   "teach": {
    "teacher.docx": 873358,
    "teacher.pdf": 1067265,
-   "notes.pdf": 2461935,
+   "notes.pdf": 2492153,
    "plan.pdf": 42858
   }
  },
@@ -874,14 +874,14 @@
    }
   ],
   "files": {
-   "slides.pdf": 6906068,
+   "slides.pdf": 7398842,
    "packet.pdf": 890021,
    "packet.docx": 883512
   },
   "teach": {
    "teacher.docx": 889529,
    "teacher.pdf": 898670,
-   "notes.pdf": 2404116,
+   "notes.pdf": 2550377,
    "plan.pdf": 42764
   }
  }
