@@ -58,309 +58,309 @@
   }
  },
  "econ-2": {
-  "slides": 84,
+  "slides": 90,
   "lessons": [
    {
     "title": "After High School",
-    "page": 3
+    "page": 4
    },
    {
     "title": "What School Really Costs",
-    "page": 11
+    "page": 12
    },
    {
     "title": "Free Money First",
-    "page": 19
+    "page": 20
    },
    {
     "title": "Borrowing for School",
-    "page": 26
+    "page": 28
    },
    {
     "title": "FAFSA and Aid Offers",
-    "page": 33
+    "page": 36
    },
    {
     "title": "Which Job?",
-    "page": 42
+    "page": 45
    },
    {
     "title": "Rent or Buy?",
-    "page": 48
+    "page": 51
    },
    {
     "title": "Getting a Car",
-    "page": 56
+    "page": 61
    },
    {
     "title": "Keep the Job, Watch Your Posts",
-    "page": 63
+    "page": 69
    },
    {
     "title": "What Will It Pay?",
-    "page": 73
+    "page": 80
    }
   ],
   "files": {
-   "slides.pdf": 2641761,
+   "slides.pdf": 4951240,
    "packet.pdf": 1304107,
    "packet.docx": 1247627,
    "extra.pdf": 195959,
    "extra.docx": 101823
   },
   "teach": {
-   "teacher.docx": 1376308,
-   "teacher.pdf": 1606471,
-   "notes.pdf": 1910643,
-   "answers.pdf": 137785
+   "teacher.docx": 1376421,
+   "teacher.pdf": 1606602,
+   "notes.pdf": 2324904,
+   "answers.pdf": 4970420
   }
  },
  "econ-3": {
-  "slides": 84,
+  "slides": 89,
   "lessons": [
    {
     "title": "How You Get Paid",
-    "page": 3
+    "page": 4
    },
    {
     "title": "Read Your Pay Stub",
-    "page": 13
+    "page": 14
    },
    {
     "title": "How Tax Brackets Work",
-    "page": 20
+    "page": 23
    },
    {
     "title": "Fill Out a Form 1040",
-    "page": 27
+    "page": 30
    },
    {
     "title": "Refund or Owe?",
-    "page": 35
+    "page": 38
    },
    {
     "title": "Budget It, Then Save First",
-    "page": 41
+    "page": 45
    },
    {
     "title": "Your Checking Account",
-    "page": 51
+    "page": 55
    },
    {
     "title": "Do the Numbers Match?",
-    "page": 57
+    "page": 62
    },
    {
     "title": "Net Worth",
-    "page": 63
+    "page": 69
    },
    {
     "title": "Taxes and Who Pays Them",
-    "page": 70
+    "page": 76
    }
   ],
   "files": {
-   "slides.pdf": 2551547,
+   "slides.pdf": 5022879,
    "packet.pdf": 1072515,
    "packet.docx": 1064464,
    "extra.pdf": 405971,
    "extra.docx": 189917
   },
   "teach": {
-   "teacher.docx": 1299596,
-   "teacher.pdf": 1618761,
-   "notes.pdf": 1906705,
-   "answers.pdf": 130743
+   "teacher.docx": 1299700,
+   "teacher.pdf": 1618939,
+   "notes.pdf": 2273723,
+   "answers.pdf": 5038251
   }
  },
  "econ-4": {
-  "slides": 80,
+  "slides": 84,
   "lessons": [
    {
     "title": "Money and Banks",
-    "page": 3
+    "page": 4
    },
    {
     "title": "Ways to Pay",
-    "page": 12
+    "page": 14
    },
    {
     "title": "Money That Grows",
-    "page": 18
+    "page": 21
    },
    {
     "title": "Stocks, Bonds and Funds",
-    "page": 27
+    "page": 30
    },
    {
     "title": "Build a Portfolio",
-    "page": 33
+    "page": 37
    },
    {
     "title": "Bets and Bubbles",
-    "page": 41
+    "page": 46
    },
    {
     "title": "What a Loan Really Costs",
-    "page": 48
+    "page": 53
    },
    {
     "title": "Credit Cards and Credit Scores",
-    "page": 56
+    "page": 61
    },
    {
     "title": "Would You Lend to Them?",
-    "page": 64
+    "page": 69
    },
    {
     "title": "When Debt Wins",
-    "page": 71
+    "page": 76
    }
   ],
   "files": {
-   "slides.pdf": 3738675,
+   "slides.pdf": 5035554,
    "packet.pdf": 1485024,
    "packet.docx": 1819481,
    "extra.pdf": 931567,
    "extra.docx": 790544
   },
   "teach": {
-   "teacher.docx": 2576808,
-   "teacher.pdf": 2480698,
-   "notes.pdf": 1881657,
-   "answers.pdf": 129294
+   "teacher.docx": 2576917,
+   "teacher.pdf": 2480854,
+   "notes.pdf": 2181930,
+   "answers.pdf": 5051370
   }
  },
  "econ-5": {
-  "slides": 83,
+  "slides": 90,
   "lessons": [
    {
     "title": "Wealth That Outlives You",
-    "page": 3
+    "page": 4
    },
    {
     "title": "Risk and the Right Insurance",
-    "page": 11
+    "page": 13
    },
    {
     "title": "Reading a Policy",
-    "page": 21
+    "page": 24
    },
    {
     "title": "Why Does It Cost That Much?",
-    "page": 28
+    "page": 32
    },
    {
     "title": "Who’s on Your Side?",
-    "page": 36
+    "page": 41
    },
    {
     "title": "When a Business Rips You Off",
-    "page": 42
+    "page": 48
    },
    {
     "title": "Laws That Have Your Back",
-    "page": 49
-   },
-   {
-    "title": "Stop a Thief",
     "page": 56
    },
    {
+    "title": "Stop a Thief",
+    "page": 61
+   },
+   {
     "title": "It Happened. Now What?",
-    "page": 65
+    "page": 71
    },
    {
     "title": "Too Good to Be True",
-    "page": 71
+    "page": 78
    }
   ],
   "files": {
-   "slides.pdf": 3464188,
+   "slides.pdf": 5914357,
    "packet.pdf": 854681,
    "packet.docx": 819424,
    "extra.pdf": 880734,
    "extra.docx": 924480
   },
   "teach": {
-   "teacher.docx": 1670727,
-   "teacher.pdf": 1744911,
-   "notes.pdf": 1932122,
-   "answers.pdf": 129447
+   "teacher.docx": 1670834,
+   "teacher.pdf": 1745070,
+   "notes.pdf": 2328551,
+   "answers.pdf": 5930136
   }
  },
  "econ-6": {
-  "slides": 85,
+  "slides": 90,
   "lessons": [
    {
     "title": "What Would You Pay?",
-    "page": 3
+    "page": 4
    },
    {
     "title": "Would You Bother for a Dollar?",
-    "page": 10
+    "page": 12
    },
    {
     "title": "Where They Meet",
-    "page": 17
+    "page": 20
    },
    {
     "title": "What Moves Supply?",
-    "page": 24
+    "page": 28
    },
    {
     "title": "What Moves Demand?",
-    "page": 31
+    "page": 36
    },
    {
     "title": "How Much Does It Move?",
-    "page": 39
+    "page": 44
    },
    {
     "title": "When the Government Sets the Price",
-    "page": 48
+    "page": 54
    },
    {
     "title": "Who Owns the Business?",
-    "page": 57
+    "page": 63
    },
    {
     "title": "Lots of Sellers",
-    "page": 66
+    "page": 70
    },
    {
     "title": "A Few, or Only One",
-    "page": 73
+    "page": 78
    }
   ],
   "files": {
-   "slides.pdf": 4246059,
+   "slides.pdf": 6584808,
    "packet.pdf": 2063544,
    "packet.docx": 1616080,
    "extra.pdf": 588317,
    "extra.docx": 401067
   },
   "teach": {
-   "teacher.docx": 2109843,
-   "teacher.pdf": 3133740,
-   "notes.pdf": 1869303,
-   "answers.pdf": 127560
+   "teacher.docx": 2109949,
+   "teacher.pdf": 3133925,
+   "notes.pdf": 2186148,
+   "answers.pdf": 6527451
   }
  },
  "econ-7": {
-  "slides": 87,
+  "slides": 90,
   "lessons": [
    {
     "title": "Follow the Money",
-    "page": 3
+    "page": 4
    },
    {
     "title": "Prices and Jobs",
-    "page": 11
+    "page": 12
    },
    {
     "title": "Boom and Bust",
-    "page": 20
+    "page": 21
    },
    {
     "title": "Who Runs the Money?",
@@ -372,37 +372,37 @@
    },
    {
     "title": "The Checkbook",
-    "page": 44
+    "page": 45
    },
    {
     "title": "Why We Trade",
-    "page": 53
+    "page": 55
    },
    {
     "title": "Walls and Tolls",
-    "page": 61
+    "page": 63
    },
    {
     "title": "Georgia and the World",
-    "page": 69
+    "page": 72
    },
    {
     "title": "What’s a Dollar Worth?",
-    "page": 76
+    "page": 79
    }
   ],
   "files": {
-   "slides.pdf": 4072492,
+   "slides.pdf": 5547225,
    "packet.pdf": 1829000,
    "packet.docx": 1675467,
    "extra.pdf": 287741,
    "extra.docx": 140897
   },
   "teach": {
-   "teacher.docx": 1830506,
-   "teacher.pdf": 2251407,
-   "notes.pdf": 1879085,
-   "answers.pdf": 128637
+   "teacher.docx": 1830509,
+   "teacher.pdf": 2251354,
+   "notes.pdf": 2188897,
+   "answers.pdf": 5561724
   }
  },
  "apwh-0": {
