@@ -32,3 +32,7 @@ This repository is public. Answer slides, speaker notes, day-by-day plans and te
 3. `node scripts/materials-pack.mjs <folder>` (it makes a new key, so the folder needs every unit). To change some units only, name them: `node scripts/materials-pack.mjs <folder> apwh-6` keeps the key and leaves every other file alone.
    A unit made of one deck for each lesson (AP World Units 0, 1, 2, 6 and 7) puts its decks in one PDF; the title slide of each lesson has the id `s1`, `s2`...
 4. `node --test arcade-server/tests/materials.test.mjs` and `node scripts/materials-e2e.mjs <url> <outDir>`.
+
+## The AP World units still to be made
+
+Units 3, 4, 5, 8 and 9 are planned lesson by lesson. The plan, the slide and packet tools and the nine Unit 7 lessons (the quality to match) are locked in `content/apwh-kit.enc` with the teacher words. `node scripts/apwh-kit.mjs open <folder>` (a folder outside the repository) writes them out; start with `plan/AP_World_Blueprint.md`. `save` locks a folder again. Never commit the opened files.
