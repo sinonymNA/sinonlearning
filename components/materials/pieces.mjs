@@ -3,17 +3,17 @@ export const PIECES = Object.fromEntries(`chess_set vintage_microscope CashRegis
 Object.assign(PIECES, {
   chess_set: { turn: 0.6, tip: 0.66 }, vintage_microscope: { turn: 0.9 }, CashRegister_01: { turn: -0.5, tip: 0.26 }, treasure_chest: { turn: 0.55, tip: 0.3 }, kite_shield: { turn: -0.45 },
   magnifying_glass_01: { turn: 0.35, roll: -0.55, glow: 2.2 }, ship_pinnace: { turn: 1.15, tip: 0.1 }, lion_head: { turn: -0.35 }, gothic_statue: { turn: -0.25 }, antique_ceramic_vase_01: { tip: 0.12, large: false },
-  spinning_wheel_01: { turn: 1.15 }, vintage_radio_transceiver: { turn: 0.35, tip: 0.24 }, marble_bust_01: { turn: -0.32, tip: 0.04, large: true }, seadogs_compass: { turn: 0.5, tip: 0.42, glow: 2, lift: 2.4 }, vintage_pocket_watch: { turn: -0.35 }, Megaphone_01: { turn: -0.7, tip: 0.12 }, wooden_crate_01: { turn: 0.6, tip: 0.3 }, cannon_01: { turn: -0.9, tip: 0.18 },
+  spinning_wheel_01: { turn: 1.15 }, vintage_radio_transceiver: { turn: 0.35, tip: 0.24 }, marble_bust_01: { turn: -0.32, tip: 0.04, large: true }, seadogs_compass: { turn: 0.5, tip: 0.42, glow: 2, lift: 2.4 }, vintage_pocket_watch: { turn: -0.35 }, Megaphone_01: { turn: -0.7, tip: 0.12 }, wooden_crate_01: { turn: 0.6, tip: 0.3 }, cannon_01: { turn: -0.9, tip: 0.18 }, dutch_ship_medium: { turn: 1.1, tip: 0.08 },
 });
 
 /** The case for each unit on /materials, and the object's plain name for its label. */
 export const ART = {
   "econ-1": "chess_set", "econ-2": "vintage_microscope", "econ-3": "CashRegister_01", "econ-4": "treasure_chest", "econ-5": "kite_shield", "econ-6": "magnifying_glass_01", "econ-7": "ship_pinnace",
-  "apwh-0": "lion_head", "apwh-1": "gothic_statue", "apwh-2": "antique_ceramic_vase_01", "apwh-3": "cannon_01", "apwh-6": "spinning_wheel_01", "apwh-7": "vintage_radio_transceiver", "apwh-8": "Megaphone_01", "apwh-9": "wooden_crate_01",
+  "apwh-0": "lion_head", "apwh-1": "gothic_statue", "apwh-2": "antique_ceramic_vase_01", "apwh-3": "cannon_01", "apwh-4": "dutch_ship_medium", "apwh-6": "spinning_wheel_01", "apwh-7": "vintage_radio_transceiver", "apwh-8": "Megaphone_01", "apwh-9": "wooden_crate_01",
 };
 export const NAMES = {
   chess_set: "Chess set", vintage_microscope: "Microscope", CashRegister_01: "Cash register", treasure_chest: "Strongbox", kite_shield: "Kite shield", magnifying_glass_01: "Magnifying glass", ship_pinnace: "Sailing ship",
-  lion_head: "Lion\u2019s head", gothic_statue: "Crowned figure", antique_ceramic_vase_01: "Blue and white vase", spinning_wheel_01: "Spinning wheel", vintage_radio_transceiver: "Field radio", Megaphone_01: "Megaphone", wooden_crate_01: "Shipping crate", cannon_01: "Cannon",
+  lion_head: "Lion\u2019s head", gothic_statue: "Crowned figure", antique_ceramic_vase_01: "Blue and white vase", spinning_wheel_01: "Spinning wheel", vintage_radio_transceiver: "Field radio", Megaphone_01: "Megaphone", wooden_crate_01: "Shipping crate", cannon_01: "Cannon", dutch_ship_medium: "Sailing ship",
   marble_bust_01: "Marble bust", seadogs_compass: "Mariner\u2019s compass", vintage_pocket_watch: "Pocket watch",
 };
 /** The pieces that float and turn at the entrance, large one first. `wide` and `tall` are [across, down, size, depth] in the

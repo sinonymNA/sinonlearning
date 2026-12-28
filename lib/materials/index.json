@@ -569,6 +569,58 @@
    "plan.pdf": 39182
   }
  },
+ "apwh-4": {
+  "slides": 93,
+  "lessons": [
+   {
+    "title": "4.1 To Get Home, Sail Away",
+    "page": 1
+   },
+   {
+    "title": "4.2 He Was Wrong about the Earth",
+    "page": 10
+   },
+   {
+    "title": "4.3 The Invisible Army",
+    "page": 21
+   },
+   {
+    "title": "4.4 The King Who Wrote Letters",
+    "page": 33
+   },
+   {
+    "title": "4.5a Follow the Silver",
+    "page": 43
+   },
+   {
+    "title": "4.5b Twelve and a Half Million",
+    "page": 54
+   },
+   {
+    "title": "4.6 Knots on a Cord",
+    "page": 66
+   },
+   {
+    "title": "4.7 Which Box Are You In?",
+    "page": 76
+   },
+   {
+    "title": "4.8 1450 and 1750",
+    "page": 86
+   }
+  ],
+  "files": {
+   "slides.pdf": 3197595,
+   "packet.pdf": 489208,
+   "packet.docx": 247858
+  },
+  "teach": {
+   "teacher.docx": 249112,
+   "teacher.pdf": 459340,
+   "notes.pdf": 1316262,
+   "plan.pdf": 42955
+  }
+ },
  "apwh-6": {
   "slides": 113,
   "lessons": [

@@ -11,6 +11,7 @@
 | Kite Shield | [kite_shield](https://polyhaven.com/a/kite_shield) | Ulan Cabanilla |
 | Magnifying Glass 01 | [magnifying_glass_01](https://polyhaven.com/a/magnifying_glass_01) | Nazar Borodavka |
 | Ship Pinnace | [ship_pinnace](https://polyhaven.com/a/ship_pinnace) | James Ray Cock, Rico Cilliers, Nicolò Zubbini, Yann Kervran |
+| Dutch Ship Medium | [dutch_ship_medium](https://polyhaven.com/a/dutch_ship_medium) | James Ray Cock, Rico Cilliers, Nicolò Zubbini |
 | Antique Ceramic Vase 01 | [antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01) | James Ray Cock |
 | Lion Head | [lion_head](https://polyhaven.com/a/lion_head) | Tina |
 | Marble Bust 01 | [marble_bust_01](https://polyhaven.com/a/marble_bust_01) | Rico Cilliers |
