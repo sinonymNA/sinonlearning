@@ -3,11 +3,13 @@ import { fieldAt, offField, onField, phaseNow, restOf, viewAt, withMove, type Ba
 import { themeOf } from "../look";
 import { mountOf } from "../mount";
 import type { Theme } from "../themes";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from "react";
-import { Player } from "@remotion/player";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type RefObject } from "react";
+import { Player, type PlayerRef } from "@remotion/player";
+import { TubeLive } from "../scenes/TubeLive";
+import { tubeBox } from "../tube";
 import { arrivals, VideoComposition } from "../VideoComposition";
 import { mapProjection } from "../scenes/MapScene";
-import { sceneFrames, sceneStarts, totalFrames, type Layer, type SceneOf } from "../schema";
+import { sceneFrames, sceneStarts, totalFrames, type Layer, type SceneOf, type Storyboard } from "../schema";
 import { sceneAt, withScene } from "../actions";
 import { held, landAt, type Land } from "../lands";
 import { geoPath } from "d3-geo";
@@ -60,6 +62,7 @@ export function Stage() {
   const [net, setNet] = useState<[number, number, number, number] | null>(null); // the box drawn round things to pick them
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const playing = usePlaying(player);
+  const tube = useInTube(player, sb);
   // The large Play is for the first look only: moving through the film, or changing it, puts it away.
   const { fresh, setFresh } = s, [opened] = useState(s.sb);
   useEffect(() => {
@@ -466,20 +469,23 @@ export function Stage() {
         e.preventDefault();
         e.stopPropagation();
         // Onto an empty frame it fills the frame; anywhere else it lands where dropped.
-        const empty = scene.type === "photos" || ((scene.type === "framedClip" || scene.type === "dive" || scene.type === "document") && !scene.mediaUrl);
+        const empty = scene.type === "photos" || ((scene.type === "framedClip" || scene.type === "dive" || scene.type === "document") && !scene.mediaUrl && !(scene.type === "framedClip" && scene.tube));
         if (media) s.placeMedia(JSON.parse(media), empty ? "main" : "layer", at);
         else void s.addFiles([...e.dataTransfer.files], empty ? undefined : at);
       }}
     >
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="relative" style={{ width: `min(100cqw, 100cqh * ${width / height})`, aspectRatio: `${width} / ${height}` }}>
+          <TubeLive.Provider value={playing}>
           <Player
             ref={player} component={VideoComposition} inputProps={inputProps} durationInFrames={frames} fps={fps} compositionWidth={width} compositionHeight={height}
             clickToPlay={false} doubleClickToFullscreen={false} spaceKeyToPlayOrPause={false} initialFrame={Math.min(frames - 1, Math.floor(sceneFrames(sb.scenes[0], fps) * 0.72))}
             errorFallback={({ error }) => <div style={{ padding: 40, color: "#FFB4AE", fontSize: 32 }}>This scene could not be drawn: {error.message}</div>}
             style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", boxShadow: "0 12px 34px rgba(43,33,25,0.22)" }}
           />
+          </TubeLive.Provider>
           <div
+            style={{ clipPath: tube ? holeFor(width, height) : undefined }} // YouTube's player stays uncovered and can be tapped
             ref={overlay} tabIndex={-1} aria-label="Video. Click something on it to edit it." role="group" data-testid="stage"
             className={`absolute inset-0 touch-none outline-none ${s.pinning || s.outline || picking || s.aiming !== null ? "cursor-crosshair" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onDoubleClick={() => layer?.kind === "text" && document.querySelector<HTMLTextAreaElement>("#inspector textarea")?.select()}
@@ -528,6 +534,26 @@ export function Stage() {
       </div>
     </div>
   );
+}
+
+// Is a YouTube clip on screen? Redraws the stage only when that changes.
+function useInTube(player: RefObject<PlayerRef | null>, sb: Storyboard) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    const look = () => { const now = sb.scenes[sceneAt(sb, p.getCurrentFrame()).index]; setOn(now.type === "framedClip" && !!now.tube); };
+    const id = requestAnimationFrame(look);
+    p.addEventListener("frameupdate", look); p.addEventListener("seeked", look);
+    return () => { cancelAnimationFrame(id); p.removeEventListener("frameupdate", look); p.removeEventListener("seeked", look); };
+  }, [player, sb]);
+  return on;
+}
+// Everything but the player's box, as a shape with a hole in it.
+function holeFor(width: number, height: number) {
+  const b = tubeBox(width, height), x = (n: number) => `${n * 100}%`;
+  const [l, t, r, d] = [x(b.x), x(b.y), x(b.x + b.w), x(b.y + b.h)];
+  return `polygon(evenodd, -5% -5%, 105% -5%, 105% 105%, -5% 105%, -5% -5%, ${l} ${t}, ${l} ${d}, ${r} ${d}, ${r} ${t}, ${l} ${t})`;
 }
 
 // While land is picked: what is under the pointer, and how to pick.

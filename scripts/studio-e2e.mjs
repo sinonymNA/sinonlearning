@@ -33,6 +33,30 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium',
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 })
+// YouTube's player is not fetched in a test: this answers like it, and writes
+// down what it was told to do.
+const fakeTube = `
+window.__tube = [];
+window.YT = { Player: function (el, o) {
+  const f = document.createElement('div'); f.dataset.fake = o.videoId; f.style.cssText = 'width:100%;height:100%;background:#0a7'; el.replaceWith(f);
+  let state = -1, at = o.playerVars.start || 0, last = performance.now(), soon;
+  const set = (s) => { state = s; o.events.onStateChange && o.events.onStateChange({ data: s }) };
+  const now = () => { const t = performance.now(); if (state === 1) at += (t - last) / 1000; last = t; return at };
+  const later = (s, ms) => { clearTimeout(soon); soon = setTimeout(() => { now(); set(s) }, ms) };
+  const p = { log: [],
+    playVideo() { this.log.push('play'); later(1, 200) },
+    pauseVideo() { this.log.push('pause'); clearTimeout(soon); now(); set(2) },
+    seekTo(s) { now(); at = s; this.log.push('seek') },
+    cueVideoById(w) { at = w.startSeconds; state = 5; this.log.push('cue') },
+    loadVideoById(w) { at = w.startSeconds; this.log.push('load ' + w.startSeconds + ' ' + w.endSeconds); later(1, 100) },
+    getCurrentTime: now, getDuration: () => 600, getPlayerState: () => state, getVideoData: () => ({ title: 'A test film' }),
+    mute() { this.log.push('mute') }, unMute() { this.log.push('unmute') }, setVolume() {},
+    destroy() { clearTimeout(soon); f.remove(); window.__tube.splice(window.__tube.indexOf(p), 1) } };
+  window.__tube.push(p);
+  setTimeout(() => o.events.onReady({ target: p }), 50);
+  return p;
+} };
+window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();`
 // Any request that leaves this server is recorded: only Remotion's usage ping
 // and a picture search the user asked for may.
 let lastPage = null // for a picture of what went wrong
@@ -47,6 +71,7 @@ async function open(viewport = { width: 1440, height: 900 }, more = {}) {
   await context.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(url).origin, (route) => {
     const u = new URL(route.request().url())
     outside.push({ url: u.href, body: route.request().postData() })
+    if (u.hostname === 'www.youtube.com' && u.pathname === '/iframe_api') return route.fulfill({ contentType: 'text/javascript', body: fakeTube })
     if (u.hostname === 'commons.wikimedia.org')
       return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { query: { pages: {
         1: { pageid: 1, index: 1, title: 'File:Osaka castle.png', imageinfo: [{ url: 'https://upload.wikimedia.org/a.png', thumburl: 'https://upload.wikimedia.org/thumb/a.png/330px-a.png', width: 1000, mime: 'image/png', descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.png', extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: '<a href="x">A Photographer</a>' } } }] },
@@ -118,6 +143,79 @@ async function render(page, name, size = 1) {
 }
 
 const tests = {
+  // A part of a YouTube video: chosen, played with the film, and honest in the file.
+  async youtube() {
+    const { page, errors, close } = await open()
+    await button(page, 'I have a script').click()
+    await page.getByLabel('Your script').fill('# Clip test\n\nWatch this.')
+    await button(page, 'Make my storyboard').click()
+    await page.getByTestId('stage').waitFor()
+    await tool(page, 'Media')
+    await button(page, 'Clip from a YouTube link').click()
+    const dialog = page.getByRole('dialog', { name: 'Clip from YouTube' }), told = () => page.evaluate(() => window.__tube.at(-1).log)
+    await dialog.getByLabel('Video link').fill('https://youtu.be/abcDEF12345?t=62')
+    assert.equal(await dialog.getByLabel('Start').inputValue(), '1:02')
+    await dialog.locator('[data-fake]').waitFor()
+    await page.waitForFunction(() => window.__tube.length === 1)
+    await page.evaluate(() => window.__tube[0].seekTo(70))
+    await button(dialog, 'End where the video is').click()
+    assert.equal(await dialog.getByLabel('End').inputValue(), '1:10')
+    await button(dialog, 'Play my clip').click()
+    assert.ok((await told()).includes('load 62 70'))
+    assert.equal(await dialog.getByLabel('Name on the card').inputValue(), 'A test film')
+    await page.screenshot({ path: join(dir, 'tube-dialog.png') })
+    await button(dialog, 'Add to my film').click()
+    let sb = await board(page)
+    const scene = sb.scenes.find((s) => s.tube)
+    assert.deepEqual([scene.tube, scene.startFromSeconds, scene.durationInSeconds, scene.muted], [{ id: 'abcDEF12345', title: 'A test film' }, 62, 8, false])
+
+    // In the editor the player lies on the card, can be tapped, and goes with the film.
+    await tool(page, 'Media')
+    const player = page.getByTestId('tube')
+    await player.locator('[data-fake]').waitFor()
+    await page.waitForTimeout(600)
+    const box = await player.boundingBox()
+    assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid=tube]'), [box.x + box.width / 2, box.y + box.height / 2]), 'something covers the player')
+    assert.ok(await player.evaluate((e) => !!e.closest('.__remotion-player')), 'it would be lost full screen')
+    await page.evaluate(() => document.activeElement.blur()) // Space on a button presses the button
+    await page.keyboard.press('Home')
+    const lead = sb.scenes.slice(0, sb.scenes.indexOf(scene)).reduce((n, s) => n + s.durationInSeconds, 0)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout((lead + 2.5) * 1000)
+    await page.screenshot({ path: join(dir, 'tube-stage.png') })
+    const playing = await page.evaluate(() => [window.__tube.length, window.__tube[0].getPlayerState(), window.__tube[0].getCurrentTime()])
+    assert.deepEqual(playing.slice(0, 2), [1, 1])
+    assert.ok(playing[2] > 63 && playing[2] < 68, `the clip is at ${playing[2]}`)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(300)
+    assert.equal((await told()).at(-1) === 'play', false)
+    assert.equal(await page.evaluate(() => window.__tube[0].getPlayerState()), 2)
+
+    // A link pasted anywhere opens the same window.
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.setData('text/plain', 'https://www.youtube.com/watch?v=zzzZZZ99999')
+      window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+    })
+    assert.equal(await dialog.getByLabel('Video link').inputValue(), 'https://www.youtube.com/watch?v=zzzZZZ99999')
+    await button(dialog, 'Close').click()
+    await dialog.waitFor({ state: 'hidden' })
+
+    // The saved file holds a card and says so.
+    await button(page, 'Export').click()
+    await page.getByText('Your YouTube clip will not move in the file').waitFor()
+    const { path } = await render(page, 'tube', 1)
+    const video = probe(path).find((s) => s.codec_type === 'video')
+    assert.ok(Number(video.nb_read_packets) > 30 * 8)
+    await page.reload()
+    await page.getByRole('button', { name: 'Open Clip test' }).click()
+    await page.getByTestId('stage').waitFor()
+    assert.equal((await board(page)).scenes.filter((s) => s.tube).length, 1)
+    assert.deepEqual(errors, [])
+    await close()
+    return 'chosen, played with the film, kept, and named in the file'
+  },
+
   async script() {
     const { page, errors, outside, close } = await open()
     await button(page, 'I have a script').click()

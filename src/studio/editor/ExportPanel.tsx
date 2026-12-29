@@ -100,7 +100,8 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
   const text = (s: string, type = "text/plain") => new Blob([s], { type });
   const credits = creditsOf(sb, true), gaps = sb.econ ? sourceGaps(sb) : [];
   const gone = [...new Set(JSON.stringify(sb).match(/media:[\w-]+/g) ?? [])].filter(isMissing).length;
-  const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length;
+  const empty = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl && !(s.type === "framedClip" && s.tube)) || (s.type === "photos" && !s.items.length)).length;
+  const tubes = sb.scenes.filter((s) => s.type === "framedClip" && s.tube).length;
   const short = Math.min(width, height);
   const extra = (icon: ReactNode, name: string, about: string, go: () => void, off = false) => (
     <button type="button" className={tile + " flex items-start gap-2.5 p-3 disabled:cursor-not-allowed disabled:opacity-40"} disabled={rendering || busy || off} onClick={go}>
@@ -155,6 +156,7 @@ export function ExportDialog({ onClose, onNew }: { onClose: () => void; onNew: (
             )}
             {job.state === "failed" && <><p className="text-[#FFB4AE]">The render stopped: {job.note}</p>{scale > 0.5 && <button type="button" className={button + " mt-2"} onClick={() => { setScale(scale > 1 ? 1 : 2 / 3); setJob({ state: "idle" }); }}>Set it to {Math.round(short * (scale > 1 ? 1 : 2 / 3))}p, then render again</button>}</>}
           </div>
+          {tubes > 0 && <p role="note" className="text-[13px]">{tubes === 1 ? "Your YouTube clip will not move in the file: a card with its name, times and link stands in its place." : `Your ${tubes} YouTube clips will not move in the file: a card with each one’s name, times and link stands in its place.`} To show the clips themselves, play the film here full screen.</p>}
           {support?.format?.container === "webm" && <p className="text-[13px]">This browser makes WebM files, not MP4. YouTube takes them; Chrome or Edge on a computer can make an MP4.</p>}
           {support && !support.format && smaller && (
             <div role="alert" className="text-[13px]">

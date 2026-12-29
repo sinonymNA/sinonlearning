@@ -22,6 +22,8 @@ import { isNote } from "../type";
 import { bringIn, dropSearches, linksOf, swapLinks } from "../links";
 import { searchIn } from "../search";
 import type { Snipping } from "./Scissors";
+import type { Tubing } from "./Tube";
+import { tubeId } from "../tube";
 import { addMedia, kindOf, playable, refOf, rescue, saveProject, type MediaItem } from "../media";
 
 type History = { past: Storyboard[]; now: Storyboard; next: Storyboard[]; key: string; at: number };
@@ -86,6 +88,8 @@ type Studio = {
   pickLand: (ids: number[], add: boolean, key?: string) => void;
   stopPicking: () => void;
   snipping: Snipping | null; // the picture under the scissors
+  tubing: Tubing | null; // a YouTube clip being chosen
+  setTubing: (t: Tubing | null) => void;
   setSnipping: (s: Snipping | null) => void;
   pop: () => void;
   hunt: { words: string } | null; // what to look for in the free pictures
@@ -160,6 +164,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
   const [sketch, setSketch] = useState<Sketched | null>(null);
   const [landing, setPickedLand] = useState<Picking | null>(null);
   const [snipping, setSnipping] = useState<Snipping | null>(null);
+  const [tubing, setTubing] = useState<Tubing | null>(null);
   const [hunt, setHunt] = useState<{ words: string } | null>(null);
   const player = useRef<PlayerRef>(null);
   const freshest = useRef<{ of: Storyboard; now: Storyboard }>({ of: first, now: first });
@@ -292,14 +297,14 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       const main = hasMain(scene);
       if (scene.type === "photos" && !as?.match(/layer|scene/)) return addPhotos([m]);
       // Scenes that are waiting for a picture take it; on the others it is added on top.
-      const waiting = main && !playable(scene.mediaUrl) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "document" || scene.type === "quote" || scene.type === "battle" || scene.backdrop === "picture");
+      const waiting = main && !playable(scene.mediaUrl) && !(scene.type === "framedClip" && scene.tube) && (scene.type === "framedClip" || scene.type === "dive" || scene.type === "document" || scene.type === "quote" || scene.type === "battle" || scene.backdrop === "picture");
       const kind = as ?? (waiting && !at ? "main" : "layer");
       const source = { mediaUrl: m.url, mediaType: m.type, mediaName: m.name };
       if (kind === "main" && main) {
         // A dive needs time to get in, and then for the clip itself.
         const long = scene.type === "dive" && m.type === "video" && m.seconds ? { durationInSeconds: Math.min(120, Math.max(scene.durationInSeconds, Math.round(diveTimes(scene).clear + Math.min(m.seconds, 10)))) } : {};
         const more = scene.type === "document" ? { aspect: Math.min(5, Math.max(0.2, m.aspect ?? 0.77)), ...(isNote(scene.caption) ? { caption: "" } : {}), ...(m.credit && !scene.sourceLabel ? { sourceLabel: m.credit } : {}) } : scene.type === "framedClip" || scene.type === "dive" ? { startFromSeconds: 0, ...(scene.type === "framedClip" ? { aspect: m.aspect } : {}), ...(isNote(scene.caption) ? { caption: "" } : {}), ...long, ...(m.credit ? { sourceLabel: m.credit } : {}) } : scene.type === "title" || scene.type === "canvas" ? { backdrop: "picture" } : {};
-        return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more }) as Scene), scene.id);
+        return apply(withScene(sb, scene.id, (s) => ({ ...s, ...source, ...more, ...(s.type === "framedClip" ? { tube: undefined } : {}) }) as Scene), scene.id);
       }
       if (kind === "scene") {
         const seconds = m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds * 2) / 2)) : 5;
@@ -337,6 +342,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
         addScenes(seen.map((m) => blankScene("framedClip", { mediaUrl: refOf(m), aspect: m.aspect, mediaType: m.type, mediaName: m.name, durationInSeconds: m.type === "video" && m.seconds ? Math.min(12, Math.max(2, Math.round(m.seconds))) : 4 })));
     };
     const addLink: Studio["addLink"] = async (link) => {
+      if (tubeId(link)) return setTubing({ link }); // a video is not copied: its times are chosen
       setFetching((n) => n + 1);
       try {
         const got = await bringIn(link);
@@ -426,7 +432,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       setEcon: (f, key) => update((x) => withEcon(x, f), key ? "econ" + key : ""),
       nudge: (dx, dy) => { if (isEcon(scene)) { const t = secondsIn(), tall = sb.meta.height > sb.meta.width; update((x) => chosen.reduce((y, tid) => withObject(y, scene.id, tid, (o) => { if (o.locked) return o; const at = whereNow(sb, scene, o, t); return placed(o, t, tall, { x: at.x + dx, y: at.y + dy }); }), x), "nudge"); } },
       go: (next, sid, ids = [], seconds) => { apply(next, sid, null, seconds); setThings(ids); },
-      sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, outline, setOutline, snipping, setSnipping, peek,
+      sb, scene, layer, player, notice, pinning, setPinning, aiming, setAiming, outline, setOutline, snipping, setSnipping, tubing, setTubing, peek,
       closeOutline: (asDrawn) => {
         setOutline(null);
         setSketch(null);
@@ -555,7 +561,7 @@ export function StudioProvider({ id, first, hello, waiting = false, children }: 
       },
       reorder: (sid, to) => apply(moveScene(sb, sid, to), sid),
     };
-  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching, checking, picked]);
+  }, [sb, scene, layer, loop, guides, clean, notice, pinning, aiming, outline, sketch, unit, things, fresh, landing, snipping, tubing, hunt, savedAs, h.past.length, h.next.length, say, bringLinks, fetching, checking, picked]);
   useEffect(() => {
     here.current = value;
   });

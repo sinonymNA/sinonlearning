@@ -1,12 +1,14 @@
 // Clips and pictures as evidence: a taped print, torn paper, a polaroid, a
 // newspaper, an old television, or the whole screen.
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { FramedClipScene as FramedClipData } from "../schema";
 import { playable } from "../media";
+import { TubeLive, TubePlayer } from "./TubeLive";
 import { isNote, spoken, wanted } from "../type";
+import { clockOf, tubeBox, watchUrl } from "../tube";
 import { clipFrame, sweeps } from "../upright";
-import { displayType, fill, lift, MapBackdrop, MovingType, Paper, Picture, progress, Strip, Tape, torn, usePop, usePortrait, useShape, useStyle } from "./shared";
+import { displayType, fill, lift, Lines, MapBackdrop, MovingType, Paper, Picture, progress, Strip, Tape, torn, usePop, usePortrait, useShape, useStyle } from "./shared";
 
 function Media({ scene }: { scene: FramedClipData }) {
   const { length } = useStyle();
@@ -123,6 +125,33 @@ function Newspaper({ w, h, children }: FrameProps) {
   );
 }
 
+// A YouTube clip cannot be copied into a video, so the picture names it: which
+// video, which part and where to watch. In the editor, YouTube's own player lies
+// over the dark box and plays that part (editor/Tube.tsx).
+function TubeCard({ scene }: { scene: FramedClipData }) {
+  const { f, length } = useStyle();
+  const { fps, width, height } = useVideoConfig();
+  const frame = useCurrentFrame(), live = useContext(TubeLive);
+  const b = tubeBox(width, height), x = b.x * width, y = b.y * height, w = b.w * width, h = b.h * height, from = scene.startFromSeconds;
+  const under = [spoken(scene.caption), spoken(scene.sourceLabel)].filter(Boolean);
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#0B0A08", color: "#FFFFFF", fontFamily: f.text }}>
+      <div style={{ position: "absolute", left: x, top: y, width: w, height: h, backgroundColor: "#1C1B1F", borderRadius: 18, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: h > 500 ? 30 : 12 }}>
+        <svg width={150} height={106} viewBox="0 0 150 106"><rect width={150} height={106} rx={30} fill="#FFFFFF" fillOpacity={0.16} /><path d="M60 30L102 53L60 76Z" fill="#FFFFFF" /></svg>
+        <Lines text={scene.tube!.title || "A clip from YouTube"} w={w * 0.86} h={h * 0.3} max={64} style={{ textAlign: "center", fontWeight: 800 }} />
+        <div style={{ fontSize: 36, fontWeight: 600, opacity: 0.85 }}>{clockOf(from)} to {clockOf(from + length / fps)}</div>
+        <div style={{ fontSize: 32, opacity: 0.65 }}>{watchUrl(scene.tube!.id, from).replace("https://", "")}</div>
+        {live !== null && <TubePlayer id={scene.tube!.id} at={from + Math.min(frame, length) / fps} over={frame >= length - 1} muted={scene.muted} volume={scene.volume} />}
+      </div>
+      {under.length > 0 && (
+        <div style={{ position: "absolute", left: x, top: y + h + 22 }}>
+          <Lines text={under.join("  ·  ")} w={w} h={64} max={36} style={{ textAlign: "center", fontWeight: 600 }} />
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+}
+
 export function FramedClipScene({ scene }: { scene: FramedClipData }) {
   const { t, f, length } = useStyle();
   const frame = useCurrentFrame();
@@ -141,6 +170,7 @@ export function FramedClipScene({ scene }: { scene: FramedClipData }) {
       {says}
     </Strip>
   );
+  if (scene.tube) return <TubeCard scene={scene} />;
   if (style === "fullBleed") {
     return (
       <AbsoluteFill style={{ backgroundColor: "#0B0A08", overflow: "hidden" }}>

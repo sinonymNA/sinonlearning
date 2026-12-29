@@ -24,6 +24,8 @@ import { ExportDialog } from "./ExportPanel";
 import { Pictures } from "./Pictures";
 import { Home } from "./Home";
 import { Scissors } from "./Scissors";
+import { Tube } from "./Tube";
+import { tubeId } from "../tube";
 import { Commands, CommandsButton } from "./Commands";
 import { NarratorDesk, readScenes } from "./Narrator";
 import { openNarrator } from "./reading";
@@ -237,7 +239,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
       e.preventDefault();
       if (files.length) void live.current.addFiles(files);
       else {
-        live.current.say("Fetching that picture…");
+        if (!tubeId(link)) live.current.say("Fetching that picture…");
         void live.current.addLink(link);
       }
     };
@@ -382,6 +384,7 @@ function Editor({ id, onHome, onNew, onStep, voice }: { id: string; onHome: () =
       )}
       {dropping && <div className="pointer-events-none fixed inset-0 z-30 flex items-start justify-center border-4 border-dashed border-[var(--act)] pt-20"><span className={button + " !border-[var(--act)] !text-base shadow-xl"}>Drop to add it to your episode</span></div>}
       {s.snipping && (s.snipping.url ? <Scissors of={s.snipping} /> : <Maker />)}
+      {s.tubing && <Tube of={s.tubing} />}
       {helping && <Keys onClose={() => setHelping(false)} />}
       {s.clean && <button type="button" className={button + " fixed right-3 top-3 z-40 shadow-lg"} onClick={() => s.setClean(false)}><X size={14} /> Back to editing</button>}
       {asking && <Commands outside={outside} onClose={() => setAsking(false)} />}

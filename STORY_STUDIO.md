@@ -379,6 +379,28 @@ They live in the scene they start in (`strips.ts`), so they follow it when it is
 - A picture link is fetched from the site it points to (Wikimedia links through the Commons API), without cookies or a referrer.
 - Free picture search sends the search words, and nothing else, from the browser to Wikimedia Commons. Only public domain, CC0, CC BY and CC BY-SA results are listed, and the credit is stored with the picture. CC BY-SA work asks for the same licence on adaptations.
 
+## Clips from YouTube
+
+Paste a YouTube link anywhere (or Media, "Clip from a YouTube link"), mark where
+the clip starts and ends, and it becomes a clip scene whose length is the clip's.
+Nothing is downloaded or copied: YouTube's terms do not allow it. The storyboard
+keeps the video's id, a name and the start (`tube` on a `framedClip` scene), and
+YouTube's own player plays that part (`scenes/TubeLive.tsx`, loaded from
+`youtube.com/iframe_api` only when a clip is on screen; the player is on
+`youtube-nocookie.com`). It follows the film in the editor, including full screen.
+
+- A downloaded file, a poster, a thumbnail and the publishing screen show a card
+  with the name, the times and the link. The export and publish screens say so.
+- `TubeLive` is only provided by the editor's player, so the exporter can never
+  draw the real one.
+- Never cover the player, hide it or play only its sound.
+- YouTube sees what is watched and may show an advert first; the dialog says so.
+- Owners can forbid playing elsewhere, and schools often block YouTube; both are
+  said in words.
+
+Tests: `studioTube.test.mjs`, and the `youtube` part of `scripts/studio-e2e.mjs`
+(a stand-in answers for YouTube there, so try a real video by hand after a change).
+
 ## Remotion licence and usage ping
 
 - Remotion is free for individuals, non-profits and companies of up to three people. Larger companies need a paid licence: https://www.remotion.dev/license. The owner has to decide which applies.

@@ -42,7 +42,7 @@ function pictures(s: Scene): { url: string; name: string; credit: string }[] {
   ];
   return all.filter((p) => p.url).map((p) => ({ url: p.url, name: (cutoutOf(p.url)?.name ?? p.name ?? "").replace(/\.\w{2,5}$/, ""), credit: p.credit || (creditOf(p.url) ?? "") }));
 }
-const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" || s.type === "econ" && s.dates.some((d) => d.over >= 2); // a clip supplies its own change, and so do passing years
+const moving = (s: Scene) => (s.type === "framedClip" || s.type === "dive") && s.mediaType === "video" || s.type === "framedClip" && !!s.tube || s.type === "econ" && s.dates.some((d) => d.over >= 2); // a clip supplies its own change, and so do passing years
 
 export function notesFor(sb: Storyboard): Note[] {
   const { meta, scenes } = sb;
@@ -70,7 +70,7 @@ export function notesFor(sb: Storyboard): Note[] {
     if (told) add(s, "Flow", `This stops and starts: “${told}” Join it into one sentence and read it aloud.`);
     if (s.type === "econ") for (const n of econNotes(sb, s)) add(s, n.kind, n.text);
     if (s.type !== "econ" && s.type !== "play" && i > 1 && scenes[i - 1].type === s.type && scenes[i - 2].type === s.type && scenes[i - 3]?.type !== s.type) add(s, "Variety", `Three ${named[s.type]} in a row. Change what the eye is looking at.`);
-    if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
+    if ((s.type === "framedClip" || s.type === "dive" || s.type === "document") && !s.mediaUrl && !(s.type === "framedClip" && s.tube) && !s.layers.some((l) => l.kind === "image")) add(s, "Missing", todoIn(s.caption) ? `Find: ${wanted(s.caption)}` : s.type === "dive" ? "The screen is waiting for a clip." : s.type === "document" ? "This scene is waiting for a picture of the document." : "This scene is waiting for a picture or clip.");
     if (s.type === "play") for (const n of playNotes(s)) add(s, n.kind, n.text);
     if (s.type === "tabletop") for (const n of tableNotes(s, storyAt(sb, i).year)) add(s, n.kind, n.text);
     if (s.type === "photos" && !s.items.length) add(s, "Missing", "This photo scene has no pictures yet.");

@@ -71,9 +71,11 @@ export function tagsOf(text: string): string[] {
 
 export type Snag = { text: string; stop?: boolean }; // `stop`: it cannot go out like this
 export function snagsOf(sb: Storyboard, post: Post, to: PlaceId[]): Snag[] {
-  const said = sb.scenes.filter((s) => s.narrationText.trim()), silent = said.filter((s) => !s.voiceUrl).length, bare = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl) || (s.type === "photos" && !s.items.length)).length, short = theShort(sb), long = Math.round(seconds(short));
+  const said = sb.scenes.filter((s) => s.narrationText.trim()), silent = said.filter((s) => !s.voiceUrl).length, bare = sb.scenes.filter((s) => ((s.type === "framedClip" || s.type === "dive") && !s.mediaUrl && !(s.type === "framedClip" && s.tube)) || (s.type === "photos" && !s.items.length)).length, short = theShort(sb), long = Math.round(seconds(short));
   const list: Snag[] = [];
   if (!post.title.trim()) list.push({ text: "It needs a title.", stop: true });
+  const tubes = sb.scenes.filter((s) => s.type === "framedClip" && s.tube).length;
+  if (tubes) list.push({ text: `${tubes} YouTube ${tubes === 1 ? "clip shows" : "clips show"} only as a card with a link: the moving video is not in the file.` });
   if (silent && !sb.meta.voiceoverUrl) list.push({ text: silent === said.length ? "Nobody is talking in it yet." : `${silent} ${silent === 1 ? "scene has" : "scenes have"} words but no voice.` });
   if (bare) list.push({ text: `${bare} ${bare === 1 ? "scene is" : "scenes are"} still waiting for a picture or clip.` });
   for (const id of to) if (places[id].cut === "short" && long > places[id].most) list.push({ text: `The tall cut is ${long} seconds. ${places[id].name} takes ${places[id].most} at most.`, stop: true });

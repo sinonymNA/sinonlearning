@@ -1,7 +1,8 @@
 // The inspector: every setting of the selected scene or layer.
+import { clockOf, watchUrl } from "../tube";
 import { EconSceneForm } from "./econ/SceneForm";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Copy, Crosshair, Film, Highlighter, ImagePlus, MapPin, PenLine, Play, Plus, Route as RouteIcon, Scissors, Search, Sparkles, SquareScissors, Trash2, Upload } from "lucide-react";
 import { effects, halos, transitions, looks, versusLayouts, type Effect, type Layer, type LayerOf, type Pin, type Route, type Scene, type SceneOf } from "../schema";
 import { loadPlaces, worldNow } from "../geo";
 import { placesLearned, searchPlaces, type CountryInfo } from "../places";
@@ -90,7 +91,7 @@ function Missing({ url, name }: { url: string; name?: string }) {
 // The picture or clip a scene is built around.
 export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string }> }) {
   const { addMain, setScene } = useMain();
-  const { setSnipping, player, find } = useStudio();
+  const { setSnipping, player, find, setTubing } = useStudio();
   const ask = "caption" in scene && isNote(scene.caption) ? wanted(scene.caption) : "";
   const has = !!scene.mediaUrl;
   const src = playable(scene.mediaUrl);
@@ -113,6 +114,7 @@ export function MainMedia({ scene }: { scene: Extract<Scene, { mediaUrl: string 
       </div>
       <Missing url={scene.mediaUrl} name={scene.mediaName} />
       {!has && <button type="button" className={button} onClick={() => find(ask)}><Search size={14} /> {ask ? `Find ${ask.length > 26 ? ask.slice(0, 25).trim() + "…" : ask}` : "Find a free picture"}</button>}
+      {!has && scene.type === "framedClip" && <button type="button" className={button} onClick={() => setTubing({ sceneId: scene.id })}><Film size={14} /> Use part of a YouTube video</button>}
       {!has && <p className={note}>{ask ? "This note is for you. It is never shown in the video." : "Or drop a file on the video, or paste a picture."}</p>}
     </div>
   );
@@ -264,12 +266,28 @@ function Crop({ value, onChange }: { value: { cropX: number; cropY: number; crop
   );
 }
 
+function TubeFields({ scene }: { scene: SceneOf<"framedClip"> }) {
+  const { setScene: set, setTubing } = useStudio();
+  const tube = scene.tube!;
+  return (
+    <Section title="YouTube clip">
+      <p className={note}>{clockOf(scene.startFromSeconds)} to {clockOf(scene.startFromSeconds + scene.durationInSeconds)} of <a className="underline" href={watchUrl(tube.id, scene.startFromSeconds)} target="_blank" rel="noreferrer">this video</a>. The scene&apos;s length is the clip&apos;s length.</p>
+      <button type="button" className={button} onClick={() => setTubing({ sceneId: scene.id })}>Choose the times again</button>
+      <TextField label="Name on the card" value={tube.title} onChange={(title) => set({ tube: { ...tube, title: title.slice(0, 200) } })} />
+      <CheckField label="Mute the clip" checked={scene.muted} onChange={(muted) => set({ muted })} />
+      {!scene.muted && <SliderField label="Clip volume" min={0} max={1} step={0.05} value={scene.volume} show={percent} onChange={(volume) => set({ volume })} />}
+      <button type="button" className="min-h-10 cursor-pointer text-xs font-semibold text-[var(--act-ink)] underline lg:min-h-0" onClick={() => set({ tube: undefined, startFromSeconds: 0 })}>Remove the clip</button>
+      <p className={note}>It plays here and full screen. A downloaded video file shows a card with the link instead.</p>
+    </Section>
+  );
+}
+
 function ClipForm({ scene }: { scene: SceneOf<"framedClip"> }) {
   const { setScene: set } = useStudio();
   const video = scene.mediaType === "video";
   return (
     <>
-      <Section title="Clip or picture">
+      {scene.tube ? <TubeFields scene={scene} /> : <><Section title="Clip or picture">
         <MainMedia scene={scene} />
         <ChoiceField label="Frame" value={scene.frameStyle} options={[["evidenceCard", "Taped print"], ["torn", "Torn paper"], ["fullBleed", "Full screen"], ["polaroid", "Polaroid"], ["newspaper", "Newspaper"], ["vintageTV", "Old TV"]]} onChange={(frameStyle) => set({ frameStyle })} />
         <ChoiceField label="Movement" value={scene.move} options={[["in", "Push in"], ["out", "Pull out"], ["left", "Pan left"], ["right", "Pan right"], ["still", "Still"]]} onChange={(move) => set({ move })} />
@@ -284,12 +302,13 @@ function ClipForm({ scene }: { scene: SceneOf<"framedClip"> }) {
           {!scene.muted && <SliderField label="Clip volume" min={0} max={1} step={0.05} value={scene.volume} show={percent} onChange={(volume) => set({ volume })} />}
         </Section>
       )}
+      </>}
       <Section title="Words">
         <TextField label="Caption" value={scene.caption} onChange={(caption) => set({ caption })} />
         <TextField label="Source" value={scene.sourceLabel} placeholder="Archive, year, licence" onChange={(sourceLabel) => set({ sourceLabel })} />
         <TextField label="Pull quote" rows={2} value={scene.highlightQuote ?? ""} placeholder="*Star* words to highlight them" onChange={(v) => set({ highlightQuote: opt(v) })} />
       </Section>
-      <Section title="Crop" open={false}><Crop value={scene} onChange={set} /></Section>
+      {!scene.tube && <Section title="Crop" open={false}><Crop value={scene} onChange={set} /></Section>}
     </>
   );
 }

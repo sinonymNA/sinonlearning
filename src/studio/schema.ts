@@ -264,6 +264,8 @@ export const framedClipSceneSchema = z.object({
   sourceLabel: z.string().default(""),
   caption: z.string().default(""),
   highlightQuote: z.string().optional(),
+  // A part of a YouTube video, from startFromSeconds for the scene's length. Only its id is kept (tube.ts).
+  tube: z.object({ id: z.string().regex(/^[\w-]{11}$/), title: z.string().max(200).default("") }).optional(),
 });
 
 export const dataCalloutSceneSchema = z.object({
