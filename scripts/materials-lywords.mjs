@@ -132,32 +132,37 @@ function footer() {
 
 export const art = () => header() + change() + gauge() + dominoes() + venn() + faces() + scale() + footer();
 
-async function main(out) {
+/**
+ * Draws a 1800x2400 poster as one letter page, four sheets to tape together and 18x24, and names words that touch,
+ * run off the page or are wider than their data-max. Files are <name>.pdf, <name>-tape.pdf and <name>-18x24.pdf.
+ */
+export async function printPoster(drawn, name, title, out) {
   const { chromium } = createRequire(import.meta.url)("playwright"), exe = "/opt/pw-browsers/chromium";
   const b = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {}), font = (w) => `@font-face{font-family:P;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, `public/fonts/materials/national-park-latin-${w}-normal.woff2`)).toString("base64")})}`;
-  const drawn = art(), svg = (view, w, h, inner = drawn) => `<svg viewBox="${view}" style="display:block;width:${w};height:${h};font-family:P">${inner}</svg>`;
-  const make = async (name, width, height, sheets) => {
+  const svg = (view, w, h) => `<svg viewBox="${view}" style="display:block;width:${w};height:${h};font-family:P">${drawn}</svg>`;
+  const make = async (file, width, height, sheets) => {
     const g = await b.newPage();
-    await g.setContent(`<!doctype html><html lang="en"><title>-ly words for AP World writing</title><style>${[400, 500, 700, 800].map(font).join("")}@page{size:${width}in ${height}in;margin:0}html,body{margin:0;background:#fff}div{width:${width}in;height:${height}in;display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>${sheets.map((s) => `<div>${s}</div>`).join("")}`);
+    await g.setContent(`<!doctype html><html lang="en"><title>${title}</title><style>${[400, 500, 700, 800].map(font).join("")}@page{size:${width}in ${height}in;margin:0}html,body{margin:0;background:#fff}div{width:${width}in;height:${height}in;display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>${sheets.map((s) => `<div>${s}</div>`).join("")}`);
     await g.evaluate(() => document.fonts.ready);
-    await g.pdf({ path: path.join(out, name), preferCSSPageSize: true, printBackground: true });
+    await g.pdf({ path: path.join(out, file), preferCSSPageSize: true, printBackground: true });
     return g;
   };
   fs.mkdirSync(out, { recursive: true });
-  const g = await make("ly-words-18x24.pdf", 18, 24, [svg("0 0 1800 2400", "17.4in", "23.2in")]);
+  const g = await make(`${name}-18x24.pdf`, 18, 24, [svg("0 0 1800 2400", "17.4in", "23.2in")]);
   const wrong = await g.evaluate(() => {
-    const boxes = [...document.querySelectorAll("text")].map((t) => { const r = t.getBBox(); return { t: t.textContent, x: r.x, y: r.y + r.height * 0.18, w: r.width, h: r.height * 0.64 }; }), bad = [];
+    const boxes = [...document.querySelectorAll("text")].map((t) => { const r = t.getBBox(); return { t: t.textContent, max: +t.dataset.max || 0, x: r.x, y: r.y + r.height * 0.18, w: r.width, h: r.height * 0.64 }; }), bad = [];
     boxes.forEach((a, i) => {
       if (a.x < 40 || a.x + a.w > 1762 || a.y < 0 || a.y + a.h > 2400) bad.push(`off the page: ${a.t}`);
+      if (a.max && a.w > a.max) bad.push(`too wide (${Math.round(a.w)} of ${a.max}): ${a.t}`);
       for (const c of boxes.slice(i + 1)) if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) bad.push(`touching: ${a.t} / ${c.t}`);
     });
     return bad;
   });
   await g.close();
-  await (await make("ly-words.pdf", 8.5, 11, [svg("0 0 1800 2400", "7.9in", "10.533in")])).close();
+  await (await make(`${name}.pdf`, 8.5, 11, [svg("0 0 1800 2400", "7.9in", "10.533in")])).close();
   // four letter sheets: each is a quarter, to trim and tape into a poster about 16 by 21 inches
-  await (await make("ly-words-tape.pdf", 8.5, 11, [[0, 0], [900, 0], [0, 1200], [900, 1200]].map(([x, y]) => svg(`${x} ${y} 900 1200`, "7.875in", "10.5in")))).close();
+  await (await make(`${name}-tape.pdf`, 8.5, 11, [[0, 0], [900, 0], [0, 1200], [900, 1200]].map(([x, y]) => svg(`${x} ${y} 900 1200`, "7.875in", "10.5in")))).close();
   await b.close();
-  console.log(wrong.length ? wrong.join("\n") : "no words touch or run off");
+  console.log(wrong.length ? `${name}:\n${wrong.join("\n")}` : `${name}: no words touch or run off`);
 }
-if (process.argv[1] === import.meta.filename) await main(process.argv[2] ?? "/tmp/lywords");
+if (process.argv[1] === import.meta.filename) await printPoster(art(), "ly-words", "-ly words for AP World writing", process.argv[2] ?? "/tmp/lywords");
