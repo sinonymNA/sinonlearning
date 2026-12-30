@@ -634,7 +634,7 @@
   "deck": true
  },
  "apwh-5": {
-  "slides": 152,
+  "slides": 153,
   "lessons": [
    {
     "title": "5.1 Says Who?",
@@ -666,30 +666,30 @@
    },
    {
     "title": "5.7 A Machine in Every House",
-    "page": 101
+    "page": 102
    },
    {
     "title": "5.8 What Would You Do About It?",
-    "page": 114
+    "page": 115
    },
    {
     "title": "5.9 Was It Worth It?",
-    "page": 128
+    "page": 129
    },
    {
     "title": "5.10 The Glass Palace",
-    "page": 141
+    "page": 142
    }
   ],
   "files": {
-   "slides.pdf": 11056617,
-   "packet.pdf": 1762421,
-   "packet.docx": 1515681
+   "slides.pdf": 11044320,
+   "packet.pdf": 1762425,
+   "packet.docx": 1515680
   },
   "teach": {
-   "teacher.docx": 1522581,
-   "teacher.pdf": 1770580,
-   "notes.pdf": 3566526,
+   "teacher.docx": 1522584,
+   "teacher.pdf": 1770582,
+   "notes.pdf": 3536814,
    "plan.pdf": 46324
   },
   "deck": true
