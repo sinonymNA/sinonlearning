@@ -103,17 +103,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 4951240,
-   "packet.pdf": 1304107,
-   "packet.docx": 1247627,
+   "slides.pdf": 5071640,
+   "packet.pdf": 1304182,
+   "packet.docx": 1247675,
    "extra.pdf": 195959,
    "extra.docx": 101823
   },
   "teach": {
-   "teacher.docx": 1376421,
-   "teacher.pdf": 1606602,
-   "notes.pdf": 2324904,
-   "answers.pdf": 4970420
+   "teacher.docx": 1376460,
+   "teacher.pdf": 1606673,
+   "notes.pdf": 2325006,
+   "answers.pdf": 5090891
   },
   "deck": true
  },
@@ -162,17 +162,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 5378127,
+   "slides.pdf": 5669573,
    "packet.pdf": 1072515,
    "packet.docx": 1064464,
-   "extra.pdf": 405971,
-   "extra.docx": 189917
+   "extra.pdf": 406011,
+   "extra.docx": 189933
   },
   "teach": {
-   "teacher.docx": 1299700,
-   "teacher.pdf": 1618939,
-   "notes.pdf": 2309124,
-   "answers.pdf": 5393630
+   "teacher.docx": 1299722,
+   "teacher.pdf": 1618960,
+   "notes.pdf": 2304052,
+   "answers.pdf": 5685027
   },
   "deck": true
  },
@@ -221,17 +221,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 5392413,
+   "slides.pdf": 5586934,
    "packet.pdf": 1485024,
    "packet.docx": 1819481,
-   "extra.pdf": 931567,
-   "extra.docx": 790544
+   "extra.pdf": 931571,
+   "extra.docx": 790551
   },
   "teach": {
-   "teacher.docx": 2576917,
-   "teacher.pdf": 2480854,
-   "notes.pdf": 2217223,
-   "answers.pdf": 5408228
+   "teacher.docx": 2576923,
+   "teacher.pdf": 2480860,
+   "notes.pdf": 2210567,
+   "answers.pdf": 5602327
   },
   "deck": true
  },
@@ -280,17 +280,17 @@
    }
   ],
   "files": {
-   "slides.pdf": 6145417,
-   "packet.pdf": 854681,
-   "packet.docx": 819424,
+   "slides.pdf": 6744089,
+   "packet.pdf": 854783,
+   "packet.docx": 819483,
    "extra.pdf": 880734,
    "extra.docx": 924480
   },
   "teach": {
-   "teacher.docx": 1670834,
-   "teacher.pdf": 1745070,
-   "notes.pdf": 2365907,
-   "answers.pdf": 6161173
+   "teacher.docx": 1670932,
+   "teacher.pdf": 1745168,
+   "notes.pdf": 2362804,
+   "answers.pdf": 6760029
   },
   "deck": true
  },
@@ -339,7 +339,7 @@
    }
   ],
   "files": {
-   "slides.pdf": 7025544,
+   "slides.pdf": 7450690,
    "packet.pdf": 2063544,
    "packet.docx": 1616080,
    "extra.pdf": 588317,
@@ -348,8 +348,8 @@
   "teach": {
    "teacher.docx": 2109949,
    "teacher.pdf": 3133925,
-   "notes.pdf": 2223020,
-   "answers.pdf": 6968224
+   "notes.pdf": 2218413,
+   "answers.pdf": 7393585
   },
   "deck": true
  },
@@ -398,7 +398,7 @@
    }
   ],
   "files": {
-   "slides.pdf": 5895981,
+   "slides.pdf": 6392563,
    "packet.pdf": 1829000,
    "packet.docx": 1675467,
    "extra.pdf": 287741,
@@ -407,8 +407,8 @@
   "teach": {
    "teacher.docx": 1830509,
    "teacher.pdf": 2251354,
-   "notes.pdf": 2253253,
-   "answers.pdf": 5910472
+   "notes.pdf": 2246252,
+   "answers.pdf": 6407035
   },
   "deck": true
  },
