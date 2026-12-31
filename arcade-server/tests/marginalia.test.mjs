@@ -37,3 +37,11 @@ test("a book leaves as Word, EPUB and text with every note in place", async () =
   const t = X.writeText(m); assert.match(t, /more\.\[1\]/); assert.match(t, /BIBLIOGRAPHY/); assert.equal(X.fileName("Why? The “Arc”"), "Why_The_Arc");
 });
 test("old versions thin out and the newest stays", () => { const v = Array.from({ length: 120 }, (_, i) => ({ id: `v${i}`, kind: "version", at: T + i * 3600e3, essay: "a", why: "", words: i, docs: [] })), gone = M.thin(v); assert.ok(v.length - gone.length <= M.LIMITS.versions); assert.ok(!gone.includes("v119")); });
+
+test("dictation is put right without a word being added", async () => {
+  const D = await import("../../lib/marginalia/dictation.ts"), N = D.NOTE, put = (a, b) => [...D.mends(a, b)].reverse().reduce((s, m) => s.slice(0, m.from) + m.text + s.slice(m.to), a);
+  for (const [a, b] of [["the men was tired", "The men were tired."], [`it ended${N} on a sunday`, `It ended${N} on a Sunday.`], ["um so we we left", "So we left"], ["they left", "They left, and"], ["we saw it um", "We saw it"], ["a b", "a b"]]) { assert.equal(put(a, b), b); assert.ok(D.mends(a, b).every((m) => m.old.trim() && m.text.trim())); }
+  assert.deepEqual(D.mends("don't go", "don’t go"), []); assert.ok(D.fair("the men was tired and they pulled there boats up", "The men were tired, and they pulled their boats up.")); assert.ok(!D.fair("the men was tired", "The men were tired, for the long night had worn them down to nothing.")); assert.ok(!D.fair(`it ended${N} there`, "It ended there.")); assert.ok(!D.fair("one two three four five six seven eight nine ten eleven twelve", "One two."));
+  assert.equal(D.tidy("um i dont know what they could of done on sunday , i was was seven. it hurt"), "I don’t know what they could have done on Sunday, I was seven. It hurt."); assert.equal(D.tidy("He met Dr. smith at 9 a.m. today."), "He met Dr. smith at 9 a.m. today."); assert.equal(D.tidy(`It ended${N}`), `It ended${N}`); assert.equal(D.tidy("Two, i.e. this one."), "Two, i.e. this one.");
+  assert.equal(D.fromAnswer(D.toAsk(`a${N} b${N}`)), `a${N} b${N}`); assert.equal(D.fromAnswer("a[[2]] b[[1]]"), ""); assert.deepEqual(D.settle(["they was here all day"], null), { text: ["They was here all day."], plain: 1 }); assert.equal(D.settle(["a b", "c d"], ["a b"]).plain, 2);
+});

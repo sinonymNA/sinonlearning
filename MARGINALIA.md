@@ -19,7 +19,10 @@ A study for writing essays: a question becomes an essay, essays become a book. T
 - Colours only through the variables in `marginalia.css`; the pictures always carry light words. The desk stays still while somebody writes.
 - Never put anybody's essays, names or sources in this public repository.
 
+- **Fix dictation** (`dictation.ts`, `api/marginalia/dictation`): only misheard words, marks and grammar may change. The writer presses it; only the paragraphs that came in since last time are sent (with the question and up to 900 characters before them). `fair` refuses an answer that adds, cuts or touches a note, and the fixed rules (`tidy`) take its place; Human Authorship Mode and signed-out writers get only those rules. Every change is marked, listed and can go back; a version is kept first. 150 a day each, 600 for the site.
+- The bar carries the section's progress. On touch screens the desk is a fixed box sized to `visualViewport` and only `.mg-sheet` scrolls, so an iPhone keyboard can't shove the page past its end.
+
 ## Checks
 - `node --test arcade-server/tests/marginalia.test.mjs`
-- `node scripts/marginalia-e2e.mjs <url> <outDir> [write,looks,rooms,editor,account]` against `MARGINALIA_FETCH_LOCAL=1 DATABASE_URL=... npx next dev` (the local flag is ignored in production).
+- `node scripts/marginalia-e2e.mjs <url> <outDir> [write,looks,rooms,editor,dictation,account]` against `MARGINALIA_FETCH_LOCAL=1 DATABASE_URL=... npx next dev` (the local flag is ignored in production).
 - The AI editor needs `ANTHROPIC_API_KEY`. It has been checked against a stand-in server, not the real model.
