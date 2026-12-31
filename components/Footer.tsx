@@ -19,6 +19,7 @@ const columns = [
       { label: "Reel — Explainer Videos", href: "/reel" },
       { label: "Dash — Classroom Display", href: "/dash" },
       { label: "Out Loud — Write a Book by Talking", href: "/outloud" },
+      { label: "Marginalia — A Study for Writing Essays", href: "/marginalia" },
       { label: "Scaffold — Notes Generator", href: "/notesheet" },
       { label: "Classroom Tools", href: "/tools" },
       { label: "Classroom Arcade", href: "/arcade" },

@@ -1,0 +1,1 @@
+How `public/marginalia/study-*.webp` was made: `get.mjs` fetches the CC0 models, `srv.mjs` serves them, `study.html` is the three.js scene and `snap.cjs` takes the pictures. The paths inside point at a temporary folder; change them before running.
