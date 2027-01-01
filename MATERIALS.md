@@ -11,10 +11,11 @@ Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0 to 9
 
 ## Video clips
 
-Every lesson has one short film clip, on its second slide ("Watch and Listen"). `lib/materials/clips.mjs` is the only list: film, start, end, and the question to listen for. It is public, so it never holds an answer (those are in the speaker notes) or words copied from a transcript.
+Every lesson has one short film clip, on its second slide ("Watch and Listen"). `lib/materials/clips.mjs` is the only list: film, start, end, and two or three questions to listen for. It is public, so it never holds an answer (those are in the speaker notes) or words copied from a transcript.
 
+- Every question must be answered out loud between the start and the end, in the order the film answers them (the author sent back questions that were about the lesson in general). Write them from the transcript of that stretch, never from the title or the lesson, and use none that need something the film doesn't say.
 - On the page, `Slides.tsx` lays YouTube's own player over the dark box (`FRAME`), in full view, only after a press, and takes it away when the page turns. Films are never downloaded.
-- `Clips.tsx` shows the list and copies `scriptOf(unit)`, a Google Apps Script that finds each slide by its question and puts the film on it with its start and end. It was checked against a stand-in for Google, not a real account.
+- `Clips.tsx` shows the list and copies `scriptOf(unit)`, a Google Apps Script that finds each slide by its first question and puts the film on it with its start and end. It was checked against a stand-in for Google, not a real account.
 - The slide, the list and the script must agree (tested). When a clip changes: change the row, print its slide again, and put it in the PDFs, the decks, the notes and the plans.
 - A new slide moves every slide number after it: `index.json` (`lessons[].page`, `slides`), the plans (`show`, `skip`, `from`, `to`, `check`) and any number written in the notes.
 - `pptxgenjs` does not escape links on pictures, so `pptx.mjs` does.

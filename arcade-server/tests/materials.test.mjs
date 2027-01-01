@@ -83,11 +83,11 @@ const said = (s) => s.items.flatMap((i) => i.paras ?? []).map((p) => p.runs.map(
 test("every lesson of both classes has one clip, and its slide is the second one of the lesson", () => {
   assert.deepEqual([...CLIP_UNITS].sort(), UNITS.map((u) => u.id).sort());
   for (const u of CLIP_UNITS) {
-    const clips = clipsOf(u), lessons = index[u].lessons, slides = deckOf(u); assert.equal(clips.length, lessons.length, u); assert.equal(new Set(clips.map((c) => c.ask)).size, clips.length);
+    const clips = clipsOf(u), lessons = index[u].lessons, slides = deckOf(u); assert.equal(clips.length, lessons.length, u); assert.equal(new Set(clips.flatMap((c) => c.ask)).size, clips.flatMap((c) => c.ask).length);
     clips.forEach((c, i) => {
-      const who = `${u} ${c.lesson}`, slide = slides[lessons[i].page], words = said(slide); assert.match(c.id, /^[\w-]{11}$/, who); assert.match(c.ask, /[?.]$/, who); assert.ok(c.title && c.by, who);
+      const who = `${u} ${c.lesson}`, slide = slides[lessons[i].page], words = said(slide); assert.match(c.id, /^[\w-]{11}$/, who); assert.ok(c.ask.length === 2 || c.ask.length === 3, who); for (const q of c.ask) { assert.match(q, /[?.]$/, who); assert.ok(q.length <= 90, `${who}: ${q}`); } assert.ok(c.title && c.by, who);
       if (c.end) assert.ok(c.end - c.start >= 30 && c.end - c.start <= 240, `${who}: ${c.end - c.start} seconds`);
-      for (const w of ["Watch and Listen", "Listen for", c.ask, c.end ? clock(c.end) : "Play it all"]) assert.ok(words.includes(w), `${who}: ${w}`);
+      for (const w of ["Watch and Listen", "Listen for", ...c.ask.map((q, n) => `${n + 1}. ${q}`), ...(c.end ? [`Start ${clock(c.start)}`, `End ${clock(c.end)}`] : ["Play it all"])]) assert.ok(words.includes(w), `${who}: ${w}`);
       const box = slide.items.find((x) => x.k === "img" && x.a); assert.equal(box.a, c.url, who); assert.deepEqual([box.x, box.y, box.w, box.h], [FRAME.x, FRAME.y, FRAME.w, FRAME.h], who);
       assert.match(playerOf(c), /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
     });
