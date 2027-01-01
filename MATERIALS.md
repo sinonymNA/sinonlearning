@@ -28,6 +28,8 @@ Each unit's page builds a PowerPoint file in the browser (`components/materials/
 - The open deck is `public/materials/<id>-deck.json` (no answer slides, no notes); the teachers' is `public/materials/t/<id>-deck.json.enc`. Background pictures are in `public/materials/deck-bg`, once each.
 - A diagram and its labels stay one picture (`settle` in `scripts/materials-deck.mjs`), or the labels would print twice.
 - To make them: `node scripts/materials-layout.mjs <out>/<id>.json <page.html> [more.html]` for each unit, then `node scripts/materials-deck.mjs <out> <infoDir> [ids]`. Use **the very pages the slides PDF was printed from** (after any enlarging of the words). The script compares every word and letter size with the PDF and refuses a deck that doesn't match.
+- Google drops every video when it converts a PowerPoint file and keeps only links, so a player on a slide can only come from a script (`scriptOf` in `clips.mjs`).
+- `roomFor` widens text a little, but never under the picture or table beside it (tested on every slide).
 - A repack of a unit (`materials-pack.mjs`) needs `layout/<id>.json` in its folder, or that unit loses its button.
 
 ## Maps, timeline and starters

@@ -118,3 +118,14 @@ test("Google Slides: a picture with a link keeps it", async () => {
   const dot = "image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", zip = await JSZip.loadAsync(await (await buildDeck(Pptx, [{ bg: "FFFFFF", items: [{ k: "img", x: 80, y: 196, w: 1180, h: 664, a: "https://www.youtube.com/watch?v=3ez10ADR_gM&t=264s" }], notes: "" }], async () => dot)).write({ outputType: "nodebuffer" }));
   assert.match(await zip.file("ppt/slides/_rels/slide1.xml.rels").async("string"), /youtube\.com\/watch\?v=3ez10ADR_gM&amp;t=264s/); assert.match(await zip.file("ppt/slides/slide1.xml").async("string"), /<a:hlinkClick /);
 });
+
+test("in Google Slides, words never run under the picture or table beside them", async () => {
+  const { roomFor } = await import("../../lib/materials/pptx.mjs"), at = new URL("../../public/materials/", import.meta.url), { readdirSync, readFileSync } = await import("node:fs");
+  for (const f of readdirSync(at).filter((x) => x.endsWith("-deck.json"))) JSON.parse(readFileSync(new URL(f, at), "utf8")).slides.forEach((s, i) => {
+    for (const t of s.items.filter((x) => x.k === "text")) for (const o of s.items.filter((x) => x.k === "img" || x.k === "table")) {
+      if (o.x < t.x + t.w - 1 || o.y >= t.y + t.h - 4 || o.y + o.h <= t.y + 4) continue;
+      const { x, w } = roomFor(t, s.items);
+      assert.ok(x + w <= Math.max(o.x, t.x + t.w) + 0.01, `${f} slide ${i + 1}: ${t.paras[0].runs[0].t}`);
+    }
+  });
+});
