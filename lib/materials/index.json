@@ -1,6 +1,6 @@
 {
  "econ-1": {
-  "slides": 95,
+  "slides": 96,
   "lessons": [
    {
     "title": "Scarcity and Resources",
@@ -8,54 +8,54 @@
    },
    {
     "title": "Who Gets What?",
-    "page": 14
+    "page": 15
    },
    {
     "title": "Opportunity Cost and One More",
-    "page": 21
+    "page": 22
    },
    {
     "title": "Incentives",
-    "page": 30
+    "page": 31
    },
    {
     "title": "Economic Systems",
-    "page": 38
+    "page": 39
    },
    {
     "title": "Goals",
-    "page": 48
+    "page": 49
    },
    {
     "title": "Government’s Job",
-    "page": 56
+    "page": 57
    },
    {
     "title": "Better Workers, Better Tools",
-    "page": 66
+    "page": 67
    },
    {
     "title": "Do One Thing Well",
-    "page": 77
+    "page": 78
    },
    {
     "title": "The PPC",
-    "page": 85
+    "page": 86
    }
   ],
   "files": {
-   "slides.pdf": 7272984,
+   "slides.pdf": 7671992,
    "packet.pdf": 1757962,
    "packet.docx": 2211344,
    "extra.pdf": 427275,
    "extra.docx": 630636
   },
   "teach": {
-   "teacher.docx": 2717115,
+   "teacher.docx": 2717117,
    "teacher.pdf": 2296956,
-   "notes.pdf": 2327338,
-   "answers.pdf": 7645857,
-   "plan.pdf": 28785
+   "notes.pdf": 2347133,
+   "answers.pdf": 8045303,
+   "plan.pdf": 28818
   },
   "deck": true
  },
