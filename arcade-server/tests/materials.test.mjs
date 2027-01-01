@@ -10,6 +10,8 @@ import { PORTRAITS, grown } from "../../lib/materials/portraits.mjs";
 import { PICTURES } from "../../lib/apworld/pictures.mjs";
 import { openWith, sealWith } from "../../lib/materials/seal.mjs";
 import { buildDeck, mend } from "../../lib/materials/pptx.mjs";
+import { CLIP_UNITS, FRAME, clipsOf, clock, playerOf, scriptOf } from "../../lib/materials/clips.mjs";
+import vm from "node:vm";
 import Pptx from "pptxgenjs";
 import JSZip from "jszip";
 const DIR = "public/materials", index = JSON.parse(fs.readFileSync("lib/materials/index.json", "utf8")), sets = JSON.parse(fs.readFileSync("lib/materials/sets.json", "utf8"));
@@ -76,4 +78,33 @@ test("Google Slides: a bullet survives a bold word, a background is stored once,
   assert.ok(!Object.values(zip.files).some((f) => f.dir)); assert.equal(Object.keys(zip.files).filter((n) => n.startsWith("ppt/media/")).length, 1);
   const xml = await zip.file("ppt/slides/slide2.xml").async("string"), paras = xml.match(/<a:p>.*?<\/a:p>/gs);
   assert.equal(paras.length, 1); assert.equal(paras[0].match(/<a:pPr\b/g).length, 1); assert.match(paras[0], /<a:buChar /); assert.doesNotMatch(paras[0], /<a:buNone/); assert.match(paras[0], /today/);
+});
+const said = (s) => s.items.flatMap((i) => i.paras ?? []).map((p) => p.runs.map((r) => r.t ?? " ").join("")), deckOf = (id) => JSON.parse(fs.readFileSync(`${DIR}/${id}-deck.json`, "utf8")).slides;
+test("every lesson of both classes has one clip, and its slide is the second one of the lesson", () => {
+  assert.deepEqual([...CLIP_UNITS].sort(), UNITS.map((u) => u.id).sort());
+  for (const u of CLIP_UNITS) {
+    const clips = clipsOf(u), lessons = index[u].lessons, slides = deckOf(u); assert.equal(clips.length, lessons.length, u); assert.equal(new Set(clips.map((c) => c.ask)).size, clips.length);
+    clips.forEach((c, i) => {
+      const who = `${u} ${c.lesson}`, slide = slides[lessons[i].page], words = said(slide); assert.match(c.id, /^[\w-]{11}$/, who); assert.match(c.ask, /[?.]$/, who); assert.ok(c.title && c.by, who);
+      if (c.end) assert.ok(c.end - c.start >= 30 && c.end - c.start <= 240, `${who}: ${c.end - c.start} seconds`);
+      for (const w of ["Watch and Listen", "Listen for", c.ask, c.end ? clock(c.end) : "Play it all"]) assert.ok(words.includes(w), `${who}: ${w}`);
+      const box = slide.items.find((x) => x.k === "img" && x.a); assert.equal(box.a, c.url, who); assert.deepEqual([box.x, box.y, box.w, box.h], [FRAME.x, FRAME.y, FRAME.w, FRAME.h], who);
+      assert.match(playerOf(c), /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    });
+    assert.equal(slides.filter((s) => said(s).includes("Watch and Listen")).length, clips.length, u); assert.ok(!slides.some((s) => said(s).some((w) => /^(Watch|Video):/.test(w))), u);
+  }
+});
+test("the Google Slides script puts each film on its own slide, once", () => {
+  for (const u of CLIP_UNITS) {
+    const slides = deckOf(u), clips = clipsOf(u), deck = { pageSize: { width: { magnitude: 9144000, unit: "EMU" }, height: { magnitude: 5143500, unit: "EMU" } }, slides: slides.map((s, n) => ({ objectId: `p${n}`, pageElements: s.items.map((i) => (i.paras ? { shape: { text: { textElements: [{}, ...i.paras.flatMap((p) => p.runs.map((r) => ({ textRun: { content: r.t ?? "\n" } })))] } } } : {})) })) };
+    let sent = null, log = ""; const world = { SlidesApp: { getActivePresentation: () => ({ getId: () => "deck" }) }, Slides: { Presentations: { get: () => deck, batchUpdate: (b, id) => { assert.equal(id, "deck"); sent = b.requests; } } }, Logger: { log: (t) => { log = t; } } };
+    const run = () => { vm.runInNewContext(`${scriptOf(u)}\naddVideos();`, world); sent = sent && JSON.parse(JSON.stringify(sent)); }; run(); const made = sent.filter((r) => r.createVideo).map((r) => r.createVideo), set = sent.filter((r) => r.updateVideoProperties).map((r) => r.updateVideoProperties);
+    assert.deepEqual(made.map((m) => [m.id, m.elementProperties.pageObjectId]), clips.map((c, i) => [c.id, `p${index[u].lessons[i].page}`]), u); assert.equal(new Set(made.map((m) => m.objectId)).size, clips.length);
+    set.forEach((v, i) => { assert.equal(v.objectId, made[i].objectId); assert.equal(v.videoProperties.start, clips[i].start); assert.equal(v.videoProperties.end, clips[i].end ?? undefined); assert.equal(v.fields, clips[i].end ? "start,end" : "start"); });
+    for (const m of made) deck.slides.find((s) => s.objectId === m.elementProperties.pageObjectId).pageElements.push({ video: {} }); sent = null; run(); assert.equal(sent, null); assert.match(log, new RegExp(`^0 videos added, ${clips.length} were`));
+  }
+});
+test("Google Slides: a picture with a link keeps it", async () => {
+  const dot = "image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", zip = await JSZip.loadAsync(await (await buildDeck(Pptx, [{ bg: "FFFFFF", items: [{ k: "img", x: 80, y: 196, w: 1180, h: 664, a: "https://www.youtube.com/watch?v=3ez10ADR_gM&t=264s" }], notes: "" }], async () => dot)).write({ outputType: "nodebuffer" }));
+  assert.match(await zip.file("ppt/slides/_rels/slide1.xml.rels").async("string"), /youtube\.com\/watch\?v=3ez10ADR_gM&amp;t=264s/); assert.match(await zip.file("ppt/slides/slide1.xml").async("string"), /<a:hlinkClick /);
 });

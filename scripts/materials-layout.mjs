@@ -81,7 +81,7 @@ const read = () => {
       let r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
       if (el.tagName === "IMG" && cs.objectFit === "contain" && el.naturalWidth) { const z = Math.min(r.width / el.naturalWidth, r.height / el.naturalHeight), w = el.naturalWidth * z, h = el.naturalHeight * z; r = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h }; }
       const at = rel(r), x = Math.max(0, at.x), y = Math.max(0, at.y), w = Math.min(1920, at.x + at.w) - x, h = Math.min(1080, at.y + at.h) - y;
-      if (w > 4 && h > 4) items.push({ k: "img", x: round(x), y: round(y), w: round(w), h: round(h) });
+      if (w > 4 && h > 4) items.push({ k: "img", x: round(x), y: round(y), w: round(w), h: round(h), ...(el.closest("a[href^='http']") && { a: el.closest("a").href }) });
     };
     const table = (el) => {
       const rows = [...el.rows], grid = [], cols = []; // where every column starts, from all the cells

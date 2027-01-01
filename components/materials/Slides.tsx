@@ -1,16 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FRAME, playerOf, type Clip } from "@/lib/materials/clips.mjs";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 
-type Props = { src: string; poster: string; name: string; count: number; lessons: { title: string; page: number }[]; part: string; keep: string };
+type Props = { src: string; poster: string; name: string; count: number; lessons: { title: string; page: number }[]; part: string; keep: string; clips?: (Clip & { page: number })[] };
 type Spot = { left: string; top: string; width: string; height: string; url: string };
 
-/** The slides, one at a time, drawn from the PDF. Only the pages that are looked at are fetched. Arrow keys, a swipe or a tap on the sides turn the page; "Present" fills the screen. */
-export default function Slides({ src, poster, name, count, lessons, part, keep }: Props) {
+const SPOT = { left: `${(FRAME.x / 1920) * 100}%`, top: `${(FRAME.y / 1080) * 100}%`, width: `${(FRAME.w / 1920) * 100}%`, height: `${(FRAME.h / 1080) * 100}%` };
+
+/** The slides, one at a time, drawn from the PDF. Only the pages that are looked at are fetched. Arrow keys, a swipe or a tap on the sides turn the page; "Present" fills the screen. On a "Watch and Listen" slide the dark box becomes YouTube's own player, which starts and stops at the clip. */
+export default function Slides({ src, poster, name, count, lessons, part, keep, clips }: Props) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), pdf = useRef<PDFDocumentProxy | null>(null), task = useRef<PDFDocumentLoadingTask | null>(null), made = useRef(new Map<string, HTMLCanvasElement>()), newest = useRef(0), from = useRef<number | null>(null);
-  const [page, setPage] = useState(1), [state, setState] = useState<"wait" | "ready" | "failed">("wait"), [full, setFull] = useState(false), [links, setLinks] = useState<Spot[]>([]), [text, setText] = useState("");
+  const [page, setPage] = useState(1), [state, setState] = useState<"wait" | "ready" | "failed">("wait"), [full, setFull] = useState(false), [links, setLinks] = useState<Spot[]>([]), [text, setText] = useState(""), [playing, setPlaying] = useState(0), clip = clips?.find((c) => c.page === page);
   // the page you are on is kept on this device, so the next class starts where this one stopped
-  const go = useCallback((to: number) => { const n = Math.min(count, Math.max(1, to)); setPage(n); try { localStorage.setItem(keep, String(n)); } catch { /* private windows */ } }, [count, keep]);
+  const go = useCallback((to: number) => { const n = Math.min(count, Math.max(1, to)); setPage(n); setPlaying(0); try { localStorage.setItem(keep, String(n)); } catch { /* private windows */ } }, [count, keep]);
 
   useEffect(() => { queueMicrotask(() => { try { const n = Number(localStorage.getItem(keep)); if (n > 1 && n <= count) setPage(n); } catch { /* private windows */ } }); }, [keep, count]);
 
@@ -52,7 +55,8 @@ export default function Slides({ src, poster, name, count, lessons, part, keep }
         <div ref={box} className={`stand${full ? " full" : ""}`} tabIndex={-1} onPointerDown={(e) => { from.current = e.clientX; }} onPointerUp={(e) => {
           const was = from.current; from.current = null; if (was === null || (e.target as HTMLElement).closest("a,button")) return; const d = e.clientX - was; if (Math.abs(d) > 40) return go(page + (d < 0 ? 1 : -1)); if (Math.abs(d) < 8) { const r = box.current!.getBoundingClientRect(); go(page + (e.clientX < r.left + r.width * 0.3 ? -1 : 1)); } }}>
           <div className="leaf">{state !== "ready" && <img src={poster} alt="" width={960} height={540} />}<canvas ref={canvas} hidden={state !== "ready"} role="img" aria-label={`Slide ${page}`} />
-            {state === "ready" && links.map((l) => <a key={l.url + l.top} href={l.url} target="_blank" rel="noreferrer" aria-label={l.url} style={{ left: l.left, top: l.top, width: l.width, height: l.height }} />)}
+            {state === "ready" && clip && (playing === page ? <iframe className="clip" style={SPOT} src={playerOf(clip)} title={clip.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> : <button type="button" className="clip" style={SPOT} aria-label={`Play the clip: ${clip.title}`} onClick={() => setPlaying(page)} />)}
+            {state === "ready" && links.filter((l) => !clip || parseFloat(l.height) < 30).map((l) => <a key={l.url + l.top} href={l.url} target="_blank" rel="noreferrer" aria-label={l.url} style={{ left: l.left, top: l.top, width: l.width, height: l.height }} />)}
             {state === "failed" && <p className="fail" role="alert">The slides didn’t load. <button type="button" onClick={() => { setState("wait"); if (pdf.current) void show(page); else void load(); }}>Try again</button></p>}</div>
           {full && <button type="button" className="leave" onClick={() => void present(false)}>Close</button>}</div>
         <p className="sr">{text}</p>

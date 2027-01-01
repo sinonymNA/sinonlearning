@@ -1,6 +1,6 @@
 {
  "econ-1": {
-  "slides": 96,
+  "slides": 106,
   "lessons": [
    {
     "title": "Scarcity and Resources",
@@ -8,43 +8,43 @@
    },
    {
     "title": "Who Gets What?",
-    "page": 15
+    "page": 16
    },
    {
     "title": "Opportunity Cost and One More",
-    "page": 22
+    "page": 24
    },
    {
     "title": "Incentives",
-    "page": 31
+    "page": 34
    },
    {
     "title": "Economic Systems",
-    "page": 39
+    "page": 43
    },
    {
     "title": "Goals",
-    "page": 49
+    "page": 54
    },
    {
     "title": "Government’s Job",
-    "page": 57
+    "page": 63
    },
    {
     "title": "Better Workers, Better Tools",
-    "page": 67
+    "page": 74
    },
    {
     "title": "Do One Thing Well",
-    "page": 78
+    "page": 86
    },
    {
     "title": "The PPC",
-    "page": 86
+    "page": 95
    }
   ],
   "files": {
-   "slides.pdf": 7671992,
+   "slides.pdf": 7930250,
    "packet.pdf": 1757962,
    "packet.docx": 2211344,
    "extra.pdf": 427275,
@@ -53,14 +53,14 @@
   "teach": {
    "teacher.docx": 2717117,
    "teacher.pdf": 2296956,
-   "notes.pdf": 2347133,
-   "answers.pdf": 8045303,
-   "plan.pdf": 28818
+   "notes.pdf": 2499562,
+   "answers.pdf": 8300433,
+   "plan.pdf": 28828
   },
   "deck": true
  },
  "econ-2": {
-  "slides": 90,
+  "slides": 100,
   "lessons": [
    {
     "title": "After High School",
@@ -68,43 +68,43 @@
    },
    {
     "title": "What School Really Costs",
-    "page": 12
+    "page": 13
    },
    {
     "title": "Free Money First",
-    "page": 20
+    "page": 22
    },
    {
     "title": "Borrowing for School",
-    "page": 28
+    "page": 31
    },
    {
     "title": "FAFSA and Aid Offers",
-    "page": 36
+    "page": 40
    },
    {
     "title": "Which Job?",
-    "page": 45
+    "page": 50
    },
    {
     "title": "Rent or Buy?",
-    "page": 51
+    "page": 57
    },
    {
     "title": "Getting a Car",
-    "page": 61
+    "page": 68
    },
    {
     "title": "Keep the Job, Watch Your Posts",
-    "page": 69
+    "page": 77
    },
    {
     "title": "What Will It Pay?",
-    "page": 80
+    "page": 89
    }
   ],
   "files": {
-   "slides.pdf": 5071640,
+   "slides.pdf": 5427084,
    "packet.pdf": 1304182,
    "packet.docx": 1247675,
    "extra.pdf": 195959,
@@ -113,14 +113,14 @@
   "teach": {
    "teacher.docx": 1376501,
    "teacher.pdf": 1606722,
-   "notes.pdf": 2332987,
-   "answers.pdf": 5090891,
-   "plan.pdf": 25799
+   "notes.pdf": 2483583,
+   "answers.pdf": 5443555,
+   "plan.pdf": 25760
   },
   "deck": true
  },
  "econ-3": {
-  "slides": 90,
+  "slides": 100,
   "lessons": [
    {
     "title": "How You Get Paid",
@@ -128,43 +128,43 @@
    },
    {
     "title": "Read Your Pay Stub",
-    "page": 14
+    "page": 15
    },
    {
     "title": "How Tax Brackets Work",
-    "page": 23
+    "page": 25
    },
    {
     "title": "Fill Out a Form 1040",
-    "page": 30
+    "page": 33
    },
    {
     "title": "Refund or Owe?",
-    "page": 39
+    "page": 43
    },
    {
     "title": "Budget It, Then Save First",
-    "page": 46
+    "page": 51
    },
    {
     "title": "Your Checking Account",
-    "page": 56
+    "page": 62
    },
    {
     "title": "Do the Numbers Match?",
-    "page": 63
-   },
-   {
-    "title": "Net Worth",
     "page": 70
    },
    {
+    "title": "Net Worth",
+    "page": 78
+   },
+   {
     "title": "Taxes and Who Pays Them",
-    "page": 77
+    "page": 86
    }
   ],
   "files": {
-   "slides.pdf": 5669573,
+   "slides.pdf": 6050299,
    "packet.pdf": 1072515,
    "packet.docx": 1064464,
    "extra.pdf": 406011,
@@ -173,14 +173,14 @@
   "teach": {
    "teacher.docx": 1299775,
    "teacher.pdf": 1618956,
-   "notes.pdf": 2312029,
-   "answers.pdf": 5685027,
-   "plan.pdf": 26530
+   "notes.pdf": 2462173,
+   "answers.pdf": 6062936,
+   "plan.pdf": 26532
   },
   "deck": true
  },
  "econ-4": {
-  "slides": 85,
+  "slides": 95,
   "lessons": [
    {
     "title": "Money and Banks",
@@ -188,43 +188,43 @@
    },
    {
     "title": "Ways to Pay",
-    "page": 14
+    "page": 15
    },
    {
     "title": "Money That Grows",
-    "page": 21
+    "page": 23
    },
    {
     "title": "Stocks, Bonds and Funds",
-    "page": 30
+    "page": 33
    },
    {
     "title": "Build a Portfolio",
-    "page": 37
+    "page": 41
    },
    {
     "title": "Bets and Bubbles",
-    "page": 46
+    "page": 51
    },
    {
     "title": "What a Loan Really Costs",
-    "page": 54
+    "page": 60
    },
    {
     "title": "Credit Cards and Credit Scores",
-    "page": 62
+    "page": 69
    },
    {
     "title": "Would You Lend to Them?",
-    "page": 70
+    "page": 78
    },
    {
     "title": "When Debt Wins",
-    "page": 77
+    "page": 86
    }
   ],
   "files": {
-   "slides.pdf": 5586934,
+   "slides.pdf": 5992198,
    "packet.pdf": 1485024,
    "packet.docx": 1819481,
    "extra.pdf": 931571,
@@ -233,14 +233,14 @@
   "teach": {
    "teacher.docx": 2576964,
    "teacher.pdf": 2480929,
-   "notes.pdf": 2218530,
-   "answers.pdf": 5602327,
-   "plan.pdf": 26423
+   "notes.pdf": 2362379,
+   "answers.pdf": 6004865,
+   "plan.pdf": 26426
   },
   "deck": true
  },
  "econ-5": {
-  "slides": 91,
+  "slides": 101,
   "lessons": [
    {
     "title": "Wealth That Outlives You",
@@ -248,43 +248,43 @@
    },
    {
     "title": "Risk and the Right Insurance",
-    "page": 13
+    "page": 14
    },
    {
     "title": "Reading a Policy",
-    "page": 24
+    "page": 26
    },
    {
     "title": "Why Does It Cost That Much?",
-    "page": 32
+    "page": 35
    },
    {
     "title": "Who’s on Your Side?",
-    "page": 41
+    "page": 45
    },
    {
     "title": "When a Business Rips You Off",
-    "page": 48
+    "page": 53
    },
    {
     "title": "Laws That Have Your Back",
-    "page": 56
+    "page": 62
    },
    {
     "title": "Stop a Thief",
-    "page": 61
+    "page": 68
    },
    {
     "title": "It Happened. Now What?",
-    "page": 71
+    "page": 79
    },
    {
     "title": "Too Good to Be True",
-    "page": 78
+    "page": 87
    }
   ],
   "files": {
-   "slides.pdf": 6744089,
+   "slides.pdf": 7257076,
    "packet.pdf": 854783,
    "packet.docx": 819483,
    "extra.pdf": 880734,
@@ -293,14 +293,14 @@
   "teach": {
    "teacher.docx": 1670973,
    "teacher.pdf": 1745186,
-   "notes.pdf": 2370769,
-   "answers.pdf": 6760029,
-   "plan.pdf": 26061
+   "notes.pdf": 2520393,
+   "answers.pdf": 7270160,
+   "plan.pdf": 26080
   },
   "deck": true
  },
  "econ-6": {
-  "slides": 91,
+  "slides": 101,
   "lessons": [
    {
     "title": "What Would You Pay?",
@@ -308,43 +308,43 @@
    },
    {
     "title": "Would You Bother for a Dollar?",
-    "page": 12
+    "page": 13
    },
    {
     "title": "Where They Meet",
-    "page": 20
+    "page": 22
    },
    {
     "title": "What Moves Supply?",
-    "page": 28
+    "page": 31
    },
    {
     "title": "What Moves Demand?",
-    "page": 36
+    "page": 40
    },
    {
     "title": "How Much Does It Move?",
-    "page": 44
+    "page": 49
    },
    {
     "title": "When the Government Sets the Price",
-    "page": 54
+    "page": 60
    },
    {
     "title": "Who Owns the Business?",
-    "page": 63
-   },
-   {
-    "title": "Lots of Sellers",
     "page": 70
    },
    {
-    "title": "A Few, or Only One",
+    "title": "Lots of Sellers",
     "page": 78
+   },
+   {
+    "title": "A Few, or Only One",
+    "page": 87
    }
   ],
   "files": {
-   "slides.pdf": 7450690,
+   "slides.pdf": 7971988,
    "packet.pdf": 2063544,
    "packet.docx": 1616080,
    "extra.pdf": 588317,
@@ -353,14 +353,14 @@
   "teach": {
    "teacher.docx": 2109993,
    "teacher.pdf": 3133937,
-   "notes.pdf": 2226355,
-   "answers.pdf": 7393585,
-   "plan.pdf": 25779
+   "notes.pdf": 2380202,
+   "answers.pdf": 7912197,
+   "plan.pdf": 25728
   },
   "deck": true
  },
  "econ-7": {
-  "slides": 92,
+  "slides": 102,
   "lessons": [
    {
     "title": "Follow the Money",
@@ -368,43 +368,43 @@
    },
    {
     "title": "Prices and Jobs",
-    "page": 12
+    "page": 13
    },
    {
     "title": "Boom and Bust",
-    "page": 21
+    "page": 23
    },
    {
     "title": "Who Runs the Money?",
-    "page": 28
+    "page": 31
    },
    {
     "title": "The Gas and the Brake",
-    "page": 37
+    "page": 41
    },
    {
     "title": "The Checkbook",
-    "page": 46
+    "page": 51
    },
    {
     "title": "Why We Trade",
-    "page": 56
+    "page": 62
    },
    {
     "title": "Walls and Tolls",
-    "page": 64
+    "page": 71
    },
    {
     "title": "Georgia and the World",
-    "page": 74
+    "page": 82
    },
    {
     "title": "What’s a Dollar Worth?",
-    "page": 81
+    "page": 90
    }
   ],
   "files": {
-   "slides.pdf": 6392563,
+   "slides.pdf": 7050670,
    "packet.pdf": 1829000,
    "packet.docx": 1675467,
    "extra.pdf": 287741,
@@ -413,14 +413,14 @@
   "teach": {
    "teacher.docx": 1830552,
    "teacher.pdf": 2251377,
-   "notes.pdf": 2254244,
-   "answers.pdf": 6407035,
-   "plan.pdf": 25430
+   "notes.pdf": 2403474,
+   "answers.pdf": 7062348,
+   "plan.pdf": 25371
   },
   "deck": true
  },
  "apwh-0": {
-  "slides": 54,
+  "slides": 58,
   "lessons": [
    {
     "title": "0.1 How Do We Know?",
@@ -428,32 +428,32 @@
    },
    {
     "title": "0.2 Why Do Empires Fall Apart?",
-    "page": 14
+    "page": 15
    },
    {
     "title": "0.3 Why Do Beliefs Travel?",
-    "page": 27
+    "page": 29
    },
    {
     "title": "0.4 The World in 1200",
-    "page": 41
+    "page": 44
    }
   ],
   "files": {
-   "slides.pdf": 5007311,
+   "slides.pdf": 5251696,
    "packet.pdf": 582661,
    "packet.docx": 535350
   },
   "teach": {
    "teacher.docx": 538779,
    "teacher.pdf": 593483,
-   "notes.pdf": 1254237,
-   "plan.pdf": 29007
+   "notes.pdf": 1319200,
+   "plan.pdf": 28997
   },
   "deck": true
  },
  "apwh-1": {
-  "slides": 102,
+  "slides": 109,
   "lessons": [
    {
     "title": "1.1 China Runs on a Test",
@@ -461,44 +461,44 @@
    },
    {
     "title": "1.2 One Faith, Many Rulers",
-    "page": 16
+    "page": 17
    },
    {
     "title": "1.3 Kings, Temples and Tolls",
-    "page": 31
+    "page": 33
    },
    {
     "title": "1.4 Empires on Their Own",
-    "page": 46
+    "page": 49
    },
    {
     "title": "1.5 Gold, Salt and Stone",
-    "page": 61
+    "page": 65
    },
    {
     "title": "1.6 Land for Loyalty",
-    "page": 75
+    "page": 80
    },
    {
     "title": "1.7 Why Do People Obey?",
-    "page": 90
+    "page": 96
    }
   ],
   "files": {
-   "slides.pdf": 9595201,
+   "slides.pdf": 9774216,
    "packet.pdf": 1557810,
    "packet.docx": 2045202
   },
   "teach": {
    "teacher.docx": 2052637,
    "teacher.pdf": 1585171,
-   "notes.pdf": 2215876,
-   "plan.pdf": 26377
+   "notes.pdf": 2562059,
+   "plan.pdf": 26376
   },
   "deck": true
  },
  "apwh-2": {
-  "slides": 94,
+  "slides": 101,
   "lessons": [
    {
     "title": "2.1 The Longest Relay",
@@ -506,44 +506,44 @@
    },
    {
     "title": "2.2 The Largest Land Empire Ever",
-    "page": 16
+    "page": 17
    },
    {
     "title": "2.3 The Wind Keeps a Schedule",
-    "page": 31
+    "page": 33
    },
    {
     "title": "2.4 A Town Made of Salt",
-    "page": 45
+    "page": 48
    },
    {
     "title": "2.5 What Travelers Left Behind",
-    "page": 58
+    "page": 62
    },
    {
     "title": "2.6 A Passenger Nobody Saw",
-    "page": 70
+    "page": 75
    },
    {
     "title": "2.7 Three Roads, One World",
-    "page": 84
+    "page": 90
    }
   ],
   "files": {
-   "slides.pdf": 6835647,
+   "slides.pdf": 7251923,
    "packet.pdf": 1407807,
    "packet.docx": 1623908
   },
   "teach": {
    "teacher.docx": 1631160,
    "teacher.pdf": 1435623,
-   "notes.pdf": 2088408,
-   "plan.pdf": 26679
+   "notes.pdf": 2366797,
+   "plan.pdf": 26705
   },
   "deck": true
  },
  "apwh-3": {
-  "slides": 100,
+  "slides": 107,
   "lessons": [
    {
     "title": "3.1a The Walls Come Down",
@@ -551,44 +551,44 @@
    },
    {
     "title": "3.1b Three Ways to Take a Country",
-    "page": 15
+    "page": 16
    },
    {
     "title": "3.2a The Boys They Took",
-    "page": 30
+    "page": 32
    },
    {
     "title": "3.2b The Palace Is a Trap",
-    "page": 44
+    "page": 47
    },
    {
     "title": "3.3a The Letter That Split a Church",
-    "page": 58
+    "page": 62
    },
    {
     "title": "3.3b One Ruler, Many Faiths",
-    "page": 72
+    "page": 77
    },
    {
     "title": "3.4 Who Did It Best?",
-    "page": 87
+    "page": 93
    }
   ],
   "files": {
-   "slides.pdf": 8370366,
+   "slides.pdf": 8451406,
    "packet.pdf": 1083070,
    "packet.docx": 1251510
   },
   "teach": {
    "teacher.docx": 1256381,
    "teacher.pdf": 1094543,
-   "notes.pdf": 2394187,
-   "plan.pdf": 27281
+   "notes.pdf": 2512875,
+   "plan.pdf": 27297
   },
   "deck": true
  },
  "apwh-4": {
-  "slides": 110,
+  "slides": 119,
   "lessons": [
    {
     "title": "4.1 To Get Home, Sail Away",
@@ -596,52 +596,52 @@
    },
    {
     "title": "4.2 He Was Wrong about the Earth",
-    "page": 14
+    "page": 15
    },
    {
     "title": "4.3 The Invisible Army",
-    "page": 27
+    "page": 29
    },
    {
     "title": "4.4 The King Who Wrote Letters",
-    "page": 40
+    "page": 43
    },
    {
     "title": "4.5a Follow the Silver",
-    "page": 52
+    "page": 56
    },
    {
     "title": "4.5b Twelve and a Half Million",
-    "page": 65
+    "page": 70
    },
    {
     "title": "4.6 Knots on a Cord",
-    "page": 77
+    "page": 83
    },
    {
     "title": "4.7 Which Box Are You In?",
-    "page": 89
+    "page": 96
    },
    {
     "title": "4.8 1450 and 1750",
-    "page": 101
+    "page": 109
    }
   ],
   "files": {
-   "slides.pdf": 7208617,
+   "slides.pdf": 7308409,
    "packet.pdf": 1066679,
    "packet.docx": 868223
   },
   "teach": {
    "teacher.docx": 873358,
    "teacher.pdf": 1067265,
-   "notes.pdf": 2493212,
-   "plan.pdf": 27253
+   "notes.pdf": 2643309,
+   "plan.pdf": 27274
   },
   "deck": true
  },
  "apwh-5": {
-  "slides": 153,
+  "slides": 164,
   "lessons": [
    {
     "title": "5.1 Says Who?",
@@ -649,60 +649,60 @@
    },
    {
     "title": "5.2a The Same Words",
-    "page": 16
+    "page": 17
    },
    {
     "title": "5.2b Who Is “We”?",
-    "page": 30
+    "page": 32
    },
    {
     "title": "5.3 A Wet Hole in England",
-    "page": 44
+    "page": 47
    },
    {
     "title": "5.4 How Do You Steal a Factory?",
-    "page": 59
+    "page": 63
    },
    {
     "title": "5.5 72 Days",
-    "page": 73
+    "page": 78
    },
    {
     "title": "5.6 Who Gets to Catch Up?",
-    "page": 87
+    "page": 93
    },
    {
     "title": "5.7 A Machine in Every House",
-    "page": 102
+    "page": 109
    },
    {
     "title": "5.8 What Would You Do About It?",
-    "page": 115
+    "page": 123
    },
    {
     "title": "5.9 Was It Worth It?",
-    "page": 129
+    "page": 138
    },
    {
     "title": "5.10 The Glass Palace",
-    "page": 142
+    "page": 152
    }
   ],
   "files": {
-   "slides.pdf": 11044320,
+   "slides.pdf": 11143456,
    "packet.pdf": 1762425,
    "packet.docx": 1515680
   },
   "teach": {
    "teacher.docx": 1522584,
    "teacher.pdf": 1770582,
-   "notes.pdf": 3536814,
-   "plan.pdf": 28833
+   "notes.pdf": 3716636,
+   "plan.pdf": 28571
   },
   "deck": true
  },
  "apwh-6": {
-  "slides": 129,
+  "slides": 137,
   "lessons": [
    {
     "title": "6.1 Why They Said It Was Okay",
@@ -710,48 +710,48 @@
    },
    {
     "title": "6.2 How to Take a Continent",
-    "page": 20
+    "page": 21
    },
    {
     "title": "6.3 Fighting Back",
-    "page": 35
+    "page": 37
    },
    {
     "title": "6.4 When Factories Get Hungry",
-    "page": 52
+    "page": 55
    },
    {
     "title": "6.5 Control Without a Flag",
-    "page": 68
+    "page": 72
    },
    {
     "title": "6.6 Why People Leave",
-    "page": 84
+    "page": 89
    },
    {
     "title": "6.7 What Changed When They Came",
-    "page": 98
+    "page": 104
    },
    {
     "title": "6.8 What Caused What?",
-    "page": 114
+    "page": 121
    }
   ],
   "files": {
-   "slides.pdf": 19645033,
+   "slides.pdf": 19990824,
    "packet.pdf": 3276986,
    "packet.docx": 3603348
   },
   "teach": {
    "teacher.docx": 3609608,
    "teacher.pdf": 3299429,
-   "notes.pdf": 3379048,
-   "plan.pdf": 26911
+   "notes.pdf": 3491397,
+   "plan.pdf": 26950
   },
   "deck": true
  },
  "apwh-7": {
-  "slides": 127,
+  "slides": 136,
   "lessons": [
    {
     "title": "7.1 When the Old Empires Fell",
@@ -759,52 +759,52 @@
    },
    {
     "title": "7.2 One Wrong Turn",
-    "page": 15
+    "page": 16
    },
    {
     "title": "7.3 The Gun Turns Around",
-    "page": 28
+    "page": 30
    },
    {
     "title": "7.4 When the Money Stopped",
-    "page": 41
+    "page": 44
    },
    {
     "title": "7.5 The Empires Keep Their Land",
-    "page": 55
+    "page": 59
    },
    {
     "title": "7.6 Back to Adwa",
-    "page": 70
+    "page": 75
    },
    {
     "title": "7.7 Rubber, Oil and a Sunday Morning",
-    "page": 85
+    "page": 91
    },
    {
     "title": "7.8 A Crime without a Name",
-    "page": 100
+    "page": 107
    },
    {
     "title": "7.9 The Empires Come Home",
-    "page": 115
+    "page": 123
    }
   ],
   "files": {
-   "slides.pdf": 10633230,
+   "slides.pdf": 11156393,
    "packet.pdf": 2105622,
    "packet.docx": 4201710
   },
   "teach": {
    "teacher.docx": 4210983,
    "teacher.pdf": 2154632,
-   "notes.pdf": 3153599,
-   "plan.pdf": 27709
+   "notes.pdf": 3298425,
+   "plan.pdf": 27691
   },
   "deck": true
  },
  "apwh-8": {
-  "slides": 123,
+  "slides": 132,
   "lessons": [
    {
     "title": "8.1 The Handshake",
@@ -812,52 +812,52 @@
    },
    {
     "title": "8.2 A Rope with a Knot in It",
-    "page": 16
+    "page": 17
    },
    {
     "title": "8.3 Whose War Is This?",
-    "page": 31
+    "page": 33
    },
    {
     "title": "8.4 Who Owns the Land?",
-    "page": 45
+    "page": 48
    },
    {
     "title": "8.5 At the Stroke of Midnight",
-    "page": 59
+    "page": 63
    },
    {
     "title": "8.6 The Secret Word Was “de Lesseps”",
-    "page": 72
+    "page": 77
    },
    {
     "title": "8.7 How Do You Fight Somebody Stronger?",
-    "page": 84
+    "page": 90
    },
    {
     "title": "8.8 The Wrong Answer",
-    "page": 98
+    "page": 105
    },
    {
     "title": "8.9 The Giants and the New Countries",
-    "page": 110
+    "page": 118
    }
   ],
   "files": {
-   "slides.pdf": 7012576,
+   "slides.pdf": 7104752,
    "packet.pdf": 731228,
    "packet.docx": 1359625
   },
   "teach": {
    "teacher.docx": 1362070,
    "teacher.pdf": 691537,
-   "notes.pdf": 2684459,
-   "plan.pdf": 27250
+   "notes.pdf": 2832948,
+   "plan.pdf": 27338
   },
   "deck": true
  },
  "apwh-9": {
-  "slides": 113,
+  "slides": 122,
   "lessons": [
    {
     "title": "9.1 The Box",
@@ -865,47 +865,47 @@
    },
    {
     "title": "9.2 The Last Case",
-    "page": 15
+    "page": 16
    },
    {
     "title": "9.3 The Sea That Left",
-    "page": 28
+    "page": 30
    },
    {
     "title": "9.4 The Secret Contract",
-    "page": 40
+    "page": 43
    },
    {
     "title": "9.5 One Word",
-    "page": 52
+    "page": 56
    },
    {
     "title": "9.6 The Song",
-    "page": 65
+    "page": 70
    },
    {
     "title": "9.7 Farmer against the Golden Arches",
-    "page": 78
+    "page": 84
    },
    {
     "title": "9.8 The Empty Chair",
-    "page": 91
+    "page": 98
    },
    {
     "title": "9.9 Back to 1200",
-    "page": 103
+    "page": 111
    }
   ],
   "files": {
-   "slides.pdf": 7814344,
+   "slides.pdf": 7920408,
    "packet.pdf": 890021,
    "packet.docx": 883512
   },
   "teach": {
    "teacher.docx": 889529,
    "teacher.pdf": 898670,
-   "notes.pdf": 2550603,
-   "plan.pdf": 27025
+   "notes.pdf": 2695755,
+   "plan.pdf": 27026
   },
   "deck": true
  }
