@@ -51,10 +51,11 @@
    "extra.docx": 630636
   },
   "teach": {
-   "teacher.docx": 4607784,
-   "teacher.pdf": 2738375,
+   "teacher.docx": 2717081,
+   "teacher.pdf": 2296924,
    "notes.pdf": 2319372,
-   "answers.pdf": 7645857
+   "answers.pdf": 7645857,
+   "plan.pdf": 27426
   },
   "deck": true
  },
@@ -110,10 +111,11 @@
    "extra.docx": 101823
   },
   "teach": {
-   "teacher.docx": 1376460,
+   "teacher.docx": 1376475,
    "teacher.pdf": 1606673,
    "notes.pdf": 2325006,
-   "answers.pdf": 5090891
+   "answers.pdf": 5090891,
+   "plan.pdf": 26777
   },
   "deck": true
  },
@@ -169,10 +171,11 @@
    "extra.docx": 189933
   },
   "teach": {
-   "teacher.docx": 1299722,
-   "teacher.pdf": 1618960,
+   "teacher.docx": 1299737,
+   "teacher.pdf": 1618981,
    "notes.pdf": 2304052,
-   "answers.pdf": 5685027
+   "answers.pdf": 5685027,
+   "plan.pdf": 26924
   },
   "deck": true
  },
@@ -228,10 +231,11 @@
    "extra.docx": 790551
   },
   "teach": {
-   "teacher.docx": 2576923,
-   "teacher.pdf": 2480860,
+   "teacher.docx": 2576934,
+   "teacher.pdf": 2480890,
    "notes.pdf": 2210567,
-   "answers.pdf": 5602327
+   "answers.pdf": 5602327,
+   "plan.pdf": 27251
   },
   "deck": true
  },
@@ -287,10 +291,11 @@
    "extra.docx": 924480
   },
   "teach": {
-   "teacher.docx": 1670932,
-   "teacher.pdf": 1745168,
+   "teacher.docx": 1670939,
+   "teacher.pdf": 1745195,
    "notes.pdf": 2362804,
-   "answers.pdf": 6760029
+   "answers.pdf": 6760029,
+   "plan.pdf": 27022
   },
   "deck": true
  },
@@ -346,10 +351,11 @@
    "extra.docx": 401067
   },
   "teach": {
-   "teacher.docx": 2109949,
-   "teacher.pdf": 3133925,
+   "teacher.docx": 2109958,
+   "teacher.pdf": 3133942,
    "notes.pdf": 2218413,
-   "answers.pdf": 7393585
+   "answers.pdf": 7393585,
+   "plan.pdf": 26930
   },
   "deck": true
  },
@@ -405,10 +411,11 @@
    "extra.docx": 140897
   },
   "teach": {
-   "teacher.docx": 1830509,
-   "teacher.pdf": 2251354,
+   "teacher.docx": 1830518,
+   "teacher.pdf": 2251378,
    "notes.pdf": 2246252,
-   "answers.pdf": 6407035
+   "answers.pdf": 6407035,
+   "plan.pdf": 26804
   },
   "deck": true
  },
@@ -433,15 +440,15 @@
    }
   ],
   "files": {
-   "slides.pdf": 4913113,
+   "slides.pdf": 5007311,
    "packet.pdf": 582661,
    "packet.docx": 535350
   },
   "teach": {
    "teacher.docx": 538779,
    "teacher.pdf": 593483,
-   "notes.pdf": 1254182,
-   "plan.pdf": 21248
+   "notes.pdf": 1254237,
+   "plan.pdf": 29007
   },
   "deck": true
  },
@@ -486,7 +493,7 @@
    "teacher.docx": 2052637,
    "teacher.pdf": 1585171,
    "notes.pdf": 2215876,
-   "plan.pdf": 24330
+   "plan.pdf": 26377
   },
   "deck": true
  },
@@ -531,7 +538,7 @@
    "teacher.docx": 1631160,
    "teacher.pdf": 1435623,
    "notes.pdf": 2088408,
-   "plan.pdf": 24796
+   "plan.pdf": 26679
   },
   "deck": true
  },
@@ -576,7 +583,7 @@
    "teacher.docx": 1256381,
    "teacher.pdf": 1094543,
    "notes.pdf": 2394187,
-   "plan.pdf": 39274
+   "plan.pdf": 27281
   },
   "deck": true
  },
@@ -629,7 +636,7 @@
    "teacher.docx": 873358,
    "teacher.pdf": 1067265,
    "notes.pdf": 2493212,
-   "plan.pdf": 42858
+   "plan.pdf": 27253
   },
   "deck": true
  },
@@ -690,7 +697,7 @@
    "teacher.docx": 1522584,
    "teacher.pdf": 1770582,
    "notes.pdf": 3536814,
-   "plan.pdf": 46324
+   "plan.pdf": 28833
   },
   "deck": true
  },
@@ -698,48 +705,48 @@
   "slides": 129,
   "lessons": [
    {
-    "title": "6.1 Rationales for Imperialism",
+    "title": "6.1 Why They Said It Was Okay",
     "page": 1
    },
    {
-    "title": "6.2 State Expansion",
+    "title": "6.2 How to Take a Continent",
     "page": 20
    },
    {
-    "title": "6.3 Indigenous Responses to State Expansion",
+    "title": "6.3 Fighting Back",
     "page": 35
    },
    {
-    "title": "6.4 Global Economic Development",
+    "title": "6.4 When Factories Get Hungry",
     "page": 52
    },
    {
-    "title": "6.5 Economic Imperialism",
+    "title": "6.5 Control Without a Flag",
     "page": 68
    },
    {
-    "title": "6.6 Causes of Migration in an Interconnected World",
+    "title": "6.6 Why People Leave",
     "page": 84
    },
    {
-    "title": "6.7 Effects of Migration",
+    "title": "6.7 What Changed When They Came",
     "page": 98
    },
    {
-    "title": "6.8 Causation in the Imperial Age",
+    "title": "6.8 What Caused What?",
     "page": 114
    }
   ],
   "files": {
-   "slides.pdf": 19410056,
+   "slides.pdf": 19645033,
    "packet.pdf": 3276986,
    "packet.docx": 3603348
   },
   "teach": {
    "teacher.docx": 3609608,
    "teacher.pdf": 3299429,
-   "notes.pdf": 3377323,
-   "plan.pdf": 24306
+   "notes.pdf": 3379048,
+   "plan.pdf": 26911
   },
   "deck": true
  },
@@ -792,7 +799,7 @@
    "teacher.docx": 4210983,
    "teacher.pdf": 2154632,
    "notes.pdf": 3153599,
-   "plan.pdf": 53085
+   "plan.pdf": 27709
   },
   "deck": true
  },
@@ -845,7 +852,7 @@
    "teacher.docx": 1362070,
    "teacher.pdf": 691537,
    "notes.pdf": 2684459,
-   "plan.pdf": 43238
+   "plan.pdf": 27250
   },
   "deck": true
  },
@@ -898,7 +905,7 @@
    "teacher.docx": 889529,
    "teacher.pdf": 898670,
    "notes.pdf": 2550603,
-   "plan.pdf": 42764
+   "plan.pdf": 27025
   },
   "deck": true
  }

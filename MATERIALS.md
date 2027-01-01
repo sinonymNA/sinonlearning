@@ -1,6 +1,6 @@
 # Class materials (`/materials`)
 
-Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0, 1, 2, 6 and 7), with doors to the study guides and the print room.
+Slides and notes for Economics (Units 1 to 7) and AP World History (Units 0 to 9), with doors to the study guides and the print room.
 
 - **Front door** (`components/materials/Home.tsx`): a **museum** (the author's choice for this page, in place of the soft house objects): a night entrance, dark display cases with wall labels, limestone walls (charcoal in dark), serif type (Cormorant Garamond, OFL), sharp corners and brass hairlines. Nothing rounded, glossy or toy-like.
 - **The pieces** are CC0 3D scans from Poly Haven (`public/materials/CREDITS.md`), listed in `components/materials/pieces.mjs`: one still picture for each unit's case (`public/materials/art`), and five small `.glb` files that float and turn live at the entrance (`gallery.js`, lit by `light.js`, which the stills use too). A new unit needs a line in `ART` there, then `node scripts/materials-gallery.mjs <cache> get`, `art` (and `glb` if the entrance changed). `sheet <png>` shows every scan to choose from. They are modern scans, not historical artifacts, so no label gives one a date or a maker.
@@ -34,16 +34,25 @@ Each unit's page builds a PowerPoint file in the browser (`components/materials/
 
 ## What must stay locked
 
-This repository is public. Answer slides, speaker notes, day-by-day plans and teacher copies are only ever saved locked, in `public/materials/t/*.enc`. The files are locked with 32 random bytes, and those bytes are inside `public/materials/key.enc`, which opens with the AP World teacher words (`lib/apworld/lock.mjs`). A browser that remembers the words for the print room opens these too. The open slides have no answer slides, and their check pages say that the teacher has the answers. A unit with `whole: true` in `catalog.mjs` (Economics Unit 1) keeps its answer slides right after each check, so its locked `-answers.pdf` is the whole deck, and slide numbers in its teacher copy and speaker notes follow that deck. Its story slides are written for a teacher who has never taught it: who, where, what happened and why it matters, one story on a slide, every number with a label, and one question to ask out loud.
+This repository is public. Answer slides, speaker notes, day-by-day plans and teacher copies are only ever saved locked, in `public/materials/t/*.enc`. The files are locked with 32 random bytes, and those bytes are inside `public/materials/key.enc`, which opens with the AP World teacher words (`lib/apworld/lock.mjs`). A browser that remembers the words for the print room opens these too. The open slides have no answer slides, and their check pages say that the teacher has the answers. A unit with `whole: true` in `catalog.mjs` (every Economics unit) keeps its answer slides right after each check, so its locked `-answers.pdf` is the whole deck, and slide numbers in its teacher copy and speaker notes follow that deck. Its story slides are written for a teacher who has never taught it: who, where, what happened and why it matters, one story on a slide, every number with a label, and one question to ask out loud.
 
 ## Adding or changing a unit
 
 1. Put the files in a folder as listed at the top of `scripts/materials-pack.mjs`.
 2. For a new unit, add one line to `catalog.mjs`.
 3. `node scripts/materials-pack.mjs <folder>` (it makes a new key, so the folder needs every unit). To change some units only, name them: `node scripts/materials-pack.mjs <folder> apwh-6` keeps the key and leaves every other file alone.
-   A unit made of one deck for each lesson (AP World Units 0, 1, 2, 6 and 7) puts its decks in one PDF; the title slide of each lesson has the id `s1`, `s2`...
+   A unit made of one deck for each lesson (AP World) puts its decks in one PDF; the title slide of each lesson has the id `s1`, `s2`...
 4. `node --test arcade-server/tests/materials.test.mjs` and `node scripts/materials-e2e.mjs <url> <outDir>`.
 
-## The AP World units still to be made
+## The day-by-day plans
 
-Units 3, 4, 5, 8 and 9 are planned lesson by lesson. The plan, the slide and packet tools and the nine Unit 7 lessons (the quality to match) are locked in `content/apwh-kit.enc` with the teacher words. `node scripts/apwh-kit.mjs open <folder>` (a folder outside the repository) writes them out; start with `plan/AP_World_Blueprint.md`. `save` locks a folder again. Never commit the opened files.
+Every unit has a plan: one sheet, the days on the front and how a 50-minute class runs on the back. `scripts/materials-plans.mjs` makes them all.
+
+- AP World Units 1 to 9 are ten days each, essay and test included. Economics has ten lessons, a review and a test, which is twelve days, and the back says how to do it in ten.
+- The words are in `.apworld/plans/plans.mjs` (never committed). The kept copy is `content/plans.enc`; `node scripts/materials-plans.mjs --words` opens it.
+- `CHROMIUM=<path> node scripts/materials-plans.mjs <out>` makes the PDFs to look at, and `--put` locks them into the page. It stops if a slide isn't there, a lesson is left out, a search word doesn't find exactly one question set in the print room, or a plan isn't two pages.
+- Run it again after slides are added or taken out, after a unit is repacked, or after the questions change. The slide numbers on the last page of an Economics teacher copy have to follow too.
+
+## The lesson kit
+
+The plan, the slide and packet tools and the nine Unit 7 lessons (the quality to match) are locked in `content/apwh-kit.enc` with the teacher words. `node scripts/apwh-kit.mjs open <folder>` (a folder outside the repository) writes them out. Never commit the opened files.

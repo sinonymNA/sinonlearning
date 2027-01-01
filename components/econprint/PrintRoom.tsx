@@ -125,8 +125,8 @@ function Room({ open }: { open: Q[] }) {
 
 /** Every question there is for the chosen lessons, with a tick on the ones in the test. */
 function Chooser({ kind, bank, plan, tick, change }: { kind: Kind; bank: Q[]; plan: Plan; tick: (id: string) => void; change: (id: string) => void }) {
-  const [find, setFind] = useState(""), want = new Set(plan.lessons), on = new Set(plan.ids), q = find.trim().toLowerCase(), kindName = (t: string) => TYPES.find((x) => x.k === t)?.name;
-  const shown = bank.filter((x) => (x.type === "mc") === (kind === "mc") && ((want.has(x.lesson) && (kind === "mc" || plan.types.includes(x.type))) || on.has(x.id)) && (!q || `${x.stem} ${x.lesson} ${kindName(x.type) ?? ""}`.toLowerCase().includes(q)));
+  const [find, setFind] = useState(""), want = new Set(plan.lessons), on = new Set(plan.ids), flat = (t: string) => t.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), q = flat(find.trim()), kindName = (t: string) => TYPES.find((x) => x.k === t)?.name;
+  const shown = bank.filter((x) => (x.type === "mc") === (kind === "mc") && ((want.has(x.lesson) && (kind === "mc" || plan.types.includes(x.type))) || on.has(x.id)) && (!q || flat(`${x.stem} ${x.lesson} ${kindName(x.type) ?? ""}`).includes(q)));
   return (
     <div className="chooser"><input type="search" aria-label="Find in the list" placeholder="Find a word or a lesson" value={find} onChange={(e) => setFind(e.target.value)} />
       <ul>{shown.map((x) => <li key={x.id}><label className="tick"><input type="checkbox" checked={on.has(x.id)} onChange={() => tick(x.id)} /><span>{x.stem}<small>{x.lesson}{kindName(x.type) ? `, ${kindName(x.type)}` : ""}, {LEVELS[x.dok as 1 | 2 | 3].toLowerCase()}</small></span></label>{on.has(x.id) && <button type="button" className="plain" aria-label={`Change ${x.stem} for another one`} onClick={() => change(x.id)}>Change</button>}</li>)}</ul>{!shown.length && <p>Nothing with that word.</p>}</div>
