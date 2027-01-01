@@ -94,6 +94,16 @@ test("every lesson of both classes has one clip, and its slide is the second one
     assert.equal(slides.filter((s) => said(s).includes("Watch and Listen")).length, clips.length, u); assert.ok(!slides.some((s) => said(s).some((w) => /^(Watch|Video):/.test(w))), u);
   }
 });
+test("the notes packet of every unit has the clip questions of every lesson, without the answers' blue", async () => {
+  for (const id of CLIP_UNITS) {
+    const xml = await (await JSZip.loadAsync(fs.readFileSync(`${DIR}/${id}-packet.docx`))).file("word/document.xml").async("string");
+    const words = xml.replace(/<\/w:p>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " "), clips = clipsOf(id);
+    assert.equal(words.split("Watch and Listen").length - 1, clips.length, id);
+    for (const c of clips) for (const q of c.ask) assert.ok(words.includes(q), `${id} ${c.lesson}: ${q}`);
+    assert.ok(!xml.includes("1450C8"), id);
+  }
+});
+
 test("the Google Slides script puts each film on its own slide, once", () => {
   for (const u of CLIP_UNITS) {
     const slides = deckOf(u), clips = clipsOf(u), deck = { pageSize: { width: { magnitude: 9144000, unit: "EMU" }, height: { magnitude: 5143500, unit: "EMU" } }, slides: slides.map((s, n) => ({ objectId: `p${n}`, pageElements: s.items.map((i) => (i.paras ? { shape: { text: { textElements: [{}, ...i.paras.flatMap((p) => p.runs.map((r) => ({ textRun: { content: r.t ?? "\n" } })))] } } } : {})) })) };

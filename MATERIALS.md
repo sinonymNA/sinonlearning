@@ -16,7 +16,8 @@ Every lesson has one short film clip, on its second slide ("Watch and Listen"). 
 - Every question must be answered out loud between the start and the end, in the order the film answers them (the author sent back questions that were about the lesson in general). Write them from the transcript of that stretch, never from the title or the lesson, and use none that need something the film doesn't say.
 - On the page, `Slides.tsx` lays YouTube's own player over the dark box (`FRAME`), in full view, only after a press, and takes it away when the page turns. Films are never downloaded.
 - `Clips.tsx` shows the list and copies `scriptOf(unit)`, a Google Apps Script that finds each slide by its first question and puts the film on it with its start and end. It was checked against a stand-in for Google, not a real account.
-- The slide, the list and the script must agree (tested). When a clip changes: change the row, print its slide again, and put it in the PDFs, the decks, the notes and the plans.
+- The notes packets ask the same questions in a "Watch and Listen" box in every lesson, with room to write (tested). The box took the place of repeat questions and sorting exercises: a lesson stays one sheet, front and back, so something comes out when something goes in. The teacher copies have the answers.
+- The slide, the list and the script must agree (tested). When a clip changes: change the row, print its slide again, and put it in the PDFs, the decks, the packets, the notes and the plans.
 - A new slide moves every slide number after it: `index.json` (`lessons[].page`, `slides`), the plans (`show`, `skip`, `from`, `to`, `check`) and any number written in the notes.
 - `pptxgenjs` does not escape links on pictures, so `pptx.mjs` does.
 
