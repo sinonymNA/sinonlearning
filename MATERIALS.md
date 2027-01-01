@@ -48,7 +48,7 @@ This repository is public. Answer slides, speaker notes, day-by-day plans and te
 
 Every unit has a plan: one sheet, the days on the front and how a 50-minute class runs on the back. `scripts/materials-plans.mjs` makes them all.
 
-- AP World Units 1 to 9 are ten days each, essay and test included. Economics has ten lessons, a review and a test, which is twelve days, and the back says how to do it in ten.
+- AP World Units 1 to 9 are ten days each, essay and test included. Economics has to fit in 80 days: Units 1 to 5 are ten days each (two lessons share a day), Units 6 and 7 are eleven, the review goes home, and three review days, the final and four spare days are left. The script counts them and stops if fewer than three are spare.
 - The words are in `.apworld/plans/plans.mjs` (never committed). The kept copy is `content/plans.enc`; `node scripts/materials-plans.mjs --words` opens it.
 - `CHROMIUM=<path> node scripts/materials-plans.mjs <out>` makes the PDFs to look at, and `--put` locks them into the page. It stops if a slide isn't there, a lesson is left out, a search word doesn't find exactly one question set in the print room, or a plan isn't two pages.
 - Run it again after slides are added or taken out, after a unit is repacked, or after the questions change. The slide numbers on the last page of an Economics teacher copy have to follow too.
