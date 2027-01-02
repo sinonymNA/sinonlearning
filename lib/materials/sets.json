@@ -273,7 +273,11 @@
   "evidence-wall-18x24.pdf": 226616,
   "set-the-scene.pdf": 630551,
   "set-the-scene-tape.pdf": 756491,
-  "set-the-scene-18x24.pdf": 639898
+  "set-the-scene-18x24.pdf": 639898,
+  "signhere-car-sheet.pdf": 104572,
+  "signhere-car.pdf": 340128,
+  "signhere-taxes-sheet.pdf": 117397,
+  "signhere-taxes.pdf": 254362
  },
  "teach": {
   "econ-starters-teacher.pdf": 71094,
@@ -449,7 +453,9 @@
   "apwh-the-hole-in-the-sky-teacher.docx": 88376,
   "apwh-the-hole-in-the-sky-teacher.pdf": 181684,
   "apwh-bring-down-apartheid-teacher.docx": 132251,
-  "apwh-bring-down-apartheid-teacher.pdf": 181309
+  "apwh-bring-down-apartheid-teacher.pdf": 181309,
+  "signhere-car-teacher.pdf": 43347,
+  "signhere-taxes-teacher.pdf": 44430
  },
  "lessons": {
   "econ-starters": [

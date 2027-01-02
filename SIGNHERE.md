@@ -37,6 +37,15 @@ After any change to the layout: `node scripts/signhere-sizes.mjs <url> <outDir>`
 
 Add a folder under `app/signhere/`, a pure file with the rules in `lib/signhere/`, and a link on the door. Reuse `Sheet`, `Word` and the folder. Take the words of an official form from its official page, never from memory. Every form needs a real choice or something to catch.
 
+## For class: the student sheet, the papers and the teacher copy
+
+Every game has a set on the materials page ("Sign Here for class"): one student sheet, the papers for a class without devices, and a teacher copy with a 50-minute plan, every answer and what to say about the usual mistakes.
+
+- `lib/signhere/guides.mjs`: the words of the student sheets, and the deals in the paper set. No answers.
+- `/signhere/paper/<game>` (`PaperSet.tsx`): the sheet and the papers, drawn with the game's own components, so the numbers can't differ.
+- `.signhere/<game>.mjs` (ignored by git): the teacher copies, which take their numbers from the rules. The kept copy is `content/signhere.enc`; `node scripts/signhere-sets.mjs --words` puts them back and `--keep` locks them again. **Never commit them in plain text.**
+- To make the files: `node scripts/signhere-sets.mjs <url> <folder> [game]`, then `node scripts/materials-sets.mjs <folder> econ-signhere` (the folder also needs `cover/econ-signhere.webp`). Look at every page afterwards, because a paper that grows by a line spills onto a page of its own.
+
 ## Tax Day (`/signhere/taxes`)
 
 The second game: a first tax return for 2026, filed early in 2027. Rules in `lib/signhere/tax.mjs` (whole dollars, pure), papers in `TaxPapers.tsx`, screens in `TaxGame.tsx`, saved on the device as `signhere:tax:v1`. Its mark is `TaxLogo.tsx` (an envelope and an April 15 postmark); the cover on the materials page is that drawing, `public/materials/taxday.webp`.
