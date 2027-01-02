@@ -24,7 +24,7 @@ export const WORDS: Record<string, [string, string]> = {
 };
 export const Word = ({ w, children }: { w: keyof typeof WORDS | string; children: ReactNode }) => <button type="button" className="sg-w" data-word={w}>{children}</button>;
 
-export function Sheet({ name, children, className = "" }: { name: string; children: ReactNode; className?: string }) { return <article className={`sg-paper ${className}`} aria-label={name}><p className="sg-sim">Classroom simulation. Not a real document.</p>{children}</article>; }
+export function Sheet({ name, children, className = "" }: { name: string; children: ReactNode; className?: string }) { return <article className={`sg-paper ${className}`} aria-label={name}><p className="sg-sim">Classroom simulation, not a real document</p>{children}</article>; }
 const Box = ({ on, big }: { on?: boolean; big?: boolean }) => <span className={`sg-box${big ? " lg" : ""}`} role="img" aria-label={on ? "Checked" : "Not checked"}>{on ? "✕" : ""}</span>;
 const Ink = ({ children }: { children: ReactNode }) => <span className="sg-ink">{children}</span>;
 
@@ -62,7 +62,7 @@ const ASK: [string, string, string][] = [["name", "Applicant’s full name", ""]
 export function Application({ s, set, show }: { s: Deal; set?: (box: string, v: string) => void; show?: boolean }) {
   const p = person(s.who)!, box = (id: string, name: ReactNode, hint = "", label = typeof name === "string" ? name : hint) => { const no = show ? wrong(s, id) : null; return <label key={id} htmlFor={`sg-${id}`} className={no ? "no" : ""} data-box={id}><span>{name}</span>{set ? <input id={`sg-${id}`} value={s.app[id] ?? ""} onChange={(e) => set(id, e.target.value)} placeholder={hint} aria-label={label} aria-invalid={!!no} autoComplete="off" autoCapitalize="words" inputMode={id === "income" || id === "rent" ? "decimal" : undefined} /> : <b className="sg-ink">{s.app[id]}</b>}{no && <em role="alert">{no}</em>}</label>; };
   return <Sheet name="Credit application" className="sg-app"><h2>Credit application</h2><p>{SELLER}. You may be asked for your driver’s license and a pay stub.</p>
-    <p className="sg-check"><Box on={!s.cosign} /> Individual credit<Box on={s.cosign} /> With a <Word w="cosigner">co-signer</Word></p><h3>1. About you</h3><div className="sg-grid">{ASK.slice(0, 3).map((a) => box(...a))}<label><span>Social Security number</span><b className="sg-off">Left blank on purpose. Never write yours on a class form.</b></label></div>
+    <p className="sg-check"><Box on={!s.cosign} /> Individual credit<Box on={s.cosign} /> With a <Word w="cosigner">co-signer</Word></p><h3>1. About you</h3><div className="sg-grid">{ASK.slice(0, 3).map((a) => box(...a))}<label><span>Social Security number</span><b className="sg-off">Leave this blank on every class form.</b></label></div>
     <h3>2. Your job</h3><div className="sg-grid">{ASK.slice(3).map((a) => box(...a))}{box("income", <><Word w="gross">Gross</Word> monthly income</>, "$", "Gross monthly income")}</div><h3>3. Your home</h3><div className="sg-grid"><label><span>Living there</span><b className="sg-ink">{p.home}, {p.lived}</b></label>{box("rent", "Monthly rent or mortgage", "$")}</div>
     <p className="sg-small">By signing, I certify that everything on this application is true and complete. I understand that a false statement on a credit application can be a crime. You may check my credit and my employment.</p></Sheet>;
 }

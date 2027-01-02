@@ -12,7 +12,9 @@ Real-life paperwork as a game. The student plays a made-up person, fills out the
 Seven steps: who you are, the lot, the application, the desk, the finance office, the contract, what it cost. Saved on the device only (`signhere:car:v1`).
 
 - `lib/signhere/car.mjs`: people, cars, extras, the loan, the dealer's answers, the mistakes on the contract (`slips`, chosen by the seed), the repairs, and `ladder`, which goes from the best deal to the signed one a choice at a time and adds up exactly.
-- `components/signhere/Papers.tsx`: the papers. `CarGame.tsx`: the steps. `Door.tsx`: the front door.
+- `components/signhere/Papers.tsx`: the papers. `CarGame.tsx`: the steps. `Door.tsx`: the front door. `Logo.tsx`: the logo, a sticky flag pointing at a signed line; the picture on the materials page (`public/materials/signhere.webp`) is made from it.
+
+Writing: whole, ordinary sentences. The author does not want strings of very short sentences, slogans or clever endings, in the game or on its card.
 
 ## Where the forms come from (checked January 1, 2027)
 

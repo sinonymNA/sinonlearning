@@ -33,7 +33,7 @@ export default function Home() {
 
       <section className="gallery" id="econ"><header><p className="over">Gallery I</p><h2>Economics &amp; Personal Finance</h2></header>
         <ul className="covers cases">{of("econ").map(card)}</ul>
-        <h3>For any unit</h3><ul className="covers prints">{sets("econ")}{print("/econ/print", "econ-room", "560 questions", "Print room", "Make a quiz or a practice final, with matching, sorting and graphs.")}{print("/signhere", "signhere", "A game, 40 minutes", "Sign Here", "Buy a used car with a made-up name, and read the contract before you sign.")}</ul></section>
+        <h3>For any unit</h3><ul className="covers prints">{sets("econ")}{print("/econ/print", "econ-room", "560 questions", "Print room", "Make a quiz or a practice final, with matching, sorting and graphs.")}{print("/signhere", "signhere", "Game", "Sign Here", "Students buy a used car using real dealer and loan forms.")}</ul></section>
 
       <section className="gallery" id="apwh"><header><p className="over">Gallery II</p><h2>AP World History</h2></header>
         <ul className="covers cases five">{of("apwh").map(card)}</ul>
