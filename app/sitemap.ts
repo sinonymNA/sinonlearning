@@ -40,6 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...MATERIALS.map((u) => `/materials/${u.id}`),
     "/signhere",
     "/signhere/car",
+    "/signhere/taxes",
     "/econ/print",
     "/apworld",
     "/apworld/print",

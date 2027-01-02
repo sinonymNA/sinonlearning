@@ -36,3 +36,28 @@ After any change to the layout: `node scripts/signhere-sizes.mjs <url> <outDir>`
 ## The next form
 
 Add a folder under `app/signhere/`, a pure file with the rules in `lib/signhere/`, and a link on the door. Reuse `Sheet`, `Word` and the folder. Take the words of an official form from its official page, never from memory. Every form needs a real choice or something to catch.
+
+## Tax Day (`/signhere/taxes`)
+
+The second game: a first tax return for 2026, filed early in 2027. Rules in `lib/signhere/tax.mjs` (whole dollars, pure), papers in `TaxPapers.tsx`, screens in `TaxGame.tsx`, saved on the device as `signhere:tax:v1`. Its mark is `TaxLogo.tsx` (an envelope and an April 15 postmark); the cover on the materials page is that drawing, `public/materials/taxday.webp`.
+
+| Who | What they meet |
+| --- | --- |
+| Jada, 17 | Two jobs, claimed by her parents. She owes nothing, and filing is the only way to get back what the camp withheld. |
+| Marcus, 20 | Two jobs at once and a plain W-4, so both jobs withhold too little. The box in step 2(c) fixes it. |
+| Elena, 23 | Tips, on the W-2 as box 12 code TP. Forgetting Schedule 1-A costs $733 in federal tax and $87 in Georgia. |
+
+Steps: the W-4, the mail (the second W-2 comes as a dull email), the 1040, sending it (Tallow Tax and its upsells, IRS Free File, a storefront), paying or getting the refund, and a receipt whose lines add up from the best the year could have ended to how it did (`ladder`, tested on every path).
+
+### Real
+- The words and line numbers of the 2026 Form 1040, Schedule 1-A, W-2 and W-4 (irs.gov). Lines these people would leave blank are left out, and the game says so.
+- Standard deduction $16,100, the dependent rule ($1,350, or earned income plus $450) and the brackets: Rev. Proc. 2025-32.
+- Tips deduction up to $25,000. Penalties: 0.5% a month for paying late, 5% a month for filing late (4.5% while both run, five months at most), at least $525 or the whole tax after 60 days.
+- Georgia: 4.99%, $15,000 deduction, up to $1,750 of tips (dor.georgia.gov).
+
+### Simplified, and what to check when the 2026 instructions are out
+- The 2026 Tax Table was not out when this was made. `tax` builds it the way the IRS does, a way checked against a row of the 2025 table.
+- Withholding comes from the same brackets, a week at a time. Real payroll tables can differ a little.
+- The Georgia sheet is a short version of Form 500. That a dependent gets the whole Georgia deduction was not confirmed.
+- Interest and Georgia's penalties are left out, and the screen says so. Fees and companies are made up.
+- Elena's job is taken to be a listed tipped occupation, and all of her tips to qualify.
