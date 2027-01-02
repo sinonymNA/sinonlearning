@@ -1,6 +1,6 @@
 # Sign Here
 
-Real-life paperwork as a game. The student plays a made-up person, fills out the real form, and sees what the signature cost. First form: buying a used car (`/signhere/car`).
+Real-life paperwork as a game. The student plays a made-up person, fills out the real form, and sees what the signature cost. Six games: a used car (`/signhere/car`), Tax Day (`/taxes`), college offers (`/college`), the first credit card (`/card`), the first job (`/job`) and the first apartment (`/apartment`).
 
 ## Two rules
 
@@ -42,7 +42,7 @@ Add a folder under `app/signhere/`, a pure file with the rules in `lib/signhere/
 Every game has a set on the materials page ("Sign Here for class"): one student sheet, the papers for a class without devices, and a teacher copy with a 50-minute plan, every answer and what to say about the usual mistakes.
 
 - `lib/signhere/guides.mjs`: the words of the student sheets, and the deals in the paper set. No answers.
-- `/signhere/paper/<game>` (`PaperSet.tsx`): the sheet and the papers, drawn with the game's own components, so the numbers can't differ.
+- `/signhere/paper/<game>` (`PaperSet.tsx`, and `PaperMore.tsx` for the four later games): the sheet and the papers, drawn with the game's own components, so the numbers can't differ.
 - `.signhere/<game>.mjs` (ignored by git): the teacher copies, which take their numbers from the rules. The kept copy is `content/signhere.enc`; `node scripts/signhere-sets.mjs --words` puts them back and `--keep` locks them again. **Never commit them in plain text.**
 - To make the files: `node scripts/signhere-sets.mjs <url> <folder> [game]`, then `node scripts/materials-sets.mjs <folder> econ-signhere` (the folder also needs `cover/econ-signhere.webp`). Look at every page afterwards, because a paper that grows by a line spills onto a page of its own.
 
@@ -70,3 +70,27 @@ Steps: the W-4, the mail (the second W-2 comes as a dull email), the 1040, sendi
 - The Georgia sheet is a short version of Form 500. That a dependent gets the whole Georgia deduction was not confirmed.
 - Interest and Georgia's penalties are left out, and the screen says so. Fees and companies are made up.
 - Elena's job is taken to be a listed tipped occupation, and all of her tips to qualify.
+
+## The four later games
+
+They share `components/signhere/Frame.tsx` (the save, the steps, the folder, signing, the receipt, the ending). Each has `lib/signhere/<name>.mjs` with the same exports (`PEOPLE`, `join`, `person`, `start`, `well`, `ladder`, `upToDate`), a `...Papers.tsx`, a `...Game.tsx` and a logo of its own. `ladder` always adds up exactly and is tested on many paths.
+
+### College offers (`college.mjs`)
+Nia's parents are divorced, so the one who pays more goes on the form. Owen's dad won't share his information. Tomas's family has a house and a 401(k) that don't count. Three letters, one of which calls loans an award.
+- Real: the words of the 2027–28 FAFSA (most questions left out), loan limits, and the rates for loans made from July 2026 to June 2027 (6.52%, PLUS 9.07%), and the Tiered Standard plan.
+- Not exact: the Student Aid Index is a shortened formula. The Pell amounts are for 2026–27, because the next year's weren't out. Loan fees are left out. Colleges, prices and HOPE amounts are made up. The limits for the third and fourth year are general knowledge and were not checked on an official page.
+
+### First job (`job.mjs`)
+A contractor job against an hourly one, a training agreement of $4,500, a salary with 54 hours. Then the I-9, direct deposit, the 401(k) and the health plan.
+- Real: the I-9's two sections, its lists and its deadlines (8 CFR 274a.2); the employer may not choose the documents. Taxes come from `tax.mjs`.
+- Not checked on the official form: the exact wording of the four status boxes. Health plans, the wrist and the car's cost are made up. Seven percent growth is an example, and the screen says so.
+- Never ask a student about their own or their family's status.
+
+### First apartment (`home.mjs`)
+Four ads (one is a scam), a lease with five lines worth asking about, a room with five things already broken, a year, and a deposit statement.
+- Georgia, in general and from secondary sources: a home has to be fit to live in, and a deposit comes back within 30 days with a written list. Small landlords are exempt from parts of this. Keep the words general; this is not legal advice.
+
+### First credit card (`card.mjs`, whole cents)
+A store card with deferred interest, a rewards card with a yearly fee, and a credit union's card. Twelve bills, a box that's already checked, a bill nobody saw, and an offer to skip December.
+- Real (Regulation Z, 12 CFR 1026 and Appendix G): the minimum payment warning, the sentence about paying the promotional balance in full, the rule about income under 21, and the 36-month line.
+- Not checked: the exact headings of the repayment table. The $30 late fee is a round number. Interest is counted by the month here and by the day in life. A late payment doesn't end the store's deal in the game, though it can in life.

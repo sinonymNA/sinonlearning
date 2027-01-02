@@ -277,7 +277,15 @@
   "signhere-car-sheet.pdf": 104572,
   "signhere-car.pdf": 340128,
   "signhere-taxes-sheet.pdf": 117397,
-  "signhere-taxes.pdf": 254362
+  "signhere-taxes.pdf": 254362,
+  "signhere-college-sheet.pdf": 115156,
+  "signhere-college.pdf": 300968,
+  "signhere-card-sheet.pdf": 104646,
+  "signhere-card.pdf": 423165,
+  "signhere-job-sheet.pdf": 114220,
+  "signhere-job.pdf": 511200,
+  "signhere-apartment-sheet.pdf": 105425,
+  "signhere-apartment.pdf": 352214
  },
  "teach": {
   "econ-starters-teacher.pdf": 71094,
@@ -455,7 +463,11 @@
   "apwh-bring-down-apartheid-teacher.docx": 132251,
   "apwh-bring-down-apartheid-teacher.pdf": 181309,
   "signhere-car-teacher.pdf": 43347,
-  "signhere-taxes-teacher.pdf": 44430
+  "signhere-taxes-teacher.pdf": 44430,
+  "signhere-college-teacher.pdf": 41860,
+  "signhere-card-teacher.pdf": 42857,
+  "signhere-job-teacher.pdf": 42396,
+  "signhere-apartment-teacher.pdf": 39693
  },
  "lessons": {
   "econ-starters": [

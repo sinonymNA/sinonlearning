@@ -7,10 +7,13 @@ import { Application, BuyersGuide, Contract, Cosigner, Folder, Notes, SELLER, Sh
 import { F1040, Interest, Letter, S1A, W2, W4, type Return } from "./TaxPapers";
 import CarLogo from "./CarLogo";
 import TaxLogo from "./TaxLogo";
+import CollegeLogo from "./CollegeLogo";
+import JobLogo from "./JobLogo";
+import HomeLogo from "./HomeLogo";
+import CardLogo from "./CardLogo";
+import { Apartments, Cards, Colleges, Jobs, Lines, Page } from "./PaperMore";
 
-const LOGO: Record<string, (p: { title?: string }) => ReactNode> = { car: CarLogo, taxes: TaxLogo };
-const Lines = ({ n }: { n: number }) => <div className="pp-lines">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
-const Page = ({ children, name }: { children: ReactNode; name: string }) => <section className="pg" aria-label={name}>{children}</section>;
+const LOGO: Record<string, (p: { title?: string }) => ReactNode> = { car: CarLogo, taxes: TaxLogo, college: CollegeLogo, job: JobLogo, apartment: HomeLogo, card: CardLogo };
 
 /** The sheet every student gets, front and back, whether the class plays on a screen or on paper. */
 function Guide({ id }: { id: string }) {
@@ -36,6 +39,6 @@ function Cars() {
   return <><Page name="How to do it on paper"><h2>Used Car on paper</h2><p>In this set the buyers have already picked a car and made a deal. You do the paperwork.</p><ol className="pp-how"><li>Read the form from the car’s window. Underline the words that say who pays if it breaks.</li><li>Fill out the loan application from your buyer’s folder. A pay stub covers two weeks, and the application asks for a month. A year has 26 paychecks.</li><li>Read what your buyer agreed to, on the yellow note.</li><li>Check the contract against the note, line by line. Three lines are not what your buyer agreed to. Circle each one and write what it should say.</li><li>Decide whether your buyer should sign, and say why.</li></ol><h2>What the extras really are</h2><table className="pp-t"><tbody>{C.EXTRAS.map((x) => <tr key={x.id}><th>{x.name}<br />{C.usd(x.price, true)}</th><td>{x.cover}</td></tr>)}</tbody></table></Page>
     {C.PEOPLE.map((p) => { const s = { ...C.start(p.id, 1), ...CAR_DEALS[p.id as "maya"], opened: "total", sawTotal: true, spent: [], sentTo: "done" } as Deal, first = p.name.split(" ")[0]; return <div key={p.id}><Page name={`${p.name}'s folder`}><h2>{p.name}’s folder</h2><p>{p.need}</p><Folder s={s} cash={p.saved} />{s.cosign && <Cosigner />}</Page><Page name={`${first}'s application`}><Application s={s} /></Page><Page name={`The window of ${first}'s car`}><BuyersGuide id={s.car!} /></Page><Page name={`${first}'s contract`}><Contract s={{ ...s, signed: "" }} /></Page><Page name={`${first}'s deal`}><h2>{first}’s deal</h2><p>This is what {first} and the dealer agreed to. Hold it next to the contract.</p><Notes s={s} /><h2>Lines that don’t match</h2><table className="pp-t"><thead><tr><th>The line</th><th>It says</th><th>It should say</th></tr></thead><tbody>{[0, 1, 2].map((i) => <tr key={i}><td /><td /><td /></tr>)}</tbody></table><p>Which of the three costs {first} the most over the whole loan? How can you tell?</p><Lines n={3} /><p>Should {first} sign it after {SELLER} fixes those lines? Why, or why not?</p><Lines n={4} /></Page></div>; })}</>;
 }
-const SETS: Record<string, (p: { title?: string }) => ReactNode> = { car: Cars, taxes: Taxes };
+const SETS: Record<string, (p: { title?: string }) => ReactNode> = { car: Cars, taxes: Taxes, college: Colleges, job: Jobs, apartment: Apartments, card: Cards };
 /** Everything a class needs to do a game with pencils. `only`: the student sheet, or the papers. */
 export default function PaperSet({ game, only }: { game: string; only?: string }) { const Papers = SETS[game]; return <div className="sg-print pp">{only !== "papers" && <Guide id={game} />}{only !== "guide" && <Papers />}</div>; }
