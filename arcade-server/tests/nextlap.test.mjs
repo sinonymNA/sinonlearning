@@ -8,6 +8,7 @@ import { gradeOf, letter, mailto, mayReply, ready } from "../../lib/nextlap/lett
 import { clean } from "../../lib/nextlap/facts.mjs";
 import { cardOf, pack, unpack } from "../../lib/nextlap/card.mjs";
 import { musts, next } from "../../lib/nextlap/plan.mjs";
+import { more, objectFor, opens, stepOf, story } from "../../lib/nextlap/story.mjs";
 const book = JSON.parse(readFileSync(new URL("../../public/nextlap/colleges.json", import.meta.url))), { schools, est } = book, UGA = schools.find((s) => s.id === 139959);
 const me = (x = {}) => ({ name: "Sam Example", sex: "m", grad: 2027, marks: {}, lead: "", film: "", gpa: "", major: "", tick: [], schools: {}, money: {}, coachName: "", coachEmail: "", done: [], ...x }), HOME = { name: "Example High", short: "Example", city: "Exampleville, Georgia", la: 34, lo: -84 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.011, `${a} is not ${b}`);
@@ -64,4 +65,24 @@ test("nothing that belongs to the team is in the open", () => {
   const enc = readFileSync(new URL("../../public/nextlap/team.enc", import.meta.url), "utf8"); assert.ok(!/scholarship|"home"|"money"/i.test(enc));
   const dir = new URL("../../.nextlap/", import.meta.url); if (!existsSync(new URL("home.json", dir))) return; const home = JSON.parse(readFileSync(new URL("home.json", dir))), codes = JSON.parse(readFileSync(new URL("codes.json", dir)));
   for (const f of ["lib/nextlap/hashes.json", "public/nextlap/team.enc", "components/nextlap/Home.tsx", "components/nextlap/Coach.tsx", "components/nextlap/Door.tsx", "NEXTLAP.md", "AGENTS.md", "scripts/nextlap-build.mjs", "scripts/nextlap-colleges.py"]) { const u = new URL(`../../${f}`, import.meta.url); if (!existsSync(u)) continue; const t = readFileSync(u, "utf8"); for (const w of [codes.team, codes.coach]) assert.ok(!t.includes(w), `${f} gives away a code`); if (/nextlap/i.test(f) || f === "NEXTLAP.md") assert.ok(!t.includes(home.name), `${f} names the school`); }
+});
+
+test("the story counts what the finder counts, and never a junior college or a D3 scholarship", () => {
+  const m = me({ marks: { DT: parse("DT", "150-0"), LJ: 7 } }), t = story(m, "DT", schools, est, HOME), by = (s) => fit({ ...m, marks: { DT: m.marks.DT } }, s, est);
+  const real = schools.filter((s) => s.tm && !by(s).sheet.borrowed && by(s).level); assert.equal(t.total, real.length); assert.equal(t.walk.length + t.pay.length, t.total);
+  assert.ok(t.pay.length && t.pay.every((s) => !["D3", "IVY"].includes(s.l))); assert.ok([...t.walk, ...t.pay, ...t.ahead.map((a) => a.s)].every((s) => !by(s).sheet.borrowed));
+  for (const a of t.ahead) { assert.ok(better("DT", a.want, t.mark), a.s.n); if (["D3", "IVY"].includes(a.s.l)) assert.equal(a.kind, "walk"); }
+  assert.equal(t.first, null); assert.equal(story(m, "HJ", schools, est, HOME), null);
+});
+test("a better mark opens more, and the named gaps add up", () => {
+  const t = story(me({ marks: { DT: parse("DT", "150-0") }, schools: { [UGA.id]: { st: "want" } } }), "DT", schools, est, HOME); let last = -1;
+  for (let i = 0; i < 40; i++) { const o = opens(t, t.mark + i * stepOf("DT") * 3), n = o.walk.length + o.pay.length; assert.ok(n >= last); last = n; }
+  assert.equal(opens(t, t.mark).last.length, 0); assert.ok(opens(t, t.rungs[0].want).walk.length + opens(t, t.rungs[0].want).pay.length >= t.rungs[0].n);
+  assert.ok(t.far.some((a) => a.s.id === UGA.id)); for (const a of t.far) near(a.want - t.mark, a.d); assert.equal(more("DT", t.mark, t.rungs[0].want), "20′ 0″ farther");
+});
+test("the story copes with nothing reached, everything reached and a clock", () => {
+  const low = story(me({ marks: { DT: parse("DT", "60-0") } }), "DT", schools, est, HOME); assert.equal(low.total, 0); assert.ok(low.first && low.rungs.length);
+  const top = story(me({ sex: "w", marks: { SP: parse("SP", "60-0") } }), "SP", schools, est, HOME); assert.ok(top.total > 900); assert.equal(top.rungs.length, 0); assert.equal(top.far.length, 0);
+  const run = story(me({ sex: "w", marks: { 800: 145 } }), "800", schools, est, HOME); assert.ok(run.ahead.every((a) => a.want < 145)); assert.match(more("800", 145, 143.5), /1\.50 seconds faster/); assert.ok(run.rungs.every((r, i) => !i || r.want <= run.rungs[i - 1].want));
+  for (const [k] of EVENTS) { assert.ok(stepOf(k) > 0); assert.ok(["disc", "shot", "hurdle", "medal", "watch"].includes(objectFor(k))); }
 });

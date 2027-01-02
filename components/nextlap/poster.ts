@@ -1,0 +1,12 @@
+// The picture at the end of the story. It is drawn on the phone, holds no name, and goes nowhere unless the athlete shares it.
+export type Poster = { event: string; mark: string; total: number; walk: number; pay: number; next: string; to: string; places: string[] };
+const F = '"Throw Hanken",system-ui,sans-serif';
+export function poster(c: HTMLCanvasElement, p: Poster) {
+  const g = c.getContext("2d"); if (!g) return; const W = c.width, H = c.height, P = 84; g.setTransform(1, 0, 0, 1, 0, 0);
+  const fit = (t: string, max: number, from: number, w = 700) => { let s = from; do { g.font = `${w} ${s}px ${F}`; s -= 2; } while (g.measureText(t).width > max && s > 20); };
+  const wrap = (t: string, max: number) => { const out: string[] = []; let l = ""; for (const w of t.split(" ")) { const n = l ? `${l} ${w}` : w; if (l && g.measureText(n).width > max) { out.push(l); l = w; } else l = n; } return l ? [...out, l] : out; };
+  g.fillStyle = "#1f4bff"; g.fillRect(0, 0, W, H); g.lineWidth = 44; for (let i = 0; i < 7; i++) { g.strokeStyle = i % 2 ? "#3a62ff" : "#2c56ff"; g.beginPath(); g.arc(W * 1.02, H * 0.16, 940 - i * 92, 0, Math.PI * 2); g.stroke(); }
+  g.textBaseline = "alphabetic"; g.fillStyle = "#fff"; g.font = `600 64px ${F}`; g.fillText(p.event, P, 190); fit(p.mark, W - P * 2, 300); g.fillStyle = "#ffb81c"; g.fillText(p.mark, P - 8, 460);
+  let y = 620; if (p.total) { const t = p.total.toLocaleString("en-US"); g.fillStyle = "#fff"; g.font = `700 150px ${F}`; g.fillText(t, P, y); const w = g.measureText(t).width; g.font = `600 48px ${F}`; g.fillText(p.total === 1 ? "team" : "teams", P + w + 26, y - 52); g.fillText("in range", P + w + 26, y); y += 84; g.font = `600 46px ${F}`; for (const s of p.places) { fit(s, W - P * 2 - 50, 46, 600); g.fillStyle = "#ffb81c"; g.beginPath(); g.arc(P + 12, y - 15, 11, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillText(s, P + 46, y); y += 68; } }
+  if (p.next) { const top = p.total ? H - 470 : 640; g.fillStyle = "#ffb81c"; g.fillRect(0, top, W, H - top); g.fillStyle = "#16181d"; g.font = `600 48px ${F}`; g.fillText("What I’m chasing", P, top + 96); fit(p.next, W - P * 2, p.total ? 128 : 190); g.fillText(p.next, P, top + (p.total ? 226 : 290)); g.font = `500 ${p.total ? 42 : 58}px ${F}`; wrap(p.to, W - P * 2).slice(0, p.total ? 2 : 4).forEach((l, i) => g.fillText(l, P, top + (p.total ? 300 + i * 54 : 400 + i * 74))); g.font = `700 40px ${F}`; g.fillText("Next Lap", P, H - 42); } else { g.fillStyle = "#fff"; g.font = `700 40px ${F}`; g.fillText("Next Lap", P, H - 60); }
+}

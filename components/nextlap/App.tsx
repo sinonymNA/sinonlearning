@@ -10,6 +10,7 @@ import Money from "./Money";
 import Plan from "./Plan";
 import Schools from "./Schools";
 import { Lap, useLap } from "./store";
+import Story from "./Story";
 import Write from "./Write";
 
 const TABS = [["/nextlap", "home", "Home"], ["/nextlap/schools", "school", "Schools"], ["/nextlap/money", "money", "Money"], ["/nextlap/plan", "plan", "My plan"]] as const;
@@ -18,7 +19,8 @@ function Screens() {
   const { ready, team, path, book } = useLap(), at = path.replace(/^\/nextlap\/?/, "").split("/"), id = +at[1];
   if (!ready) return <div className="nl-wait" />;
   if (!team) return <Door />;
-  const need = ["schools", "write", "plan", "coach"].includes(at[0]) && !book;
+  const need = ["schools", "write", "plan", "coach", "story"].includes(at[0]) && !book;
+  if (at[0] === "story" && !need) return <Story key={at[1]} ev={at[1] ?? ""} />;
   return <>{need ? <div className="nl-wait"><p role="status">Getting the schools…</p></div> : at[0] === "schools" ? <Schools open={id || null} /> : at[0] === "write" ? <Write id={id} /> : at[0] === "money" ? <Money /> : at[0] === "plan" ? <Plan /> : at[0] === "me" ? <Me /> : at[0] === "coach" ? <Coach /> : <Home />}<Tabs /></>;
 }
 

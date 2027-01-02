@@ -7,6 +7,7 @@ A recruiting center for one track team: which colleges a mark reaches, what each
 - `lib/nextlap/` is pure and tested. `marks.mjs` reads and compares marks, `schools.mjs` finds schools and builds the shelves, `money.mjs` matches scholarships, `letter.mjs` lays out the email, `plan.mjs` says what comes next, `card.mjs` packs an athlete's card into a link, `facts.mjs` cleans what the team writes down together, `gate.mjs` turns a code into a proof.
 - `components/nextlap/` is one client app. `App.tsx` changes pages with `pushState` under `app/nextlap/[[...at]]`. `store.tsx` keeps everything a student types in `localStorage` (`nextlap:v1`). `objects.js` has the floating objects for `components/apworld/stage.js`.
 - `app/api/nextlap` and `lib/nextlapDb.ts` keep the team's shared notes: the public work address of a college coach, a link to a school's sheet, and the day somebody checked a scholarship. Entries by athletes wait until a coach confirms them.
+- The story (`/nextlap/story/<event>`, `story.mjs`, `Story.tsx`, `poster.ts`) plays when a mark goes in: the mark, how many teams it reaches, where the athlete could walk on, where it reaches scholarships, a lane to drag that shows what each bit of improvement opens, the gap to named schools, and a poster. It plays by itself, a tap moves it, a press holds it, and with reduced motion it waits to be moved. Its counts are the finder's counts (tested). The poster is drawn on the phone without a name and goes nowhere unless the athlete shares it.
 
 ## Rules
 
@@ -31,4 +32,4 @@ A recruiting center for one track team: which colleges a mark reaches, what each
 
 ## Checks
 
-`node --test arcade-server/tests/nextlap.test.mjs`, then against a local server without `DATABASE_URL`: `node scripts/nextlap-e2e.mjs <url> <outDir> [walk|sizes]`.
+`node --test arcade-server/tests/nextlap.test.mjs`, then against a local server without `DATABASE_URL`: `node scripts/nextlap-e2e.mjs <url> <outDir> [walk|sizes|story]`.

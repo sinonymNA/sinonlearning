@@ -1,17 +1,20 @@
 "use client";
-import { useState } from "react";
-import { EVENTS, HIGH_SCHOOL, inOrder, nameOf } from "@/lib/nextlap/marks.mjs";
+import { useEffect, useRef, useState } from "react";
+import { EVENTS, HIGH_SCHOOL, inOrder, nameOf, show as say } from "@/lib/nextlap/marks.mjs";
 import { A, Pick } from "./Bits";
 import MarkBox from "./MarkBox";
 import { today, useLap } from "./store";
 
 export default function Me() {
   const { me, set, mark, leave } = useLap(), y = +today().slice(0, 4), base = +today().slice(5, 7) >= 7 ? y + 1 : y, [show, setShow] = useState<string[]>(Object.keys(me.marks)), [more, setMore] = useState(false), [sure, setSure] = useState(false), put = (k: "name" | "film" | "major" | "coachName" | "coachEmail" | "gpa", v: string) => set((m) => ({ ...m, [k]: v }));
-  return <div className="nl-page nl-me"><header className="nl-head"><h1>My marks</h1></header>
+  // A new mark offers its story a moment after the typing stops.
+  const was = useRef(me.marks), [pop, setPop] = useState(""); useEffect(() => { const k = Object.keys(me.marks).find((x) => me.marks[x] !== was.current[x]); if (!k) { if (pop && me.marks[pop] === undefined) setPop(""); return; } const id = setTimeout(() => { was.current = me.marks; setPop(k); }, 900); return () => clearTimeout(id); }, [me.marks, pop]);
+  const first = (inOrder(me)[0] as [string, number] | undefined)?.[0];
+  return <div className="nl-page nl-me">{pop && me.sex && me.marks[pop] !== undefined && <A key={pop} to={`/nextlap/story/${pop}`} className="btn nl-play nl-pop">See what {say(pop, me.marks[pop])} gets you</A>}<header className="nl-head"><h1>My marks</h1></header>
     <div className="nl-two"><div><h3>Team</h3><Pick label="Team" of={[["m", "Men’s"], ["w", "Women’s"]] as const} at={me.sex} on={(v) => set((m) => ({ ...m, sex: v }))} /></div><div><h3>I graduate in</h3><Pick label="I graduate in" of={[0, 1, 2, 3].map((i) => [String(base + i), String(base + i)] as const)} at={me.grad ? String(me.grad) : ""} on={(v) => set((m) => ({ ...m, grad: +v }))} /></div></div>
     <section><h2>What do you do?</h2><div className="nl-evs" role="group" aria-label="Events">{EVENTS.filter(([k]: string[]) => more || HIGH_SCHOOL.includes(k) || show.includes(k)).map(([k]: string[]) => <button key={k} type="button" className={show.includes(k) ? "on" : ""} aria-pressed={show.includes(k)} onClick={() => { if (show.includes(k)) { setShow(show.filter((x) => x !== k)); mark(k, null); } else setShow([...show, k]); }}>{nameOf(k, me.sex || "m")}</button>)}{!more && <button type="button" className="plain" onClick={() => setMore(true)}>More events</button>}</div>
       <div className="nl-marks">{show.map((k) => <MarkBox key={k} ev={k} />)}</div>{show.length > 0 && <p className="nl-tip">Use your best legal mark. Write feet and inches with a dash, like 142-3.</p>}{Object.keys(me.marks).length > 1 && <div className="nl-main"><h3>My main event</h3><div className="nl-evs" role="group" aria-label="Main event">{inOrder({ marks: me.marks }).map(([k]: [string, number]) => <button key={k} type="button" className={me.lead === k ? "on" : ""} aria-pressed={me.lead === k} onClick={() => set((m) => ({ ...m, lead: k }))}>{nameOf(k, me.sex || "m")}</button>)}</div></div>}</section>
     <section><h2>For your emails</h2><div className="nl-form"><label>Your name<input value={me.name} autoComplete="name" onChange={(e) => put("name", e.target.value)} /></label><label>Link to your film<input value={me.film} inputMode="url" placeholder="https://" onChange={(e) => put("film", e.target.value.trim())} /></label><label>GPA, if it helps you<input value={me.gpa} inputMode="decimal" onChange={(e) => put("gpa", e.target.value.replace(/[^\d.]/g, "").slice(0, 5))} /></label><label>What you want to study<input value={me.major} onChange={(e) => put("major", e.target.value)} /></label><label>Your coach’s name<input value={me.coachName} onChange={(e) => put("coachName", e.target.value)} /></label><label>Your coach’s email<input type="email" value={me.coachEmail} onChange={(e) => put("coachEmail", e.target.value.trim())} /></label></div><p className="nl-tip">All of this stays on this phone. Your coach gets a copy of each email you send.</p></section>
-    <div className="nl-acts"><A to="/nextlap/schools" className="btn">See where I land</A></div>
+    <div className="nl-acts">{first && me.sex && <A to={`/nextlap/story/${first}`} className="btn nl-play">Play my story</A>}<A to="/nextlap/schools" className="btn">See my schools</A></div>
     <section className="nl-quiet">{sure ? <p>This takes your marks, your list and your answers off this phone for good. <button type="button" className="plain" onClick={leave}>Yes, clear it</button> <button type="button" className="plain" onClick={() => setSure(false)}>Keep it</button></p> : <button type="button" className="plain" onClick={() => setSure(true)}>Clear this phone</button>}</section></div>;
 }
