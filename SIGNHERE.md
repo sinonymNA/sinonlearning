@@ -27,6 +27,12 @@ Writing: whole, ordinary sentences. The author does not want strings of very sho
 
 Made up for the game: the doc fee, the prices of the extras, the repair bills, the 20% limit on the payment, the late charge, three mistakes on every contract, and a car losing 15% a year. Most contracts are right; say so in class.
 
+## Phones, tablets and computers
+
+Each step has three parts: `sg-side` (what is said), `sg-desk` (the paper) and `sg-foot` (what you do next). On a wide screen the last one sits under the first; at 1000 pixels and less it comes after the paper, so nobody meets "Hand it in" before the form. Papers fit the room they have (container queries on `sg-desk`), not the screen. When Dale or Rhonda answers and has scrolled out of sight, the line also drops in under the bar (`sg-loud`). Every drawing needs a width and a height of its own, because Safari blows up a drawing without them.
+
+After any change to the layout: `node scripts/signhere-sizes.mjs <url> <outDir>` (every screen at 13 sizes) and `scripts/signhere-safari.py` (Safari's engine; how to run it is at its top).
+
 ## The next form
 
 Add a folder under `app/signhere/`, a pure file with the rules in `lib/signhere/`, and a link on the door. Reuse `Sheet`, `Word` and the folder. Take the words of an official form from its official page, never from memory. Every form needs a real choice or something to catch.
