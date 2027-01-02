@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AUNT, CARS, CHECK, EXTRAS, KEEP, LIMIT, PEOPLE, TERMS, agreed, answer, appDone, bankRate, car, cents, curve, deal, dealerRate, ladder, lends, paper, person, repairs, slips, start, upToDate, usd } from "../../lib/signhere/car.mjs";
 import { Application, BuyersGuide, Car, Contract, Cosigner, Folder, Notes, SELLER, UNION, WORDS, type Deal } from "./Papers";
+import { End, type Life } from "./Frame";
 
 const KEY = "signhere:car:v1", REPORT = 2500, STEPS = ["Who you are", "The lot", "The application", "The desk", "The finance office", "The contract", "What it cost"];
 const fresh = (who?: string): Deal => ({ ...start(who, 1 + Math.floor(Math.random() * 9999)), spent: [], sentTo: "" }) as Deal;
@@ -11,10 +12,11 @@ const cashOf = (s: Deal) => person(s.who)!.saved - s.spent.reduce((a, x) => a + 
 /** What somebody at the dealer says, and what the buyer can answer. */
 function Talk({ who, says, children }: { who?: string; says: ReactNode; children?: ReactNode }) { return <section className="sg-talk">{who && <p className="sg-who">{who}</p>}<div className="sg-says" aria-live="polite">{says}</div>{children}</section>; }
 
-export default function CarGame() {
+export default function CarGame({ life }: { life?: Life }) {
+  const at = life?.key ?? KEY;
   const [s, setS] = useState<Deal | null>(null), [said, setSaid] = useState(""), [word, setWord] = useState<string | null>(null), [folder, setFolder] = useState(false), [name, setName] = useState(""), [offer, setOffer] = useState(""), [down, setDown] = useState(""), [show, setShow] = useState(false), [last, setLast] = useState(""), [loud, setLoud] = useState(""), hush = useRef(0), top = useRef<HTMLDivElement>(null), box = useRef<HTMLDialogElement>(null);
-  useEffect(() => { let old = null; try { old = upToDate(JSON.parse(localStorage.getItem(KEY) ?? "null")); } catch {} const g = (old ? { ...fresh(), ...old } : fresh()) as Deal; setS(g); setDown(String(g.down / 100)); }, []);
-  useEffect(() => { if (s) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }, [s]);
+  useEffect(() => { let old = null; try { old = upToDate(JSON.parse(localStorage.getItem(at) ?? "null")); } catch {} const g = (old ? { ...fresh(life?.who), ...old } : life ? { ...fresh(life.who), step: 1 } : fresh()) as Deal; setS(g); setDown(String(g.down / 100)); }, []);
+  useEffect(() => { if (s) try { localStorage.setItem(at, JSON.stringify(s)); } catch {} }, [s, at]);
   useEffect(() => { const d = box.current; if (!d) return; if (folder && !d.open) d.showModal(); if (!folder && d.open) d.close(); }, [folder]);
   if (!s) return <div className="sg-wait" />;
   /** Says a line; when the speaker has scrolled out of sight (phones), the line is shown under the bar as well. */
@@ -22,7 +24,7 @@ export default function CarGame() {
   const up = () => requestAnimationFrame(() => scrollTo(0, 0));
   const put = (x: Partial<Deal>, line = "") => { setS({ ...s, ...x }); say(line); };
   const go = (step: number, x: Partial<Deal> = {}) => { put({ ...x, step }); setLast(""); setShow(false); setWord(null); setLoud(""); requestAnimationFrame(() => { scrollTo(0, 0); top.current?.focus({ preventScroll: true }); }); };
-  const again = (who?: string) => { setName(""); setOffer(""); setDown("0"); go(0, fresh(who)); };
+  const again = (who?: string) => { setName(""); setOffer(""); setDown("0"); go(life ? 1 : 0, fresh(who)); };
   const p = person(s.who)!, c = s.car ? car(s.car)! : null, cash = cashOf(s), first = p.name.split(" ")[0];
   const explain = (e: MouseEvent) => { const w = (e.target as HTMLElement).closest<HTMLElement>("[data-word]")?.dataset.word; if (w) setWord(w === word ? null : w); };
 
@@ -65,7 +67,7 @@ export default function CarGame() {
     () => { const list = slips(s), d = paper(s), tap = (line: string) => { setLast(line); const hit = list.find((x) => x.line === line && !s.fixed.includes(x.id)); if (hit) return put({ fixed: [...s.fixed, hit.id] }, `“Let me fix that.” ${hit.told}`); if (list.some((x) => x.line === line)) return say("“I fixed that one already.”"); put({ wrongTaps: s.wrongTaps + 1 }, line === "pay" ? "“That’s just what the other lines add up to.”" : line === "doc" || line === "tax" || line === "fees" ? "“That’s the same for everybody.”" : "“No, that one is right.”"); }, good = name.trim().toLowerCase() === p.name.toLowerCase();
       return <><div className="sg-side"><h1 className="sg-h">The contract</h1><Talk who="Rhonda, finance" says={said || "“It’s what we talked about, so just sign at the bottom.”"}><p className="sg-tip">Check it against your notes and press any line that isn’t what you agreed to.</p></Talk><Notes s={s} /></div><div className="sg-desk"><Contract s={{ ...s, signed: name }} tap={tap} last={last} /></div><div className="sg-foot"><form className="sg-form" onSubmit={(e) => { e.preventDefault(); if (good) go(6, { signed: p.name }); }}><label>Sign by typing {p.name}<input className="sg-ink" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="words" /></label><div className="sg-go"><button type="submit" disabled={!good}>Sign here</button><button type="button" className="quiet" onClick={() => again(s.who)}>Walk out</button></div><p className="sg-tip">Signing means paying {usd(d.pay)} a month for {d.months} months. The federal three-day rule for changing your mind doesn’t cover a car from a dealer.</p></form></div></>; },
 
-    () => <Result s={s} cash={cash} again={again} />,
+    () => <Result s={s} cash={cash} again={again} life={life} />,
   ];
   return <div className="sg-game" onClick={explain}>
     <header className="sg-bar"><Link href="/signhere">Sign Here</Link><ol aria-label={`Step ${s.step + 1} of ${STEPS.length}: ${STEPS[s.step]}`}>{STEPS.map((x, i) => <li key={x} className={i < s.step ? "done" : i === s.step ? "now" : ""} title={x} />)}</ol>{s.step > 0 ? <button type="button" className="quiet" onClick={() => setFolder(true)}>{first}’s folder</button> : <span />}</header>
@@ -76,7 +78,7 @@ export default function CarGame() {
   </div>;
 }
 
-function Result({ s, cash, again }: { s: Deal; cash: number; again: (who?: string) => void }) {
+function Result({ s, cash, again, life }: { s: Deal; cash: number; again: (who?: string) => void; life?: Life }) {
   const p = person(s.who)!, c = car(s.car)!, d = paper(s), l = ladder(s), fix = repairs(s, d), pts = curve(s), first = p.name.split(" ")[0], most = Math.max(...l.steps.map((x) => x.cost), 1), miss = d.left as { id: string; told: string }[], top = Math.max(pts[0].owed, pts[0].worth) * 1.08, X = (m: number) => 54 + (m / d.months) * 500, Y = (v: number) => 246 - (v / top) * 220, path = (k: "owed" | "worth") => pts.map((q, i) => `${i ? "L" : "M"}${X(q.month).toFixed(1)} ${Y(q[k]).toFixed(1)}`).join(""), under = pts.filter((q) => q.owed > q.worth).at(-1), at12 = pts[2], next = PEOPLE[(PEOPLE.findIndex((x) => x.id === s.who) + 1) % PEOPLE.length];
   return <div className="sg-wide sg-res"><p className="sg-over">{first} drives home in a {c.year} {c.make} {c.model}</p><h1>{usd(l.all, true)}</h1><p className="lead">This is the full cost of the car, the loan and the repairs by the last payment, when {first} will be {p.age + Math.ceil(d.months / 12)}.</p>
     <section><h2>{l.steps.length ? `On the best terms it was ${usd(l.best, true)}, before repairs` : "That was the best deal there was"}</h2>{l.steps.length > 0 && <ul className="sg-bars">{l.steps.map((x) => <li key={x.id}><span>{x.name}</span><i style={{ width: `${Math.max(1.5, (x.cost / most) * 100)}%` }} /><b>+{usd(x.cost, true)}</b></li>)}</ul>}<p className="sg-tip">The best deal is this car at the lowest price the dealer would take, the bank’s own rate, no extras, and {Math.min(48, d.months)} months. The bars for the loan include the interest.</p></section>
@@ -84,6 +86,6 @@ function Result({ s, cash, again }: { s: Deal; cash: number; again: (who?: strin
     <section><h2>{under ? `For ${under.month ? `about ${under.month} months` : "the first months"}, ${first} owes more than the car is worth` : "The car is always worth more than the loan"}</h2><svg className="sg-chart" viewBox="0 0 640 286" role="img" aria-label={`What is owed falls from ${usd(pts[0].owed, true)} to zero in ${d.months} months. The car's worth falls from ${usd(pts[0].worth, true)} to ${usd(pts.at(-1)!.worth, true)}.`}>{[0, 0.5, 1].map((f) => { const v = Math.round((top * f) / 200000) * 200000; return <g key={f}><path d={`M54 ${Y(v)}H554`} className="grid" /><text x="46" y={Y(v) + 5} textAnchor="end">{v ? `$${v / 100000}k` : "$0"}</text></g>; })}<path d={path("worth")} className="worth" /><path d={path("owed")} className="owed" />{[0, d.months / 2, d.months].map((m) => <text key={m} x={X(m)} y="272" textAnchor="middle">{m ? `Month ${m}` : "Today"}</text>)}<text x={X(d.months) + 6} y={Y(pts.at(-1)!.worth) + 5}>Worth</text><text x={X(d.months) + 6} y={Y(0) - 6} className="o">Owed</text></svg>
       {at12.owed > at12.worth && <p>If the car is wrecked in month 12, insurance pays what it’s worth, {usd(at12.worth, true)}. The loan is still {usd(at12.owed, true)}. {d.add.some((x: { id: string }) => x.id === "gap") ? "GAP would pay the difference." : `${first} would owe the ${usd(at12.owed - at12.worth, true)}.`}</p>}<p className="sg-tip">This game assumes that a car loses 15% of its value each year.</p></section>
     <section><h2>Talk about it</h2><ol className="sg-list"><li>Which choice cost {first} the most, and why was it easy to make?</li><li>Why did Dale talk about the monthly payment instead of the total?</li><li>{s.cosign ? `What could happen to ${AUNT.name} because she signed too?` : c.id === "ridge" ? "Why did it matter whether the AC promise was in writing?" : `Were any of the extras worth the money for ${first}?`}</li></ol></section>
-    <div className="sg-go sg-end"><button type="button" onClick={() => again(s.who)}>Try {first} again</button><button type="button" onClick={() => again(next.id)}>Play as {next.name.split(" ")[0]}</button><button type="button" className="quiet" onClick={() => print()}>Print my papers</button></div>
+    <End who={s.who} next={next} again={again} life={life} s={s} print="Print my papers" />
     <div className="sg-print"><p className="sg-hand">Student ______________________________ Date ______________</p><Application s={s} /><Contract s={s} /></div></div>;
 }

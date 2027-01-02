@@ -94,3 +94,13 @@ Four ads (one is a scam), a lease with five lines worth asking about, a room wit
 A store card with deferred interest, a rewards card with a yearly fee, and a credit union's card. Twelve bills, a box that's already checked, a bill nobody saw, and an offer to skip December.
 - Real (Regulation Z, 12 CFR 1026 and Appendix G): the minimum payment warning, the sentence about paying the promotional balance in full, the rule about income under 21, and the 36-month line.
 - Not checked: the exact headings of the repayment table. The $30 late fee is a round number. Interest is counted by the month here and by the day in life. A late payment doesn't end the store's deal in the game, though it can in life.
+
+## One life (`/signhere/life`)
+
+Dani Cole from 17 to 25, through all six games in a row: college (17), taxes (18), card (19), job and car (22), apartment (23), and a page at 25 with what she has, what she owes and one month's money. `LifeGame.tsx` holds the bank book between the games and that last page; each game gets a `life` prop (`Life` in `Frame.tsx`) with its own save (`signhere:life:<chapter>`), starts at step 1 and ends with one button. The whole life is `signhere:life:v1`.
+
+`lib/signhere/life.mjs` is pure. `live(saves)` works everything out again from the signed papers, month by month for the 36 months after the first day of work, and **seats Dani at every table** with each module's `join`, so it has to run before a game is shown. Nothing that follows from a signature is stored, which is how "Change one signature" can redo one day and keep the rest. `ladder` compares with the same big choices and no mistakes, and adds up exactly (500 lives tested, made by `scripts/signhere-lives.mjs`).
+
+What carries over: college loans come due six months after she starts work; a card that's still owed at 22 lowers her score and raises the car loan's rate; the job sets what the bank lends and what a landlord accepts; repairs, the wrist, the leak and the deposit come out of the bank; what can't be paid goes on the card.
+
+Made up or made simple, and said on the last page: her pay, rent and prices never change; $915 a month for food, gas, insurance, phone and everything else; credit scores of 720 or 655 and the rates that go with them; 7% growth; her parents lend her what she needs to be able to rent or buy. All the papers are from 2026 to 2028, whatever her age. She is always the same person, so a class can compare.
